@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "joybox"
-version = "0.1.0"
+version = "0.1.1"
 description = "Game collection management, media tooling, and machine provisioning"
 requires-python = ">=3.12"
 license = "Unlicense"
