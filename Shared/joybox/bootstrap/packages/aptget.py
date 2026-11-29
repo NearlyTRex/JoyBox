@@ -123,6 +123,7 @@ aptget[constants.EnvironmentType.LOCAL_UBUNTU] += [
     {"id": "jpegoptim", "name": "jpegoptim", "description": "JPEG optimizer", "category": "Graphics"},
 
     # Libs - Development libraries (simplified descriptions)
+    {"id": "binutils-dev", "category": "Libs"},
     {"id": "extra-cmake-modules", "category": "Libs"},
     {"id": "glslang-dev", "category": "Libs"},
     {"id": "libarchive-dev", "category": "Libs"},
@@ -144,6 +145,7 @@ aptget[constants.EnvironmentType.LOCAL_UBUNTU] += [
     {"id": "libcanberra-gtk-module", "category": "Libs"},
     {"id": "libcurl4-openssl-dev", "category": "Libs"},
     {"id": "libdbus-1-dev", "category": "Libs"},
+    {"id": "libdw-dev", "category": "Libs"},
     {"id": "libenet-dev", "category": "Libs"},
     {"id": "libepoxy-dev", "category": "Libs"},
     {"id": "libevdev-dev", "category": "Libs"},
@@ -193,6 +195,7 @@ aptget[constants.EnvironmentType.LOCAL_UBUNTU] += [
     {"id": "libssl-dev", "category": "Libs"},
     {"id": "libswscale-dev", "category": "Libs"},
     {"id": "libsystemd-dev", "category": "Libs"},
+    {"id": "libwebkit2gtk-4.1-dev", "category": "Libs"},
     {"id": "libx11-6:i386", "category": "Libs"},
     {"id": "libxext6:i386", "category": "Libs"},
     {"id": "libxrandr2:i386", "category": "Libs"},
