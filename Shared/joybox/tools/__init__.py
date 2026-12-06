@@ -4,10 +4,12 @@ from .balenaetcher import BalenaEtcher
 from .bchunk import Bchunk
 from .brave import Brave
 from .cdecrypt import CDecrypt
+from .cdrdao import Cdrdao
 from .chrome import Chrome
 from .chromedriver import ChromeDriver
 from .cmake import Cmake
 from .curl import Curl
+from .ddrescue import DDRescue
 from .dxvk import DXVK
 from .exiftool import ExifTool
 from .extractxiso import ExtractXIso
@@ -77,10 +79,12 @@ TOOL_CLASSES = (
     Bchunk,
     Brave,
     CDecrypt,
+    Cdrdao,
     Chrome,
     ChromeDriver,
     Cmake,
     Curl,
+    DDRescue,
     DXVK,
     ExifTool,
     ExtractXIso,

@@ -96,6 +96,7 @@ isoextract -i /path/to/toasts -f HFS
 
 ## See also
 
+- [dump_disc](dump_disc.md) — Dump the disc in an optical drive to an ISO or BIN/CUE image
 - [make_iso](make_iso.md) — Build an ISO image from each folder, or each zip file, in a directory
 - [decompress_archives](decompress_archives.md) — Extract archive files into a folder beside each
   archive

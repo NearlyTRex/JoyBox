@@ -18,6 +18,10 @@ def _get_machfs():
 HFS_SIGNATURE = b"BD"
 hfsplus_signatures = [b"H+", b"HX"]
 
+# Classic HFS volume name, a Pascal string in the master directory block
+HFS_VOLUME_NAME_OFFSET = 0x24
+HFS_VOLUME_NAME_MAX_LENGTH = 27
+
 # Apple partition map
 APM_SIGNATURE = b"ER"
 APM_ENTRY_SIGNATURE = b"PM"
@@ -42,6 +46,7 @@ HFSPLUS_EXTENTS_FILE_OFFSET = 192
 HFSPLUS_CATALOG_FILE_OFFSET = 272
 
 # HFS+ catalog
+HFSPLUS_ROOT_PARENT_ID = 1
 HFSPLUS_ROOT_FOLDER_ID = 2
 HFSPLUS_EXTENTS_FILE_ID = 3
 HFSPLUS_CATALOG_FILE_ID = 4
@@ -127,6 +132,35 @@ def find_hfs_volume(image_file):
 
     # Bare volume, as on hybrids that lay ISO 9660 over an HFS volume without a partition map
     return get_hfs_volume_info(image_file, 0, paths.get_file_size(image_file))
+
+# Name of the HFS+ volume at an offset: its root folder's catalog name; None when unreadable
+def get_hfsplus_volume_name(image_file, volume_offset):
+    try:
+        volume = read_hfsplus_volume(image_file, volume_offset)
+    except (ValueError, struct.error):
+        return None
+    roots = volume["children"].get(HFSPLUS_ROOT_PARENT_ID, [])
+    return roots[0]["name"] if roots else None
+
+# Name of the classic HFS volume at an offset: the Pascal string in the master directory block find_hfs_volume read; None when empty
+def get_classic_hfs_volume_name(image_file, volume_offset):
+    mdb = serialization.read_binary_file(image_file, offset = volume_offset + 1024, length = HFS_VOLUME_NAME_OFFSET + 1 + HFS_VOLUME_NAME_MAX_LENGTH)
+    name_length = min(mdb[HFS_VOLUME_NAME_OFFSET], HFS_VOLUME_NAME_MAX_LENGTH)
+    name_start = HFS_VOLUME_NAME_OFFSET + 1
+    return mdb[name_start:name_start + name_length].decode("mac_roman") or None
+
+# Name of the HFS or HFS+ volume in a disc image or device, or None when there is none readable
+def get_hfs_volume_name(image_file):
+    try:
+        volume_info = find_hfs_volume(image_file)
+    except OSError:
+        return None
+    if not volume_info:
+        return None
+    volume_offset, _, volume_signature = volume_info
+    if volume_signature in hfsplus_signatures:
+        return get_hfsplus_volume_name(image_file, volume_offset)
+    return get_classic_hfs_volume_name(image_file, volume_offset)
 
 ###########################################################
 # Files

@@ -1,0 +1,14 @@
+# Cdrdao: where its programs live and how they run, the files its setup writes
+# and the system files it checks. Read by joybox/programcatalog.py.
+
+[config.Cdrdao]
+
+[config.Cdrdao.program]
+windows = "<none>"
+linux = "{path_setting:Tools.Cdrdao.cdrdao_install_dir}/{setting:Tools.Cdrdao.cdrdao_exe}"
+
+[config.Toc2Cue]
+
+[config.Toc2Cue.program]
+windows = "<none>"
+linux = "{path_setting:Tools.Cdrdao.toc2cue_install_dir}/{setting:Tools.Cdrdao.toc2cue_exe}"

@@ -1,0 +1,46 @@
+# Help text for the dump_disc command, read by joybox/arguments.py
+
+description = "Dump the disc in an optical drive to an ISO or BIN/CUE image."
+details = """
+Reads the disc in the drive `-d` names and writes its image into the `-o` folder as
+`<name>.iso`, or `<name>.bin` with a `<name>.cue` sheet. `<name>` is the disc's ISO 9660
+volume name, or its HFS or HFS+ volume name on a Mac disc, unless `-n` gives one;
+a disc with neither is named `Disc`.
+
+`-f` picks the format:
+
+- `Auto` (the default) reads the disc's table of contents. A disc that is one mode 1
+  data track becomes an ISO; audio CDs, mixed-mode discs and mode 2 discs (PlayStation,
+  Video CD) become BIN/CUE, which keeps every track and the full raw sectors.
+- `ISO` copies the 2048-byte data sectors with `ddrescue`, which retries unreadable
+  sectors `-r` times. The whole disc is copied as it is, so a Mac-only disc keeps its
+  Apple partition map and HFS volume, which `isoextract -f HFS` reads.
+- `BinCue` reads every track as raw 2352-byte sectors with `cdrdao read-cd --read-raw`,
+  writing audio in the byte order BIN/CUE players expect, then converts cdrdao's TOC
+  to a CUE sheet with `toc2cue` and removes the TOC.
+
+An ISO dump that leaves sectors unread keeps the image and a `<name>.iso.map` beside it
+and fails; running the same command again resumes and retries only those sectors. The
+map is removed once every sector is read.
+
+A dump is refused when its image already exists, apart from such an unfinished ISO.
+
+The format and image paths are shown for confirmation before anything is read;
+`--no-preview` skips it."""
+section = "Game ROMs & Images"
+see_also = [
+    "isoextract",
+    "chdconvert",
+    "make_iso",
+]
+notes = [
+    "Linux only: the drive is read through the kernel's CD-ROM interface.",
+    "`ISO` needs GNU ddrescue (DDRescue); `BinCue` needs cdrdao and toc2cue (Cdrdao), all from the system packages.",
+    "Your user must be able to read the drive, as members of the `cdrom` group can.",
+]
+examples = [
+    ["Dump the disc in the first drive into the current folder", "dump_disc"],
+    ["Dump to a folder under a chosen name, previewing first", "dump_disc -o /path/to/dumps -n \"Game (USA)\" -p -v"],
+    ["Dump an audio or PlayStation disc as BIN/CUE", "dump_disc -f BinCue -o /path/to/dumps"],
+    ["Dump from a second drive, retrying bad sectors more", "dump_disc -d /dev/sr1 -f ISO -r 10"],
+]

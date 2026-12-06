@@ -1,0 +1,8 @@
+# DDRescue: where its programs live and how they run, the files its setup writes
+# and the system files it checks. Read by joybox/programcatalog.py.
+
+[config.DDRescue]
+
+[config.DDRescue.program]
+windows = "<none>"
+linux = "{path_setting:Tools.DDRescue.ddrescue_install_dir}/{setting:Tools.DDRescue.ddrescue_exe}"
