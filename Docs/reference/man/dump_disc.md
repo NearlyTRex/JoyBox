@@ -37,7 +37,8 @@ map is removed once every sector is read.
 
 A dump is refused when its image already exists, apart from such an unfinished ISO.
 
-The format and image paths are shown for confirmation before anything is read; `--no-preview` skips it.
+The format and image paths are shown for confirmation before anything is read;
+`--no-preview` skips it.
 
 ## Options
 
