@@ -95,6 +95,66 @@ def test_an_image_without_an_hfs_volume_has_none(write_image, contents):
 
 
 ###########################################################
+# Volume names
+###########################################################
+
+def test_a_classic_volume_is_named_by_its_master_directory_block(write_image):
+    assert hfs.get_hfs_volume_name(write_image(make_apm_image(make_classic_volume()))) == "Hybrid"
+
+
+def test_a_classic_volume_name_is_mac_roman(write_image):
+    image = bytearray(make_signed_image(b"BD"))
+    image[1024 + hfs.HFS_VOLUME_NAME_OFFSET:1024 + hfs.HFS_VOLUME_NAME_OFFSET + 6] = b"\x05Caf\x8e!"
+
+    assert hfs.get_hfs_volume_name(write_image(bytes(image))) == "Caf\u00e9!"
+
+
+def test_a_classic_volume_name_stops_at_the_longest_hfs_allows(write_image):
+    image = bytearray(make_signed_image(b"BD"))
+    image[1024 + hfs.HFS_VOLUME_NAME_OFFSET] = 200
+    image[1024 + hfs.HFS_VOLUME_NAME_OFFSET + 1:1024 + hfs.HFS_VOLUME_NAME_OFFSET + 41] = b"N" * 40
+
+    assert hfs.get_hfs_volume_name(write_image(bytes(image))) == "N" * hfs.HFS_VOLUME_NAME_MAX_LENGTH
+
+
+def test_an_unnamed_classic_volume_has_no_name(write_image):
+    assert hfs.get_hfs_volume_name(write_image(make_signed_image(b"BD"))) is None
+
+
+def test_an_hfsplus_volume_is_named_by_its_root_folder(write_image):
+    assert hfs.get_hfs_volume_name(write_image(make_apm_image(HFSPlusBuilder().build()))) == "Volume"
+
+
+def test_a_wrapped_hfsplus_volume_gives_the_inner_name(write_image):
+    assert hfs.get_hfs_volume_name(write_image(make_wrapped_image(HFSPlusBuilder().build()))) == "Volume"
+
+
+def test_an_hfsplus_volume_without_a_root_folder_has_no_name(write_image):
+    builder = HFSPlusBuilder()
+    builder.catalog_records = []
+    builder.add_folder(5, 6, "Loose")
+
+    assert hfs.get_hfs_volume_name(write_image(builder.build())) is None
+
+
+def test_an_unreadable_hfsplus_volume_has_no_name(write_image):
+    assert hfs.get_hfs_volume_name(write_image(make_signed_image(b"H+"))) is None
+
+
+def test_an_image_without_a_volume_has_no_name(write_image):
+    assert hfs.get_hfs_volume_name(write_image(b"\0" * 4096)) is None
+
+
+def test_an_unreadable_device_has_no_name(monkeypatch):
+    def refuse(image_file):
+        raise OSError("no medium")
+
+    monkeypatch.setattr(hfs, "find_hfs_volume", refuse)
+
+    assert hfs.get_hfs_volume_name("/dev/sr0") is None
+
+
+###########################################################
 # Names and metadata
 ###########################################################
 

@@ -530,6 +530,20 @@ if platform_info.is_linux_platform():
     ini_defaults["Tools.FuseISO"]["fusermount_exe"] = "fusermount"
     ini_defaults["Tools.FuseISO"]["fusermount_install_dir"] = "/usr/bin"
 
+# Tools.Cdrdao
+if platform_info.is_linux_platform():
+    ini_defaults["Tools.Cdrdao"] = {}
+    ini_defaults["Tools.Cdrdao"]["cdrdao_exe"] = "cdrdao"
+    ini_defaults["Tools.Cdrdao"]["cdrdao_install_dir"] = "/usr/bin"
+    ini_defaults["Tools.Cdrdao"]["toc2cue_exe"] = "toc2cue"
+    ini_defaults["Tools.Cdrdao"]["toc2cue_install_dir"] = "/usr/bin"
+
+# Tools.DDRescue
+if platform_info.is_linux_platform():
+    ini_defaults["Tools.DDRescue"] = {}
+    ini_defaults["Tools.DDRescue"]["ddrescue_exe"] = "ddrescue"
+    ini_defaults["Tools.DDRescue"]["ddrescue_install_dir"] = "/usr/bin"
+
 # Tools.Curl
 ini_defaults["Tools.Curl"] = {}
 if platform_info.is_windows_platform():

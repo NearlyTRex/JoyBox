@@ -443,6 +443,12 @@ class DiscFilesystemType(EnumType):
     ISO                     = "ISO"
     HFS                     = "HFS"
 
+# Disc dump type
+class DiscDumpType(EnumType):
+    AUTO                    = "Auto"
+    ISO                     = "ISO"
+    BINCUE                  = "BinCue"
+
 # Disc source type
 class DiscSourceType(EnumType):
     FOLDER                  = "Folder"

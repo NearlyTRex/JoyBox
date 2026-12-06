@@ -25,6 +25,7 @@ out, and files stored compressed (Mac OS X 10.6 and later) are skipped with a wa
 There is no confirmation prompt; the tool starts straight away."""
 section = "Game ROMs & Images"
 see_also = [
+    "dump_disc",
     "make_iso",
     "decompress_archives",
     "chdextract",
