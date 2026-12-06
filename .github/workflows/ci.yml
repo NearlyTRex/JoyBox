@@ -14,7 +14,7 @@ concurrency:
 jobs:
   python:
     name: Python
-    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@e2e2ef1bcb7ffd9947b86cc8f1c416a4243ee87a # v0.2.31
+    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@8d2df6641034b3c12bcea6ff8c0f2054e314fd9d # v0.2.32
     permissions:
       contents: read
     with:
@@ -36,6 +36,6 @@ jobs:
 
   lint:
     name: Lint
-    uses: NearlyTRex/Workflows/.github/workflows/lint.yml@e2e2ef1bcb7ffd9947b86cc8f1c416a4243ee87a # v0.2.31
+    uses: NearlyTRex/Workflows/.github/workflows/lint.yml@8d2df6641034b3c12bcea6ff8c0f2054e314fd9d # v0.2.32
     permissions:
       contents: read
