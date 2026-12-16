@@ -279,6 +279,21 @@ def _merge_latest_store_jsondata(
     for store_subdata_key in config.json_keys_store_subdata:
         _merge_store_subdata_key(json_obj, store_obj.get_key(), latest_jsondata, store_subdata_key)
 
+# The set folder holding every one of a set name platform's game files, else None
+def _get_game_set_name(json_obj):
+    if json_obj.get_platform() not in config.set_name_platforms:
+        return None
+    game_files = json_obj.get_value(config.JSON_KEY_FILES)
+    if not isinstance(game_files, list) or len(game_files) == 0:
+        return None
+    game_files = [paths.normalize_file_path(game_file, force_posix = True, separator = config.OS_PATHSEP) for game_file in game_files]
+    if any(config.OS_PATHSEP not in game_file for game_file in game_files):
+        return None
+    set_names = paths.convert_to_top_level_paths(game_files)
+    if len(set_names) != 1:
+        return None
+    return set_names[0]
+
 # Fill a ROM game's store or launch keys and merge the store's latest json; other supercategories are left alone
 def _fill_rom_keys(
     json_obj,
@@ -304,6 +319,11 @@ def _fill_rom_keys(
         _fill_computer_store_keys(json_obj, store_obj, game_name)
     elif isinstance(best_game_file, str) and len(best_game_file) > 0:
         json_obj.fill_value(config.JSON_KEY_LAUNCH_FILE, best_game_file)
+
+    # Set launch name from the set folder
+    game_set_name = _get_game_set_name(json_obj)
+    if game_set_name:
+        json_obj.fill_value(config.JSON_KEY_LAUNCH_NAME, game_set_name)
 
     # Merge latest store data
     _merge_latest_store_jsondata(

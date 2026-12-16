@@ -5,7 +5,7 @@ from joybox import gui
 from joybox import emulatorbase
 
 
-# System drivers and media flags for non-arcade platforms
+# System drivers and media flags for the other platforms
 system_drivers = {
     config.Platform.OTHER_ATARI_5200: ("a5200", "-cart"),
     config.Platform.OTHER_ATARI_7800: ("a7800", "-cart"),
@@ -16,10 +16,10 @@ system_drivers = {
     config.Platform.OTHER_TIGER_GAMECOM: ("gamecom", "-cart1")
 }
 
-# The rom path and launch file arguments: the game dir and set name for arcade games,
+# The rom path and launch file arguments: the game dir and set name for set name platforms,
 # else the roms dir, the platform's system driver and its media flag with the game file
 def get_rom_args(game_platform):
-    if game_platform == config.Platform.OTHER_ARCADE:
+    if game_platform in config.set_name_platforms:
         return [
             "-rompath", config.TOKEN_GAME_DIR,
             config.TOKEN_GAME_NAME

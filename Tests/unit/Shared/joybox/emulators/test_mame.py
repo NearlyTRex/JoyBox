@@ -45,8 +45,8 @@ def test_identity():
     emulator = mame.Mame()
 
     assert emulator.get_name() == "Mame"
-    assert config.Platform.OTHER_ARCADE in emulator.get_platforms()
-    assert set(mame.system_drivers) == set(emulator.get_platforms()) - {config.Platform.OTHER_ARCADE}
+    assert set(config.set_name_platforms) <= set(emulator.get_platforms())
+    assert set(mame.system_drivers) == set(emulator.get_platforms()) - set(config.set_name_platforms)
     assert emulator.get_config()["Mame"]["program"]["linux"] == "Mame/linux/Mame.AppImage"
 
 
@@ -190,8 +190,9 @@ def launcher(monkeypatch):
     return {"launched": launched, "popups": popups}
 
 
-def test_an_arcade_set_runs_by_name_from_the_game_dir(launcher):
-    game = Game(config.Platform.OTHER_ARCADE)
+@pytest.mark.parametrize("platform", [config.Platform.OTHER_ARCADE, config.Platform.OTHER_JAKKS_PACIFIC_TV_GAMES])
+def test_a_set_runs_by_name_from_the_game_dir(launcher, platform):
+    game = Game(platform)
 
     assert mame.Mame().launch(game, capture_type = "video", capture_file = "/cap.mp4", fullscreen = True) is True
 

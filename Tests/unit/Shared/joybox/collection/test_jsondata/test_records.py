@@ -536,6 +536,56 @@ def test_a_console_game_without_files_has_no_launch_file(json_root, game_root, n
     assert config.JSON_KEY_LAUNCH_FILE not in data
 
 
+def test_a_set_game_launches_by_its_set_folder(json_root, game_root, no_store):
+    write(game_root / "jak_gdg" / "jakksgodiegogo.u4")
+    jakks = config.Subcategory.OTHER_JAKKS_PACIFIC_TV_GAMES
+
+    data = update_as(json_root, game_root, category = config.Category.OTHER, subcategory = jakks)
+
+    assert data[config.JSON_KEY_LAUNCH_NAME] == "jak_gdg"
+
+
+def test_a_set_game_keeps_a_launch_name_it_has(json_root, game_root, no_store):
+    arcade = config.Subcategory.OTHER_ARCADE
+    write(game_root / "nwarr" / "vphu.03f")
+    write(json_path(json_root, config.Category.OTHER, arcade), json.dumps({config.JSON_KEY_LAUNCH_NAME: "vhunt"}))
+
+    data = update_as(json_root, game_root, category = config.Category.OTHER, subcategory = arcade)
+
+    assert data[config.JSON_KEY_LAUNCH_NAME] == "vhunt"
+
+
+@pytest.mark.parametrize("files", [
+    ["1942/04.bin", "1943/01.bin"],
+    ["1942/04.bin", "readme.txt"],
+])
+def test_a_set_game_without_one_set_folder_has_no_launch_name(json_root, game_root, no_store, files):
+    for file in files:
+        write(game_root / file)
+    arcade = config.Subcategory.OTHER_ARCADE
+
+    data = update_as(json_root, game_root, category = config.Category.OTHER, subcategory = arcade)
+
+    assert config.JSON_KEY_LAUNCH_NAME not in data
+
+
+def test_a_set_game_without_files_has_no_launch_name(json_root, game_root, no_store):
+    arcade = config.Subcategory.OTHER_ARCADE
+
+    data = update_as(json_root, game_root, category = config.Category.OTHER, subcategory = arcade)
+
+    assert config.JSON_KEY_LAUNCH_NAME not in data
+
+
+def test_a_title_id_platform_gets_no_launch_name_from_its_folders(json_root, game_root, no_store):
+    write(game_root / "PCSE00000" / "eboot.bin")
+    vita = config.Subcategory.SONY_PLAYSTATION_VITA
+
+    data = update_as(json_root, game_root, category = config.Category.SONY, subcategory = vita)
+
+    assert config.JSON_KEY_LAUNCH_NAME not in data
+
+
 def test_dlc_content_is_listed_flat_without_a_store(json_root, game_root, monkeypatch):
     monkeypatch.setattr(
         jsondata.stores, "get_store_by_platform", lambda **kwargs: pytest.fail("dlc has no store data"))
