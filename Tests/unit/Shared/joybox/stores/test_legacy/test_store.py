@@ -1,3 +1,9 @@
+# Imports
+import configparser
+import os
+import subprocess
+import sys
+
 # Third-party imports
 import pytest
 
@@ -97,3 +103,95 @@ def test_login_needs_python_and_heirloom(legacy_store, tools, recording_command,
 
     assert legacy_store.login() is False
     assert recording_command.calls == []
+
+
+###########################################################
+# Saved sign-in
+#
+# Heirloom prompts for its whole config on first run, so a saved password
+# lets the store write that config itself and sign in without prompting.
+###########################################################
+
+CONFIG_SCRIPT_RUNS = HEIRLOOM[:1] + ["-c", legacy.HEIRLOOM_CONFIG_SCRIPT]
+
+
+def config_file(legacy_store):
+    return legacy_store.get_heirloom_config_file()
+
+
+def test_the_saved_sign_in_is_heirlooms_config(legacy_store, tmp_path):
+    assert legacy_store.get_login_files() == [str(tmp_path / "home" / ".config" / "heirloom" / "config.ini")]
+
+
+def test_a_saved_password_writes_heirlooms_config_before_signing_in(legacy_store, isolated_settings, tools, recording_command, tmp_path):
+    isolated_settings.set_value("UserData.Legacy", "legacy_password", "hunter2")
+
+    assert legacy_store.login() is True
+
+    commands = [call["cmd"] for call in recording_command.calls]
+    assert commands == [
+        CONFIG_SCRIPT_RUNS + ["/tools", config_file(legacy_store), "player", str(tmp_path / "legacy")],
+        HEIRLOOM + ["login"],
+        HEIRLOOM + ["refresh"]]
+
+
+def test_the_password_reaches_heirloom_only_through_its_environment(legacy_store, isolated_settings, tools, recording_command):
+    isolated_settings.set_value("UserData.Legacy", "legacy_password", "hunter2")
+
+    legacy_store.login()
+
+    config_call = recording_command.calls[0]
+    assert config_call["options"].get_env_var("HEIRLOOM_PASSWORD") == "hunter2"
+    assert "hunter2" not in config_call["cmd"]
+
+
+def test_an_existing_config_is_left_alone(legacy_store, isolated_settings, tools, recording_command):
+    isolated_settings.set_value("UserData.Legacy", "legacy_password", "hunter2")
+    os.makedirs(os.path.dirname(config_file(legacy_store)))
+    with open(config_file(legacy_store), "w", encoding = "utf-8") as handle:
+        handle.write("[HeirloomGM]\n")
+
+    legacy_store.login()
+
+    assert [call["cmd"] for call in recording_command.calls] == [HEIRLOOM + ["login"], HEIRLOOM + ["refresh"]]
+
+
+def test_without_a_saved_password_heirloom_prompts_for_its_config(legacy_store, tools, recording_command):
+    assert legacy_store.write_heirloom_config(HEIRLOOM) is False
+    assert recording_command.calls == []
+
+
+@pytest.mark.parametrize("returncode,written", [(0, True), (1, False)])
+def test_the_config_write_reports_whether_it_worked(legacy_store, isolated_settings, tools, recording_command, returncode, written):
+    isolated_settings.set_value("UserData.Legacy", "legacy_password", "hunter2")
+    recording_command.returncode = returncode
+
+    assert legacy_store.write_heirloom_config(HEIRLOOM, verbose = True, pretend_run = True, exit_on_failure = True) is written
+    assert recording_command.calls[0]["kwargs"] == {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+
+
+def test_the_config_script_writes_what_heirloom_reads(tmp_path):
+    # A stand-in heirloom package, so the script runs as written without a keyring.
+    package = tmp_path / "lib" / "heirloom" / "password_functions"
+    package.mkdir(parents = True)
+    (tmp_path / "lib" / "heirloom" / "__init__.py").write_text("")
+    (package / "__init__.py").write_text(
+        "key = []\n"
+        "def get_encryption_key():\n    return key[0] if key else None\n"
+        "def set_encryption_key():\n    key.append(b'k')\n"
+        "def encrypt_password(password):\n    return ('enc:' + password).encode('utf-8')\n")
+    target = tmp_path / "config" / "heirloom" / "config.ini"
+
+    subprocess.run(
+        [sys.executable, "-c", legacy.HEIRLOOM_CONFIG_SCRIPT, str(tmp_path / "lib"), str(target), "player", str(tmp_path / "games")],
+        env = {**os.environ, "HEIRLOOM_PASSWORD": "hunter2"},
+        check = True)
+
+    parser = configparser.ConfigParser(default_section = "HeirloomGM")
+    parser.read(target)
+    values = parser["HeirloomGM"]
+    assert (values["user"], values["password"]) == ("player", "enc:hunter2")
+    assert values["base_install_dir"] == str(tmp_path / "games") + os.sep
+    assert values["default_installation_method"] == "7zip"
+    assert values["wine_path"] and values["7zip_path"]
+    assert os.stat(target).st_mode & 0o777 == 0o600

@@ -379,7 +379,7 @@ class Steam(storebase.StoreBase):
         ]
 
         # Run info command
-        info_output = command.run_output_command(
+        info_output = self.run_query_command(
             cmd = info_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steamcmd_tool]),

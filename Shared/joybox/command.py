@@ -1,13 +1,9 @@
 # Imports
-import importlib
 import os
-import select
-import sys
 import subprocess
-import threading
 
 # Local imports
-from joybox import platform_info, cmdline
+from joybox import cmdline
 from joybox import commandrun
 from joybox import config
 from joybox import logger
@@ -21,32 +17,6 @@ from joybox.commandbase import (
     is_powershell_command,
     is_appimage_command,
     print_command)
-
-# Get winpty, imported on first use since only Windows has it
-def _get_winpty():
-    return importlib.import_module("winpty")
-
-# Get pty, imported on first use since Windows lacks it
-def _get_pty():
-    return importlib.import_module("pty")
-
-###########################################################
-
-# Start a command on a pseudo-terminal, closing this side's copy of the
-# terminal once the child has it
-def spawn_on_terminal(cmd, options, terminal_fd):
-    try:
-        return subprocess.Popen(
-            cmd,
-            shell = options.is_shell(),
-            cwd = options.get_cwd(),
-            env = options.get_env(),
-            stdin = terminal_fd,
-            stdout = terminal_fd,
-            stderr = terminal_fd,
-            close_fds = True)
-    finally:
-        os.close(terminal_fd)
 
 # Check if prefix command
 def is_prefix_command(cmd):
@@ -307,101 +277,7 @@ def run_returncode_command(
         exit_on_failure = exit_on_failure)
     return returncode
 
-# Write output to stdout straight away
-def _echo_output(output):
-    sys.stdout.write(output)
-    sys.stdout.flush()
-
-# Echo the Windows pseudo-terminal's output live until the process ends
-def _relay_winpty_output(pty_process):
-    while pty_process.isalive():
-        try:
-            output = pty_process.read(1024)
-            if output:
-                _echo_output(output)
-        except EOFError:
-            break
-
-# Forward the user's typed lines to the Windows pseudo-terminal until the process ends or is interrupted
-def _forward_winpty_input(pty_process):
-    try:
-        while pty_process.isalive():
-            user_input = sys.stdin.readline()
-            if user_input:
-                pty_process.write(user_input)
-    except KeyboardInterrupt:
-        pty_process.terminate()
-
-# Run the command on a Windows pseudo-terminal, relaying output on a thread; its exit status
-def _run_on_winpty(cmd, options):
-
-    # Open psuedo-terminal
-    with _get_winpty().PtyProcess.spawn(cmd, cwd = options.get_cwd(), env = options.get_env()) as pty_process:
-
-        # Create thread to handle real-time I/O
-        output_thread = threading.Thread(target = _relay_winpty_output, args = (pty_process,), daemon = True)
-        output_thread.start()
-
-        # Wait for process to complete
-        _forward_winpty_input(pty_process)
-        output_thread.join()
-        return pty_process.exitstatus
-
-# Echo whatever the pseudo-terminal has ready; False once it reaches the end of its stream
-def _echo_ready_pty_output(master_fd):
-    rlist, _, _ = select.select([master_fd], [], [], 0.1)
-    if not (rlist and master_fd in rlist):
-        return True
-    output = os.read(master_fd, 1024).decode(errors = "ignore")
-    if not output:
-        return False
-    _echo_output(output)
-    return True
-
-# Echo the pseudo-terminal's output live until its stream ends or fails
-def _relay_pty_output(master_fd):
-    while True:
-        try:
-            if not _echo_ready_pty_output(master_fd):
-                break
-        except (OSError, EOFError):
-            break
-
-# Forward a line the user has typed, when stdin has one ready, to the pseudo-terminal
-def _forward_ready_input(master_fd):
-    rlist, _, _ = select.select([sys.stdin], [], [], 0.1)
-    if rlist and sys.stdin in rlist:
-        user_input = sys.stdin.readline()
-        if user_input:
-            os.write(master_fd, user_input.encode())
-
-# Forward typed input until the process ends; an interrupt terminates it and waits for it
-def _forward_pty_input(proc, master_fd):
-    try:
-        while proc.poll() is None:
-            _forward_ready_input(master_fd)
-    except KeyboardInterrupt:
-        proc.terminate()
-        proc.wait()
-
-# Run the command on a pseudo-terminal, relaying output on a thread; its exit code
-def _run_on_pty(cmd, options):
-
-    # Open pseudo-terminal
-    master_fd, slave_fd = _get_pty().openpty()
-    with spawn_on_terminal(cmd, options, slave_fd) as proc:
-
-        # Create thread to handle real-time I/O
-        output_thread = threading.Thread(target = _relay_pty_output, args = (master_fd,), daemon = True)
-        output_thread.start()
-
-        # Wait for process to complete
-        _forward_pty_input(proc, master_fd)
-        output_thread.join()
-        os.close(master_fd)
-        return proc.returncode
-
-# Prepare and run the command on the platform's pseudo-terminal, then finish it; its exit code
+# Prepare and run the command on this terminal's own streams, then finish it; its exit code
 def _run_prepared_interactive_command(cmd, options, verbose, pretend_run, exit_on_failure):
     cmd, options = prepare_command(
         cmd = cmd,
@@ -418,11 +294,8 @@ def _run_prepared_interactive_command(cmd, options, verbose, pretend_run, exit_o
     if options.is_shell():
         cmd = cmdline.create_command_string(cmd)
 
-    # Run on a pseudo-terminal
-    if platform_info.is_windows_platform():
-        returncode = _run_on_winpty(cmd, options)
-    else:
-        returncode = _run_on_pty(cmd, options)
+    # Run on this terminal, so the command reads keys and draws its prompts itself
+    returncode = commandrun.run_on_terminal(cmd, options)
 
     # Wait for blocking processes, then post-process
     finish_command(
@@ -433,7 +306,7 @@ def _run_prepared_interactive_command(cmd, options, verbose, pretend_run, exit_o
         exit_on_failure = exit_on_failure)
     return returncode
 
-# Run a command on a pseudo-terminal, relaying its output and the user's typed input live; returns its exit code
+# Run a command on this terminal's own streams, for prompts, editors and consoles; returns its exit code
 def run_interactive_command(
     cmd,
     options = None,

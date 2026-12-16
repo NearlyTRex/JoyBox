@@ -4,7 +4,9 @@ import types
 # Local imports
 from joybox import config
 from joybox import command
+from joybox import commandbase
 from joybox import programs
+from joybox import paths
 from joybox import logger
 from joybox import serialization
 from joybox import settings
@@ -12,6 +14,28 @@ from joybox import jsondata
 from joybox import webpage
 from joybox import storebase
 from joybox import strings
+
+# Writes Heirloom's config file the way its own first-run prompts would, password encrypted
+# with Heirloom's keyring key; args are its lib dir, config file, user and install dir, and the
+# password comes in through HEIRLOOM_PASSWORD so it stays off the command line
+HEIRLOOM_CONFIG_SCRIPT = """
+import configparser, os, shutil, sys
+sys.path.insert(0, sys.argv[1])
+from heirloom.password_functions import encrypt_password, get_encryption_key, set_encryption_key
+if not get_encryption_key():
+    set_encryption_key()
+config_file, user, install_dir = sys.argv[2:5]
+parser = configparser.ConfigParser(default_section = "HeirloomGM")
+parser.set("HeirloomGM", "user", user)
+parser.set("HeirloomGM", "password", encrypt_password(os.environ["HEIRLOOM_PASSWORD"]).decode("utf-8"))
+parser.set("HeirloomGM", "base_install_dir", os.path.join(install_dir, ""))
+parser.set("HeirloomGM", "wine_path", shutil.which("wine") or "wine")
+parser.set("HeirloomGM", "7zip_path", shutil.which("7z") or "7z")
+parser.set("HeirloomGM", "default_installation_method", "7zip")
+os.makedirs(os.path.dirname(config_file), exist_ok = True)
+with open(os.open(config_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding = "utf-8") as handle:
+    parser.write(handle)
+"""
 
 # Get stripped string value from heirloom json, empty when missing or not a string
 def get_json_string(json_object, key):
@@ -73,7 +97,53 @@ class Legacy(storebase.StoreBase):
     # Connection
     ############################################################
 
-    # Sign in through Heirloom interactively, then refresh it; True at once when already signed in
+    # Heirloom's config file, which holds its saved sign-in; Heirloom always keeps it here
+    def get_heirloom_config_file(self):
+        return paths.expand_path("~/.config/heirloom/config.ini")
+
+    # Get files the purchase listing's saved sign-in is kept in
+    def get_login_files(self):
+        return [self.get_heirloom_config_file()]
+
+    # Write Heirloom's config from the saved password so it does not prompt; False when
+    # there is no saved password or the write fails
+    def write_heirloom_config(
+        self,
+        script_cmd,
+        verbose = False,
+        pretend_run = False,
+        exit_on_failure = False):
+
+        # Get password
+        password = settings.get_value("UserData.Legacy", "legacy_password", throw_exception = False)
+        if not password:
+            logger.log_info("No usable legacy_password in [UserData.Legacy] of the ini, so Heirloom will ask for its setup")
+            return False
+
+        # Get config command
+        config_cmd = [
+            script_cmd[0],
+            "-c",
+            HEIRLOOM_CONFIG_SCRIPT,
+            paths.get_directory_parent(script_cmd[1]),
+            self.get_heirloom_config_file(),
+            self.username,
+            self.get_install_dir()
+        ]
+
+        # Run config command
+        options = commandbase.create_command_options()
+        options.set_env_var("HEIRLOOM_PASSWORD", password)
+        code = command.run_returncode_command(
+            cmd = config_cmd,
+            options = options,
+            verbose = verbose,
+            pretend_run = pretend_run,
+            exit_on_failure = exit_on_failure)
+        return code == 0
+
+    # Sign in through Heirloom, writing its config from the saved password first when it has
+    # none, then refresh it; True at once when already signed in
     def login(
         self,
         verbose = False,
@@ -88,6 +158,14 @@ class Legacy(storebase.StoreBase):
         script_cmd = programs.get_python_script_command("Heirloom")
         if not script_cmd:
             return False
+
+        # Write its config, else Heirloom prompts for it here
+        if not self.has_saved_login():
+            self.write_heirloom_config(
+                script_cmd = script_cmd,
+                verbose = verbose,
+                pretend_run = pretend_run,
+                exit_on_failure = exit_on_failure)
 
         # Log in, then refresh
         for subcommand in ("login", "refresh"):
@@ -249,7 +327,7 @@ class Legacy(storebase.StoreBase):
         ]
 
         # Run list command
-        list_output = command.run_output_command(
+        list_output = self.run_query_command(
             cmd = list_cmd,
             verbose = verbose,
             exit_on_failure = exit_on_failure)
@@ -339,7 +417,7 @@ class Legacy(storebase.StoreBase):
         ]
 
         # Run info command
-        info_output = command.run_output_command(
+        info_output = self.run_query_command(
             cmd = info_cmd,
             verbose = verbose,
             exit_on_failure = exit_on_failure)

@@ -6,6 +6,7 @@ import os.path
 # Local imports
 from joybox import config
 from joybox import command
+from joybox import commandbase
 from joybox import logger
 from joybox import backup
 from joybox import jsondata
@@ -290,6 +291,24 @@ class StoreBase(web.StoreWebMixin):
         exit_on_failure = False):
         del verbose, pretend_run, exit_on_failure
         return False
+
+    # Captured output of a store tool's query, run with its stdin closed so a tool that
+    # wants to prompt, such as for a sign-in, fails at once instead of waiting unseen
+    def run_query_command(
+        self,
+        cmd,
+        options = None,
+        verbose = False,
+        pretend_run = False,
+        exit_on_failure = False):
+        options = options.copy() if options else commandbase.create_command_options()
+        options.set_stdin_input("")
+        return command.run_output_command(
+            cmd = cmd,
+            options = options,
+            verbose = verbose,
+            pretend_run = pretend_run,
+            exit_on_failure = exit_on_failure)
 
     # Run an interactive sign-in command and record the sign-in when it exits cleanly
     def run_login_command(

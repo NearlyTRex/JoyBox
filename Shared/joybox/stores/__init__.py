@@ -1,4 +1,5 @@
 # Imports
+from joybox import logger
 from .amazon import Amazon
 from .disc import Disc
 from .epic import Epic
@@ -12,29 +13,62 @@ from .squareenix import SquareEnix
 from .steam import Steam
 from .zoom import Zoom
 
+# Every store class, in registration order
+STORE_CLASSES = [
+    Amazon,
+    Disc,
+    Epic,
+    GOG,
+    HumbleBundle,
+    Itchio,
+    Legacy,
+    PuppetCombo,
+    RedCandle,
+    SquareEnix,
+    Steam,
+    Zoom
+]
+
+# A fresh instance of the store class; a store whose settings are missing stops the
+# command with the reason instead of a traceback
+def create_store(store_class):
+    try:
+        return store_class()
+    except RuntimeError as e:
+        logger.log_error("Unable to set up the %s store: %s" % (store_class.TYPE.val(), e), quit_program = True)
+        return None
+
 # A fresh instance of every store, keyed by its name
 def get_store_map():
     instances = {}
-    def add_instance(class_name):
-        instance = class_name()
+    for store_class in STORE_CLASSES:
+        instance = create_store(store_class)
         instances[instance.get_name()] = instance
-    add_instance(Amazon)
-    add_instance(Disc)
-    add_instance(Epic)
-    add_instance(GOG)
-    add_instance(HumbleBundle)
-    add_instance(Itchio)
-    add_instance(Legacy)
-    add_instance(PuppetCombo)
-    add_instance(RedCandle)
-    add_instance(SquareEnix)
-    add_instance(Steam)
-    add_instance(Zoom)
     return instances
 
 # Fresh instances of every store, in registration order
 def get_store_list():
     return get_store_map().values()
+
+# The first store class that matches; None when none does
+def find_store_class(matches):
+    for store_class in STORE_CLASSES:
+        if matches(store_class):
+            return store_class
+    return None
+
+# A fresh instance of the first store class that matches, logged in when asked; None when
+# none does. Only that store is set up, so no other store's settings or secrets are read
+def get_matching_store(
+    matches,
+    login = False,
+    verbose = False,
+    pretend_run = False,
+    exit_on_failure = False):
+    store_class = find_store_class(matches)
+    if not store_class:
+        return None
+    return prepare_store(create_store(store_class), login, verbose, pretend_run, exit_on_failure)
 
 # Log the store in when asked, then hand it back; None passes through
 def prepare_store(
@@ -57,10 +91,9 @@ def get_store_by_name(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-    for instance in get_store_list():
-        if instance.get_name() == store_name:
-            return prepare_store(instance, login, verbose, pretend_run, exit_on_failure)
-    return None
+    return get_matching_store(
+        lambda store_class: store_class.TYPE.val() == store_name,
+        login, verbose, pretend_run, exit_on_failure)
 
 # The store of the given StoreType, logged in when asked; None when none is
 def get_store_by_type(
@@ -69,10 +102,9 @@ def get_store_by_type(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-    for instance in get_store_list():
-        if instance.get_type() == store_type:
-            return prepare_store(instance, login, verbose, pretend_run, exit_on_failure)
-    return None
+    return get_matching_store(
+        lambda store_class: store_class.TYPE == store_type,
+        login, verbose, pretend_run, exit_on_failure)
 
 # The store whose games file under the platform, logged in when asked; None when none do
 def get_store_by_platform(
@@ -81,10 +113,9 @@ def get_store_by_platform(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-    for instance in get_store_list():
-        if instance.get_platform() == store_platform:
-            return prepare_store(instance, login, verbose, pretend_run, exit_on_failure)
-    return None
+    return get_matching_store(
+        lambda store_class: store_class.PLATFORM == store_platform,
+        login, verbose, pretend_run, exit_on_failure)
 
 # The store filed under that exact super/category/subcategory, logged in when asked; None when none is
 def get_store_by_categories(
@@ -95,17 +126,14 @@ def get_store_by_categories(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-    for instance in get_store_list():
-        same_supercategory = instance.get_supercategory() == store_supercategory
-        same_category = instance.get_category() == store_category
-        same_subcategory = instance.get_subcategory() == store_subcategory
-        if same_supercategory and same_category and same_subcategory:
-            return prepare_store(instance, login, verbose, pretend_run, exit_on_failure)
-    return None
+    return get_matching_store(
+        lambda store_class: (store_class.SUPERCATEGORY, store_class.CATEGORY, store_class.SUBCATEGORY) ==
+            (store_supercategory, store_category, store_subcategory),
+        login, verbose, pretend_run, exit_on_failure)
 
-# Check if store platform
+# Check if store platform, without setting the store up
 def is_store_platform(store_platform):
-    return get_store_by_platform(store_platform) is not None
+    return find_store_class(lambda store_class: store_class.PLATFORM == store_platform) is not None
 
 # Check if store can handle installing
 def can_handle_installing(store_platform):

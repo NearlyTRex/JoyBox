@@ -4,7 +4,6 @@ import os
 
 # Local imports
 from joybox import config
-from joybox import command
 from joybox import programs
 from joybox import serialization
 from joybox import logger
@@ -310,7 +309,7 @@ class Epic(storebase.StoreBase):
         ]
 
         # Run list command
-        list_output = command.run_output_command(
+        list_output = self.run_query_command(
             cmd = list_cmd,
             verbose = verbose,
             exit_on_failure = exit_on_failure)
@@ -372,7 +371,7 @@ class Epic(storebase.StoreBase):
         ]
 
         # Run info command
-        info_output = command.run_output_command(
+        info_output = self.run_query_command(
             cmd = info_cmd,
             verbose = verbose,
             exit_on_failure = exit_on_failure)

@@ -7,6 +7,7 @@ import time
 import pytest
 
 # Local imports
+from joybox import command
 from joybox import config
 from joybox.stores import humblebundle
 from humble_helpers import MANAGER_CMD, ManagerOutput, game, show_cmd
@@ -27,7 +28,7 @@ def manager(humble_store, tools, recording_command, monkeypatch, tmp_path):
     def run_output_command(cmd, **kwargs):
         recording_command.calls.append({"cmd": list(cmd), "kwargs": kwargs})
         return output(cmd)
-    monkeypatch.setattr(humblebundle.command, "run_output_command", run_output_command)
+    monkeypatch.setattr(command, "run_output_command", run_output_command)
     monkeypatch.setattr(humble_store, "get_purchases_cache_dir", lambda: str(tmp_path / "cache"))
     output.cache = tmp_path / "cache" / "humble_purchases_cache.json"
     return output

@@ -525,3 +525,54 @@ def test_a_dry_run_writes_no_disc_playlist(tmp_path):
 @pytest.mark.parametrize("path, expected", [("/in/Game.m3u", True), ("/in/Game.chd", False), ("/in/Game.m3u.bak", False)])
 def test_a_playlist_is_told_by_its_extension(path, expected):
     assert playlist.is_playlist_file(path) is expected
+
+
+###########################################################
+# Discs named only by a label
+#
+# Some sets mark each disc with a plain label after the game's name, such as
+# "(Data)", with no disc marker; they are discs only when every image is the
+# game's name plus its own label, so unrelated images are never grouped.
+###########################################################
+
+def test_discs_named_by_a_plain_label_get_a_playlist(tmp_path):
+    name = "Black & White (USA)"
+    touch(tmp_path, name + " (Data).chd", name + " (Creature Isle).chd", name + " (Game).chd")
+
+    disc_playlist(tmp_path, name)
+
+    assert lines(tmp_path / (name + ".m3u")) == [
+        name + " (Game).chd", name + " (Creature Isle).chd", name + " (Data).chd"]
+
+
+@pytest.mark.parametrize("names", [
+    ["Game (Data).chd", "Game.chd"],
+    ["Game (USA).chd", "Other (Europe).chd"],
+    ["Game (Data) (Rev 1).chd", "Game (Install).chd"],
+    ["Game (Data).chd"],
+    ["Game ().chd", "Game (Install).chd"],
+    ["Game (Data.chd", "Game (Install).chd"],
+])
+def test_images_that_are_not_all_labelled_discs_get_no_playlist(tmp_path, names):
+    touch(tmp_path, *names)
+
+    disc_playlist(tmp_path)
+
+    assert not (tmp_path / "Game.m3u").exists()
+
+
+def test_two_images_for_one_label_make_no_playlist(tmp_path, caplog):
+    touch(tmp_path, "Game (Data).chd", "Game (Data).iso", "Game (Install).chd")
+
+    disc_playlist(tmp_path)
+
+    assert not (tmp_path / "Game.m3u").exists()
+    assert "share a disc" in caplog.text
+
+
+def test_disc_markers_win_over_plain_labels(tmp_path):
+    touch(tmp_path, "Game (Disc 1).chd", "Game (Disc 2).chd", "Game (Manual).chd")
+
+    disc_playlist(tmp_path)
+
+    assert lines(tmp_path / "Game.m3u") == ["Game (Disc 1).chd", "Game (Disc 2).chd"]

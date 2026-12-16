@@ -88,4 +88,6 @@ def test_purchases_pass_their_run_flags_through(legacy_store, tools, recording_c
 
     legacy_store.get_latest_purchases(verbose = True, exit_on_failure = True)
 
-    assert recording_command.calls[0]["kwargs"] == {"verbose": True, "exit_on_failure": True}
+    kwargs = recording_command.calls[0]["kwargs"]
+    assert (kwargs["verbose"], kwargs["pretend_run"], kwargs["exit_on_failure"]) == (True, False, True)
+    assert recording_command.calls[0]["options"].get_stdin_input() == ""

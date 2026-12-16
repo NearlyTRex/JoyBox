@@ -390,6 +390,53 @@ def test_a_store_is_logged_in_only_on_request(store_list, monkeypatch):
 
 
 ###########################################################
+# Setting up only the store asked for
+#
+# A store reads its account settings when it is built, each possibly a
+# 1Password prompt, so a lookup must build only the store it returns.
+###########################################################
+
+@pytest.fixture
+def built(monkeypatch):
+    import joybox.stores as stores
+    names = []
+    real_create_store = stores.create_store
+
+    def create_store(store_class):
+        names.append(store_class.TYPE.val())
+        return real_create_store(store_class)
+    monkeypatch.setattr(stores, "create_store", create_store)
+    return names
+
+
+def test_a_lookup_sets_up_only_the_store_it_finds(store_list, built):
+    import joybox.stores as stores
+
+    store = stores.get_store_by_categories(
+        config.Supercategory.ROMS, config.Category.COMPUTER, config.Subcategory.COMPUTER_LEGACY_GAMES)
+
+    assert store.get_type() == config.StoreType.LEGACY
+    assert built == [config.StoreType.LEGACY.val()]
+
+
+def test_checking_for_a_store_platform_sets_up_no_store(store_list, built):
+    import joybox.stores as stores
+
+    assert stores.is_store_platform(config.Platform.COMPUTER_STEAM) is True
+    assert built == []
+
+
+def test_a_store_without_its_settings_stops_with_the_reason(isolated_settings, monkeypatch):
+    import joybox.stores as stores
+    errors = []
+    monkeypatch.setattr(stores.logger, "log_error", lambda message, quit_program = False: errors.append((message, quit_program)))
+    isolated_settings.set_value("UserData.Epic", "epic_username", "")
+
+    assert stores.get_store_by_type(config.StoreType.EPIC) is None
+    assert errors == [("Unable to set up the Epic store: Ini file does not have a valid username", True)]
+
+
+###########################################################
 # Install-dir stores
 ###########################################################
 

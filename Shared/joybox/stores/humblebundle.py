@@ -7,7 +7,6 @@ from joybox import config
 from joybox import logger
 from joybox import programs
 from joybox import serialization
-from joybox import command
 from joybox import commandbase
 from joybox import jsondata
 from joybox import storebase
@@ -137,7 +136,7 @@ class HumbleBundle(storebase.StoreBase):
             "--json",
             "--quiet"
         ]
-        info_output = command.run_output_command(
+        info_output = self.run_query_command(
             cmd = info_cmd,
             verbose = verbose,
             pretend_run = pretend_run,
@@ -266,7 +265,7 @@ class HumbleBundle(storebase.StoreBase):
         ]
 
         # Run list command, with the manager's log lines merged in
-        list_output = command.run_output_command(
+        list_output = self.run_query_command(
             cmd = list_cmd,
             options = commandbase.create_command_options(include_stderr = True),
             verbose = verbose,

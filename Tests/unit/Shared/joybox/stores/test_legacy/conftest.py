@@ -16,7 +16,8 @@ if _here not in sys.path:
 
 
 @pytest.fixture
-def legacy_store(isolated_settings, tmp_path):
+def legacy_store(isolated_settings, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     install_dir = tmp_path / "legacy"
     install_dir.mkdir()
     isolated_settings.set_value("UserData.Legacy", "legacy_username", "player")

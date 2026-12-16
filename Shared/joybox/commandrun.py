@@ -141,13 +141,17 @@ def wait_for_blocking_processes(options):
     if isinstance(options.get_blocking_processes(), list) and len(options.get_blocking_processes()) > 0:
         process.wait_for_named_processes(options.get_blocking_processes())
 
-# Run a command on this terminal's own streams, for TUI apps, then wait for what it blocks on
-def _run_passthrough_command(cmd, options):
-    returncode = subprocess.call(
+# Run a command on this terminal's own streams, so it reads keys and draws its prompts itself; its exit code
+def run_on_terminal(cmd, options):
+    return subprocess.call(
         cmd,
         shell = options.is_shell(),
         cwd = options.get_cwd(),
         env = options.get_env())
+
+# Run a command on this terminal's own streams, for TUI apps, then wait for what it blocks on
+def _run_passthrough_command(cmd, options):
+    returncode = run_on_terminal(cmd, options)
     wait_for_blocking_processes(options)
     return ("", returncode)
 

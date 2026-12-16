@@ -1,6 +1,8 @@
 # Imports
+import contextlib
 import types
 import os
+import time
 
 # Local imports
 from joybox import config
@@ -20,6 +22,9 @@ from joybox import storebase
 from joybox import strings
 from joybox import metadataentry
 from joybox import manifest
+
+# GOG Galaxy's client id, used by both LGOGDownloader and HeroicGogDL
+GOG_GALAXY_CLIENT_ID = "46899977096215655"
 
 # GOG platform names as gogdl spells them
 gogdl_platforms = {
@@ -49,17 +54,29 @@ def _read_detail_row(element_detail_text, metadata_entry):
         genre_text = strings.trim_substring_from_start(element_detail_text, "Genre:").strip().replace(" - ", ";")
         metadata_entry.set_genre(genre_text)
 
-# HeroicGogDL's program and auth json paths; Nones, logged, when either is missing
-def find_gogdl_script():
-    gogdl_script = None
+# HeroicGogDL's program, or the path config value named, and its auth json path; Nones,
+# logged, when either is missing
+def _find_gogdl_file(script_key = None):
+    script = None
     auth_json = None
     if programs.is_tool_installed("HeroicGogDL"):
-        gogdl_script = programs.get_tool_program("HeroicGogDL")
+        if script_key:
+            script = programs.get_tool_path_config_value("HeroicGogDL", script_key)
+        else:
+            script = programs.get_tool_program("HeroicGogDL")
         auth_json = programs.get_tool_path_config_value("HeroicGogDL", "auth_json")
-    if not gogdl_script or not auth_json:
+    if not script or not auth_json:
         logger.log_error("HeroicGogDL was not found")
         return None, None
-    return gogdl_script, auth_json
+    return script, auth_json
+
+# HeroicGogDL's program and auth json paths; Nones, logged, when either is missing
+def find_gogdl_script():
+    return _find_gogdl_file()
+
+# HeroicGogDL's login script and auth json paths; Nones, logged, when either is missing
+def find_gogdl_login_script():
+    return _find_gogdl_file("login_script")
 
 # Move dlc/extra into the download's extra folder, keeping files already there
 def _merge_dlc_extras(download_dir, verbose = False, pretend_run = False, exit_on_failure = False):
@@ -190,17 +207,26 @@ class GOG(storebase.StoreBase):
     # Connection
     ############################################################
 
-    # Get files the purchase listing's saved sign-in is kept in
-    def get_login_files(self):
-        if not programs.is_tool_installed("LGOGDownloader"):
-            return []
+    # LGOGDownloader's config folder, inside its AppImage's portable home when it has one
+    def get_lgog_config_dir(self):
         config_dir = self.get_user_config_dir()
         appimage_home_dir = os.path.realpath(programs.get_tool_program("LGOGDownloader") + ".home")
         if paths.is_path_directory(appimage_home_dir):
             config_dir = paths.join_paths(appimage_home_dir, ".config")
-        return [paths.join_paths(config_dir, "lgogdownloader", "galaxy_tokens.json")]
+        return paths.join_paths(config_dir, "lgogdownloader")
 
-    # Login LGOGDownloader
+    # LGOGDownloader's saved Galaxy tokens
+    def get_lgog_tokens_file(self):
+        return paths.join_paths(self.get_lgog_config_dir(), "galaxy_tokens.json")
+
+    # Get files the purchase listing's saved sign-in is kept in
+    def get_login_files(self):
+        if not programs.is_tool_installed("LGOGDownloader"):
+            return []
+        return [self.get_lgog_tokens_file()]
+
+    # Sign LGOGDownloader in with the saved password, else through the browser, where the
+    # user logs in and pastes back the page it lands on; GOG often refuses scripted logins
     def login_lgog_downloader(
         self,
         verbose = False,
@@ -212,21 +238,67 @@ class GOG(storebase.StoreBase):
         if not gog_tool:
             return False
 
-        # Get login command
-        login_cmd = [
-            gog_tool,
-            "--login"
-        ]
+        # Try the saved password first
+        with self.lgog_login_file(verbose = verbose, pretend_run = pretend_run) as has_password:
+            if has_password:
+                if self.run_lgog_login(gog_tool, "--login", verbose, pretend_run):
+                    return True
+                logger.log_info("GOG refused the saved password login, so signing in through the browser instead")
 
-        # Run login command
+        # Sign in through the browser
+        return self.run_lgog_login(gog_tool, "--browser-login", verbose, pretend_run, exit_on_failure)
+
+    # Run one LGOGDownloader login mode interactively; True when it exits cleanly
+    def run_lgog_login(self, gog_tool, login_flag, verbose = False, pretend_run = False, exit_on_failure = False):
         code = command.run_interactive_command(
-            cmd = login_cmd,
+            cmd = [gog_tool, login_flag],
             options = commandbase.create_command_options(
                 blocking_processes = [gog_tool]),
             verbose = verbose,
             pretend_run = pretend_run,
             exit_on_failure = exit_on_failure)
         return code == 0
+
+    # Hand LGOGDownloader the saved password through its login file for the length of the
+    # block, removing it after; yields whether there was a password to hand it
+    @contextlib.contextmanager
+    def lgog_login_file(self, verbose = False, pretend_run = False):
+        login_file = paths.join_paths(self.get_lgog_config_dir(), "login.txt")
+        password = settings.get_value("UserData.GOG", "gog_password", throw_exception = False)
+        if not password:
+            logger.log_info("No usable gog_password in [UserData.GOG] of the ini, so signing in through the browser")
+            yield False
+            return
+        fileops.touch_file(
+            src = login_file,
+            contents = "%s\n%s\n" % (self.email, password),
+            private = True,
+            verbose = verbose,
+            pretend_run = pretend_run)
+        try:
+            yield True
+        finally:
+            fileops.remove_file(login_file, verbose = verbose, pretend_run = pretend_run)
+
+    # HeroicGogDL's auth json entry built from LGOGDownloader's Galaxy tokens, which come
+    # from the same GOG client; None when there are no usable tokens
+    def get_heroic_gogdl_auth(self):
+        tokens = serialization.read_json_file(self.get_lgog_tokens_file())
+        if not isinstance(tokens, dict) or not tokens.get("refresh_token"):
+            return None
+        expires_in = tokens.get("expires_in", 0)
+        return {
+            tokens.get("client_id", GOG_GALAXY_CLIENT_ID): {
+                "access_token": tokens.get("access_token", ""),
+                "expires_in": expires_in,
+                "token_type": tokens.get("token_type", "bearer"),
+                "scope": tokens.get("scope", ""),
+                "session_id": tokens.get("session_id", ""),
+                "refresh_token": tokens["refresh_token"],
+                "user_id": tokens.get("user_id", ""),
+                "loginTime": tokens.get("expires_at", time.time() + expires_in) - expires_in
+            }
+        }
 
     # Login HeroicGogDL
     def login_heroic_gogdl(
@@ -241,14 +313,19 @@ class GOG(storebase.StoreBase):
             return False
 
         # Get script
-        login_script = None
-        auth_json = None
-        if programs.is_tool_installed("HeroicGogDL"):
-            login_script = programs.get_tool_path_config_value("HeroicGogDL", "login_script")
-            auth_json = programs.get_tool_path_config_value("HeroicGogDL", "auth_json")
-        if not login_script or not auth_json:
-            logger.log_error("HeroicGogDL was not found")
+        login_script, auth_json = find_gogdl_login_script()
+        if not login_script:
             return False
+
+        # Reuse LGOGDownloader's sign-in when it has one, saving a second browser login
+        heroic_auth = self.get_heroic_gogdl_auth()
+        if heroic_auth:
+            return serialization.write_json_file(
+                src = auth_json,
+                json_data = heroic_auth,
+                verbose = verbose,
+                pretend_run = pretend_run,
+                exit_on_failure = exit_on_failure)
 
         # Get login command
         login_cmd = [

@@ -70,7 +70,7 @@ def test_login_signs_in_both_tools_once(gog_store, tools, recording_command):
     assert gog_store.login() is True
 
     assert [call["cmd"] for call in recording_command.calls] == [
-        ["/tools/lgogdownloader", "--login"],
+        ["/tools/lgogdownloader", "--browser-login"],
         ["/tools/python", "/tools/gogdl/login.py", "/tools/gogdl/auth.json"]]
     assert recording_command.options(0).get_blocking_processes() == ["/tools/lgogdownloader"]
     assert gog_store.is_logged_in() is True

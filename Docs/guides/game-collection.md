@@ -24,6 +24,16 @@ download_game_metadata_assets -c Computer -s Steam -e -v   # -e skips assets alr
 
 Process every store at once by dropping `-s` (and `-c`).
 
+Signing in needs less typing when the store's password is saved in the ini, usually as a
+1Password reference (see [Secrets](../reference/secrets.md)):
+
+| Store | Saved field | What it saves |
+|-------|-------------|---------------|
+| GOG | `UserData.GOG/gog_password` | LGOGDownloader signs in without asking; it still asks for the browser URL when GOG shows a captcha. HeroicGogDL reuses that sign-in instead of opening a second browser login |
+| Legacy Games | `UserData.Legacy/legacy_password` | Heirloom's config is written for it, so its first-run questions are skipped |
+
+Without the field, each tool asks in the terminal as before.
+
 References: [`login_game_stores`](../reference/man/login_game_stores.md) ·
 [`build_game_store_purchases`](../reference/man/build_game_store_purchases.md).
 

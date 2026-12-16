@@ -172,17 +172,45 @@ def get_disc_sort_key(filename):
     disc_label = disc_label.lower()
     return (2, 0 if disc_label == "game" else 1, disc_label)
 
-# Get disc playlist contents, in disc order, or None when one disc has several images
-def get_disc_playlist_contents(source_dir):
+# Get disc sort key for an image named after the game plus one label, as some multi-disc
+# sets are, e.g. "Game (Data).chd"; the game disc leads, then the rest by label. None when
+# the name is anything else
+def get_game_disc_sort_key(filename, game_name):
+    stem = paths.get_filename_basename(filename)
+    prefix = game_name + " ("
+    if not stem.startswith(prefix) or not stem.endswith(")"):
+        return None
+    disc_label = stem[len(prefix):-1]
+    if not disc_label or "(" in disc_label or ")" in disc_label:
+        return None
+    disc_label = disc_label.lower()
+    return (2, 0 if disc_label == "game" else 1, disc_label)
+
+# Disc images grouped by sort key; None when any image has no key
+def group_disc_images(disc_images, get_sort_key):
     discs = {}
-    for obj in paths.get_directory_contents(source_dir):
-        if not paths.is_path_file(paths.join_paths(source_dir, obj)):
-            continue
-        if not paths.does_filename_match_extensions(obj, config.DiscImageFileType.cvalues()):
-            continue
-        disc_key = get_disc_sort_key(obj)
+    for disc_image in disc_images:
+        disc_key = get_sort_key(disc_image)
+        if not disc_key:
+            return None
+        discs.setdefault(disc_key, []).append(disc_image)
+    return discs
+
+# Get disc playlist contents, in disc order, or None when one disc has several images. Discs
+# are told by their disc markers, or failing those, when every image is the game's name plus
+# its own label
+def get_disc_playlist_contents(source_dir, game_name = None):
+    disc_images = [
+        obj for obj in paths.get_directory_contents(source_dir)
+        if paths.is_path_file(paths.join_paths(source_dir, obj))
+        and paths.does_filename_match_extensions(obj, config.DiscImageFileType.cvalues())]
+    discs = {}
+    for disc_image in disc_images:
+        disc_key = get_disc_sort_key(disc_image)
         if disc_key:
-            discs.setdefault(disc_key, []).append(obj)
+            discs.setdefault(disc_key, []).append(disc_image)
+    if not discs and game_name:
+        discs = group_disc_images(disc_images, lambda disc_image: get_game_disc_sort_key(disc_image, game_name)) or {}
     if any(len(disc_files) > 1 for disc_files in discs.values()):
         return None
     if len(discs) < 2:
@@ -202,7 +230,7 @@ def generate_disc_playlist(
         return True
 
     # Get numbered discs
-    disc_files = get_disc_playlist_contents(source_dir)
+    disc_files = get_disc_playlist_contents(source_dir, playlist_name)
     if disc_files is None:
         logger.log_warning("Several disc images share a disc in %s, not creating a playlist" % source_dir)
         return True
