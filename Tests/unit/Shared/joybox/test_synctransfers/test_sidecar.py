@@ -153,6 +153,45 @@ def test_clearing_a_subpath_without_a_temporary_directory_is_a_failure(remote, q
 
 
 ###########################################################
+# Renaming sidecar entries
+###########################################################
+
+def test_renaming_moves_the_path_and_the_entries_under_it(remote, temp_dirs):
+    make_database(remote.store, [
+        {"file_path": "Arcade/old", "hash": "o", "size": 1, "mtime": 1.0},
+        {"file_path": "Arcade/old/a.zip", "hash": "a", "size": 2, "mtime": 2.0},
+        {"file_path": "Arcade/old/set/b.bin", "hash": "b", "size": 3, "mtime": 3.0},
+        {"file_path": "Arcade/older/c.zip", "hash": "c", "size": 4, "mtime": 4.0}])
+
+    assert synctransfers.rename_hash_sidecar_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH, "Arcade/old", "Arcade/new") is True
+
+    entries = read_database(remote.store)
+    assert sorted(entries) == ["Arcade/new", "Arcade/new/a.zip", "Arcade/new/set/b.bin", "Arcade/older/c.zip"]
+    assert (entries["Arcade/new/set/b.bin"]["hash"], entries["Arcade/new/set/b.bin"]["size"]) == ("b", 3)
+    assert remote.uploads[0]["remote_path"] == REMOTE_PATH
+
+
+def test_renaming_without_matching_entries_uploads_nothing(remote, temp_dirs):
+    make_database(remote.store, [{"file_path": "Arcade/other/a.zip", "hash": "a", "size": 1, "mtime": 1.0}])
+
+    assert synctransfers.rename_hash_sidecar_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH, "Arcade/old", "Arcade/new") is True
+    assert remote.uploads == []
+
+
+def test_renaming_without_a_database_changes_nothing(remote, temp_dirs):
+    assert synctransfers.rename_hash_sidecar_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH, "Arcade/old", "Arcade/new") is True
+    assert remote.uploads == []
+
+
+def test_renaming_fails_when_the_database_cannot_be_fetched(remote, temp_dirs, quiet):
+    make_database(remote.store, [])
+    remote.download_result = False
+
+    assert synctransfers.rename_hash_sidecar_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH, "Arcade/old", "Arcade/new") is False
+    assert remote.uploads == []
+
+
+###########################################################
 # Hashing local files
 ###########################################################
 

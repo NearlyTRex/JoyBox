@@ -52,6 +52,19 @@ find_missing_hash_sidecars -l Hetzner -v
 References: [`rebuild_hash_sidecars`](../reference/man/rebuild_hash_sidecars.md) ·
 [`find_missing_hash_sidecars`](../reference/man/find_missing_hash_sidecars.md).
 
+## Renaming
+
+Rename a file or folder with `locker_rename_tool` rather than by hand: it moves it in every
+configured locker and renames its sidecar entries, so nothing is synced as a delete and a fresh
+upload. To rename a game, use [`rename_game`](game-collection.md#renaming-a-game) instead, which
+also updates its saves, assets, hash entries, JSON and metadata.
+
+```bash
+locker_rename_tool -s "Documents/Taxes/2024 Draft" -d Documents/Taxes/2024 -p -v   # preview, then drop -p
+```
+
+Reference: [`locker_rename_tool`](../reference/man/locker_rename_tool.md).
+
 ## Remote-to-remote and lower-level sync
 
 - [`locker_sync_tool`](../reference/man/locker_sync_tool.md) — interactively sync a primary
@@ -66,6 +79,7 @@ References: [`rebuild_hash_sidecars`](../reference/man/rebuild_hash_sidecars.md)
 
 - [`master_backup`](../reference/man/master_backup.md)
 - [`locker_sync_tool`](../reference/man/locker_sync_tool.md)
+- [`locker_rename_tool`](../reference/man/locker_rename_tool.md)
 - [`rebuild_hash_sidecars`](../reference/man/rebuild_hash_sidecars.md)
 - [`find_missing_hash_sidecars`](../reference/man/find_missing_hash_sidecars.md)
 - [`sync_tool`](../reference/man/sync_tool.md)

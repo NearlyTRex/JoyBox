@@ -1,0 +1,30 @@
+# Help text for the rename_game command, read by joybox/arguments.py
+
+description = "Rename a game everywhere it is named: its locker files, saves and assets, hash entries, JSON file and metadata entry."
+details = """
+Renames the game's folder under `Gaming/<supercategory>/<category>/<subcategory>/` with
+`locker_rename_tool`'s rename, in every configured locker (or the one `-l` names),
+so remote hash sidecars follow it. A ROM also has its save folder and each asset file
+(box front, screenshot and the rest) renamed. A path a locker does not hold is skipped.
+
+Once every locker succeeded, the game's entries in its subcategory's hash file under
+`Hashes` are moved to the new name, and a ROM's metadata entry is replaced by one under
+the new name that keeps all its data, points at the new JSON file and lists the assets
+the local locker now has; the category's published page is then rendered again. The
+JSON folder and file are renamed last.
+
+The JSON file must exist under the old name, and none under the new one."""
+section = "Game Collection"
+see_also = [
+    "locker_rename_tool",
+    "build_game_json_files",
+    "build_game_metadata_files",
+]
+notes = [
+    "A step that fails stops the rename, leaving the later steps undone. Running the same command again finishes it: lockers already renamed are left as they are, and the JSON file it looks for is renamed last.",
+    "The JSON file's contents are kept. A key that holds the name, such as an arcade game's `launch_name` set, is not changed.",
+]
+examples = [
+    ["Rename an arcade game", "rename_game -c Other -s Arcade -n \"Total Carnage (World) (totcam)\" -r \"Total Carnage (World) (totcarn)\""],
+    ["Preview a rename", "rename_game -c Nintendo -s \"Nintendo 64\" -n \"Mario Kart 64 (USA)\" -r \"Mario Kart 64 (USA) (Rev 1)\" -p -v"],
+]

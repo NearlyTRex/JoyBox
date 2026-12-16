@@ -40,7 +40,7 @@ def write_metadata_file(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-    metadata_obj.export_to_metadata_file(
+    return metadata_obj.export_to_metadata_file(
         metadata_file = metadata_file_path,
         append_existing = False,
         verbose = verbose,

@@ -71,6 +71,19 @@ build_game_json_files     -c Nintendo -s "Nintendo 64" -n "Super Mario 64" -v
 build_game_metadata_files -c Nintendo -s "Nintendo 64" -n "Super Mario 64" -v
 ```
 
+## Renaming a game
+
+`rename_game` renames a game everywhere its name appears: its files, saves and assets in every
+configured locker (with their hash sidecars), its entries in the game hash file, its metadata
+entry and published page, and last its JSON folder and file.
+
+```bash
+rename_game -c Other -s Arcade -n "Total Carnage (World) (totcam)" -r "Total Carnage (World) (totcarn)" -p -v
+```
+
+Drop `-p` to apply it. If a step fails, running the same command again finishes the rename.
+Reference: [`rename_game`](../reference/man/rename_game.md).
+
 ## Finishing up: sort and publish
 
 After updating metadata you can normalize it and render the browsable HTML:
@@ -94,5 +107,6 @@ References: [`sort_game_metadata`](../reference/man/sort_game_metadata.md) ·
 | [`build_game_hash_files`](../reference/man/build_game_hash_files.md) | Record file hashes for game files |
 | [`download_game_metadata_assets`](../reference/man/download_game_metadata_assets.md) | Download artwork / video assets |
 | [`scan_game_files`](../reference/man/scan_game_files.md) | Run the whole pipeline end to end |
+| [`rename_game`](../reference/man/rename_game.md) | Rename a game in the lockers and every record |
 | [`sort_game_metadata`](../reference/man/sort_game_metadata.md) | Normalize metadata files |
 | [`publish_game_metadata_files`](../reference/man/publish_game_metadata_files.md) | Render metadata to HTML |

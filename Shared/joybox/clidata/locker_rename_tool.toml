@@ -1,0 +1,29 @@
+# Help text for the locker_rename_tool command, read by joybox/arguments.py
+
+description = "Rename a file or folder in the lockers, keeping their hash records in step."
+details = """
+Moves `--src` to `--dest`, both relative to the locker root, in every configured locker
+(or the one `-l` names), so a rename never has to be synced as a delete and a fresh
+upload. Remote lockers move it with `rclone moveto`; on an encrypted locker a file is
+moved under its encrypted name, while folders keep their plain names.
+
+Each remote locker's hash sidecar has its entries for the path renamed with it. A
+locker that already has `--dest` and no `--src` was renamed before: only its sidecar is
+brought in line. A locker with neither is skipped, and one with both is an error.
+
+Any path can be renamed; nothing outside the lockers changes. To rename a game, with its
+saves, assets, hash entries, JSON file and metadata, use `rename_game`."""
+section = "Backups & Lockers"
+see_also = [
+    "rename_game",
+    "locker_sync_tool",
+    "locker_hash_tool",
+]
+notes = [
+    "The CSVs written by `locker_hash_tool` are not renamed; its next run drops the old rows and hashes the files under their new paths.",
+]
+examples = [
+    ["Rename a folder in every locker", "locker_rename_tool -s \"Documents/Taxes/2024 Draft\" -d Documents/Taxes/2024"],
+    ["Rename a file in the Hetzner locker only", "locker_rename_tool -l Hetzner -s Documents/old.pdf -d Documents/new.pdf"],
+    ["Preview a rename", "locker_rename_tool -s Photos/2024 -d Photos/2024-Trip -p -v"],
+]

@@ -37,6 +37,7 @@ available in the terminal as `<command> -h`.
 | [github_tool](github_tool.md) | Archive your GitHub repositories into the locker, or sync your forks with upstream. |
 | [locker_auth_tool](locker_auth_tool.md) | Sign a remote locker in to Google Drive with your own OAuth client and store the result in 1Password. |
 | [locker_hash_tool](locker_hash_tool.md) | Record the XXH3 hash, size and modification time of every file in a locker directory. |
+| [locker_rename_tool](locker_rename_tool.md) | Rename a file or folder in the lockers, keeping their hash records in step. |
 | [locker_sync_tool](locker_sync_tool.md) | Sync a primary locker to one or more secondary lockers, reviewing each change in an editor. |
 | [master_backup](master_backup.md) | Back up the local locker to one or more remote lockers in one unattended run. |
 | [rebuild_hash_sidecars](rebuild_hash_sidecars.md) | Rebuild a remote locker's hash sidecar database from local content. |
@@ -84,6 +85,7 @@ available in the terminal as `<command> -h`.
 | [find_missing_game_metadata](find_missing_game_metadata.md) | Find games whose Pegasus metadata entries are missing fields. |
 | [login_game_stores](login_game_stores.md) | Log in to the selected game stores so their purchases, metadata and downloads can be fetched. |
 | [publish_game_metadata_files](publish_game_metadata_files.md) | Render the Pegasus metadata as one browsable HTML table per category. |
+| [rename_game](rename_game.md) | Rename a game everywhere it is named: its locker files, saves and assets, hash entries, JSON file and metadata entry. |
 | [scan_game_files](scan_game_files.md) | Run the whole collection pipeline: store purchases, JSON files, metadata, optional assets, and HTML publishing. |
 | [sort_game_metadata](sort_game_metadata.md) | Rewrite every Pegasus metadata file found under the metadata repository in sorted order. |
 | [verify_game_files](verify_game_files.md) | Check that game JSON, metadata and hash files agree with the files in the local locker. |

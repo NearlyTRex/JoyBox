@@ -1,4 +1,5 @@
 # Imports
+import re
 import types
 
 # Local imports
@@ -7,11 +8,24 @@ from joybox import logger
 from joybox import programs
 from joybox import serialization
 from joybox import command
+from joybox import commandbase
 from joybox import jsondata
 from joybox import storebase
 from joybox import strings
 from joybox import paths
 from joybox import settings
+
+# A HumbleBundleManager log line: time, level and message, tab separated
+MANAGER_LOG_LINE = re.compile(r"^[^\t]+\t(CRITICAL|ERROR)\s*\t(.+)$")
+
+# Messages of the CRITICAL and ERROR lines the manager logged into its output
+def get_manager_errors(output):
+    manager_errors = []
+    for line in output.splitlines():
+        match = MANAGER_LOG_LINE.match(line.strip("\r"))
+        if match:
+            manager_errors.append(match.group(2).strip())
+    return manager_errors
 
 # HumbleBundle store
 class HumbleBundle(storebase.StoreBase):
@@ -251,14 +265,21 @@ class HumbleBundle(storebase.StoreBase):
             "--quiet"
         ]
 
-        # Run list command
+        # Run list command, with the manager's log lines merged in
         list_output = command.run_output_command(
             cmd = list_cmd,
+            options = commandbase.create_command_options(include_stderr = True),
             verbose = verbose,
             pretend_run = pretend_run,
             exit_on_failure = exit_on_failure)
         if not list_output:
             logger.log_error("Unable to find humble purchases")
+            return None
+
+        # Fail with the manager's own reason when it logged one
+        manager_errors = get_manager_errors(list_output)
+        if manager_errors:
+            logger.log_error("Unable to list humble purchases: %s" % "; ".join(manager_errors))
             return None
         return list_output
 

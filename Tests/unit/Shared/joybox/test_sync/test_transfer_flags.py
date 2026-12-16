@@ -30,6 +30,9 @@ TRANSFERS = {
     "move_files_on_remote": dict(
         remote_name = REMOTE, remote_type = REMOTE_TYPE, src_path = "/Gaming/Old",
         dest_path = "/Gaming/New"),
+    "move_path_on_remote": dict(
+        remote_name = REMOTE, remote_type = REMOTE_TYPE, src_path = "/Gaming/Old",
+        dest_path = "/Gaming/New"),
     "purge_path_on_remote": dict(
         remote_name = REMOTE, remote_type = REMOTE_TYPE, remote_path = "/Gaming/Old"),
     "delete_file_on_remote": dict(

@@ -97,6 +97,28 @@ def test_no_listing_is_a_failure(humble_store, manager, recording_command, listi
     assert not manager.cache.exists()
 
 
+def test_the_listing_merges_in_the_managers_log_lines(humble_store, manager, recording_command):
+    humble_store.get_latest_purchases()
+
+    assert recording_command.calls[0]["kwargs"]["options"].include_stderr() is True
+
+
+@pytest.mark.parametrize("level", ["CRITICAL", "ERROR   "])
+def test_a_logged_manager_error_fails_the_listing_with_its_reason(humble_store, manager, recording_command, caplog, level):
+    manager.listing = "2026-12-15 16:29:34,891\t%s\tGameKeys list not found\n" % level
+
+    assert humble_store.get_latest_purchases() is None
+    assert len(recording_command.calls) == 1
+    assert "Unable to list humble purchases: GameKeys list not found" in caplog.text
+    assert not manager.cache.exists()
+
+
+def test_the_managers_info_lines_do_not_fail_the_listing(humble_store, manager):
+    manager.listing = "2026-12-15 16:29:34,891\tINFO    \tRetrieving keys\ndeponia_windows\ntombraider_windows\n"
+
+    assert appnames(humble_store.get_latest_purchases()) == ["deponia_windows", "tombraider_windows"]
+
+
 @pytest.mark.parametrize("listing", ["\n\n", "Error: login required\n", "Traceback (most recent call last):\n  File x, line 1\n"])
 def test_a_listing_without_games_is_a_failure_and_not_cached(humble_store, manager, recording_command, listing):
     manager.listing = listing
@@ -127,8 +149,9 @@ def test_purchases_pass_their_flags_through(humble_store, manager, recording_com
     humble_store.get_latest_purchases(verbose = True, pretend_run = True, exit_on_failure = True)
 
     # The listing, then one lookup per game
-    assert [call["kwargs"] for call in recording_command.calls] == [
-        {"verbose": True, "pretend_run": True, "exit_on_failure": True}] * (1 + len(GAMES))
+    flags = {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+    calls = [call["kwargs"] for call in recording_command.calls]
+    assert [{key: call[key] for key in flags} for call in calls] == [flags] * (1 + len(GAMES))
 
 
 ###########################################################
