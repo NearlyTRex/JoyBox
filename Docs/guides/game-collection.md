@@ -30,7 +30,6 @@ Signing in needs less typing when the store's password is saved in the ini, usua
 | Store | Saved field | What it saves |
 |-------|-------------|---------------|
 | GOG | `UserData.GOG/gog_password` | LGOGDownloader signs in without asking; it still asks for the browser URL when GOG shows a captcha. HeroicGogDL reuses that sign-in instead of opening a second browser login |
-| Legacy Games | `UserData.Legacy/legacy_password` | Heirloom's config is written for it, so its first-run questions are skipped |
 
 Without the field, each tool asks in the terminal as before.
 

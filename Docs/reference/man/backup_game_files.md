@@ -16,7 +16,7 @@ backup_game_files [options]
 
 Selects games from the game JSON metadata, not from the locker. For each game on a
 store platform that supports downloading purchases (Amazon Games, Epic Games, GOG,
-Humble Bundle, Itchio, Legacy Games, Steam), it asks the store for the latest build.
+Humble Bundle, Itchio, Steam), it asks the store for the latest build.
 When that differs from the build recorded in the game's JSON, it downloads the
 purchase to a temporary directory and hands it to the same encrypt, hash and upload
 steps as `upload_game_files`.

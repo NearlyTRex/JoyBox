@@ -22,7 +22,6 @@ from .git import Git
 from .goldbergemu import GoldbergEmu
 from .gpg import Gpg
 from .hactool import HacTool
-from .heirloom import Heirloom
 from .heroicgogdl import HeroicGogDL
 from .humblebundlemanager import HumbleBundleManager
 from .itchdl import ItchDL
@@ -97,7 +96,6 @@ TOOL_CLASSES = (
     GoldbergEmu,
     Gpg,
     HacTool,
-    Heirloom,
     HeroicGogDL,
     HumbleBundleManager,
     ItchDL,
