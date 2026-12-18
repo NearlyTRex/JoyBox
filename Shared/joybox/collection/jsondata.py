@@ -279,6 +279,34 @@ def _merge_latest_store_jsondata(
     for store_subdata_key in config.json_keys_store_subdata:
         _merge_store_subdata_key(json_obj, store_obj.get_key(), latest_jsondata, store_subdata_key)
 
+    # Look up a store page url the game still lacks
+    _fill_missing_store_appurl(
+        json_obj = json_obj,
+        store_obj = store_obj,
+        verbose = verbose,
+        pretend_run = pretend_run,
+        exit_on_failure = exit_on_failure)
+
+# Set the game's empty store app url from the store's page lookup by its page identifier; left empty when nothing is found
+def _fill_missing_store_appurl(
+    json_obj,
+    store_obj,
+    verbose = False,
+    pretend_run = False,
+    exit_on_failure = False):
+    if json_obj.get_subvalue(store_obj.get_key(), config.JSON_KEY_STORE_APPURL):
+        return
+    page_identifier = json_obj.get_subvalue(store_obj.get_key(), store_obj.get_page_identifier_key())
+    if not store_obj.is_valid_page_identifier(page_identifier):
+        return
+    appurl = store_obj.get_latest_url(
+        identifier = page_identifier,
+        verbose = verbose,
+        pretend_run = pretend_run,
+        exit_on_failure = exit_on_failure)
+    if appurl:
+        json_obj.set_subvalue(store_obj.get_key(), config.JSON_KEY_STORE_APPURL, appurl)
+
 # The set folder holding every one of a set name platform's game files, else None
 def _get_game_set_name(json_obj):
     if json_obj.get_platform() not in config.set_name_platforms:

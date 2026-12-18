@@ -447,6 +447,8 @@ class FakeStore:
     def __init__(self, latest = None):
         self.latest = latest
         self.asked = []
+        self.url = None
+        self.url_asked = []
 
     def get_key(self):
         return "store"
@@ -454,9 +456,19 @@ class FakeStore:
     def get_info_identifier_key(self):
         return config.JSON_KEY_STORE_APPID
 
+    def get_page_identifier_key(self):
+        return config.JSON_KEY_STORE_NAME
+
+    def is_valid_page_identifier(self, identifier):
+        return isinstance(identifier, str) and len(identifier) > 0
+
     def get_latest_jsondata(self, identifier, branch, **kwargs):
         self.asked.append((identifier, branch))
         return self.latest
+
+    def get_latest_url(self, identifier, **kwargs):
+        self.url_asked.append(identifier)
+        return self.url
 
 
 @pytest.fixture
@@ -517,6 +529,67 @@ def test_a_default_build_id_fills_an_empty_one(json_root, game_root, store):
     data = update_as(json_root, game_root)
 
     assert data["store"][config.JSON_KEY_STORE_BUILDID] == config.DEFAULT_BUILDID
+
+
+def store_json(json_root, **values):
+    write(json_path(json_root, CATEGORY, SUBCATEGORY), json.dumps({"store": dict(values)}))
+
+
+def test_an_empty_store_page_url_is_looked_up_by_name(json_root, game_root, store):
+    store_json(json_root, **{config.JSON_KEY_STORE_APPID: "220", config.JSON_KEY_STORE_APPURL: ""})
+    store["store"].latest = latest(**{config.JSON_KEY_STORE_NAME: "Half-Life 2"})
+    store["store"].url = "https://store.example/half-life-2"
+
+    data = update_as(json_root, game_root)
+
+    assert store["store"].url_asked == ["Half-Life 2"]
+    assert data["store"][config.JSON_KEY_STORE_APPURL] == "https://store.example/half-life-2"
+
+
+def test_a_known_store_page_url_is_not_looked_up(json_root, game_root, store):
+    store_json(json_root, **{
+        config.JSON_KEY_STORE_APPID: "220",
+        config.JSON_KEY_STORE_NAME: "Half-Life 2",
+        config.JSON_KEY_STORE_APPURL: "https://store.example/hl2"})
+    store["store"].latest = latest()
+    store["store"].url = "https://store.example/other"
+
+    data = update_as(json_root, game_root)
+
+    assert store["store"].url_asked == []
+    assert data["store"][config.JSON_KEY_STORE_APPURL] == "https://store.example/hl2"
+
+
+def test_a_store_page_url_not_found_stays_empty(json_root, game_root, store):
+    store_json(json_root, **{
+        config.JSON_KEY_STORE_APPID: "220",
+        config.JSON_KEY_STORE_NAME: "Half-Life 2",
+        config.JSON_KEY_STORE_APPURL: ""})
+    store["store"].latest = latest()
+
+    data = update_as(json_root, game_root)
+
+    assert store["store"].url_asked == ["Half-Life 2"]
+    assert data["store"][config.JSON_KEY_STORE_APPURL] == ""
+
+
+def test_a_game_without_a_store_name_looks_up_no_page_url(json_root, game_root, store):
+    store_json(json_root, **{config.JSON_KEY_STORE_APPID: "220"})
+    store["store"].latest = latest()
+    store["store"].url = "https://store.example/other"
+
+    data = update_as(json_root, game_root)
+
+    assert store["store"].url_asked == []
+    assert config.JSON_KEY_STORE_APPURL not in data["store"]
+
+
+def test_no_latest_store_data_looks_up_no_page_url(json_root, game_root, store):
+    store_json(json_root, **{config.JSON_KEY_STORE_APPID: "220", config.JSON_KEY_STORE_NAME: "Half-Life 2"})
+
+    update_as(json_root, game_root)
+
+    assert store["store"].url_asked == []
 
 
 def test_a_console_game_launches_its_best_file(json_root, game_root, no_store):

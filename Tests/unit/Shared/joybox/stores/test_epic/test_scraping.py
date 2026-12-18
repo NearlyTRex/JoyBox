@@ -9,7 +9,7 @@ from joybox.stores import epic
 # Fake store pages
 #
 # The store is read through a browser; a page is faked here as a tree of
-# elements found by class name or id, each with its text and attributes.
+# elements found by locator value, each with its text and attributes.
 ###########################################################
 
 class Element:
@@ -74,24 +74,36 @@ def browser(epic_store, monkeypatch):
 # Store page search
 ###########################################################
 
+CARD = epic.LOCATOR_SEARCH_CARD["css_selector"]
+
+
 def add_result(browser, title, href = None):
-    results = browser.root.children.get("css-1ufzxyu")
-    container = results[0] if results else browser.root.add("css-1ufzxyu", Element())
-    cell = container.add("css-2mlzob", Element())
-    cell.add("css-lgj0h8", Element(title))
+    card = browser.root.add(CARD, Element())
+    card.add(epic.LOCATOR_CARD_TITLE["css_selector"], Element(title))
     if href:
-        cell.add("css-1k3j1r9", Element(href = href))
+        card.add(epic.LOCATOR_CARD_LINK["css_selector"], Element(href = href))
 
 
 def test_the_closest_title_gives_the_store_page(epic_store, browser):
-    add_result(browser, "Hades Soundtrack", "https://store.epicgames.com/p/hades-soundtrack")
-    add_result(browser, "Hades", "https://store.epicgames.com/p/hades")
+    add_result(browser, "Hades Soundtrack", "/p/hades-soundtrack")
+    add_result(browser, "Hades", "/p/hades")
 
     url = epic_store.get_latest_url(" Hades ")
 
-    assert url == "https://store.epicgames.com/p/hades"
+    assert url == "https://store.epicgames.com/en-US/p/hades"
     assert browser.loaded == ["https://store.epicgames.com/en-US/browse?sortBy=relevancy&sortDir=DESC&q=Hades"]
     assert browser.disconnected == ["driver-1"]
+
+
+@pytest.mark.parametrize("href", [
+    "/p/hades",
+    "https://store.epicgames.com/p/hades?lang=en-US",
+    "https://store.epicgames.com/de/p/hades/",
+])
+def test_result_links_become_en_us_store_pages(epic_store, browser, href):
+    add_result(browser, "Hades", href)
+
+    assert epic_store.get_latest_url("Hades") == "https://store.epicgames.com/en-US/p/hades"
 
 
 def test_search_terms_are_url_encoded(epic_store, browser):
@@ -102,34 +114,76 @@ def test_search_terms_are_url_encoded(epic_store, browser):
 
 def test_a_result_without_a_link_is_passed_over(epic_store, browser):
     add_result(browser, "Hades")
-    add_result(browser, "Hades II", "https://store.epicgames.com/p/hades-2")
+    add_result(browser, "Hades II", "/p/hades-2")
 
-    assert epic_store.get_latest_url("Hades") == "https://store.epicgames.com/p/hades-2"
+    assert epic_store.get_latest_url("Hades") == "https://store.epicgames.com/en-US/p/hades-2"
 
 
-def test_no_linked_result_gives_no_url(epic_store, browser):
-    add_result(browser, "Hades")
+@pytest.mark.parametrize("href", [None, "/browse?tag=Action", "/p/"])
+def test_no_store_page_link_gives_no_url(epic_store, browser, href):
+    add_result(browser, "Hades", href)
 
     assert epic_store.get_latest_url("Hades") is None
     assert browser.disconnected == ["driver-1"]
 
 
 def test_a_result_too_unlike_the_name_is_not_opened(epic_store, browser):
-    add_result(browser, "Hades", "https://store.epicgames.com/p/hades")
+    add_result(browser, "Hades", "/p/hades")
 
     assert epic_store.get_latest_url("Fortnite Battle Royale") is None
 
 
+@pytest.mark.parametrize("title", [
+    "WRC Generations - The FIA WRC Official Game",
+    "wrc generations: The FIA WRC Official Game",
+    "WRC Generations \u2013 The FIA WRC Official Game",
+    "WRC Generations (Deluxe Edition) and the Official Soundtrack",
+])
+def test_the_name_with_a_long_subtitle_gives_its_store_page(epic_store, browser, title):
+    add_result(browser, "Rally Fan Pack", "/p/rally-fan-pack")
+    add_result(browser, title, "/p/wrc-generations")
+
+    assert epic_store.get_latest_url("WRC Generations") == "https://store.epicgames.com/en-US/p/wrc-generations"
+
+
+def test_the_first_subtitled_result_in_store_order_wins(epic_store, browser):
+    add_result(browser, "WRC Generations - The FIA WRC Official Game", "/p/wrc-generations")
+    add_result(browser, "WRC Generations - Soundtrack and Extras Bundle Pack", "/p/wrc-generations-soundtrack")
+
+    assert epic_store.get_latest_url("WRC Generations") == "https://store.epicgames.com/en-US/p/wrc-generations"
+
+
+def test_a_close_title_beats_an_earlier_subtitled_one(epic_store, browser):
+    add_result(browser, "Hades - Soundtrack and Extras Bundle Pack", "/p/hades-soundtrack")
+    add_result(browser, "Hades", "/p/hades")
+
+    assert epic_store.get_latest_url("Hades") == "https://store.epicgames.com/en-US/p/hades"
+
+
+@pytest.mark.parametrize("title", [
+    "Hadestown Collected Edition For Everyone",
+    "The Hades Collected Edition For Everyone Here",
+])
+def test_a_longer_title_without_a_separator_is_not_taken(epic_store, browser, title):
+    add_result(browser, title, "/p/other")
+
+    assert epic_store.get_latest_url("Hades") is None
+
+
 def test_the_lowest_match_score_comes_from_the_scraping_settings(epic_store, browser, isolated_settings):
-    add_result(browser, "Hades II", "https://store.epicgames.com/p/hades-2")
+    add_result(browser, "Hades II", "/p/hades-2")
     isolated_settings.set_value("UserData.Scraping", "min_match_score", "95")
 
     assert epic_store.get_latest_url("Hades") is None
 
 
-def test_empty_results_give_no_url(epic_store, browser):
-    browser.root.add("css-1ufzxyu", Element())
+def test_a_card_without_a_title_scores_nothing(epic_store, browser):
+    add_result(browser, None, "/p/hades")
 
+    assert epic_store.get_latest_url("Hades") is None
+
+
+def test_empty_results_give_no_url(epic_store, browser):
     assert epic_store.get_latest_url("Hades") is None
 
 
@@ -142,10 +196,10 @@ def test_a_failed_search_still_disconnects(epic_store, browser, load_ok):
 
 
 def test_a_failed_disconnect_keeps_the_url(epic_store, browser, monkeypatch):
-    add_result(browser, "Hades", "https://store.epicgames.com/p/hades")
+    add_result(browser, "Hades", "/p/hades")
     monkeypatch.setattr(epic_store, "web_disconnect", lambda **kwargs: False)
 
-    assert epic_store.get_latest_url("Hades") == "https://store.epicgames.com/p/hades"
+    assert epic_store.get_latest_url("Hades") == "https://store.epicgames.com/en-US/p/hades"
 
 
 def test_no_browser_gives_no_url(epic_store, browser):
@@ -167,20 +221,21 @@ def test_an_invalid_page_identifier_opens_no_browser(epic_store, browser):
 URL = "https://store.epicgames.com/en-US/p/hades"
 
 
-def add_genres(browser, label, genres):
-    section = browser.root.add("css-8f0505", Element(label))
+DESCRIPTION = epic.LOCATOR_DESCRIPTION["css_selector"]
+
+
+def add_genres(browser, genres):
     for genre in genres:
-        section.add("css-cyjj8t", Element(genre))
+        browser.root.add(epic.LOCATOR_GENRE_LINKS["xpath"], Element(genre))
 
 
 def add_detail(browser, text):
-    browser.root.add("css-s97i32", Element(text))
+    browser.root.add(epic.LOCATOR_DETAIL_ROWS["xpath"], Element(text))
 
 
 def test_the_description_and_details_are_read(epic_store, browser):
-    browser.root.add("about-long-description", Element("A rogue-like dungeon crawler."))
-    add_genres(browser, "Features Single Player", ["Single Player"])
-    add_genres(browser, "Genres Action Roguelite", ["Action", "", "Roguelite"])
+    browser.root.add(DESCRIPTION, Element("A rogue-like dungeon crawler."))
+    add_genres(browser, ["Action", "", "Roguelite"])
     add_detail(browser, "Developer Supergiant Games")
     add_detail(browser, "Publisher Supergiant Games ")
     add_detail(browser, "Release Date 09/17/20")
@@ -203,16 +258,14 @@ def test_an_unreadable_release_date_is_left_unset(epic_store, browser):
     assert epic_store.get_latest_metadata(URL).get_release() is None
 
 
-def test_genre_sections_without_genres_set_none(epic_store, browser):
-    add_genres(browser, "Genres", [])
-    add_genres(browser, "Genres", [""])
-    browser.root.add("css-8f0505", Element(None))
+def test_genre_links_without_text_set_none(epic_store, browser):
+    add_genres(browser, ["", None])
 
     assert epic_store.get_latest_metadata(URL).get_genre() is None
 
 
 def test_a_bare_page_gives_an_empty_entry(epic_store, browser):
-    browser.root.add("about-long-description", Element(""))
+    browser.root.add(DESCRIPTION, Element(""))
     add_detail(browser, None)
 
     entry = epic_store.get_latest_metadata(URL)

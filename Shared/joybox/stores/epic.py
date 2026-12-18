@@ -16,19 +16,44 @@ from joybox import strings
 from joybox import metadataentry
 from joybox import paths
 
-# Link of the best-scoring result at or above the match threshold that has one; None otherwise
-def _find_best_result_link(scores_list, verbose = False):
+# Store search and store page
+STORE_SEARCH_URL = "https://store.epicgames.com/en-US/browse?sortBy=relevancy&sortDir=DESC&q="
+STORE_PAGE_BASE_URL = "https://store.epicgames.com/en-US/p/"
+LOCATOR_SEARCH_CARD = {"css_selector": "[data-testid='card']"}
+LOCATOR_CARD_TITLE = {"css_selector": "[data-testid='card-title']"}
+LOCATOR_CARD_LINK = {"css_selector": "a[href*='/p/']"}
+LOCATOR_DESCRIPTION = {"css_selector": "[data-testid='ldesc']"}
+LOCATOR_GENRE_LINKS = {"xpath": "//span[normalize-space()='Genres']/following-sibling::*//a"}
+LOCATOR_DETAIL_ROWS = {"xpath": "//span[normalize-space()='Developer' or normalize-space()='Publisher' or normalize-space()='Release Date']/.."}
+
+# Characters that may follow a game's name when the store title adds a subtitle or edition
+TITLE_SUFFIX_SEPARATORS = ("-", ":", "–", "—", "(")
+
+# Store page url in its en-US form for a result link, whatever locale or query it carries; None without a /p/ path
+def _normalize_store_page_url(href):
+    if not href or "/p/" not in href:
+        return None
+    slug = strings.strip_string_query_params(href).split("/p/", 1)[1].strip("/")
+    return STORE_PAGE_BASE_URL + slug if slug else None
+
+# Whether the result title is the name followed by a subtitle or edition, such as "Name - Subtitle"
+def _is_title_with_suffix(identifier, title):
+    name = identifier.strip()
+    if not name or not title or not strings.does_string_start_with_substring(title, name):
+        return False
+    return title[len(name):].lstrip().startswith(TITLE_SUFFIX_SEPARATORS)
+
+# Link of the best-scoring linked result at or above the match threshold; else the first linked
+# result, in store relevance order, whose title is the name with a subtitle; None otherwise
+def _find_best_result_link(scores_list):
     min_match_score = webpage.get_min_match_score()
-    for score_entry in sorted(scores_list, key=lambda d: d["ratio"], reverse=True):
-        if score_entry["ratio"] < min_match_score:
-            break
-        game_cell = score_entry["element"]
-        game_link_element = webpage.get_element(
-            parent = game_cell,
-            locator = webpage.ElementLocator({"class": "css-1k3j1r9"}),
-            verbose = verbose)
-        if game_link_element:
-            return webpage.get_element_attribute(game_link_element, "href")
+    linked = [score_entry for score_entry in scores_list if score_entry["url"]]
+    for score_entry in sorted(linked, key=lambda d: d["ratio"], reverse=True):
+        if score_entry["ratio"] >= min_match_score:
+            return score_entry["url"]
+    for score_entry in linked:
+        if score_entry["suffixed"]:
+            return score_entry["url"]
     return None
 
 # Set developer, publisher or release date from one store page detail text
@@ -198,7 +223,8 @@ class Epic(storebase.StoreBase):
                 pretend_run = pretend_run,
                 exit_on_failure = exit_on_failure)
 
-    # Search the Epic store for the identifier and return the link of the closest title above the match threshold, else None
+    # Search the Epic store for the identifier and return the en-US page url of the closest title
+    # above the match threshold, else of the first title that is the name with a subtitle; None otherwise
     def find_best_store_url(
         self,
         web_driver,
@@ -210,46 +236,55 @@ class Epic(storebase.StoreBase):
         search_terms = strings.encode_url_string(identifier.strip(), use_plus = True)
 
         # Load url
-        success = webpage.load_url(web_driver, "https://store.epicgames.com/en-US/browse?sortBy=relevancy&sortDir=DESC&q=" + search_terms)
+        success = webpage.load_url(web_driver, STORE_SEARCH_URL + search_terms)
         if not success:
             return None
 
-        # Find the root container element
-        element_search_result = webpage.wait_for_element(
+        # Wait for the first result card
+        first_card = webpage.wait_for_element(
             driver = web_driver,
-            locator = webpage.ElementLocator({"class": "css-1ufzxyu"}),
+            locator = webpage.ElementLocator(LOCATOR_SEARCH_CARD),
             verbose = verbose,
             exit_on_failure = exit_on_failure)
-        if not element_search_result:
+        if not first_card:
             return None
 
         # Score each potential title compared to the original title
-        scores_list = self._score_search_results(element_search_result, identifier, verbose = verbose)
+        scores_list = self._score_search_results(web_driver, identifier, verbose = verbose)
 
         # Get the best url match among results close enough to the name
-        return _find_best_result_link(scores_list, verbose = verbose)
+        return _find_best_result_link(scores_list)
 
-    # Each search result cell with its title's similarity ratio to the identifier
-    def _score_search_results(self, element_search_result, identifier, verbose = False):
+    # Each search result card, in store order, with its page url, its title's similarity ratio to
+    # the identifier and whether its title is the identifier with a subtitle
+    def _score_search_results(self, web_driver, identifier, verbose = False):
         scores_list = []
-        game_cells = webpage.get_element(
-            parent = element_search_result,
-            locator = webpage.ElementLocator({"class": "css-2mlzob"}),
+        game_cards = webpage.get_element(
+            parent = web_driver,
+            locator = webpage.ElementLocator(LOCATOR_SEARCH_CARD),
             all_elements = True)
-        for game_cell in game_cells or []:
+        for game_card in game_cards or []:
 
             # Get possible title
             game_title_element = webpage.get_element(
-                parent = game_cell,
-                locator = webpage.ElementLocator({"class": "css-lgj0h8"}),
+                parent = game_card,
+                locator = webpage.ElementLocator(LOCATOR_CARD_TITLE),
                 verbose = verbose)
-            game_cell_text = webpage.get_element_children_text(game_title_element)
+            game_card_text = webpage.get_element_children_text(game_title_element)
+
+            # Get page url
+            game_link_element = webpage.get_element(
+                parent = game_card,
+                locator = webpage.ElementLocator(LOCATOR_CARD_LINK),
+                verbose = verbose)
+            game_card_url = _normalize_store_page_url(webpage.get_element_attribute(game_link_element, "href")) if game_link_element else None
 
             # Add comparison score
-            score_entry = {}
-            score_entry["element"] = game_cell
-            score_entry["ratio"] = strings.get_string_similarity_ratio(identifier, game_cell_text)
-            scores_list.append(score_entry)
+            scores_list.append({
+                "url": game_card_url,
+                "ratio": strings.get_string_similarity_ratio(identifier.strip(), game_card_text) if game_card_text else 0,
+                "suffixed": _is_title_with_suffix(identifier, game_card_text),
+            })
         return scores_list
 
     ############################################################
@@ -415,7 +450,7 @@ class Epic(storebase.StoreBase):
         metadata_entry = metadataentry.MetadataEntry()
 
         # Look for game description
-        game_description = self.wait_for_page_text(web_driver, {"id": "about-long-description"}, verbose = verbose)
+        game_description = self.wait_for_page_text(web_driver, LOCATOR_DESCRIPTION, verbose = verbose)
         if game_description:
             metadata_entry.set_description(game_description)
 
@@ -425,7 +460,7 @@ class Epic(storebase.StoreBase):
         # Look for game details
         elements_details = webpage.get_element(
             parent = web_driver,
-            locator = webpage.ElementLocator({"class": "css-s97i32"}),
+            locator = webpage.ElementLocator(LOCATOR_DETAIL_ROWS),
             all_elements = True,
             verbose = verbose,
             exit_on_failure = False)
@@ -435,30 +470,20 @@ class Epic(storebase.StoreBase):
                 _read_detail_text(element_detail_text, metadata_entry)
         return metadata_entry
 
-    # Set the entry's genres, joined with ";", from the page section headed "Genres"
+    # Set the entry's genres, joined with ";", from the links beside the page's "Genres" label
     def _read_page_genres(self, web_driver, metadata_entry, verbose = False):
-        elements_potential_genres = webpage.get_element(
+        elements_game_genres = webpage.get_element(
             parent = web_driver,
-            locator = webpage.ElementLocator({"class": "css-8f0505"}),
+            locator = webpage.ElementLocator(LOCATOR_GENRE_LINKS),
             all_elements = True,
             verbose = verbose,
             exit_on_failure = False)
-        for element_potential_genre in elements_potential_genres or []:
-            potential_text = webpage.get_element_children_text(element_potential_genre)
-            if not potential_text or "Genres" not in potential_text:
-                continue
-            element_game_genres = webpage.get_element(
-                parent = element_potential_genre,
-                locator = webpage.ElementLocator({"class": "css-cyjj8t"}),
-                all_elements = True,
-                verbose = verbose,
-                exit_on_failure = False)
-            game_genres = []
-            for element_game_genre in element_game_genres or []:
-                game_genre_text = webpage.get_element_children_text(element_game_genre)
-                if game_genre_text:
-                    game_genres.append(game_genre_text)
-            if game_genres:
-                metadata_entry.set_genre(";".join(game_genres))
+        game_genres = []
+        for element_game_genre in elements_game_genres or []:
+            game_genre_text = webpage.get_element_children_text(element_game_genre)
+            if game_genre_text:
+                game_genres.append(game_genre_text)
+        if game_genres:
+            metadata_entry.set_genre(";".join(game_genres))
 
     ############################################################
