@@ -17,6 +17,19 @@ from joybox.stores import gog
 # owner, so the password does not stay on disk.
 ###########################################################
 
+@pytest.fixture(autouse = True)
+def login_status(monkeypatch):
+    # LGOGDownloader's --check-login-status after each login; recording_command,
+    # when a test asks for it, takes over and answers with its own return code.
+    state = {"code": 0, "calls": []}
+
+    def run_returncode_command(cmd, options = None, **kwargs):
+        state["calls"].append((list(cmd), options))
+        return state["code"]
+    monkeypatch.setattr(gog.command, "run_returncode_command", run_returncode_command)
+    return state
+
+
 @pytest.fixture
 def login_file(gog_store, tmp_path):
     return tmp_path / "config" / "lgogdownloader" / "login.txt"
@@ -60,7 +73,9 @@ def test_the_password_file_is_removed_when_the_login_fails(gog_store, isolated_s
 def test_without_a_saved_password_lgogdownloader_signs_in_through_the_browser(gog_store, tools, recording_command, login_file):
     assert gog_store.login_lgog_downloader() is True
 
-    assert recording_command.only() == ["/tools/lgogdownloader", "--browser-login"]
+    assert [call["cmd"] for call in recording_command.calls] == [
+        ["/tools/lgogdownloader", "--browser-login"],
+        ["/tools/lgogdownloader", "--check-login-status"]]
     assert not login_file.exists()
 
 
@@ -69,7 +84,9 @@ def test_a_saved_password_that_works_needs_no_browser(gog_store, isolated_settin
 
     assert gog_store.login_lgog_downloader() is True
 
-    assert recording_command.only() == ["/tools/lgogdownloader", "--login"]
+    assert [call["cmd"] for call in recording_command.calls] == [
+        ["/tools/lgogdownloader", "--login"],
+        ["/tools/lgogdownloader", "--check-login-status"]]
 
 
 def test_a_refused_saved_password_falls_back_to_the_browser_without_the_password_file(gog_store, isolated_settings, tools, login_file, monkeypatch):
@@ -89,6 +106,74 @@ def test_a_failed_browser_login_fails(gog_store, tools, recording_command):
     recording_command.returncode = 1
 
     assert gog_store.login_lgog_downloader() is False
+
+
+###########################################################
+# Half a sign-in
+#
+# LGOGDownloader can exit cleanly from a login with its Galaxy tokens but no
+# gog.com website session, which its game list needs, so a login only counts
+# once --check-login-status says both work.
+###########################################################
+
+@pytest.fixture
+def logins(monkeypatch):
+    ran = []
+
+    def run_interactive_command(cmd, **kwargs):
+        ran.append(cmd[-1])
+        return 0
+    monkeypatch.setattr(gog.command, "run_interactive_command", run_interactive_command)
+    return ran
+
+
+def test_the_status_check_cannot_wait_on_a_prompt(gog_store, tools, logins, login_status):
+    assert gog_store.login_lgog_downloader() is True
+
+    [(cmd, options)] = login_status["calls"]
+    assert cmd == ["/tools/lgogdownloader", "--check-login-status"]
+    assert options.get_stdin_input() == ""
+
+
+def test_a_browser_login_that_leaves_it_signed_out_fails(gog_store, tools, logins, login_status, caplog):
+    login_status["code"] = 1
+
+    assert gog_store.login_lgog_downloader() is False
+
+    assert logins == ["--browser-login"]
+    assert "LGOGDownloader --browser-login finished, but it is not signed in" in caplog.text
+
+
+def test_a_saved_password_login_that_leaves_it_signed_out_falls_back_to_the_browser(gog_store, isolated_settings, tools, logins, login_status, monkeypatch):
+    isolated_settings.set_value("UserData.GOG", "gog_password", "hunter2")
+    codes = iter([1, 0])
+
+    def run_returncode_command(cmd, **kwargs):
+        login_status["calls"].append(cmd)
+        return next(codes)
+    monkeypatch.setattr(gog.command, "run_returncode_command", run_returncode_command)
+
+    assert gog_store.login_lgog_downloader() is True
+
+    assert logins == ["--login", "--browser-login"]
+    assert len(login_status["calls"]) == 2
+
+
+def test_a_pretend_login_does_not_check_the_status(gog_store, tools, logins, login_status):
+    assert gog_store.login_lgog_downloader(pretend_run = True) is True
+
+    assert login_status["calls"] == []
+
+
+def test_a_login_that_leaves_it_signed_out_does_not_sign_in_heroic_gogdl(gog_store, tools, logins, login_status, tmp_path):
+    login_status["code"] = 1
+    auth_json = tmp_path / "gogdl" / "auth.json"
+    tools["paths"][("HeroicGogDL", "auth_json")] = str(auth_json)
+
+    assert gog_store.login() is False
+
+    assert not gog_store.is_logged_in()
+    assert not auth_json.exists()
 
 
 ###########################################################

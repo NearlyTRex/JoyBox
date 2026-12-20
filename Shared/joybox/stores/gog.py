@@ -248,7 +248,8 @@ class GOG(storebase.StoreBase):
         # Sign in through the browser
         return self.run_lgog_login(gog_tool, "--browser-login", verbose, pretend_run, exit_on_failure)
 
-    # Run one LGOGDownloader login mode interactively; True when it exits cleanly
+    # Run one LGOGDownloader login mode interactively; True when it exits cleanly and is then
+    # signed in, since a login can exit cleanly with only its Galaxy half signed in
     def run_lgog_login(self, gog_tool, login_flag, verbose = False, pretend_run = False, exit_on_failure = False):
         code = command.run_interactive_command(
             cmd = [gog_tool, login_flag],
@@ -257,6 +258,21 @@ class GOG(storebase.StoreBase):
             verbose = verbose,
             pretend_run = pretend_run,
             exit_on_failure = exit_on_failure)
+        if code != 0:
+            return False
+        if pretend_run or self.is_lgog_signed_in(gog_tool, verbose = verbose):
+            return True
+        logger.log_warning("LGOGDownloader %s finished, but it is not signed in to both GOG Galaxy and the gog.com website, which the game list needs" % login_flag)
+        return False
+
+    # Whether LGOGDownloader's Galaxy tokens and gog.com website session both work, asked
+    # with stdin closed so it cannot stop at a sign-in prompt
+    def is_lgog_signed_in(self, gog_tool, verbose = False):
+        code = command.run_returncode_command(
+            cmd = [gog_tool, "--check-login-status"],
+            options = commandbase.create_command_options(
+                stdin_input = ""),
+            verbose = verbose)
         return code == 0
 
     # Hand LGOGDownloader the saved password through its login file for the length of the
@@ -436,14 +452,15 @@ class GOG(storebase.StoreBase):
                 return None
             tmp_file_manifest = paths.join_paths(tmp_dir_result, "manifest.json")
 
-            # Run list command
+            # Run list command, with stdin closed so an expired sign-in's prompt fails at once
             code = command.run_returncode_command(
                 cmd = [
                     gog_tool,
                     "--list", "j"
                 ],
                 options = commandbase.create_command_options(
-                    stdout = tmp_file_manifest),
+                    stdout = tmp_file_manifest,
+                    stdin_input = ""),
                 verbose = False,
                 exit_on_failure = exit_on_failure)
             if code != 0:
