@@ -17,6 +17,7 @@ from joybox.config.decompiler import (
 from joybox.config.files import (
     DiscImageFileType,
     ImageFileType,
+    ComicArchiveFileType,
     EncryptedFileType,
     ArchiveFileType,
     ArchiveZipFileType,
@@ -378,6 +379,7 @@ from joybox.config.types import (
     AudioMetadataType,
     AudioMetadataAction,
     AudioConversionAction,
+    ComicCompressionPreset,
     AudioGenreType)
 
 # The names this package re-exports
@@ -396,6 +398,7 @@ __all__ = [
     "decompiler_presets",
     "DiscImageFileType",
     "ImageFileType",
+    "ComicArchiveFileType",
     "EncryptedFileType",
     "ArchiveFileType",
     "ArchiveZipFileType",
@@ -749,5 +752,6 @@ __all__ = [
     "AudioMetadataType",
     "AudioMetadataAction",
     "AudioConversionAction",
+    "ComicCompressionPreset",
     "AudioGenreType",
 ]

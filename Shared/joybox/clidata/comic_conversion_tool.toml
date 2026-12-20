@@ -1,0 +1,44 @@
+# Help text for the comic_conversion_tool command, read by joybox/arguments.py
+
+description = "Convert CBZ, CBR and CB7 comic archives to PDF."
+details = """
+Each comic is extracted to a temporary directory and its page images (`.jpg`, `.png`,
+`.gif`, `.webp`, `.bmp`, `.tif`) become the pages of one PDF, in natural-sorted order
+of their paths, so `page2` comes before `page10`. Dot files and `__MACOSX` folders are
+skipped. The archive type is read from the file's contents, so a `.cbr` that is
+really a zip still works.
+
+The `Lossless` preset, the default, has img2pdf put JPEG pages into the PDF byte for
+byte and PNG pages without loss; any other page, or one with transparency, is first
+saved as PNG, laid on white. The other presets re-encode the pages as JPEG:
+
+- `High`: quality 90, full size
+- `Medium`: quality 80, at most 2400 pixels tall
+- `Small`: quality 65, at most 1600 pixels tall
+
+`-q`, `-W`, `-H` and `-g` override the preset's values, so `-c Medium -q 70` is Medium
+at quality 70, and a lone `-g` or `-H` re-encodes at quality 85. Pages are only ever
+shrunk, keeping their shape. A JPEG page that is not resized or made grayscale keeps
+its original bytes when re-encoding would not make it smaller.
+
+The input may be one comic or a directory. For a file, the output is `-o`, or the
+input path with a `.pdf` extension. For a directory, every comic in it (and in its
+sub-directories with `-r`) is converted into `-o`, or into the input directory itself,
+as `<name>.pdf`, with sub-directories mirrored."""
+section = "Files & Archives"
+see_also = [
+    "decompress_archives",
+    "clean_exif_data",
+]
+notes = [
+    "Without `--overwrite`, a comic whose output already exists is skipped and counted as a success.",
+    "Needs unrar for RAR-based comics and 7-Zip for the rest.",
+]
+examples = [
+    ["Convert one comic without touching its pages", "comic_conversion_tool -i \"/path/to/issue.cbz\""],
+    ["Convert one comic to a chosen file with the Medium preset", "comic_conversion_tool -i \"/path/to/issue.cbr\" -o \"/path/to/issue.pdf\" -c Medium"],
+    ["Make small grayscale PDFs of a manga series", "comic_conversion_tool -i \"/path/to/manga\" -c Small -g"],
+    ["Shrink pages to 1800 pixels tall at quality 75", "comic_conversion_tool -i \"/path/to/issue.cbz\" -H 1800 -q 75"],
+    ["Convert a directory tree into another directory, replacing earlier conversions", "comic_conversion_tool -i \"/path/to/comics\" -o \"/path/to/pdfs\" -r --overwrite"],
+    ["List what would be converted without extracting anything", "comic_conversion_tool -i \"/path/to/comics\" -r -p -v"],
+]

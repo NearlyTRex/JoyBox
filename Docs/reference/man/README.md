@@ -59,6 +59,7 @@ available in the terminal as `<command> -h`.
 |---------|-------------|
 | [check_computer_archives](check_computer_archives.md) | Find Windows executables that are larger than 4092 MB. |
 | [clean_exif_data](clean_exif_data.md) | Strip all EXIF and other embedded metadata from image files. |
+| [comic_conversion_tool](comic_conversion_tool.md) | Convert CBZ, CBR and CB7 comic archives to PDF. |
 | [compress_files](compress_files.md) | Compress each file in a directory into an archive of its own with 7-Zip. |
 | [compress_folders](compress_folders.md) | Compress each folder in a directory into an archive of its own with 7-Zip. |
 | [decompress_archives](decompress_archives.md) | Extract archive files into a folder beside each archive. |

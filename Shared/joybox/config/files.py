@@ -16,6 +16,12 @@ class ImageFileType(types.EnumType):
     JPEG                    = ("JPEG", ".jpg")
     PNG                     = ("PNG", ".png")
 
+# Comic book archive types
+class ComicArchiveFileType(types.EnumType):
+    CBZ                     = ("CBZ", ".cbz")
+    CBR                     = ("CBR", ".cbr")
+    CB7                     = ("CB7", ".cb7")
+
 # Encrypted file types
 class EncryptedFileType(types.EnumType):
     ENC                     = ("ENC", ".enc")

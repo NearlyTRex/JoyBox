@@ -31,7 +31,7 @@ ARCHIVE_EXTENSIONS = files.ArchiveFileType.cvalues()
 ###########################################################
 
 def test_every_file_type_enum_is_found():
-    assert len(FILE_TYPE_CLASSES) == 14
+    assert len(FILE_TYPE_CLASSES) == 15
 
 
 @pytest.mark.parametrize("enum_class", [candidate for _, candidate in FILE_TYPE_CLASSES], ids = FILE_TYPE_IDS)

@@ -88,7 +88,7 @@ DRIVE_ROOT_POSIX = "/"
 # Mime types
 mime_types_zip = ["application/zip"]
 mime_types_7z = ["application/x-7z-compressed"]
-mime_types_rar = ["application/x-rar-compressed"]
+mime_types_rar = ["application/x-rar", "application/vnd.rar"]
 mime_types_lzh = ["application/x-lzh-compressed", "application/x-lha"]
 mime_types_stuffit = ["application/x-stuffit", "application/x-sit"]
 mime_types_tarball = ["application/x-gzip", "application/gzip"]
