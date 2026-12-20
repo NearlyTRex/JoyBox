@@ -35,6 +35,7 @@ class Amazon(storebase.StoreBase):
         config.StoreIdentifierType.METADATA: config.JSON_KEY_STORE_NAME,
         config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_NAME,
     })
+    MANIFEST_STORE = "prime"
 
     # Constructor
     def __init__(self):

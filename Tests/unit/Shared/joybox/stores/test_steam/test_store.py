@@ -272,7 +272,7 @@ def test_app_info_needs_output_steamcmd_and_an_id(steam_store, tools, recording_
 
 def test_manifest_paths_join_the_app_info(steam_store, tools, recording_command, reachable, monkeypatch):
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             return [base_path + "/saves", "GAME_INSTALL_DIR/cfg"]
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/Valve"]
@@ -304,7 +304,7 @@ def test_manifest_paths_are_rooted_at_the_install_dir_once(steam_store, tools, r
     bases = []
 
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             bases.append(base_path)
             return []
         def get_keys(self):
@@ -326,7 +326,7 @@ def test_an_app_without_an_installdir_takes_manifest_paths_unrooted(steam_store,
     bases = []
 
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             bases.append(base_path)
             return ["GAME_INSTALL_DIR/cfg"]
         def get_keys(self):

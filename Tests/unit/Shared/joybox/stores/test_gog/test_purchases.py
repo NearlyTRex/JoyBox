@@ -247,7 +247,7 @@ def test_the_version_comes_from_the_product_info(gog_store, product):
 
 def test_manifest_paths_join_the_product_info(gog_store, product, monkeypatch):
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             return [base_path + "/saves", "STORE_INSTALL_DIR/skipped"]
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/CD Projekt"]

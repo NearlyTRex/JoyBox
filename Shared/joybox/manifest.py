@@ -8,13 +8,19 @@ from joybox import serialization
 from joybox import storepaths
 from joybox import strings
 
-# True when a "when" condition names Windows/DOS under Steam or no store, or Steam with no OS
-def is_windows_save_condition(when_info):
+# Store name the manifest uses for Steam
+STEAM_STORE_NAME = "steam"
+
+# True when a "when" condition covers a Windows or DOS copy from the store the manifest calls
+# store_name: Windows/DOS under that store or none, or that store with no OS
+def is_windows_save_condition(when_info, store_name = None):
     when_os = when_info["os"] if "os" in when_info else ""
     when_store = when_info["store"] if "store" in when_info else ""
-    if when_os in ("windows", "dos") and when_store in ("steam", ""):
+    if when_store and when_store != store_name:
+        return False
+    if when_os in ("windows", "dos"):
         return True
-    return when_os == "" and when_store == "steam"
+    return when_os == "" and when_store != ""
 
 # Manifest entry
 class ManifestEntry:
@@ -23,8 +29,17 @@ class ManifestEntry:
     def __init__(self, manifest_data):
         self.manifest_data = manifest_data
 
-    # Tokenized save paths under base_path for the Windows, DOS and Steam file entries
-    def get_paths(self, base_path):
+    # Tokenized save paths under base_path for the Windows and DOS file entries of the store the
+    # manifest calls store_name; Steam's when the entry has none for that store, as it often
+    # documents only the Steam release
+    def get_paths(self, base_path, store_name = None):
+        paths = self._get_store_paths(base_path, store_name)
+        if not paths and store_name != STEAM_STORE_NAME:
+            paths = self._get_store_paths(base_path, STEAM_STORE_NAME)
+        return paths
+
+    # Tokenized save paths under base_path for the Windows and DOS file entries of store_name only
+    def _get_store_paths(self, base_path, store_name):
         paths = []
         if "files" not in self.manifest_data:
             return paths
@@ -32,7 +47,7 @@ class ManifestEntry:
             if "when" not in path_info:
                 continue
             for when_info in path_info["when"]:
-                if is_windows_save_condition(when_info):
+                if is_windows_save_condition(when_info, store_name):
                     paths.append(storepaths.create_tokenized_path(path_location, base_path))
         return paths
 

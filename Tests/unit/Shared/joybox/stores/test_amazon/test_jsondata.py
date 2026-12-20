@@ -79,7 +79,7 @@ def test_details_need_python_and_nile(amazon_store, tools, recording_command, to
 
 def test_manifest_paths_join_the_details(amazon_store, tools, recording_command, monkeypatch):
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             return [base_path + "/saves", "STORE_INSTALL_DIR/cache"]
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/Tomb Raider"]

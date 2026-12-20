@@ -28,7 +28,7 @@ def test_the_version_is_the_default_build(legacy_store, recording_command, no_ma
 def test_save_paths_come_from_the_manifest(legacy_store, monkeypatch):
 
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             return [base_path + "/Saves"]
 
         def get_keys(self):

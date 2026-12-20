@@ -79,6 +79,7 @@ class Steam(storebase.StoreBase):
         config.StoreIdentifierType.METADATA: config.JSON_KEY_STORE_APPURL,
         config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_APPID,
     })
+    MANIFEST_STORE = "steam"
 
     # Constructor
     def __init__(self):

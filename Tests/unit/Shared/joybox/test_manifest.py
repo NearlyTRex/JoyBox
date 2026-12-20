@@ -51,10 +51,43 @@ def test_dos_paths_are_collected():
     assert any("dos" in path for path in paths)
 
 
-def test_steam_paths_without_an_os_are_collected():
-    paths = build().get_paths("/base")
+def test_steam_paths_without_an_os_are_collected_for_steam():
+    paths = build().get_paths("/base", store_name = "steam")
 
     assert any("steamonly" in path for path in paths)
+
+
+@pytest.mark.parametrize("store_name", ["gog", "epic", None])
+def test_steam_paths_are_skipped_for_other_stores(store_name):
+    # A Steam release can keep saves where the GOG or Epic release never does.
+    paths = build().get_paths("/base", store_name = store_name)
+
+    assert not any("steamonly" in path for path in paths)
+    assert any("save" in path for path in paths)
+
+
+def test_windows_paths_for_another_store_are_skipped():
+    entry = build({"files": {
+        "<base>/steamsave": {"when": [{"os": "windows", "store": "steam"}]},
+        "<base>/gogsave": {"when": [{"os": "windows", "store": "gog"}]},
+    }})
+
+    assert not any("steamsave" in path for path in entry.get_paths("/base", store_name = "gog"))
+    assert any("steamsave" in path for path in entry.get_paths("/base", store_name = "steam"))
+
+
+@pytest.mark.parametrize("store_name", ["gog", None])
+def test_an_entry_documenting_only_steam_lends_its_steam_paths(store_name):
+    # Losing a save costs more than backing up a folder the release never writes.
+    entry = build({"files": {"<base>/steamsave": {"when": [{"store": "steam"}]}}})
+
+    assert entry.get_paths("/base", store_name = store_name) == entry.get_paths("/base", store_name = "steam")
+
+
+def test_paths_for_the_store_without_an_os_are_collected():
+    entry = build({"files": {"<base>/gogsave": {"when": [{"store": "gog"}]}}})
+
+    assert entry.get_paths("/base", store_name = "gog") != []
 
 
 def test_linux_only_paths_are_skipped():
