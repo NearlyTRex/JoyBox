@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import config
 from joybox.stores import humblebundle
+from humble_helpers import COOKIE_FILE
 
 
 ###########################################################
@@ -17,7 +18,6 @@ from joybox.stores import humblebundle
     "humblebundle_username",
     "humblebundle_email",
     "humblebundle_platform",
-    "humblebundle_auth_token",
     "humblebundle_install_dir"])
 def test_every_account_setting_is_required(humble_settings, field):
     humble_settings.set_value("UserData.HumbleBundle", field, "")
@@ -37,7 +37,6 @@ def test_the_account_comes_from_settings(humble_store, tmp_path):
     assert humble_store.get_user_name() == "player"
     assert humble_store.get_email() == "player@joybox.test"
     assert humble_store.get_preferred_platform() == "windows"
-    assert humble_store.get_auth_token() == "token123"
     assert humble_store.get_install_dir() == str(tmp_path / "humble")
 
 
@@ -71,6 +70,38 @@ def test_names_find_assets_and_appnames_find_everything_else(humble_store):
 # they must be where the tool keeps its sign-in.
 ###########################################################
 
-def test_signing_in_again_means_renewing_the_auth_token(humble_store):
-    assert "humblebundle_auth_token" in humble_store.get_login_hint()
-    assert humble_store.get_login_files() == []
+def test_the_sign_in_is_the_saved_cookie(humble_store):
+    assert humble_store.get_login_files() == [COOKIE_FILE]
+    assert humble_store.get_login_hint() == "login_game_stores -c Computer -s \"Humble Bundle\""
+
+
+###########################################################
+# Logging in
+###########################################################
+
+def test_login_waits_for_the_session_and_saves_the_cookie(humble_store, browser):
+    assert humble_store.login() is True
+
+    login = browser.logins[0]
+    assert login["url"] == "https://www.humblebundle.com/home/library"
+    assert login["site_url"] == "https://www.humblebundle.com/"
+    assert login["cookie"] == COOKIE_FILE
+    assert login["cookie_prefix"] == "ory_session_"
+    assert browser.connects == [False]
+    assert browser.disconnected == [browser.driver]
+    assert humble_store.is_logged_in() is True
+
+
+def test_login_happens_once(humble_store, browser):
+    humble_store.login()
+
+    assert humble_store.login() is True
+    assert len(browser.connects) == 1
+
+
+@pytest.mark.parametrize("step", ["connect_ok", "login_ok"])
+def test_a_failed_login_is_not_remembered(humble_store, browser, step):
+    setattr(browser, step, False)
+
+    assert humble_store.login() is False
+    assert humble_store.is_logged_in() is False

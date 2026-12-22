@@ -18,7 +18,8 @@ Picks stores by category and subcategory (for example `-c Computer -s Steam`); w
 selection it goes through every subcategory. Subcategories without a store are skipped.
 For each store that is not already logged in, it runs the store's own command-line
 login, such as SteamCMD for Steam or Legendary for Epic Games, which may prompt for
-credentials.
+credentials. Humble Bundle and Itchio open a browser window to sign in with instead, and
+their cookies are saved.
 
 The session it leaves behind is what `build_game_store_purchases`,
 `build_game_metadata_files` and `download_game_metadata_assets` use when they talk

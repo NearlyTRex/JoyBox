@@ -242,6 +242,81 @@ def test_the_generated_cookie_path_is_one_that_can_be_read(tmp_path, monkeypatch
 
 
 ###########################################################
+# Session logins
+###########################################################
+
+SITE = "https://store.example/"
+SESSION = [{"name": "csrf", "value": "1"}, {"name": "session_ab12", "value": "2"}]
+
+
+# A browser that moves on to the next page and cookies each time the login is polled
+@pytest.fixture
+def signing_in(monkeypatch):
+    clock = {"now": 0}
+    driver = FakeDriver()
+    driver.steps = []
+
+    def sleep(seconds):
+        clock["now"] += seconds
+        if driver.steps:
+            driver._url, driver._cookies, driver.dead = driver.steps.pop(0)
+    monkeypatch.setattr(webcookies.time, "sleep", sleep)
+    monkeypatch.setattr(webcookies.time, "monotonic", lambda: clock["now"])
+    return driver
+
+
+def login_session(driver, path, **kwargs):
+    return webcookies.login_session_website(
+        driver, SITE + "library", SITE, str(path), "session_", wait_time = 10, **kwargs)
+
+
+@pytest.mark.parametrize("verbose", [False, True])
+def test_a_session_login_waits_for_the_cookie_on_the_site(signing_in, tmp_path, verbose):
+    # The login page is another site, and may set the cookie before the sign-in is complete
+    target = tmp_path / "store.json"
+    signing_in.steps = [
+        ("https://auth.example/login", [], False),
+        ("https://auth.example/code", SESSION, False),
+        (SITE + "library", SESSION[:1], False),
+        (SITE + "library", SESSION, False)]
+
+    assert login_session(signing_in, target, verbose = verbose) is True
+    assert signing_in.steps == []
+    assert json.loads(target.read_text()) == SESSION
+    assert target.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("verbose", [False, True])
+def test_a_session_login_that_never_signs_in_saves_nothing(signing_in, tmp_path, verbose):
+    assert login_session(signing_in, tmp_path / "store.json", verbose = verbose) is False
+    assert not (tmp_path / "store.json").exists()
+
+
+def test_closing_the_browser_ends_a_session_login(signing_in, tmp_path):
+    signing_in.steps = [(SITE, [], True), (SITE, SESSION, False)]
+
+    assert login_session(signing_in, tmp_path / "store.json") is False
+    assert len(signing_in.steps) == 1
+
+
+@pytest.mark.parametrize("verbose", [False, True])
+def test_a_browser_lost_while_reading_cookies_ends_a_session_login(signing_in, tmp_path, monkeypatch, verbose):
+    def get_cookies():
+        raise webpage.get_selenium_errors().WebDriverException("gone")
+    monkeypatch.setattr(signing_in, "get_cookies", get_cookies)
+
+    assert login_session(signing_in, tmp_path / "store.json", verbose = verbose) is False
+
+
+def test_a_session_page_that_will_not_load_saves_nothing(session):
+    session["loads_ok"] = False
+
+    assert webcookies.login_session_website(
+        FakeDriver(cookies = SESSION), SITE, SITE, "/cookies/store.json", "session_") is False
+    assert session["saved"] == []
+
+
+###########################################################
 # Cookie failures
 ###########################################################
 

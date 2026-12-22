@@ -356,7 +356,6 @@ ini_defaults["UserData.HumbleBundle"] = {}
 ini_defaults["UserData.HumbleBundle"]["humblebundle_username"] = get_secret_reference("UserData.HumbleBundle", "humblebundle_username")
 ini_defaults["UserData.HumbleBundle"]["humblebundle_email"] = get_secret_reference("UserData.HumbleBundle", "humblebundle_email")
 ini_defaults["UserData.HumbleBundle"]["humblebundle_platform"] = "windows"
-ini_defaults["UserData.HumbleBundle"]["humblebundle_auth_token"] = get_secret_reference("UserData.HumbleBundle", "humblebundle_auth_token")
 if platform_info.is_windows_platform():
     ini_defaults["UserData.HumbleBundle"]["humblebundle_install_dir"] = "C:\\Program Files (x86)\\Humble Bundle"
 else:

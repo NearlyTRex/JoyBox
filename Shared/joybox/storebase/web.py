@@ -3,7 +3,8 @@ from joybox import logger
 from joybox import webpage
 from joybox import webcookies
 
-# Web driver and scraping helpers a store inherits; needs get_name and is_valid_metadata_identifier from the store
+# Web driver, sign-in and scraping helpers a store inherits; needs get_name, is_logged_in,
+# set_logged_in and is_valid_metadata_identifier from the store
 class StoreWebMixin:
 
     # Start a Selenium web driver for scraping the store, headless when asked
@@ -68,6 +69,32 @@ class StoreWebMixin:
         if not disconnected:
             return None
         return result
+
+    # Sign in with login_func(web_driver) in a visible browser and record the sign-in when it
+    # succeeds; True at once when already signed in
+    def login_with_web_driver(
+        self,
+        login_func,
+        verbose = False,
+        pretend_run = False,
+        exit_on_failure = False):
+
+        # Check if already logged in
+        if self.is_logged_in():
+            return True
+
+        # Log into website
+        success = self.run_with_web_driver(
+            func = login_func,
+            verbose = verbose,
+            pretend_run = pretend_run,
+            exit_on_failure = exit_on_failure)
+        if not success:
+            return False
+
+        # Should be successful
+        self.set_logged_in(True)
+        return True
 
     # A headless web driver for one scrape attempt; None in a pretend run that got none, else ScrapeFailed without one
     def connect_scrape_driver(self, verbose = False, pretend_run = False):

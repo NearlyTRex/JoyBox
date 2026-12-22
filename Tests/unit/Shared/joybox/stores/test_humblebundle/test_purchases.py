@@ -64,7 +64,7 @@ def test_the_platform_library_is_listed_then_each_game_described(humble_store, m
     humble_store.get_latest_purchases()
 
     assert commands(recording_command) == [
-        MANAGER_CMD + ["--list", "--platform", "windows", "--quiet"],
+        MANAGER_CMD + ["--update", "--list", "--platform", "windows", "--quiet"],
         show_cmd("deponia_windows"),
         show_cmd("tombraider_windows")]
 
