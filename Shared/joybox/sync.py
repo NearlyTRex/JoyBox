@@ -434,6 +434,26 @@ def move_files_on_remote(
         pretend_run = pretend_run,
         exit_on_failure = exit_on_failure)
 
+# Move one file or folder to a new path on the same remote with rclone moveto
+def move_path_on_remote(
+    remote_name,
+    remote_type,
+    src_path,
+    dest_path,
+    verbose = False,
+    pretend_run = False,
+    exit_on_failure = False):
+    return run_transfer(
+        subcommand = "moveto",
+        transfer_paths = [
+            get_remote_connection_path(remote_name, remote_type, src_path),
+            get_remote_connection_path(remote_name, remote_type, dest_path)
+        ],
+        remote_names = [remote_name],
+        verbose = verbose,
+        pretend_run = pretend_run,
+        exit_on_failure = exit_on_failure)
+
 # Delete a remote path and everything under it with rclone purge
 def purge_path_on_remote(
     remote_name,

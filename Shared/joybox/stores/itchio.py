@@ -16,6 +16,9 @@ from joybox import runtime
 # Longest the my-purchases grid may keep loading before the scrape gives up, in seconds
 PURCHASES_LOAD_TIMEOUT_SECONDS = 300
 
+# Lists the signed-in user's games; redirects to the login page when signed out
+PURCHASES_URL = "https://itch.io/my-purchases"
+
 # Info panel line labels in match order, with which metadata they fill
 GAME_DETAIL_LABELS = (
     ("Release date", "release"),
@@ -78,14 +81,8 @@ class Itchio(storebase.StoreBase):
         verbose = False,
         pretend_run = False,
         exit_on_failure = False):
-
-        # Check if already logged in
-        if self.is_logged_in():
-            return True
-
-        # Log into website
-        success = self.run_with_web_driver(
-            func = lambda web_driver: webcookies.login_cookie_website(
+        return self.login_with_web_driver(
+            login_func = lambda web_driver: webcookies.login_cookie_website(
                 driver = web_driver,
                 url = "https://itch.io/login",
                 cookie = self.get_cookie_file(),
@@ -94,12 +91,6 @@ class Itchio(storebase.StoreBase):
             verbose = verbose,
             pretend_run = pretend_run,
             exit_on_failure = exit_on_failure)
-        if not success:
-            return False
-
-        # Should be successful
-        self.set_logged_in(True)
-        return True
 
     ############################################################
     # Purchases
@@ -167,7 +158,7 @@ class Itchio(storebase.StoreBase):
                 logger.log_error("itch.io purchases were still loading after %d seconds" % PURCHASES_LOAD_TIMEOUT_SECONDS)
                 return False
 
-    # Read id, page and title from every cell of the cookie-authenticated my-purchases page; None when it fails to load
+    # Read id, page and title from every cell of the cookie-authenticated my-purchases page; None when it fails to load or is signed out
     def scrape_purchases(
         self,
         web_driver,
@@ -178,12 +169,17 @@ class Itchio(storebase.StoreBase):
         # Load url
         success = webcookies.load_cookie_website(
             driver = web_driver,
-            url = "https://itch.io/my-purchases",
+            url = PURCHASES_URL,
             cookie = self.get_cookie_file(),
             verbose = verbose,
             pretend_run = pretend_run,
             exit_on_failure = exit_on_failure)
         if not success:
+            return None
+
+        # A signed-out session lands on the login page, which must not pass for an empty library
+        if not pretend_run and not webpage.is_url_loaded(web_driver, PURCHASES_URL, verbose = verbose):
+            logger.log_error("Unable to list itch.io purchases: the saved sign-in has expired")
             return None
 
         # Scroll to end of page until everything is loaded

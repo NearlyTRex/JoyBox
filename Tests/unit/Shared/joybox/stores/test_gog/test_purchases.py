@@ -53,6 +53,12 @@ def test_listed_games_become_purchases(gog_store, listing, temp_dir):
     assert listing["calls"][0][1].get_stdout() == str(temp_dir["path"] / "manifest.json")
 
 
+def test_the_listing_cannot_wait_on_a_sign_in_prompt(gog_store, listing, temp_dir):
+    gog_store.get_latest_purchases()
+
+    assert listing["calls"][0][1].get_stdin_input() == ""
+
+
 def test_a_dry_run_still_lists_purchases(gog_store, listing, temp_dir):
     # Listing changes nothing, and a dry run that skipped it would always fail to parse.
     assert appids(gog_store.get_latest_purchases(pretend_run = True)) == ["1207658924", "1207658932"]
@@ -241,7 +247,7 @@ def test_the_version_comes_from_the_product_info(gog_store, product):
 
 def test_manifest_paths_join_the_product_info(gog_store, product, monkeypatch):
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             return [base_path + "/saves", "STORE_INSTALL_DIR/skipped"]
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/CD Projekt"]

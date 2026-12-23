@@ -23,15 +23,27 @@ def humble_settings(isolated_settings, tmp_path):
         ("humblebundle_username", "player"),
         ("humblebundle_email", "player@joybox.test"),
         ("humblebundle_platform", "windows"),
-        ("humblebundle_auth_token", "token123"),
         ("humblebundle_install_dir", str(install_dir))]:
         isolated_settings.set_value("UserData.HumbleBundle", key, value)
     return isolated_settings
 
 
 @pytest.fixture
-def humble_store(humble_settings):
-    return humblebundle.HumbleBundle()
+def humble_store(humble_settings, monkeypatch):
+    from humble_helpers import COOKIE_FILE
+    store = humblebundle.HumbleBundle()
+    monkeypatch.setattr(store, "get_cookie_file", lambda: COOKIE_FILE)
+    return store
+
+
+@pytest.fixture
+def browser(humble_store, monkeypatch):
+    from humble_helpers import FakeBrowser
+    fake = FakeBrowser()
+    monkeypatch.setattr(humble_store, "web_connect", fake.connect)
+    monkeypatch.setattr(humble_store, "web_disconnect", fake.disconnect)
+    monkeypatch.setattr(humblebundle.webcookies, "login_session_website", fake.login)
+    return fake
 
 
 @pytest.fixture

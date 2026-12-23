@@ -11,6 +11,8 @@ beautifulsoup4
 # rclone's obscuring of the passwords it is handed
 cryptography
 html-text
+# Wraps comic pages into PDFs without re-encoding them, for comic_conversion_tool
+img2pdf
 libWiiPy
 lxml
 # Reads classic Mac HFS volumes for isoextract -f HFS

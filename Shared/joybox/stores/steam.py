@@ -79,6 +79,7 @@ class Steam(storebase.StoreBase):
         config.StoreIdentifierType.METADATA: config.JSON_KEY_STORE_APPURL,
         config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_APPID,
     })
+    MANIFEST_STORE = "steam"
 
     # Constructor
     def __init__(self):
@@ -379,7 +380,7 @@ class Steam(storebase.StoreBase):
         ]
 
         # Run info command
-        info_output = command.run_output_command(
+        info_output = self.run_query_command(
             cmd = info_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steamcmd_tool]),

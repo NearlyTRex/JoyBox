@@ -524,7 +524,7 @@ def test_a_missing_tool_is_logged_unless_told_not_to(installed_tools):
     _, errors = installed_tools
 
     assert programs.find_tool_program("Legendary") is None
-    assert programs.find_tool_program("Heirloom", log_missing = False) is None
+    assert programs.find_tool_program("ItchDL", log_missing = False) is None
     assert errors == ["Legendary was not found"]
 
 

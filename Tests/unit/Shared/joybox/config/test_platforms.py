@@ -25,7 +25,7 @@ SECTION_FIELDS = {
 }
 JSON_FIELDS = [keys.PLATFORM_KEY_AUTOFILL_JSON, keys.PLATFORM_KEY_FILLONCE_JSON, keys.PLATFORM_KEY_MERGE_JSON]
 KNOWN_JSON_KEYS = set(keys.persistent_json_keys) | set(keys.json_keys_store_subdata)
-PLATFORM_LISTS = ["transform_platforms", "letter_platforms", "manual_import_platforms"]
+PLATFORM_LISTS = ["transform_platforms", "letter_platforms", "manual_import_platforms", "set_name_platforms"]
 
 
 def section(platform):
@@ -180,6 +180,12 @@ def test_letter_platforms_are_the_computer_platforms():
 
 def test_manual_import_platforms_are_computer_platforms():
     assert set(config.manual_import_platforms) <= set(COMPUTER_PLATFORMS)
+
+
+@pytest.mark.parametrize("platform", config.set_name_platforms)
+def test_set_name_platforms_launch_by_a_fill_once_name(platform):
+    assert section(platform)[keys.PLATFORM_KEY_LAUNCHER] == [types.LaunchType.LAUNCH_NAME]
+    assert keys.JSON_KEY_LAUNCH_NAME in section(platform)[keys.PLATFORM_KEY_FILLONCE_JSON]
 
 
 def test_every_computer_platform_is_a_transform_platform():

@@ -57,6 +57,8 @@ class FakeBrowser:
 
     def __init__(self):
         self.page = FakeElement("page")
+        self.page.current_url = None
+        self.redirect_url = None
         self.connects = []
         self.disconnected = []
         self.loaded = []
@@ -82,6 +84,7 @@ class FakeBrowser:
         self.loaded.append((url, cookie))
         if self.load_error:
             raise self.load_error
+        self.page.current_url = self.redirect_url or url
 
     def scroll(self):
         self.scrolls += 1

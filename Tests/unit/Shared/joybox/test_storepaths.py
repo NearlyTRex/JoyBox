@@ -138,3 +138,49 @@ def test_no_angle_token_survives(path):
     result = tokenize(path)
 
     assert "<" not in result and ">" not in result, result
+
+
+###########################################################
+# Repeated roots and catch-alls
+###########################################################
+
+def test_a_full_path_after_a_folder_placeholder_starts_at_its_own_root():
+    # Epic lists AK-xolotl's folder as a whole profile path pasted after {AppData}/../LocalLow.
+    path = "{AppData}/../LocalLow/%userprofile%/AppData\\LocalLow\\Studio\\Game\\Saves/"
+
+    assert tokenize(path) == \
+        os.path.join(config.TOKEN_USER_PROFILE_DIR, "AppData", "LocalLow", "Studio", "Game", "Saves")
+
+
+def test_a_path_with_one_root_is_unchanged():
+    path = os.path.join(config.TOKEN_GAME_INSTALL_DIR, "Saves", "Saves")
+
+    assert storepaths.drop_repeated_root(path) == path
+
+
+@pytest.mark.parametrize("parts", [
+    [config.TOKEN_GAME_INSTALL_DIR, "*"],
+    [config.TOKEN_GAME_INSTALL_DIR, "********"],
+    [config.TOKEN_USER_PROFILE_DIR, "*", "**"],
+])
+def test_wildcards_alone_under_a_root_are_a_catch_all(parts):
+    assert storepaths.is_catch_all_path(os.path.join(*parts))
+
+
+@pytest.mark.parametrize("parts", [
+    [config.TOKEN_GAME_INSTALL_DIR, "*.SAV"],
+    [config.TOKEN_GAME_INSTALL_DIR, "*", "SAVE*.dns"],
+    [config.TOKEN_GAME_INSTALL_DIR],
+    ["Saves", "*"],
+])
+def test_a_narrower_path_is_not_a_catch_all(parts):
+    assert not storepaths.is_catch_all_path(os.path.join(*parts))
+
+
+@pytest.mark.parametrize("path,expected", [
+    ("<base>/********", "*"),
+    ("<base>/SAVE***.dat", "SAVE*.dat"),
+    ("<base>/Saves/**/*.sav", os.path.join("Saves", "**", "*.sav")),
+])
+def test_wildcard_runs_condense_but_a_folder_spanning_pair_stays(path, expected):
+    assert tokenize(path) == os.path.join(config.TOKEN_GAME_INSTALL_DIR, expected)

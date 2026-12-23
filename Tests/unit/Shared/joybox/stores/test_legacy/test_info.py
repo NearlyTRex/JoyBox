@@ -1,52 +1,34 @@
-# Imports
-import json
-
 # Third-party imports
 import pytest
 
 # Local imports
 from joybox import config
-from legacy_helpers import HEIRLOOM
-
-
-def info(legacy_store, recording_command, output, identifier = "uuid-1"):
-    recording_command.output = output
-    return legacy_store.get_latest_jsondata(identifier)
+from joybox.stores import legacy
 
 
 ###########################################################
 # Game info
 ###########################################################
 
-def test_game_info_is_read_from_heirloom(legacy_store, tools, recording_command, no_manifest):
-    data = info(legacy_store, recording_command, json.dumps({"game_name": " Mystery Case Files "}))
+def test_game_info_is_built_offline(legacy_store, recording_command, no_manifest):
+    data = legacy_store.get_latest_jsondata("uuid-1")
 
-    assert recording_command.only() == HEIRLOOM + ["info", "--uuid", "uuid-1", "--quiet"]
-    assert data.get_value(config.JSON_KEY_STORE_APPID) == "uuid-1"
-    assert data.get_value(config.JSON_KEY_STORE_NAME) == "Mystery Case Files"
+    assert recording_command.calls == []
+    assert not data.has_key(config.JSON_KEY_STORE_NAME)
     assert data.get_value(config.JSON_KEY_STORE_BUILDID) == config.DEFAULT_BUILDID
     assert data.get_value(config.JSON_KEY_STORE_PATHS) == []
     assert data.get_value(config.JSON_KEY_STORE_KEYS) == []
 
 
-def test_the_version_is_the_default_build(legacy_store, tools, recording_command, no_manifest):
-    recording_command.output = json.dumps({"game_name": "Mystery Case Files"})
-
+def test_the_version_is_the_default_build(legacy_store, recording_command, no_manifest):
     assert legacy_store.get_latest_version("uuid-1") == config.DEFAULT_BUILDID
+    assert recording_command.calls == []
 
 
-@pytest.mark.parametrize("game", [{}, {"game_name": None}, {"game_name": 3}])
-def test_a_game_without_a_usable_name_gets_an_empty_name(legacy_store, tools, recording_command, no_manifest, game):
-    data = info(legacy_store, recording_command, json.dumps(game))
-
-    assert data.get_value(config.JSON_KEY_STORE_NAME) == ""
-
-
-def test_save_paths_come_from_the_manifest(legacy_store, tools, recording_command, monkeypatch):
-    from joybox.stores import legacy
+def test_save_paths_come_from_the_manifest(legacy_store, monkeypatch):
 
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             return [base_path + "/Saves"]
 
         def get_keys(self):
@@ -58,31 +40,13 @@ def test_save_paths_come_from_the_manifest(legacy_store, tools, recording_comman
 
     monkeypatch.setattr(legacy.storebase.store.manifest, "get_manifest_instance", Manifest)
 
-    data = info(legacy_store, recording_command, json.dumps({"game_name": "Mystery Case Files"}))
+    data = legacy_store.get_latest_jsondata("uuid-1")
 
     assert data.get_value(config.JSON_KEY_STORE_PATHS) == [config.TOKEN_GAME_INSTALL_DIR + "/Saves"]
     assert data.get_value(config.JSON_KEY_STORE_KEYS) == ["HKCU/Legacy"]
 
 
-@pytest.mark.parametrize("output", ["", None, "No game information available for uuid-1"])
-def test_missing_info_gives_nothing(legacy_store, tools, recording_command, output):
-    assert info(legacy_store, recording_command, output) is None
-
-
-@pytest.mark.parametrize("output", ["not json", "[]", "null", "\"text\"", "[{\"game_name\": \"Listed\"}]"])
-def test_info_that_is_not_a_json_object_gives_nothing(legacy_store, tools, recording_command, output):
-    assert info(legacy_store, recording_command, output) is None
-
-
 @pytest.mark.parametrize("identifier", ["", None, 5])
-def test_an_invalid_identifier_runs_nothing(legacy_store, tools, recording_command, identifier):
+def test_an_invalid_identifier_gives_nothing(legacy_store, recording_command, identifier):
     assert legacy_store.get_latest_jsondata(identifier) is None
-    assert recording_command.calls == []
-
-
-@pytest.mark.parametrize("tool", ["PythonVenvPython", "Heirloom"])
-def test_info_needs_python_and_heirloom(legacy_store, tools, recording_command, tool):
-    del tools[tool]
-
-    assert legacy_store.get_latest_jsondata("uuid-1") is None
     assert recording_command.calls == []

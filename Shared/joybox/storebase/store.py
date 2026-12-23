@@ -6,6 +6,7 @@ import os.path
 # Local imports
 from joybox import config
 from joybox import command
+from joybox import commandbase
 from joybox import logger
 from joybox import backup
 from joybox import jsondata
@@ -13,6 +14,7 @@ from joybox.storebase import web
 from joybox import paths
 from joybox import strings
 from joybox import manifest
+from joybox import storepaths
 from joybox import environment
 from joybox import fileops
 from joybox import serialization
@@ -93,6 +95,9 @@ class StoreBase(web.StoreWebMixin):
     SUBCATEGORY = ""
     KEY = ""
     IDENTIFIER_KEYS = types.MappingProxyType({})
+
+    # The store's name in Ludusavi manifest "when" conditions; None for one the manifest never names
+    MANIFEST_STORE = None
 
     # A store that sets this takes videos from the YouTube embed on the game page, found
     # from this base url, and looks up only box fronts and videos
@@ -291,6 +296,24 @@ class StoreBase(web.StoreWebMixin):
         del verbose, pretend_run, exit_on_failure
         return False
 
+    # Captured output of a store tool's query, run with its stdin closed so a tool that
+    # wants to prompt, such as for a sign-in, fails at once instead of waiting unseen
+    def run_query_command(
+        self,
+        cmd,
+        options = None,
+        verbose = False,
+        pretend_run = False,
+        exit_on_failure = False):
+        options = options.copy() if options else commandbase.create_command_options()
+        options.set_stdin_input("")
+        return command.run_output_command(
+            cmd = cmd,
+            options = options,
+            verbose = verbose,
+            pretend_run = pretend_run,
+            exit_on_failure = exit_on_failure)
+
     # Run an interactive sign-in command and record the sign-in when it exits cleanly
     def run_login_command(
         self,
@@ -457,13 +480,14 @@ class StoreBase(web.StoreWebMixin):
         # Augment by manifest
         for manifest_entry, base_path in self.get_manifest_matches(json_data, identifier):
             if manifest_entry:
-                game_paths = list(set(game_paths).union(manifest_entry.get_paths(base_path)))
+                game_paths = list(set(game_paths).union(manifest_entry.get_paths(base_path, store_name = self.MANIFEST_STORE)))
                 game_keys = list(set(game_keys).union(manifest_entry.get_keys()))
 
         # Remove invalid paths
         game_paths = [item for item in game_paths if not item.startswith("C:")]
         game_paths = [item for item in game_paths if config.TOKEN_STORE_INSTALL_DIR not in item]
         game_paths = [item for item in game_paths if config.TOKEN_STORE_USER_ID not in item]
+        game_paths = [item for item in game_paths if not storepaths.is_catch_all_path(item)]
 
         # Remove duplicate paths
         game_paths = list(dict.fromkeys(game_paths))

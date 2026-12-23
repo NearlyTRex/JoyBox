@@ -593,6 +593,13 @@ class AudioMetadataAction(EnumType):
 class AudioConversionAction(EnumType):
     AAX_TO_M4A              = "AaxToM4a"
 
+# Comic to PDF compression presets
+class ComicCompressionPreset(EnumType):
+    LOSSLESS                = "Lossless"
+    HIGH                    = "High"
+    MEDIUM                  = "Medium"
+    SMALL                   = "Small"
+
 # Audio genre types
 class AudioGenreType(EnumType):
     ASMR                    = "ASMR"

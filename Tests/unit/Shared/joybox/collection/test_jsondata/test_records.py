@@ -447,6 +447,8 @@ class FakeStore:
     def __init__(self, latest = None):
         self.latest = latest
         self.asked = []
+        self.url = None
+        self.url_asked = []
 
     def get_key(self):
         return "store"
@@ -454,9 +456,19 @@ class FakeStore:
     def get_info_identifier_key(self):
         return config.JSON_KEY_STORE_APPID
 
+    def get_page_identifier_key(self):
+        return config.JSON_KEY_STORE_NAME
+
+    def is_valid_page_identifier(self, identifier):
+        return isinstance(identifier, str) and len(identifier) > 0
+
     def get_latest_jsondata(self, identifier, branch, **kwargs):
         self.asked.append((identifier, branch))
         return self.latest
+
+    def get_latest_url(self, identifier, **kwargs):
+        self.url_asked.append(identifier)
+        return self.url
 
 
 @pytest.fixture
@@ -519,6 +531,67 @@ def test_a_default_build_id_fills_an_empty_one(json_root, game_root, store):
     assert data["store"][config.JSON_KEY_STORE_BUILDID] == config.DEFAULT_BUILDID
 
 
+def store_json(json_root, **values):
+    write(json_path(json_root, CATEGORY, SUBCATEGORY), json.dumps({"store": dict(values)}))
+
+
+def test_an_empty_store_page_url_is_looked_up_by_name(json_root, game_root, store):
+    store_json(json_root, **{config.JSON_KEY_STORE_APPID: "220", config.JSON_KEY_STORE_APPURL: ""})
+    store["store"].latest = latest(**{config.JSON_KEY_STORE_NAME: "Half-Life 2"})
+    store["store"].url = "https://store.example/half-life-2"
+
+    data = update_as(json_root, game_root)
+
+    assert store["store"].url_asked == ["Half-Life 2"]
+    assert data["store"][config.JSON_KEY_STORE_APPURL] == "https://store.example/half-life-2"
+
+
+def test_a_known_store_page_url_is_not_looked_up(json_root, game_root, store):
+    store_json(json_root, **{
+        config.JSON_KEY_STORE_APPID: "220",
+        config.JSON_KEY_STORE_NAME: "Half-Life 2",
+        config.JSON_KEY_STORE_APPURL: "https://store.example/hl2"})
+    store["store"].latest = latest()
+    store["store"].url = "https://store.example/other"
+
+    data = update_as(json_root, game_root)
+
+    assert store["store"].url_asked == []
+    assert data["store"][config.JSON_KEY_STORE_APPURL] == "https://store.example/hl2"
+
+
+def test_a_store_page_url_not_found_stays_empty(json_root, game_root, store):
+    store_json(json_root, **{
+        config.JSON_KEY_STORE_APPID: "220",
+        config.JSON_KEY_STORE_NAME: "Half-Life 2",
+        config.JSON_KEY_STORE_APPURL: ""})
+    store["store"].latest = latest()
+
+    data = update_as(json_root, game_root)
+
+    assert store["store"].url_asked == ["Half-Life 2"]
+    assert data["store"][config.JSON_KEY_STORE_APPURL] == ""
+
+
+def test_a_game_without_a_store_name_looks_up_no_page_url(json_root, game_root, store):
+    store_json(json_root, **{config.JSON_KEY_STORE_APPID: "220"})
+    store["store"].latest = latest()
+    store["store"].url = "https://store.example/other"
+
+    data = update_as(json_root, game_root)
+
+    assert store["store"].url_asked == []
+    assert config.JSON_KEY_STORE_APPURL not in data["store"]
+
+
+def test_no_latest_store_data_looks_up_no_page_url(json_root, game_root, store):
+    store_json(json_root, **{config.JSON_KEY_STORE_APPID: "220", config.JSON_KEY_STORE_NAME: "Half-Life 2"})
+
+    update_as(json_root, game_root)
+
+    assert store["store"].url_asked == []
+
+
 def test_a_console_game_launches_its_best_file(json_root, game_root, no_store):
     write(game_root / "Game (USA).nes")
     nes = config.Subcategory.NINTENDO_NES
@@ -534,6 +607,56 @@ def test_a_console_game_without_files_has_no_launch_file(json_root, game_root, n
     data = update_as(json_root, game_root, category = config.Category.NINTENDO, subcategory = nes)
 
     assert config.JSON_KEY_LAUNCH_FILE not in data
+
+
+def test_a_set_game_launches_by_its_set_folder(json_root, game_root, no_store):
+    write(game_root / "jak_gdg" / "jakksgodiegogo.u4")
+    jakks = config.Subcategory.OTHER_JAKKS_PACIFIC_TV_GAMES
+
+    data = update_as(json_root, game_root, category = config.Category.OTHER, subcategory = jakks)
+
+    assert data[config.JSON_KEY_LAUNCH_NAME] == "jak_gdg"
+
+
+def test_a_set_game_keeps_a_launch_name_it_has(json_root, game_root, no_store):
+    arcade = config.Subcategory.OTHER_ARCADE
+    write(game_root / "nwarr" / "vphu.03f")
+    write(json_path(json_root, config.Category.OTHER, arcade), json.dumps({config.JSON_KEY_LAUNCH_NAME: "vhunt"}))
+
+    data = update_as(json_root, game_root, category = config.Category.OTHER, subcategory = arcade)
+
+    assert data[config.JSON_KEY_LAUNCH_NAME] == "vhunt"
+
+
+@pytest.mark.parametrize("files", [
+    ["1942/04.bin", "1943/01.bin"],
+    ["1942/04.bin", "readme.txt"],
+])
+def test_a_set_game_without_one_set_folder_has_no_launch_name(json_root, game_root, no_store, files):
+    for file in files:
+        write(game_root / file)
+    arcade = config.Subcategory.OTHER_ARCADE
+
+    data = update_as(json_root, game_root, category = config.Category.OTHER, subcategory = arcade)
+
+    assert config.JSON_KEY_LAUNCH_NAME not in data
+
+
+def test_a_set_game_without_files_has_no_launch_name(json_root, game_root, no_store):
+    arcade = config.Subcategory.OTHER_ARCADE
+
+    data = update_as(json_root, game_root, category = config.Category.OTHER, subcategory = arcade)
+
+    assert config.JSON_KEY_LAUNCH_NAME not in data
+
+
+def test_a_title_id_platform_gets_no_launch_name_from_its_folders(json_root, game_root, no_store):
+    write(game_root / "PCSE00000" / "eboot.bin")
+    vita = config.Subcategory.SONY_PLAYSTATION_VITA
+
+    data = update_as(json_root, game_root, category = config.Category.SONY, subcategory = vita)
+
+    assert config.JSON_KEY_LAUNCH_NAME not in data
 
 
 def test_dlc_content_is_listed_flat_without_a_store(json_root, game_root, monkeypatch):

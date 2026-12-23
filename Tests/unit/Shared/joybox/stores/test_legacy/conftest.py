@@ -16,20 +16,12 @@ if _here not in sys.path:
 
 
 @pytest.fixture
-def legacy_store(isolated_settings, tmp_path):
+def legacy_store(isolated_settings, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     install_dir = tmp_path / "legacy"
     install_dir.mkdir()
-    isolated_settings.set_value("UserData.Legacy", "legacy_username", "player")
     isolated_settings.set_value("UserData.Legacy", "legacy_install_dir", str(install_dir))
     return legacy.Legacy()
-
-
-@pytest.fixture
-def tools(monkeypatch):
-    installed = {"PythonVenvPython": "/tools/python", "Heirloom": "/tools/heirloom"}
-    monkeypatch.setattr(legacy.programs, "is_tool_installed", lambda name: name in installed)
-    monkeypatch.setattr(legacy.programs, "get_tool_program", installed.get)
-    return installed
 
 
 @pytest.fixture

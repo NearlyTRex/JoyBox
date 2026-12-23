@@ -21,6 +21,17 @@ def test_a_move_names_both_remote_paths(rclone, monkeypatch):
     assert arguments[2].endswith("/Gaming/New")
 
 
+def test_a_path_move_renames_one_file_or_folder(rclone, monkeypatch):
+    recorder = record(monkeypatch)
+    sync.move_path_on_remote(
+        REMOTE, REMOTE_TYPE, "/Gaming/Old", "/Gaming/New")
+    arguments = positional_arguments(recorder.only())
+
+    assert arguments[0] == "moveto"
+    assert arguments[1].endswith("/Gaming/Old")
+    assert arguments[2].endswith("/Gaming/New")
+
+
 def test_a_move_keeps_source_and_destination_apart(rclone, monkeypatch):
     recorder = record(monkeypatch)
     sync.move_files_on_remote(

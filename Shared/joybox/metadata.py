@@ -332,12 +332,13 @@ class Metadata:
         pretend_run = False,
         exit_on_failure = False):
         if metadata_format == config.MetadataFormatType.PEGASUS:
-            self.export_to_pegasus_file(
+            return self.export_to_pegasus_file(
                 pegasus_file = metadata_file,
                 append_existing = append_existing,
                 verbose = verbose,
                 pretend_run = pretend_run,
                 exit_on_failure = exit_on_failure)
+        return False
 
 ###########################################################
 # Missing asset and metadata reports

@@ -35,6 +35,7 @@ class Amazon(storebase.StoreBase):
         config.StoreIdentifierType.METADATA: config.JSON_KEY_STORE_NAME,
         config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_NAME,
     })
+    MANIFEST_STORE = "prime"
 
     # Constructor
     def __init__(self):
@@ -186,7 +187,7 @@ class Amazon(storebase.StoreBase):
         ]
 
         # Run list command
-        list_output = command.run_output_command(
+        list_output = self.run_query_command(
             cmd = list_cmd,
             verbose = verbose,
             pretend_run = pretend_run,
@@ -295,7 +296,7 @@ class Amazon(storebase.StoreBase):
         ]
 
         # Run info command
-        info_output = command.run_output_command(
+        info_output = self.run_query_command(
             cmd = info_cmd,
             verbose = verbose,
             pretend_run = pretend_run,

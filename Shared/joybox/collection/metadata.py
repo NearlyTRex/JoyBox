@@ -40,7 +40,7 @@ def write_metadata_file(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-    metadata_obj.export_to_metadata_file(
+    return metadata_obj.export_to_metadata_file(
         metadata_file = metadata_file_path,
         append_existing = False,
         verbose = verbose,
@@ -162,7 +162,8 @@ def _find_game_entry_to_update(
         return None
     return metadata_file_path, metadata_obj, json_obj, game_entry
 
-# Latest metadata from the game's store by its json identifier, or from the metadata collectors when it has none
+# Latest metadata from the game's store by its json identifier, or from the metadata collectors when
+# there is no store or the json has no valid identifier for it
 def fetch_latest_game_metadata(
     json_obj,
     game_platform,
@@ -180,9 +181,10 @@ def fetch_latest_game_metadata(
         exit_on_failure = exit_on_failure)
 
     # Get latest metadata
-    if store_obj:
+    identifier = json_obj.get_subvalue(store_obj.get_key(), store_obj.get_metadata_identifier_key()) if store_obj and json_obj else None
+    if store_obj and store_obj.is_valid_metadata_identifier(identifier):
         return store_obj.get_latest_metadata(
-            identifier = json_obj.get_subvalue(store_obj.get_key(), store_obj.get_metadata_identifier_key()) if json_obj else None,
+            identifier = identifier,
             verbose = verbose,
             pretend_run = pretend_run,
             exit_on_failure = exit_on_failure)

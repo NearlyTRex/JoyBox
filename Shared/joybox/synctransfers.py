@@ -336,6 +336,37 @@ def clear_hash_sidecar_entries(remote_name, remote_type, remote_db_path, subpath
             hash_db.delete_hashes_by_prefix(subpath + "/")
         return store_hash_database(remote_name, remote_type, remote_db_path, temp_db_path, [], verbose, pretend_run, exit_on_failure)
 
+# Rename the remote hash database's entries for src_subpath and the files under it to
+# dest_subpath, uploading it back only when it held any; nothing to do without a database
+def rename_hash_sidecar_entries(
+    remote_name,
+    remote_type,
+    remote_path,
+    src_subpath,
+    dest_subpath,
+    verbose = False,
+    pretend_run = False,
+    exit_on_failure = False):
+    remote_db_path = get_hash_database_path(remote_path)
+    with temporary_hash_database(verbose = verbose) as temp_db_path:
+        if not temp_db_path or not fetch_existing_hash_database(
+            remote_name, remote_type, remote_db_path, temp_db_path, verbose, pretend_run, exit_on_failure):
+            return False
+        if not paths.is_path_file(temp_db_path):
+            return True
+        with opened_hash_database(temp_db_path) as hash_db:
+            entries = hash_db.get_hashes_by_prefix(src_subpath + "/")
+            entry = hash_db.get_hash(src_subpath)
+            if entry:
+                entries.append(entry)
+            if not entries:
+                return True
+            logger.log_info("Renaming %d hash entries from %s to %s..." % (len(entries), src_subpath, dest_subpath))
+            hash_db.delete_hash(src_subpath)
+            hash_db.delete_hashes_by_prefix(src_subpath + "/")
+            renamed = [dict(entry, file_path = dest_subpath + entry["file_path"][len(src_subpath):]) for entry in entries]
+        return store_hash_database(remote_name, remote_type, remote_db_path, temp_db_path, renamed, verbose, pretend_run, exit_on_failure)
+
 # Download the existing hash database before adding to it. Carrying on without it would
 # upload a database holding only the new files over the full one.
 def fetch_existing_hash_database(remote_name, remote_type, remote_db_path, temp_db_path, verbose, pretend_run, exit_on_failure):

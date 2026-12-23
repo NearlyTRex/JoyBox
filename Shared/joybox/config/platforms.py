@@ -75,6 +75,7 @@ class Platform(types.EnumType):
     OTHER_COMMODORE_64                  = categories.Subcategory.OTHER_COMMODORE_64.val()
     OTHER_COMMODORE_AMIGA               = categories.Subcategory.OTHER_COMMODORE_AMIGA.val()
     OTHER_GOOGLE_ANDROID                = categories.Subcategory.OTHER_GOOGLE_ANDROID.val()
+    OTHER_JAKKS_PACIFIC_TV_GAMES        = categories.Subcategory.OTHER_JAKKS_PACIFIC_TV_GAMES.val()
     OTHER_MAGNAVOX_ODYSSEY_2            = categories.Subcategory.OTHER_MAGNAVOX_ODYSSEY_2.val()
     OTHER_MATTEL_INTELLIVISION          = categories.Subcategory.OTHER_MATTEL_INTELLIVISION.val()
     OTHER_NEC_PCENGINE                  = categories.Subcategory.OTHER_NEC_PCENGINE.val()
@@ -168,6 +169,14 @@ manual_import_platforms = [
     Platform.COMPUTER_RED_CANDLE,
     Platform.COMPUTER_SQUARE_ENIX,
     Platform.COMPUTER_ZOOM
+]
+
+# Set name platforms, each game a MAME set folder whose name is the launch name
+set_name_platforms = [
+
+    # Other
+    Platform.OTHER_ARCADE,
+    Platform.OTHER_JAKKS_PACIFIC_TV_GAMES
 ]
 
 ######################################################################################
@@ -629,6 +638,13 @@ add_platform(
     Platform.OTHER_GOOGLE_ANDROID,
     categories.Category.OTHER,
     types.LaunchType.NO_LAUNCHER)
+
+# Jakks Pacific TV Games System
+add_platform(
+    Platform.OTHER_JAKKS_PACIFIC_TV_GAMES,
+    categories.Category.OTHER,
+    types.LaunchType.LAUNCH_NAME,
+    fillonce = [keys.JSON_KEY_LAUNCH_NAME])
 
 # Magnavox Odyssey 2
 add_platform(

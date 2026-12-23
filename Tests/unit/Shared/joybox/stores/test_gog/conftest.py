@@ -16,8 +16,9 @@ if _here not in sys.path:
 
 
 @pytest.fixture
-def gog_store(isolated_settings, tmp_path):
+def gog_store(isolated_settings, tmp_path, monkeypatch):
     from gog_helpers import GOG_SETTINGS
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     install_dir = tmp_path / "gog"
     install_dir.mkdir()
     for key, value in GOG_SETTINGS + [("gog_includes", ""), ("gog_install_dir", str(install_dir))]:

@@ -1,21 +1,9 @@
-# Imports
-import json
-
 # Third-party imports
 from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 
-HEIRLOOM = ["/tools/python", "/tools/heirloom"]
 SEARCH_URL = "https://www.bigfishgames.com/us/en/games/search.html?platform=150&language=114&search_query="
 GAME_URL = "https://www.bigfishgames.com/us/en/games/1234/mystery-case-files/"
-
-
-def heirloom_list(*games):
-    return json.dumps(list(games))
-
-
-def heirloom_game(uuid, name):
-    return {"installer_uuid": uuid, "game_name": name}
 
 
 ###########################################################

@@ -342,6 +342,7 @@ else:
 ini_defaults["UserData.GOG"] = {}
 ini_defaults["UserData.GOG"]["gog_username"] = get_secret_reference("UserData.GOG", "gog_username")
 ini_defaults["UserData.GOG"]["gog_email"] = get_secret_reference("UserData.GOG", "gog_email")
+ini_defaults["UserData.GOG"]["gog_password"] = get_secret_reference("UserData.GOG", "gog_password")
 ini_defaults["UserData.GOG"]["gog_platform"] = "windows"
 ini_defaults["UserData.GOG"]["gog_includes"] = "i,e"
 ini_defaults["UserData.GOG"]["gog_excludes"] = ""
@@ -355,7 +356,6 @@ ini_defaults["UserData.HumbleBundle"] = {}
 ini_defaults["UserData.HumbleBundle"]["humblebundle_username"] = get_secret_reference("UserData.HumbleBundle", "humblebundle_username")
 ini_defaults["UserData.HumbleBundle"]["humblebundle_email"] = get_secret_reference("UserData.HumbleBundle", "humblebundle_email")
 ini_defaults["UserData.HumbleBundle"]["humblebundle_platform"] = "windows"
-ini_defaults["UserData.HumbleBundle"]["humblebundle_auth_token"] = get_secret_reference("UserData.HumbleBundle", "humblebundle_auth_token")
 if platform_info.is_windows_platform():
     ini_defaults["UserData.HumbleBundle"]["humblebundle_install_dir"] = "C:\\Program Files (x86)\\Humble Bundle"
 else:
@@ -370,7 +370,6 @@ else:
 
 # UserData.Legacy
 ini_defaults["UserData.Legacy"] = {}
-ini_defaults["UserData.Legacy"]["legacy_username"] = get_secret_reference("UserData.Legacy", "legacy_username")
 if platform_info.is_windows_platform():
     ini_defaults["UserData.Legacy"]["legacy_install_dir"] = "C:\\Program Files (x86)\\Legacy Games"
 else:

@@ -98,6 +98,8 @@ def test_an_unknown_extension_resolves_to_nothing():
     ("application/zip", config.ArchiveFileType.ZIP),
     ("application/x-7z-compressed", config.ArchiveFileType.SEVENZIP),
     ("application/x-rar-compressed", config.ArchiveFileType.RAR),
+    ("application/x-rar", config.ArchiveFileType.RAR),
+    ("application/vnd.rar", config.ArchiveFileType.RAR),
     ("application/x-lzh-compressed", config.ArchiveFileType.LZH),
     ("application/x-stuffit", config.ArchiveFileType.SIT),
     ("application/gzip", config.ArchiveFileType.TAR_GZ),

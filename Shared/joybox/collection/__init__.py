@@ -86,6 +86,14 @@ from joybox.collection.metadata import (
     write_metadata_file,
     build_new_game_entry,
     fetch_latest_game_metadata)
+from joybox.collection.renaming import (
+    get_game_files_offset,
+    get_game_locker_paths,
+    rename_game_hash_entries,
+    rename_game_json_file,
+    rename_game_metadata_entry,
+    can_rename_game,
+    rename_game)
 from joybox.collection.purchase import (
     login_game_store,
     login_all_game_stores,
@@ -153,6 +161,7 @@ jsondata = _sys.modules["joybox.collection.jsondata"]
 launching = _sys.modules["joybox.collection.launching"]
 metadata = _sys.modules["joybox.collection.metadata"]
 purchase = _sys.modules["joybox.collection.purchase"]
+renaming = _sys.modules["joybox.collection.renaming"]
 saves = _sys.modules["joybox.collection.saves"]
 scanning = _sys.modules["joybox.collection.scanning"]
 uploading = _sys.modules["joybox.collection.uploading"]
@@ -280,6 +289,13 @@ __all__ = [
     "write_metadata_file",
     "build_new_game_entry",
     "fetch_latest_game_metadata",
+    "get_game_files_offset",
+    "get_game_locker_paths",
+    "rename_game_hash_entries",
+    "rename_game_json_file",
+    "rename_game_metadata_entry",
+    "can_rename_game",
+    "rename_game",
     "build_store_purchases_for_categories",
     "get_importable_store",
     "get_purchase_output_dir",

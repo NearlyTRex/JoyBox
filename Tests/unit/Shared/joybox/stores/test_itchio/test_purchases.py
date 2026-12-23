@@ -112,6 +112,15 @@ def test_an_empty_library_gives_no_purchases(itchio_store, browser):
     assert itchio_store.get_latest_purchases() == []
 
 
+def test_an_expired_sign_in_is_not_an_empty_library(itchio_store, browser, cache_file, caplog):
+    browser.redirect_url = "https://itch.io/login?return_to=https%3A%2F%2Fitch.io%2Fmy-purchases"
+
+    assert itchio_store.get_latest_purchases() is None
+    assert "sign-in has expired" in caplog.text
+    assert browser.disconnected == [browser.page]
+    assert not cache_file.exists()
+
+
 def test_no_browser_gives_no_purchases(itchio_store, browser):
     browser.connect_ok = False
 

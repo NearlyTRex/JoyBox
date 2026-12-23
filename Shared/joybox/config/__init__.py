@@ -17,6 +17,7 @@ from joybox.config.decompiler import (
 from joybox.config.files import (
     DiscImageFileType,
     ImageFileType,
+    ComicArchiveFileType,
     EncryptedFileType,
     ArchiveFileType,
     ArchiveZipFileType,
@@ -307,6 +308,7 @@ from joybox.config.platforms import (
     transform_platforms,
     letter_platforms,
     manual_import_platforms,
+    set_name_platforms,
     json_keys_autofill_computer,
     json_keys_fillonce_computer,
     json_keys_merge_computer,
@@ -377,6 +379,7 @@ from joybox.config.types import (
     AudioMetadataType,
     AudioMetadataAction,
     AudioConversionAction,
+    ComicCompressionPreset,
     AudioGenreType)
 
 # The names this package re-exports
@@ -395,6 +398,7 @@ __all__ = [
     "decompiler_presets",
     "DiscImageFileType",
     "ImageFileType",
+    "ComicArchiveFileType",
     "EncryptedFileType",
     "ArchiveFileType",
     "ArchiveZipFileType",
@@ -680,6 +684,7 @@ __all__ = [
     "transform_platforms",
     "letter_platforms",
     "manual_import_platforms",
+    "set_name_platforms",
     "json_keys_autofill_computer",
     "json_keys_fillonce_computer",
     "json_keys_merge_computer",
@@ -747,5 +752,6 @@ __all__ = [
     "AudioMetadataType",
     "AudioMetadataAction",
     "AudioConversionAction",
+    "ComicCompressionPreset",
     "AudioGenreType",
 ]

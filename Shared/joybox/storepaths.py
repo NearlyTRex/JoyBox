@@ -1,6 +1,34 @@
+# Imports
+import os
+import re
+
 # Local imports
 from joybox import config
 from joybox import paths
+
+# Tokens a tokenized save path can be rooted at
+ROOT_TOKENS = (
+    config.TOKEN_USER_PROFILE_DIR,
+    config.TOKEN_USER_PUBLIC_DIR,
+    config.TOKEN_GAME_INSTALL_DIR,
+    config.TOKEN_STORE_INSTALL_DIR,
+)
+
+# The path from the last root token in it on, so a path that repeats its root partway through
+# (a full path pasted after a folder placeholder) starts at the real root
+def drop_repeated_root(path):
+    parts = path.split(os.sep)
+    root_indexes = [index for index, part in enumerate(parts) if part in ROOT_TOKENS]
+    if not root_indexes:
+        return path
+    return os.sep.join(parts[root_indexes[-1]:])
+
+# True when the path is only wildcards under a root token, which would back up the whole root
+def is_catch_all_path(path):
+    parts = path.split(os.sep)
+    if len(parts) < 2 or parts[0] not in ROOT_TOKENS:
+        return False
+    return all(part and set(part) == {config.TOKEN_GLOB} for part in parts[1:])
 
 # Rewrite a store or manifest save path's placeholders into JoyBox path tokens
 # Install-dir placeholders become base_path when valid, else the game install token
@@ -36,5 +64,8 @@ def create_tokenized_path(path, base_path = None):
     else:
         new_path = new_path.replace("<base>", config.TOKEN_GAME_INSTALL_DIR)
 
+    # Condense runs of three or more wildcards, which match no more than one; "**" stays, as it spans folders
+    new_path = re.sub(r"\*{3,}", config.TOKEN_GLOB, new_path)
+
     # Return path
-    return paths.normalize_file_path(new_path)
+    return drop_repeated_root(paths.normalize_file_path(new_path))

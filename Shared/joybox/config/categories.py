@@ -93,6 +93,7 @@ class Subcategory(types.EnumType):
     OTHER_COMMODORE_64                  = "Commodore 64"
     OTHER_COMMODORE_AMIGA               = "Commodore Amiga"
     OTHER_GOOGLE_ANDROID                = "Google Android"
+    OTHER_JAKKS_PACIFIC_TV_GAMES        = "Jakks Pacific TV Games System"
     OTHER_MAGNAVOX_ODYSSEY_2            = "Magnavox Odyssey 2"
     OTHER_MATTEL_INTELLIVISION          = "Mattel Intellivision"
     OTHER_NEC_PCENGINE                  = "NEC PC-Engine"
@@ -201,6 +202,7 @@ subcategory_map = {
         Subcategory.OTHER_COMMODORE_64,
         Subcategory.OTHER_COMMODORE_AMIGA,
         Subcategory.OTHER_GOOGLE_ANDROID,
+        Subcategory.OTHER_JAKKS_PACIFIC_TV_GAMES,
         Subcategory.OTHER_MAGNAVOX_ODYSSEY_2,
         Subcategory.OTHER_MATTEL_INTELLIVISION,
         Subcategory.OTHER_NEC_PCENGINE,

@@ -50,12 +50,19 @@ def test_a_null_title_gives_an_empty_name(epic_store, tools, recording_command, 
 
 
 def test_the_cloud_save_folder_becomes_a_tokenized_path(epic_store, tools, recording_command, no_manifest):
-    output = legendary_info(title = "Hades", version = "1", cloud_save_folder = " {AppData}/../Roaming/Hades/{InstallDir}/Saves ")
+    output = legendary_info(title = "Hades", version = "1", cloud_save_folder = " {AppData}/../Roaming/Hades/Saves ")
 
     data = info(epic_store, recording_command, output)
 
-    assert data.get_value(config.JSON_KEY_STORE_PATHS) == [
-        config.TOKEN_USER_PROFILE_DIR + "/AppData/Roaming/Hades/" + config.TOKEN_GAME_INSTALL_DIR + "/Saves"]
+    assert data.get_value(config.JSON_KEY_STORE_PATHS) == [config.TOKEN_USER_PROFILE_DIR + "/AppData/Roaming/Hades/Saves"]
+
+
+def test_a_cloud_save_folder_that_repeats_its_root_starts_at_the_last_one(epic_store, tools, recording_command, no_manifest):
+    output = legendary_info(title = "Hades", version = "1", cloud_save_folder = "{AppData}/../LocalLow/%userprofile%/AppData\\LocalLow\\Hades/")
+
+    data = info(epic_store, recording_command, output)
+
+    assert data.get_value(config.JSON_KEY_STORE_PATHS) == [config.TOKEN_USER_PROFILE_DIR + "/AppData/LocalLow/Hades"]
 
 
 def test_a_cloud_save_folder_under_the_user_id_is_dropped(epic_store, tools, recording_command, no_manifest):
@@ -66,7 +73,7 @@ def test_a_cloud_save_folder_under_the_user_id_is_dropped(epic_store, tools, rec
 
 def test_manifest_paths_join_the_game_info(epic_store, tools, recording_command, monkeypatch):
     class Entry:
-        def get_paths(self, base_path):
+        def get_paths(self, base_path, store_name = None):
             return [base_path + "/Saves"]
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/Supergiant"]

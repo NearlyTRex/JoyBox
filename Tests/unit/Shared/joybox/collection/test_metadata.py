@@ -438,6 +438,9 @@ class FakeStore:
     def get_metadata_identifier_key(self):
         return "appurl"
 
+    def is_valid_metadata_identifier(self, identifier):
+        return isinstance(identifier, str) and len(identifier) > 0
+
     def get_latest_metadata(self, identifier, **kwargs):
         self.asked.append(identifier)
         return self.latest
@@ -445,8 +448,11 @@ class FakeStore:
 
 class FakeJson:
 
+    def __init__(self, value = None):
+        self.value = value
+
     def get_subvalue(self, key, subkey):
-        return "%s/%s" % (key, subkey)
+        return "%s/%s" % (key, subkey) if self.value is None else self.value
 
 
 def test_a_store_game_is_updated_from_its_store(metadata_root, scraping, monkeypatch):
@@ -460,12 +466,14 @@ def test_a_store_game_is_updated_from_its_store(metadata_root, scraping, monkeyp
     assert load(metadata_root).get_game(platform_of(), GAME).get_developer() == "Valve"
 
 
-def test_a_store_game_without_json_data_is_asked_without_an_identifier(metadata_root, scraping):
+def test_a_store_game_without_json_data_is_collected(metadata_root, scraping):
     create(metadata_root)
-    scraping["store"] = FakeStore(None)
+    scraping["store"] = FakeStore(scraped(developer = "Valve"))
+    scraping["latest"] = scraped(developer = "Nacon")
 
     assert update(metadata_root) is True
-    assert scraping["store"].asked == [None]
+    assert scraping["store"].asked == []
+    assert load(metadata_root).get_game(platform_of(), GAME).get_developer() == "Nacon"
 
 
 def test_latest_metadata_comes_from_the_store(scraping):
@@ -475,6 +483,18 @@ def test_latest_metadata_comes_from_the_store(scraping):
 
     assert latest.get_developer() == "Valve"
     assert scraping["store"].asked == ["steam/appurl"]
+
+
+@pytest.mark.parametrize("json_obj", [FakeJson(""), None])
+def test_latest_metadata_without_a_store_identifier_is_collected(scraping, json_obj):
+    scraping["store"] = FakeStore(scraped(developer = "Valve"))
+    scraping["latest"] = scraped(developer = "Nacon")
+
+    latest = metadata.fetch_latest_game_metadata(json_obj, platform_of(), GAME)
+
+    assert latest.get_developer() == "Nacon"
+    assert scraping["store"].asked == []
+    assert scraping["collected"][0]["game_name"] == GAME
 
 
 def test_latest_metadata_without_a_store_is_collected(scraping):
