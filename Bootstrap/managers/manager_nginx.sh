@@ -184,7 +184,7 @@ case "$1" in
         check_port_number "$port_number"
 
         echo "Opening firewall port $port_number..."
-        if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
+        if command -v ufw >/dev/null && grep -q "Status: active" <<< "$(ufw status)"; then
             if ufw allow "$port_number"; then
                 echo "Port $port_number opened successfully."
             else
@@ -206,7 +206,7 @@ case "$1" in
         check_port_number "$port_number"
 
         echo "Closing firewall port $port_number..."
-        if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
+        if command -v ufw >/dev/null && grep -q "Status: active" <<< "$(ufw status)"; then
             if ufw delete allow "$port_number"; then
                 echo "Port $port_number closed successfully."
             else

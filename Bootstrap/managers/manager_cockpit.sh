@@ -28,7 +28,7 @@ EOF
         exit 1
     fi
 
-    if command -v ufw >/dev/null && ufw status | grep -q "9090/tcp"; then
+    if command -v ufw >/dev/null && grep -q "9090/tcp" <<< "$(ufw status)"; then
         ufw --force delete allow 9090/tcp
     fi
 
@@ -81,7 +81,7 @@ uninstall_cockpit() {
     apt-get autoremove -y
     apt-get clean
 
-    if command -v ufw >/dev/null && ufw status | grep -q active; then
+    if command -v ufw >/dev/null && grep -q active <<< "$(ufw status)"; then
         yes | ufw delete allow 9090/tcp 2>/dev/null || echo "Firewall rule may not have existed."
     fi
 

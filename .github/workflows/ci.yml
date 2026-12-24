@@ -14,7 +14,7 @@ concurrency:
 jobs:
   python:
     name: Python
-    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@5d965c35ae85827bbadd577eeffef1d9adefa56a # v0.2.37
+    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@4bcb85e6203f80865d6c513e006b60c9c70c86a1 # v0.2.38
     permissions:
       contents: read
     with:
@@ -36,7 +36,7 @@ jobs:
 
   lint:
     name: Lint
-    uses: NearlyTRex/Workflows/.github/workflows/lint.yml@5d965c35ae85827bbadd577eeffef1d9adefa56a # v0.2.37
+    uses: NearlyTRex/Workflows/.github/workflows/lint.yml@4bcb85e6203f80865d6c513e006b60c9c70c86a1 # v0.2.38
     permissions:
       contents: read
     with:
@@ -47,7 +47,7 @@ jobs:
     name: CI Passed
     needs: [python, lint]
     if: always()
-    uses: NearlyTRex/Workflows/.github/workflows/checks-passed.yml@5d965c35ae85827bbadd577eeffef1d9adefa56a # v0.2.37
+    uses: NearlyTRex/Workflows/.github/workflows/checks-passed.yml@4bcb85e6203f80865d6c513e006b60c9c70c86a1 # v0.2.38
     permissions:
       contents: read
     with:
