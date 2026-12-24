@@ -206,8 +206,8 @@ class ConnectionSSH(connection.Connection):
         parts.append(cmd)
         return " && ".join(parts)
 
-    # Run over exec_command and return stripped stdout, plus stderr when the options ask; empty on error
-    def run_output(self, cmd, sudo = False):
+    # Prepare the command and hand it to run; pretend_result on a pretend run, error_result on error
+    def _run_prepared_command(self, cmd, sudo, run, pretend_result, error_result):
         try:
             if not self.ssh_client:
                 raise ConnectionError("SSH client not initialized")
@@ -216,101 +216,56 @@ class ConnectionSSH(connection.Connection):
                 cmd = self.mark_command_as_sudo(cmd)
             if self.flags.verbose:
                 self.print_command(cmd)
-            if not self.flags.pretend_run:
-                cmd = self.process_command(cmd)
-                _, stdout, stderr = self.ssh_client.exec_command(
-                    command = cmd,
-                    get_pty = self.options.shell)
-                output = stdout.read()
-                error = stderr.read()
-                output = cmdline.clean_command_output(output.strip())
-                error = cmdline.clean_command_output(error.strip())
-                if self.options.include_stderr and error:
-                    return output + "\n" + error
-                return output
-            return ""
+            if self.flags.pretend_run:
+                return pretend_result
+            return run(self.ssh_client, self.process_command(cmd))
         except _get_ssh_errors() as e:
             if self.flags.exit_on_failure:
                 logger.log_error(e)
                 runtime.quit_program()
-            return ""
+            return error_result
+
+    # Run over exec_command and return stripped stdout, plus stderr when the options ask; empty on error
+    def run_output(self, cmd, sudo = False):
+        def run(ssh_client, cmd):
+            _, stdout, stderr = ssh_client.exec_command(command = cmd, get_pty = self.options.shell)
+            output = stdout.read()
+            error = stderr.read()
+            output = cmdline.clean_command_output(output.strip())
+            error = cmdline.clean_command_output(error.strip())
+            if self.options.include_stderr and error:
+                return output + "\n" + error
+            return output
+        return self._run_prepared_command(cmd, sudo, run, pretend_result = "", error_result = "")
 
     # Run over exec_command and return the remote exit status; 1 on error
     def run_return_code(self, cmd, sudo = False):
-        try:
-            if not self.ssh_client:
-                raise ConnectionError("SSH client not initialized")
-            cmd = cmdline.create_command_string(cmd, style = "posix")
-            if sudo:
-                cmd = self.mark_command_as_sudo(cmd)
-            if self.flags.verbose:
-                self.print_command(cmd)
-            if not self.flags.pretend_run:
-                cmd = self.process_command(cmd)
-                _, stdout, _ = self.ssh_client.exec_command(
-                    command = cmd,
-                    get_pty = self.options.shell)
-                exit_code = stdout.channel.recv_exit_status()
-                return exit_code
-            return 0
-        except _get_ssh_errors() as e:
-            if self.flags.exit_on_failure:
-                logger.log_error(e)
-                runtime.quit_program()
-            return 1
+        def run(ssh_client, cmd):
+            _, stdout, _ = ssh_client.exec_command(command = cmd, get_pty = self.options.shell)
+            return stdout.channel.recv_exit_status()
+        return self._run_prepared_command(cmd, sudo, run, pretend_result = 0, error_result = 1)
 
     # Run over exec_command, streaming the channel output to the log; returns the exit status, 1 on error
     def run_blocking(self, cmd, sudo = False):
-        try:
-            if not self.ssh_client:
-                raise ConnectionError("SSH client not initialized")
-            cmd = cmdline.create_command_string(cmd, style = "posix")
-            if sudo:
-                cmd = self.mark_command_as_sudo(cmd)
-            if self.flags.verbose:
-                self.print_command(cmd)
-            if not self.flags.pretend_run:
-                cmd = self.process_command(cmd)
-                _, stdout, _ = self.ssh_client.exec_command(
-                    command = cmd,
-                    get_pty = self.options.shell)
-                channel = stdout.channel
-                self.stream_command_output(iter(lambda: channel.recv(4096), b""))
-                exit_code = channel.recv_exit_status()
-                return exit_code
-            return 0
-        except _get_ssh_errors() as e:
-            if self.flags.exit_on_failure:
-                logger.log_error(e)
-                runtime.quit_program()
-            return 1
+        def run(ssh_client, cmd):
+            _, stdout, _ = ssh_client.exec_command(command = cmd, get_pty = self.options.shell)
+            channel = stdout.channel
+            self.stream_command_output(iter(lambda: channel.recv(4096), b""))
+            return channel.recv_exit_status()
+        return self._run_prepared_command(cmd, sudo, run, pretend_result = 0, error_result = 1)
 
     # Run inside a remote login shell, logging its output when verbose; returns the exit status, 1 on error
     def run_interactive(self, cmd, sudo = False):
-        try:
-            if not self.ssh_client:
-                raise ConnectionError("SSH client not initialized")
-            cmd = cmdline.create_command_string(cmd, style = "posix")
-            if sudo:
-                cmd = self.mark_command_as_sudo(cmd)
-            if self.flags.verbose:
-                self.print_command(cmd)
-            if not self.flags.pretend_run:
-                cmd = self.process_command(cmd)
-                channel = self.ssh_client.invoke_shell()
-                try:
-                    channel.settimeout(5.0)
-                    channel.send(cmd + "\nexit $?\n")
-                    self._drain_shell_channel(channel)
-                    return channel.recv_exit_status()
-                finally:
-                    channel.close()
-            return 0
-        except _get_ssh_errors() as e:
-            if self.flags.exit_on_failure:
-                logger.log_error(e)
-                runtime.quit_program()
-            return 1
+        def run(ssh_client, cmd):
+            channel = ssh_client.invoke_shell()
+            try:
+                channel.settimeout(5.0)
+                channel.send(cmd + "\nexit $?\n")
+                self._drain_shell_channel(channel)
+                return channel.recv_exit_status()
+            finally:
+                channel.close()
+        return self._run_prepared_command(cmd, sudo, run, pretend_result = 0, error_result = 1)
 
     # Read shell output until the exit status is ready, logging each chunk when verbose
     def _drain_shell_channel(self, channel):

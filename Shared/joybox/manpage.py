@@ -95,6 +95,28 @@ def replace_home_in_defaults(spec, home_dir):
 
 #################################################
 
+# Find examples with no title or that run something else
+def _find_example_problems(tool_name, examples):
+    if not examples:
+        return ["no examples"]
+    problems = []
+    for title, example in examples:
+        if not title.strip():
+            problems.append("an example has no title")
+        if not example.startswith(tool_name):
+            problems.append("example does not run %s: %s" % (tool_name, example))
+    return problems
+
+# Find see_also entries that name the tool itself or one that doesn't exist
+def _find_see_also_problems(tool_name, see_also, known_tools):
+    problems = []
+    for other in see_also:
+        if other == tool_name:
+            problems.append("see_also names itself")
+        elif other not in known_tools:
+            problems.append("see_also names an unknown tool: %s" % other)
+    return problems
+
 # Find what is missing from a tool's help text
 def find_help_problems(tool_name, spec, known_tools):
     problems = []
@@ -106,18 +128,8 @@ def find_help_problems(tool_name, spec, known_tools):
         for option in group["options"]:
             if not (option.get("description") or "").strip():
                 problems.append("no help text for %s" % format_flags(option))
-    if not spec.get("examples"):
-        problems.append("no examples")
-    for title, example in spec.get("examples", []):
-        if not title.strip():
-            problems.append("an example has no title")
-        if not example.startswith(tool_name):
-            problems.append("example does not run %s: %s" % (tool_name, example))
-    for other in spec.get("see_also", []):
-        if other == tool_name:
-            problems.append("see_also names itself")
-        elif other not in known_tools:
-            problems.append("see_also names an unknown tool: %s" % other)
+    problems += _find_example_problems(tool_name, spec.get("examples"))
+    problems += _find_see_also_problems(tool_name, spec.get("see_also", []), known_tools)
     return problems
 
 #################################################

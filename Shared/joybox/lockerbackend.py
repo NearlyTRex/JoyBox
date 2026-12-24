@@ -32,7 +32,7 @@ class LockerBackend(ABC):
 
     # Where the locker's files live: a local folder or an rclone remote path
     @abstractmethod
-    def get_root_path(self):
+    def get_root_path(self) -> str:
         """Get the root path for this locker"""
 
     # Relative path to name, dir, hash, size and mtime of every file not excluded; None when the listing fails
@@ -42,7 +42,7 @@ class LockerBackend(ABC):
         excludes = None,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> dict | None:
         """List all files with their hashes, or None when the listing failed"""
 
     # Move a file into the locker's recycle folder rather than deleting it
@@ -53,7 +53,7 @@ class LockerBackend(ABC):
         recycle_folder = ".recycle_bin",
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> bool:
         """Move file to recycle bin instead of deleting"""
 
     # Bring one file over from another locker, encrypting or decrypting on the way
@@ -68,7 +68,7 @@ class LockerBackend(ABC):
         show_progress = True,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> bool:
         """Sync a file from another backend to this one, optionally encrypting/decrypting"""
 
     # Copy a local file or folder into the locker at a relative path
@@ -82,22 +82,22 @@ class LockerBackend(ABC):
         show_progress = False,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> bool:
         """Copy from an absolute source path to this backend"""
 
     # Whether a regular file is at the relative path
     @abstractmethod
-    def file_exists(self, rel_path):
+    def file_exists(self, rel_path) -> bool:
         """Check if file exists at relative path"""
 
     # Whether a file or folder is at the relative path
     @abstractmethod
-    def path_exists(self, rel_path):
+    def path_exists(self, rel_path) -> bool:
         """Check if path (file or directory) exists at relative path"""
 
     # Whether the relative path is a file or a folder holding at least one file
     @abstractmethod
-    def path_contains_files(self, rel_path):
+    def path_contains_files(self, rel_path) -> bool:
         """Check if path contains any files"""
 
     # Path relative to the locker root; empty for the root itself, unchanged when outside it
@@ -149,7 +149,7 @@ class LockerBackend(ABC):
         clear_first = False,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> bool:
         del local_root_path, excludes, clear_first, verbose, pretend_run, exit_on_failure
         return True
 

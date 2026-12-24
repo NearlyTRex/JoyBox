@@ -351,37 +351,36 @@ def copy_to_locker_encrypted(
 # Backup (copy source to all configured lockers)
 ###########################################################
 
+# Whether a remote locker is set up in RClone with something to sign in with, logging why not
+def _is_remote_locker_configured(locker_type, locker_info):
+    if not locker_info.get_name():
+        return False
+
+    # A remote is defined from its settings, so rclone lists it even with
+    # nothing to sign in with; one that cannot sign in can only fail
+    if not sync.is_tool_installed():
+        logger.log_info("RClone is not installed yet, so locker %s is skipped" % locker_type)
+        return False
+    if not rcloneremotes.can_sign_in(locker_info.get_name()):
+        logger.log_info("Locker %s has nothing to sign in with, so it is skipped" % locker_type)
+        return False
+    return syncremotes.is_remote_configured(
+        remote_name = locker_info.get_name(),
+        remote_type = locker_info.get_type())
+
+# Whether the locker can be used now: its folder exists, or its remote is set up
+def is_locker_configured(locker_type):
+    locker_info = lockerinfo.LockerInfo(locker_type)
+    if locker_type in (config.LockerType.LOCAL, config.LockerType.EXTERNAL):
+        mount_path = locker_info.get_mount_path()
+        return bool(mount_path and paths.does_path_exist(mount_path))
+    return _is_remote_locker_configured(locker_type, locker_info)
+
 # Get all configured lockers
 def get_configured_lockers():
-    configured = []
-    for locker_type in config.LockerType.members():
-        if locker_type == config.LockerType.ALL:
-            continue
-        locker_info = lockerinfo.LockerInfo(locker_type)
-        if locker_type == config.LockerType.LOCAL:
-            if locker_info.get_mount_path() and paths.does_path_exist(locker_info.get_mount_path()):
-                configured.append(locker_type)
-            continue
-        if locker_type == config.LockerType.EXTERNAL:
-            if locker_info.get_mount_path() and paths.does_path_exist(locker_info.get_mount_path()):
-                configured.append(locker_type)
-            continue
-        if not locker_info.get_name():
-            continue
-
-        # A remote is defined from its settings, so rclone lists it even with
-        # nothing to sign in with; one that cannot sign in can only fail
-        if not sync.is_tool_installed():
-            logger.log_info("RClone is not installed yet, so locker %s is skipped" % locker_type)
-            continue
-        if not rcloneremotes.can_sign_in(locker_info.get_name()):
-            logger.log_info("Locker %s has nothing to sign in with, so it is skipped" % locker_type)
-            continue
-        if syncremotes.is_remote_configured(
-            remote_name = locker_info.get_name(),
-            remote_type = locker_info.get_type()):
-            configured.append(locker_type)
-    return configured
+    return [
+        locker_type for locker_type in config.LockerType.members()
+        if locker_type != config.LockerType.ALL and is_locker_configured(locker_type)]
 
 # None when the backup source exists; otherwise the backup's result, logged: True for a
 # pretend run, which never writes what it would back up, else False

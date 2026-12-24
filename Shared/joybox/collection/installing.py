@@ -18,24 +18,9 @@ from joybox import prompts
 
 # Check if store game is installed
 def is_store_game_installed(game_info):
-
-    # Check game info
-    if not game_info or not game_info.is_valid():
+    store_obj, store_identifier = stores.get_store_for_game(game_info)
+    if not store_obj or not store_obj.can_handle_installing():
         return False
-
-    # Get store
-    store_obj = stores.get_store_by_platform(game_info.get_platform())
-    if not store_obj:
-        return False
-
-    # Check if store handles installing
-    if not store_obj.can_handle_installing():
-        return False
-
-    # Check store install
-    store_key = game_info.get_main_store_key()
-    store_identifier_key = store_obj.get_install_identifier_key()
-    store_identifier = game_info.get_subvalue(store_key, store_identifier_key)
     return store_obj.is_installed(store_identifier)
 
 # Install the game through its store client by its install identifier; False when the store does not handle installing
@@ -44,30 +29,14 @@ def install_store_game(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-
-    # Check game info
-    if not game_info or not game_info.is_valid():
+    store_obj, store_identifier = stores.get_store_for_game(game_info)
+    if not store_obj or not store_obj.can_handle_installing():
         return False
-
-    # Get store
-    store_obj = stores.get_store_by_platform(game_info.get_platform())
-    if not store_obj:
-        return False
-
-    # Check if store handles installing
-    if not store_obj.can_handle_installing():
-        return False
-
-    # Install game
-    store_key = game_info.get_main_store_key()
-    store_identifier_key = store_obj.get_install_identifier_key()
-    store_identifier = game_info.get_subvalue(store_key, store_identifier_key)
     return store_obj.install(
         identifier = store_identifier,
         verbose = verbose,
         pretend_run = pretend_run,
         exit_on_failure = exit_on_failure)
-
 
 # Remove the game through its store client by its install identifier; False when the store does not handle installing
 def uninstall_store_game(
@@ -75,24 +44,9 @@ def uninstall_store_game(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-
-    # Check game info
-    if not game_info or not game_info.is_valid():
+    store_obj, store_identifier = stores.get_store_for_game(game_info)
+    if not store_obj or not store_obj.can_handle_installing():
         return False
-
-    # Get store
-    store_obj = stores.get_store_by_platform(game_info.get_platform())
-    if not store_obj:
-        return False
-
-    # Check if store handles installing
-    if not store_obj.can_handle_installing():
-        return False
-
-    # Uninstall game
-    store_key = game_info.get_main_store_key()
-    store_identifier_key = store_obj.get_install_identifier_key()
-    store_identifier = game_info.get_subvalue(store_key, store_identifier_key)
     return store_obj.uninstall(
         identifier = store_identifier,
         verbose = verbose,

@@ -318,17 +318,21 @@ def classify_model_fit(model, vram_mb, ram_mb):
         return FIT_OFFLOAD
     return FIT_NONE
 
+# The VRAM and RAM in MB, each asked of the server when it is not given
+def _resolve_memory_sizes(vram_mb, ram_mb):
+    if vram_mb is not None and ram_mb is not None:
+        return vram_mb, ram_mb
+    hw = ollama.get_server_hardware()
+    return (
+        hw["gpu_vram_total_mb"] if vram_mb is None else vram_mb,
+        hw["system_ram_mb"] if ram_mb is None else ram_mb)
+
 # Get models classified by how they fit the VRAM and RAM, leaving out FIT_NONE and
 # FIT_CLOUD ones unless include_unfit or include_cloud, which PURPOSE_CLOUD implies
 def get_recommended_models(purpose = None, vram_mb = None, ram_mb = None, include_unfit = False, include_cloud = False):
     if purpose == PURPOSE_CLOUD:
         include_cloud = True
-    if vram_mb is None or ram_mb is None:
-        hw = ollama.get_server_hardware()
-        if vram_mb is None:
-            vram_mb = hw["gpu_vram_total_mb"]
-        if ram_mb is None:
-            ram_mb = hw["system_ram_mb"]
+    vram_mb, ram_mb = _resolve_memory_sizes(vram_mb, ram_mb)
     catalog = get_model_catalog(purpose)
     models = []
     for model in catalog:

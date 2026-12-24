@@ -30,22 +30,9 @@ def _launch_through_store(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-
-    # Get store
-    store_obj = stores.get_store_by_platform(game_info.get_platform())
-    if not store_obj:
+    store_obj, store_identifier = stores.get_store_for_game(game_info)
+    if not store_obj or not store_obj.can_handle_launching():
         return False
-
-    # Check if store handles launching
-    if not store_obj.can_handle_launching():
-        return False
-
-    # Get store info
-    store_key = game_info.get_main_store_key()
-    store_identifier_key = store_obj.get_install_identifier_key()
-    store_identifier = game_info.get_subvalue(store_key, store_identifier_key)
-
-    # Launch game
     return store_obj.launch(
         identifier = store_identifier,
         verbose = verbose,

@@ -536,6 +536,12 @@ def get_github_repository(
             logger.log_error(e, quit_program = True)
         return None
 
+# Whether the repository's name is one to include and not one to exclude; an empty include list means all
+def _is_repository_selected(repo_name, include_repos, exclude_repos):
+    if len(include_repos) > 0 and repo_name not in include_repos:
+        return False
+    return repo_name not in exclude_repos
+
 # Repositories the token's user owns under github_user, filtered by the include, exclude, fork and private options
 def get_github_repositories(
     github_user,
@@ -560,11 +566,8 @@ def get_github_repositories(
                 continue
             if exclude_private and repo.private:
                 continue
-            if len(include_repos) > 0 and repo.name not in include_repos:
-                continue
-            if len(exclude_repos) > 0 and repo.name in exclude_repos:
-                continue
-            repositories.append(repo)
+            if _is_repository_selected(repo.name, include_repos, exclude_repos):
+                repositories.append(repo)
         return repositories
     except (github.GithubException, OSError) as e:
         if exit_on_failure:

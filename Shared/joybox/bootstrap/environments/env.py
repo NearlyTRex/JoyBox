@@ -82,14 +82,18 @@ class Environment:
                 return False
             logger.log_error(f"{action_method_name.title()} of {component_name} failed, continuing")
             failed.append(component_name)
-        if processed_count == 0 and skipped_count == 0 and self.components_to_process is not None:
-            logger.log_warning("No components were processed. Check component names.")
-        elif skipped_count > 0:
-            logger.log_info(f"Processed {processed_count} components, skipped {skipped_count} components")
+        self._log_component_counts(processed_count, skipped_count)
         if failed:
             logger.log_error(f"{len(failed)} component(s) failed: {', '.join(failed)}")
             return False
         return True
+
+    # Log how many components were skipped, or that the names selected match none
+    def _log_component_counts(self, processed_count, skipped_count):
+        if processed_count == 0 and skipped_count == 0 and self.components_to_process is not None:
+            logger.log_warning("No components were processed. Check component names.")
+        elif skipped_count > 0:
+            logger.log_info(f"Processed {processed_count} components, skipped {skipped_count} components")
 
     # Whether an install finds the component present or an uninstall finds it absent, logging the skip
     def _is_action_already_done(self, component_name, installer, action_method_name):
@@ -133,11 +137,11 @@ class Environment:
         return success
 
     # Install the components; the base does nothing and returns False
-    def setup(self):
+    def setup(self) -> bool:
         return False
 
     # Uninstall the components; the base does nothing and returns False
-    def teardown(self):
+    def teardown(self) -> bool:
         return False
 
     # Back up every selected component, carrying on past failures

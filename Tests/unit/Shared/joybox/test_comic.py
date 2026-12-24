@@ -1,4 +1,5 @@
 # Imports
+import contextlib
 import io
 import zipfile
 
@@ -117,6 +118,24 @@ def test_lossless_saves_other_formats_and_transparency_as_flat_png(tmp_path):
 
     assert (webp_page.format, webp_page.getpixel((0, 0))) == ("PNG", (255, 0, 0))
     assert (clear_page.format, clear_page.mode, clear_page.getpixel((0, 0))) == ("PNG", "RGB", (255, 255, 255))
+
+
+def test_reencoding_a_palette_image_keeps_its_color(tmp_path):
+    png = save_image(tmp_path / "a.png", mode = "P", color = 0)
+
+    page = open_bytes(comic.encode_page(png, comic.PageSettings(quality = 80)))
+
+    assert (page.format, page.mode) == ("JPEG", "RGB")
+
+
+def test_an_animated_page_gives_its_first_frame(tmp_path):
+    animated = tmp_path / "a.gif"
+    frames = [Image.new("RGB", (40, 60), color) for color in ["red", "blue"]]
+    frames[0].save(animated, save_all = True, append_images = frames[1:])
+
+    page = open_bytes(comic.encode_page(str(animated), comic.PageSettings()))
+
+    assert page.convert("RGB").getpixel((0, 0)) == (255, 0, 0)
 
 
 def test_reencoding_shrinks_to_fit_and_keeps_the_shape(tmp_path):
@@ -302,3 +321,40 @@ def test_an_input_that_is_neither_file_nor_directory_fails(tmp_path, caplog):
     assert not comic.convert_comic_path(str(tmp_path / "missing"))
 
     assert "Input is not a file or directory" in caplog.text
+
+
+def test_a_single_comic_path_is_converted_to_the_output_given(tmp_path, unzip_extract):
+    source = make_comic(tmp_path / "issue.cbz", [("p1.jpg", (100, 200))])
+
+    assert comic.convert_comic_path(source, str(tmp_path / "out.pdf"))
+
+    assert pdf_page_sizes(tmp_path / "out.pdf") == [(100, 200)]
+
+
+def test_a_failure_quits_when_asked_to(tmp_path, monkeypatch, caplog):
+    quits = []
+    monkeypatch.setattr(comic.runtime, "quit_program", lambda: quits.append(True))
+
+    assert not comic.convert_comic_path(str(tmp_path / "missing"), exit_on_failure = True)
+
+    assert quits == [True]
+    assert "Input is not a file or directory" in caplog.text
+
+
+def test_no_scratch_folder_fails_the_comic(tmp_path, unzip_extract, monkeypatch, caplog):
+    source = make_comic(tmp_path / "issue.cbz", [("p1.jpg", (100, 200))])
+    monkeypatch.setattr(comic.fileops, "temporary_directory", lambda **kwargs: contextlib.nullcontext(None))
+
+    assert not comic.convert_comic_to_pdf(source)
+
+    assert unzip_extract == []
+    assert "Unable to create a temporary directory" in caplog.text
+
+
+def test_pretending_to_write_pages_says_so_and_writes_nothing(tmp_path, caplog):
+    output = tmp_path / "issue.pdf"
+
+    assert comic.write_pages_to_pdf(["p1.jpg", "p2.jpg"], str(output), comic.PageSettings(), verbose = True, pretend_run = True)
+
+    assert f"Writing 2 pages into {output}" in caplog.text
+    assert not output.exists()

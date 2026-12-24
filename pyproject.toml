@@ -107,7 +107,7 @@ dev = [
     "coverage",
     "pytest",
     "pytest-xdist",
-    "pytest-testrex[shell,lua]>=0.1.10",
+    "pytest-testrex[shell,lua,design,types,deps]>=0.1.15",
     "pylint",
 ]
 
@@ -161,6 +161,26 @@ standards = [
     "no-narration", "commented-out-code", "long-functions", "long-modules",
     "silent-except", "blanket-suppression", "import-cycles",
 ]
+# Which file depends on which, how complex and repeated the code is, its types and its packages
+architecture_sources = ["Shared/joybox", "Scripts", "Bootstrap"]
+design_sources = ["Shared/joybox", "Scripts", "Bootstrap"]
+type_sources = ["Shared/joybox", "Scripts"]
+dependency_sources = ["Shared/joybox", "Scripts"]
+# argparse's and paramiko's hooks, and provision.py's stages, which it runs by name
+dead_code_allowed = [
+    "_get_help_string", "missing_host_key",
+    "run_vm", "run_login", "run_day0", "run_deploy", "run_sshd", "run_verify",
+]
+# Every package that may be declared; a new one is added here on purpose
+approved_dependencies = [
+    "anthropic", "beautifulsoup4", "coverage", "cryptography", "html-text", "img2pdf", "libwiipy",
+    "lxml", "machfs", "mergedeep", "mutagen", "paramiko", "pillow", "psutil", "pyghidra",
+    "pygithub", "pylint", "pytest", "pytest-testrex", "pytest-xdist", "python-dateutil",
+    "python-magic", "pyuac", "pyyaml", "requests", "schedule", "screeninfo", "selenium",
+    "setuptools", "thefuzz", "tqdm", "unidecode", "vdf", "webdriver-manager", "xmltodict", "xxhash",
+]
+# Each commit runs the tests in another order
+shuffle = true
 # The helpers carry verbose logging, pretend_run and exit_on_failure, which raw calls skip
 wrapper_modules = [
     "Shared/joybox/fileops.py", "Shared/joybox/serialization.py",
@@ -207,6 +227,17 @@ doc-paraphrase = 0
 long-functions = 0
 # pylint over Shared and Scripts with pytest-testrex's library rcfile
 pylint-source = 0
+# What the architecture and design rules found when they were turned on
+component-cycles = 40
+god-modules = 12
+parameters = 410
+class-size = 11
+dead-code = 298
+types = 281
+
+# Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser
+[tool.deptry.per_rule_ignores]
+DEP002 = ["mutagen", "pyghidra", "lxml"]
 
 [tool.ruff.lint]
 # The Workflows library's default set, pinned here so a library change is a

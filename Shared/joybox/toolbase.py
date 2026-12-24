@@ -45,7 +45,7 @@ class ToolBase:
         return programsetup.run_setup_steps(programcatalog.FAMILY_TOOLS, self.get_name(), offline = True, setup_params = setup_params)
 
     # Write the tool's config files after install; succeeds in the base
-    def configure(self, setup_params = None):
+    def configure(self, setup_params = None) -> bool:
         del setup_params
         return True
 

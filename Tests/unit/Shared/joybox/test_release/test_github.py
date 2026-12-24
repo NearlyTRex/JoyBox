@@ -298,3 +298,17 @@ def test_run_flags_reach_the_scraper_and_the_download(webpage_url, downloads, fl
 
     assert webpage_url["asked"][0][flag] is True
     assert downloads[0][flag] is True
+
+
+def test_release_assets_are_listed_in_order_without_malformed_ones():
+    complete = [{"name": name, "browser_download_url": "https://example.com/" + name} for name in ["b.zip", "a.zip"]]
+    releases = [
+        "not a release",
+        {"assets": None},
+        {"assets": ["not an asset", complete[0], {"name": "no-url.zip"}, {"name": "empty.zip", "browser_download_url": ""}]},
+        {"assets": [complete[1]]},
+    ]
+
+    assert release.list_release_assets(releases) == [
+        ("b.zip", "https://example.com/b.zip"),
+        ("a.zip", "https://example.com/a.zip")]

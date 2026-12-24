@@ -78,17 +78,5 @@ PUBLISH_HTML_ENTRY_ODD = """
 </td>
 </tr>
 """
-PUBLISH_HTML_ENTRY_EVEN = """
-<tr>
-<td>%s</td>
-<td>%s</td>
-<td>%s</td>
-<td>%s</td>
-<td>%s</td>
-<td>
-<a href="https://gamefaqs.gamespot.com/search?game=%s" target="_blank">GameFAQs</a>
-&nbsp;&#124;&nbsp;
-<a href="https://www.mobygames.com/search/quick?q=%s" target="_blank">MobyGames</a>
-</td>
-</tr>
-"""
+# Even rows look the same as odd ones
+PUBLISH_HTML_ENTRY_EVEN = PUBLISH_HTML_ENTRY_ODD

@@ -1,19 +1,11 @@
 # Local imports
 from joybox.bootstrap import constants
 from joybox.bootstrap import packages
-from joybox import runoptions
 from joybox import logger
 from . import installer
 
 # Installs the environment's apt package list, enabling any foreign architectures it names
 class AptGet(installer.Installer):
-    def __init__(
-        self,
-        connection,
-        flags = runoptions.RunFlags(),
-        options = runoptions.RunOptions()):
-        super().__init__(connection, flags, options)
-
     # Local and remote Ubuntu only
     def get_supported_environments(self):
         return [

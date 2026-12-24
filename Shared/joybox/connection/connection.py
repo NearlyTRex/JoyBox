@@ -104,22 +104,22 @@ class Connection(ABC):
 
     # Run a command and return its captured stdout as text
     @abstractmethod
-    def run_output(self, cmd, sudo = False):
+    def run_output(self, cmd, sudo = False) -> str:
         ...
 
     # Run a command and return its exit code
     @abstractmethod
-    def run_return_code(self, cmd, sudo = False):
+    def run_return_code(self, cmd, sudo = False) -> int:
         ...
 
     # Run a command to completion, streaming its output to the log; returns the exit code
     @abstractmethod
-    def run_blocking(self, cmd, sudo = False):
+    def run_blocking(self, cmd, sudo = False) -> int:
         ...
 
     # Run a command attached to the user's terminal; returns the exit code
     @abstractmethod
-    def run_interactive(self, cmd, sudo = False):
+    def run_interactive(self, cmd, sudo = False) -> int:
         ...
 
     # Run blocking; on a nonzero exit raise ValueError when asked, otherwise quit with that code
@@ -136,7 +136,7 @@ class Connection(ABC):
         ...
 
     # Separator for building paths on the target host; forward slash unless overridden
-    def get_path_separator(self):
+    def get_path_separator(self) -> str:
         return "/"
 
     # Expand a leading ~ or ~/ to the target's home; other paths, and ~user, come back unchanged
@@ -169,37 +169,37 @@ class Connection(ABC):
 
     # Create a directory and its parents on the target; True on success
     @abstractmethod
-    def make_directory(self, src, sudo = False):
+    def make_directory(self, src, sudo = False) -> bool:
         ...
 
     # Delete a file or a whole tree on the target; True on success
     @abstractmethod
-    def remove_file_or_directory(self, src, sudo = False):
+    def remove_file_or_directory(self, src, sudo = False) -> bool:
         ...
 
     # Copy a file or tree within the target host; True on success
     @abstractmethod
-    def copy_file_or_directory(self, src, dest, sudo = False):
+    def copy_file_or_directory(self, src, dest, sudo = False) -> bool:
         ...
 
     # Move or rename a path within the target host; True on success
     @abstractmethod
-    def move_file_or_directory(self, src, dest, sudo = False):
+    def move_file_or_directory(self, src, dest, sudo = False) -> bool:
         ...
 
     # Make dest a symlink pointing at src on the target; True on success
     @abstractmethod
-    def link_file_or_directory(self, src, dest, sudo = False):
+    def link_file_or_directory(self, src, dest, sudo = False) -> bool:
         ...
 
     # Whether the path exists on the target; True during a pretend run
     @abstractmethod
-    def does_file_or_directory_exist(self, src):
+    def does_file_or_directory_exist(self, src) -> bool:
         ...
 
     # Copy a file or tree from this machine to dest on the target, skipping the excluded names
     @abstractmethod
-    def transfer_files(self, src, dest, excludes = None, sudo = False):
+    def transfer_files(self, src, dest, excludes = None, sudo = False) -> bool:
         ...
 
     # Text contents of a file on the target; None when unreadable or in a pretend run
@@ -209,27 +209,27 @@ class Connection(ABC):
 
     # Write text to a file on the target, replacing it; True on success
     @abstractmethod
-    def write_file(self, src, contents, sudo = False):
+    def write_file(self, src, contents, sudo = False) -> bool:
         ...
 
     # Fetch a URL into dest on the target; True on success
     @abstractmethod
-    def download_file(self, url, dest, sudo = False):
+    def download_file(self, url, dest, sudo = False) -> bool:
         ...
 
     # Unpack a tar archive into dest on the target; True on success
     @abstractmethod
-    def extract_tar_archive(self, src, dest, sudo = False):
+    def extract_tar_archive(self, src, dest, sudo = False) -> bool:
         ...
 
     # Recursively set the owner of a path on the target; True on success
     @abstractmethod
-    def change_owner(self, src, owner, sudo = False):
+    def change_owner(self, src, owner, sudo = False) -> bool:
         ...
 
     # Recursively set the mode of a path on the target; True on success
     @abstractmethod
-    def change_permission(self, src, permission, sudo = False):
+    def change_permission(self, src, permission, sudo = False) -> bool:
         ...
 
     # Replace the user's whole crontab with the given text, staged through a temporary file

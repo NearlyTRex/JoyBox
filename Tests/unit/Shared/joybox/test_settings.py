@@ -15,6 +15,14 @@ from joybox import settings
 # to. Every test points the module at a temp file and resets afterwards.
 ###########################################################
 
+@pytest.fixture(autouse = True)
+def session_file_restored(session_settings_file):
+    # Tests elsewhere read the session's file, whichever order they run in
+    yield
+    settings.reset()
+    settings.set_settings_file(session_settings_file)
+
+
 @pytest.fixture
 def config_file(tmp_path):
     def write(contents):
@@ -24,8 +32,7 @@ def config_file(tmp_path):
         settings.reset()
         settings.set_settings_file(path)
         return path
-    yield write
-    settings.reset()
+    return write
 
 
 ###########################################################

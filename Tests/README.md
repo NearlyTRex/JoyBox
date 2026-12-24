@@ -227,6 +227,21 @@ under most of these when they were adopted, so `[tool.testrex.baseline]` records
 each rule may have. A fix fails the suite until its baseline is lowered to match, so the
 counts only fall; a new finding anywhere fails it at once.
 
+The same baselines hold the library's design:
+
+- **Architecture:** no loops between modules, and no module that everything depends on while it
+  depends on many others itself.
+- **Design:** functions of limited complexity and at most six parameters, classes of at most 30
+  methods, no repeated code, no code that only the tests use, and no unfinished work.
+- **Types and packages:** basedpyright's type check, and only packages that are declared, used
+  and named in `approved_dependencies`.
+
+The tests run in an order that changes with each commit, so one that needs another to run first
+fails. The run's header names the seed; `--testrex-shuffle <seed>` repeats that order.
+
+`gate-guard.yml` fails a pull request that raises a baseline, drops a rule or adds a suppression,
+unless it is labeled `gate-change`.
+
 ## Known gaps
 
 - The shell under `Bootstrap/` is fully covered in the sandbox, but against

@@ -479,6 +479,36 @@ class ElementLocator(collections.namedtuple("ElementLocator", ["by_type", "by_va
     def get(self):
         return (self.by_type, self.by_value)
 
+# Wait until the locators match as combine, all_of or any_of, asks; what was found, or None on timeout
+def _wait_for_elements(driver, locators, combine, wait_time, verbose, exit_on_failure):
+    if wait_time is None:
+        wait_time = get_element_wait_seconds()
+    try:
+        support_ui = _get_selenium("webdriver.support.ui")
+        expected_conditions = _get_selenium("webdriver.support.expected_conditions")
+        if not locators:
+            if verbose:
+                logger.log_warning("WaitForElements: No locators provided")
+            return None
+        if not is_session_valid(driver, verbose):
+            return None
+        if verbose:
+            logger.log_info("WaitForElements: Waiting for %s %d element(s) (timeout: %d seconds)" % (combine, len(locators), wait_time))
+            for i, locator in enumerate(locators):
+                logger.log_info("  Locator %d: %s" % (i + 1, str(locator.get())))
+        conditions = [expected_conditions.presence_of_element_located(locator.get()) for locator in locators]
+        result = support_ui.WebDriverWait(driver, wait_time).until(getattr(expected_conditions, combine)(*conditions))
+        if verbose:
+            logger.log_info("WaitForElements: Found successfully")
+        return result
+    except get_selenium_errors().WebDriverException as e:
+        if verbose:
+            logger.log_warning("WaitForElements: Failed to find %s: %s" % (combine, str(e)))
+        if exit_on_failure:
+            logger.log_error(e)
+            runtime.quit_program()
+    return None
+
 # Wait until every locator matches; the found elements, or None on timeout; the configured
 # element wait by default
 def wait_for_all_elements(
@@ -487,35 +517,7 @@ def wait_for_all_elements(
     wait_time = None,
     verbose = False,
     exit_on_failure = False):
-    if wait_time is None:
-        wait_time = get_element_wait_seconds()
-    try:
-        support_ui = _get_selenium("webdriver.support.ui")
-        expected_conditions = _get_selenium("webdriver.support.expected_conditions")
-        if not locators:
-            if verbose:
-                logger.log_warning("WaitForAllElements: No locators provided")
-            return None
-        if not is_session_valid(driver, verbose):
-            return None
-        if verbose:
-            logger.log_info("WaitForAllElements: Waiting for all %d element(s) (timeout: %d seconds)" % (len(locators), wait_time))
-            for i, locator in enumerate(locators):
-                logger.log_info("  Locator %d: %s" % (i + 1, str(locator.get())))
-        conditions = [expected_conditions.presence_of_element_located(locator.get()) for locator in locators]
-        result = support_ui.WebDriverWait(driver, wait_time).until(
-            expected_conditions.all_of(*conditions)
-        )
-        if verbose:
-            logger.log_info("WaitForAllElements: All elements found successfully")
-        return result
-    except get_selenium_errors().WebDriverException as e:
-        if verbose:
-            logger.log_warning("WaitForAllElements: Failed to find all elements: %s" % str(e))
-        if exit_on_failure:
-            logger.log_error(e)
-            runtime.quit_program()
-    return None
+    return _wait_for_elements(driver, locators, "all_of", wait_time, verbose, exit_on_failure)
 
 # Wait until any locator matches; the first found, or None on timeout; the configured
 # element wait by default
@@ -525,35 +527,7 @@ def wait_for_any_element(
     wait_time = None,
     verbose = False,
     exit_on_failure = False):
-    if wait_time is None:
-        wait_time = get_element_wait_seconds()
-    try:
-        support_ui = _get_selenium("webdriver.support.ui")
-        expected_conditions = _get_selenium("webdriver.support.expected_conditions")
-        if not locators:
-            if verbose:
-                logger.log_warning("WaitForAnyElement: No locators provided")
-            return None
-        if not is_session_valid(driver, verbose):
-            return None
-        if verbose:
-            logger.log_info("WaitForAnyElement: Waiting for any of %d element(s) (timeout: %d seconds)" % (len(locators), wait_time))
-            for i, locator in enumerate(locators):
-                logger.log_info("  Locator %d: %s" % (i + 1, str(locator.get())))
-        conditions = [expected_conditions.presence_of_element_located(locator.get()) for locator in locators]
-        result = support_ui.WebDriverWait(driver, wait_time).until(
-            expected_conditions.any_of(*conditions)
-        )
-        if verbose:
-            logger.log_info("WaitForAnyElement: Found at least one element")
-        return result
-    except get_selenium_errors().WebDriverException as e:
-        if verbose:
-            logger.log_warning("WaitForAnyElement: Failed to find any elements: %s" % str(e))
-        if exit_on_failure:
-            logger.log_error(e)
-            runtime.quit_program()
-    return None
+    return _wait_for_elements(driver, locators, "any_of", wait_time, verbose, exit_on_failure)
 
 # Check if session is valid for driver or element
 def is_session_valid(

@@ -51,10 +51,8 @@ def translate_path_if_necessary(path, program_exe, program_name):
         path = path,
         options = options)
 
-# Host path for a path seen inside the prefix; the path unchanged for non-prefix options, None when unresolvable
-def translate_virtual_path_to_real_path(
-    path,
-    options):
+# The path on the other side of the prefix's boundary; unchanged for non-prefix options, None when unresolvable
+def _translate_path(path, options, is_virtual_path):
 
     # Check params
     validation.assert_is_valid_path(path, "path")
@@ -74,44 +72,23 @@ def translate_virtual_path_to_real_path(
     path_info = prefixlayout.get_prefix_path_info(
         path = path,
         options = options,
-        is_virtual_path = True,
-        is_real_path = False)
+        is_virtual_path = is_virtual_path,
+        is_real_path = not is_virtual_path)
     if not path_info:
         return None
+    return path_info["real" if is_virtual_path else "virtual"]
 
-    # Return real path
-    return path_info["real"]
+# Host path for a path seen inside the prefix; the path unchanged for non-prefix options, None when unresolvable
+def translate_virtual_path_to_real_path(
+    path,
+    options):
+    return _translate_path(path, options, is_virtual_path = True)
 
 # Path inside the prefix for a host path; the path unchanged for non-prefix options, None when unresolvable
 def translate_real_path_to_virtual_path(
     path,
     options):
-
-    # Check params
-    validation.assert_is_valid_path(path, "path")
-
-    # Check prefix type
-    if not options.is_prefix():
-        return path
-
-    # Check prefix
-    if not options.get_prefix_dir():
-        options = options.copy()
-        options.set_prefix_dir(prefixlayout.get_prefix(options))
-    if not options.get_prefix_dir():
-        return None
-
-    # Get path info
-    path_info = prefixlayout.get_prefix_path_info(
-        path = path,
-        options = options,
-        is_virtual_path = False,
-        is_real_path = True)
-    if not path_info:
-        return None
-
-    # Return virtual path
-    return path_info["virtual"]
+    return _translate_path(path, options, is_virtual_path = False)
 
 # Move what the sandbox wrote at its real path back to path, or copy it when keep_in_sandbox
 # Skipped when the path does not translate or nothing exists there

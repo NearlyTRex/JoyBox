@@ -479,7 +479,7 @@ fi
         return True
 
     # Have the nginx manager remove the app's nginx config
-    def uninstall_nginx_config(self):
+    def uninstall_nginx_config(self) -> bool:
         self.connection.run_checked([self.nginx_manager_tool, self.get_nginx_action("remove"), f"{self.app_name}.conf"], sudo = True)
         return True
 
@@ -567,7 +567,7 @@ fi
         return True
 
     # Setup an app runs once its containers are up; the base has none and returns True
-    def post_install(self):
+    def post_install(self) -> bool:
         return True
 
     # Send a JSON payload to a URL with curl from the server via a private file;

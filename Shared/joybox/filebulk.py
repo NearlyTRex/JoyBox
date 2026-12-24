@@ -241,45 +241,15 @@ def _smart_transfer_by_kind(src, dest, delete_afterwards, ignore_symlinks, follo
             **options)
     return fileops.transfer_file(src = src, dest = dest, delete_afterwards = delete_afterwards, **options)
 
-# Copy a glob's matches, a directory's contents or one file to dest, picking by what src names
-def smart_copy(
-    src,
-    dest,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
-    ignore_symlinks = False,
-    follow_symlink_dirs = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    options = _bulk_options(
-        show_progress, skip_existing, skip_identical, skip_on_error, error_log_path,
-        case_sensitive_paths, verbose, pretend_run, exit_on_failure)
-    return _smart_transfer_by_kind(src, dest, False, ignore_symlinks, follow_symlink_dirs, options)
+# Copy a glob's matches, a directory's contents or one file to dest, picking by what src names;
+# takes smart_transfer's options
+def smart_copy(src, dest, **options):
+    return smart_transfer(src, dest, delete_afterwards = False, **options)
 
-# Move a glob's matches, a directory's contents or one file to dest, picking by what src names
-def smart_move(
-    src,
-    dest,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
-    ignore_symlinks = False,
-    follow_symlink_dirs = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    options = _bulk_options(
-        show_progress, skip_existing, skip_identical, skip_on_error, error_log_path,
-        case_sensitive_paths, verbose, pretend_run, exit_on_failure)
-    return _smart_transfer_by_kind(src, dest, True, ignore_symlinks, follow_symlink_dirs, options)
+# Move a glob's matches, a directory's contents or one file to dest, picking by what src names;
+# takes smart_transfer's options
+def smart_move(src, dest, **options):
+    return smart_transfer(src, dest, delete_afterwards = True, **options)
 
 # smart_move when delete_afterwards is set, otherwise smart_copy
 def smart_transfer(
