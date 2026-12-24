@@ -100,7 +100,7 @@ def get_added_arguments(name, step, setup_params):
     return {"tool_name": name, **flags}
 
 # A {program_config:<key>} or {program_path_config:<key>}[/<sub path>] value from the program's
-# config; None when the value names neither
+# config, None when that key is unset; the value itself when it names neither
 def get_program_config_argument(family, name, value, platform):
     is_emulator = family == programcatalog.FAMILY_EMULATORS
     match = PROGRAM_CONFIG_VALUE.match(value)
@@ -110,7 +110,7 @@ def get_program_config_argument(family, name, value, platform):
         return programs.get_tool_config_value(name, match[1])
     match = PROGRAM_PATH_CONFIG_VALUE.match(value)
     if not match:
-        return None
+        return value
     if is_emulator:
         path = programs.get_emulator_path_config_value(name, match[1], platform)
     else:
@@ -124,8 +124,7 @@ def fill_argument(family, name, key, value, platform = None):
         return config.ReleaseType[value]
     if not isinstance(value, str):
         return value
-    filled = get_program_config_argument(family, name, value, platform)
-    return value if filled is None else filled
+    return get_program_config_argument(family, name, value, platform)
 
 # Run one step; False when its kind's function reports a failure
 def run_step(family, name, step, setup_params):
