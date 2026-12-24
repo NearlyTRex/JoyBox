@@ -109,6 +109,19 @@ def test_a_library_clones_and_archives_once_its_dir_needs_filling(setup_world):
     ]
 
 
+def test_an_unset_config_value_is_passed_on_as_none(setup_world, monkeypatch):
+    # A clone with no branch takes the repository's default one
+    monkeypatch.setattr(programsetup.programs, "get_tool_config_value", lambda *args: None)
+    setup_world["needs_install"] = {("Tool", "library")}
+
+    run(setup_world, [{
+        "kind": "github_repository", "platform": "lib", "for": "library",
+        "github_repo": "Tool", "github_branch": "{program_config:github_branch}"}])
+
+    assert setup_world["calls"][0][1]["github_repo"] == "Tool"
+    assert setup_world["calls"][0][1]["github_branch"] is None
+
+
 @pytest.mark.parametrize("kind, function_name", [
     ("tool_requirements", "setup_tool_requirements"),
     ("tool_requirements_offline", "setup_tool_requirements_offline"),
