@@ -129,9 +129,9 @@ def steps(monkeypatch):
 @pytest.fixture
 def store(monkeypatch):
     fake = FakeStore()
-    monkeypatch.setattr(launching, "stores", types.SimpleNamespace(
-        is_store_platform = lambda platform: platform == "Steam",
-        get_store_by_platform = lambda platform: fake if platform == "Steam" else None))
+    monkeypatch.setattr(launching.stores, "is_store_platform", lambda platform: platform == "Steam")
+    monkeypatch.setattr(
+        launching.stores, "get_store_by_platform", lambda platform: fake if platform == "Steam" else None)
     return fake
 
 

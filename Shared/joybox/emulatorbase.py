@@ -124,7 +124,7 @@ class EmulatorBase(ABC):
         return saves_dir
 
     # Install the packages in one DLC or update dir; the base has none to install
-    def install_package_dir(self, package_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+    def install_package_dir(self, package_dir, verbose = False, pretend_run = False, exit_on_failure = False) -> bool:
         del package_dir, verbose, pretend_run, exit_on_failure
         return True
 
@@ -243,7 +243,7 @@ class EmulatorBase(ABC):
         return True
 
     # Work a launch needs done before its command runs; True when it needs none
-    def prepare_launch(self, game_info, verbose = False, pretend_run = False, exit_on_failure = False):
+    def prepare_launch(self, game_info, verbose = False, pretend_run = False, exit_on_failure = False) -> bool:
         del game_info, verbose, pretend_run, exit_on_failure
         return True
 

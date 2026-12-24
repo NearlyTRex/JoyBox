@@ -358,6 +358,42 @@ def test_a_store_is_found_by_its_platform_and_categories(store_list):
     assert not unrecognised, unrecognised
 
 
+class FakeGame:
+
+    def __init__(self, platform, valid = True):
+        self.platform = platform
+        self.valid = valid
+
+    def is_valid(self):
+        return self.valid
+
+    def get_platform(self):
+        return self.platform
+
+    def get_main_store_key(self):
+        return "store"
+
+    def get_subvalue(self, key, subkey):
+        return (key, subkey)
+
+
+def test_a_game_finds_its_store_and_install_identifier(store_list):
+    import joybox.stores as stores
+    expected = store_list[0]
+
+    store, identifier = stores.get_store_for_game(FakeGame(expected.get_platform()))
+
+    assert type(store) is type(expected)
+    assert identifier == ("store", expected.get_install_identifier_key())
+
+
+@pytest.mark.parametrize("game", [None, FakeGame("Steam", valid = False), FakeGame("No such platform")])
+def test_a_game_without_a_store_finds_none(store_list, game):
+    import joybox.stores as stores
+
+    assert stores.get_store_for_game(game) == (None, None)
+
+
 def test_unknown_platforms_and_categories_find_no_store(store_list):
     import joybox.stores as stores
 

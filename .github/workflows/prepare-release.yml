@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   prepare:
     name: Prepare
-    uses: NearlyTRex/Workflows/.github/workflows/prepare-release.yml@8d2df6641034b3c12bcea6ff8c0f2054e314fd9d # v0.2.32
+    uses: NearlyTRex/Workflows/.github/workflows/prepare-release.yml@5d965c35ae85827bbadd577eeffef1d9adefa56a # v0.2.37
     permissions:
       contents: write
       pull-requests: write

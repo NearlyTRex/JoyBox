@@ -14,7 +14,7 @@ concurrency:
 jobs:
   python:
     name: Python
-    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@8d2df6641034b3c12bcea6ff8c0f2054e314fd9d # v0.2.32
+    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@5d965c35ae85827bbadd577eeffef1d9adefa56a # v0.2.37
     permissions:
       contents: read
     with:
@@ -36,6 +36,19 @@ jobs:
 
   lint:
     name: Lint
-    uses: NearlyTRex/Workflows/.github/workflows/lint.yml@8d2df6641034b3c12bcea6ff8c0f2054e314fd9d # v0.2.32
+    uses: NearlyTRex/Workflows/.github/workflows/lint.yml@5d965c35ae85827bbadd577eeffef1d9adefa56a # v0.2.37
     permissions:
       contents: read
+    with:
+      inline-scripts: true
+
+  # The one check to require: it fails unless every job above passed
+  passed:
+    name: CI Passed
+    needs: [python, lint]
+    if: always()
+    uses: NearlyTRex/Workflows/.github/workflows/checks-passed.yml@5d965c35ae85827bbadd577eeffef1d9adefa56a # v0.2.37
+    permissions:
+      contents: read
+    with:
+      needs: ${{ toJSON(needs) }}

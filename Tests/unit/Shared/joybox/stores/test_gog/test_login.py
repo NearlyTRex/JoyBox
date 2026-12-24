@@ -102,6 +102,15 @@ def test_a_refused_saved_password_falls_back_to_the_browser_without_the_password
     assert ran == [("--login", True), ("--browser-login", False)]
 
 
+def test_a_failed_heroic_login_leaves_the_store_signed_out(gog_store, monkeypatch):
+    monkeypatch.setattr(gog_store, "login_lgog_downloader", lambda **kwargs: True)
+    monkeypatch.setattr(gog_store, "login_heroic_gogdl", lambda **kwargs: False)
+
+    assert gog_store.login() is False
+
+    assert not gog_store.is_logged_in()
+
+
 def test_a_failed_browser_login_fails(gog_store, tools, recording_command):
     recording_command.returncode = 1
 

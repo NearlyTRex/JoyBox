@@ -146,23 +146,23 @@ class StoreBase(web.StoreWebMixin):
         return dict(self.IDENTIFIER_KEYS)
 
     # Platform to request builds for; None in the base, letting the store choose
-    def get_preferred_platform(self):
+    def get_preferred_platform(self) -> str | None:
         return None
 
     # Architecture to request builds for; None in the base, letting the store choose
-    def get_preferred_architecture(self):
+    def get_preferred_architecture(self) -> str | None:
         return None
 
     # Store account login name; None in the base
-    def get_account_name(self):
+    def get_account_name(self) -> str | None:
         return None
 
     # Store display user name; None in the base
-    def get_user_name(self):
+    def get_user_name(self) -> str | None:
         return None
 
     # Store account email address; None in the base
-    def get_email(self):
+    def get_email(self) -> str | None:
         return None
 
     # Where the store installs games, from the settings; None when it has none
@@ -176,19 +176,19 @@ class StoreBase(web.StoreWebMixin):
             raise RuntimeError("Ini file does not have a valid install dir")
 
     # Check if store can handle installing
-    def can_handle_installing(self):
+    def can_handle_installing(self) -> bool:
         return False
 
     # Check if store can handle launching
-    def can_handle_launching(self):
+    def can_handle_launching(self) -> bool:
         return False
 
     # Check if purchases can be imported
-    def can_import_purchases(self):
+    def can_import_purchases(self) -> bool:
         return False
 
     # Check if purchases can be downloaded
-    def can_download_purchases(self):
+    def can_download_purchases(self) -> bool:
         return False
 
     ############################################################
@@ -292,7 +292,7 @@ class StoreBase(web.StoreWebMixin):
         self,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> bool:
         del verbose, pretend_run, exit_on_failure
         return False
 
@@ -439,7 +439,7 @@ class StoreBase(web.StoreWebMixin):
         self,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> list | None:
         del verbose, pretend_run, exit_on_failure
         return []
 
@@ -651,7 +651,7 @@ class StoreBase(web.StoreWebMixin):
         identifier,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> bool:
         del identifier, verbose, pretend_run, exit_on_failure
         return False
 
@@ -661,7 +661,7 @@ class StoreBase(web.StoreWebMixin):
         identifier,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> bool:
         del identifier, verbose, pretend_run, exit_on_failure
         return False
 
@@ -685,7 +685,7 @@ class StoreBase(web.StoreWebMixin):
         identifier,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> bool:
         del identifier, verbose, pretend_run, exit_on_failure
         return False
 
@@ -694,7 +694,7 @@ class StoreBase(web.StoreWebMixin):
     ############################################################
 
     # Command prefix of the tool download fetches games with; empty in the base, which has none
-    def get_download_tool_cmd(self):
+    def get_download_tool_cmd(self) -> list | None:
         return []
 
     # The download tool command line that fetches the game into download_dir; None in the base

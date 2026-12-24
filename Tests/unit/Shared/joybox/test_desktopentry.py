@@ -24,6 +24,13 @@ LAUNCHER = {
 }
 
 
+@pytest.fixture(autouse = True)
+def empty_app_menu(monkeypatch, tmp_path):
+    # Launchers are written under the home, so one test's would be there for the next
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+
+
 @pytest.fixture
 def linux(monkeypatch, isolated_settings):
     monkeypatch.setattr(desktopentry.platform_info, "is_linux_platform", lambda: True)

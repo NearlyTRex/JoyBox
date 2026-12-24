@@ -305,13 +305,8 @@ def install_release_files(
     pretend_run = False,
     exit_on_failure = False):
 
-    # Get files
-    install_files = [] if install_files is None else install_files
-    chmod_files = [] if chmod_files is None else chmod_files
-    rename_files = [] if rename_files is None else rename_files
-
     # Copy release files
-    if not copy_release_files(search_dir, install_dir, install_files, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+    if not copy_release_files(search_dir, install_dir, install_files or [], verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
         return False
 
     # Chmod files
@@ -515,27 +510,28 @@ def download_general_release(
             locker_type = locker_type, skip_autobackup = skip_autobackup,
             verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
 
+# Every asset of the releases that has a name and a download URL, as (name, url) pairs
+def list_release_assets(release_json_list):
+    named_assets = []
+    for release_json in release_json_list:
+        assets = release_json.get("assets") if isinstance(release_json, dict) else None
+        for asset in assets if isinstance(assets, list) else []:
+            if not isinstance(asset, dict):
+                continue
+            name, url = asset.get("name"), asset.get("browser_download_url")
+            if isinstance(name, str) and isinstance(url, str) and url:
+                named_assets.append((name, url))
+    return named_assets
+
 # Find the first release asset whose name matches the given prefix and suffix
 def find_github_asset_url(release_json_list, starts_with, ends_with):
     starts_with = starts_with or ""
     ends_with = ends_with or ""
     if not starts_with and not ends_with:
         return ""
-    for release_json in release_json_list:
-        if not isinstance(release_json, dict):
-            continue
-        releases_assets = release_json.get("assets")
-        if not isinstance(releases_assets, list):
-            continue
-        for releases_asset in releases_assets:
-            if not isinstance(releases_asset, dict):
-                continue
-            browser_download_file = releases_asset.get("name")
-            browser_download_url = releases_asset.get("browser_download_url")
-            if not isinstance(browser_download_file, str) or not isinstance(browser_download_url, str) or not browser_download_url:
-                continue
-            if browser_download_file.startswith(starts_with) and browser_download_file.endswith(ends_with):
-                return browser_download_url
+    for name, url in list_release_assets(release_json_list):
+        if name.startswith(starts_with) and name.endswith(ends_with):
+            return url
     return ""
 
 # Download URL of the first asset matching the prefix and suffix in the repo's releases, or only its latest; "" with an error when none

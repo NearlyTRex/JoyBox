@@ -1,0 +1,3 @@
+# Vulnerabilities with no fixed version yet that JoyBox can't reach, each with the last day to
+# accept it, at most 90 days ahead, and the reason
+CVE-2026-137940 exp:2027-03-20  # Pillow's ImageMath division, and nothing here uses ImageMath

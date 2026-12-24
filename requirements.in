@@ -27,7 +27,6 @@ python-dateutil
 python-magic
 PyYAML
 pyuac; sys_platform == 'win32'
-pywinpty; sys_platform == 'win32'
 requests
 schedule
 screeninfo

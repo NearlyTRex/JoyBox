@@ -695,6 +695,15 @@ def test_a_mounted_local_locker_is_configured(configured):
     assert locker.get_configured_lockers() == [config.LockerType.LOCAL]
 
 
+@pytest.mark.parametrize("locker_type, expected", [
+    (config.LockerType.LOCAL, True),
+    (config.LockerType.EXTERNAL, False),
+    (REMOTE, False),
+])
+def test_one_locker_can_be_asked_about(configured, locker_type, expected):
+    assert locker.is_locker_configured(locker_type) is expected
+
+
 def test_a_mounted_external_locker_is_configured(configured, tmp_path):
     (tmp_path / "absent").mkdir()
 

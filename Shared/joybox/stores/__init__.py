@@ -117,6 +117,16 @@ def get_store_by_platform(
         lambda store_class: store_class.PLATFORM == store_platform,
         login, verbose, pretend_run, exit_on_failure)
 
+# The game's store and the identifier the store installs and launches it by; (None, None) when
+# the game is missing or invalid, or its platform has no store
+def get_store_for_game(game_info):
+    if not game_info or not game_info.is_valid():
+        return None, None
+    store_obj = get_store_by_platform(game_info.get_platform())
+    if not store_obj:
+        return None, None
+    return store_obj, game_info.get_subvalue(game_info.get_main_store_key(), store_obj.get_install_identifier_key())
+
 # The store filed under that exact super/category/subcategory, logged in when asked; None when none is
 def get_store_by_categories(
     store_supercategory,

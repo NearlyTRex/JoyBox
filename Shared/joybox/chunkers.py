@@ -33,7 +33,7 @@ class Chunker(ABC):
 
     # Structural points of interest, as (line_number, label)
     @abstractmethod
-    def marks(self, lines):
+    def marks(self, lines) -> list:
         ...
 
     # Named spans, as {name: (start_line, end_line)}, both inclusive

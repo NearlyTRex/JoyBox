@@ -1,7 +1,6 @@
 # Local imports
 from joybox.bootstrap import constants
 from joybox.bootstrap import packages
-from joybox import runoptions
 from joybox import logger
 from . import installer
 
@@ -22,13 +21,6 @@ def get_flatpak_package_info(pkg):
 
 # Installs the environment's flatpak list for the user, from flathub unless an entry names a remote
 class Flatpak(installer.Installer):
-    def __init__(
-        self,
-        connection,
-        flags = runoptions.RunFlags(),
-        options = runoptions.RunOptions()):
-        super().__init__(connection, flags, options)
-
     # Local and remote Ubuntu
     def get_supported_environments(self):
         return [
