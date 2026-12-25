@@ -309,7 +309,7 @@ def _get_3ds_output_paths(rom_file):
         "extract_dir": paths.join_paths(rom_dir, rom_basename)}
 
 # The first selected conversion a rom's suffix allows, as its function and output keyword
-# arguments; (None, None) when none applies
+# arguments; None and no arguments when none applies
 def _get_3ds_conversion(rom_file, conversions, outputs):
     cia_to_cci, cci_to_cia, trim_cci, untrim_cci, extract_cia = conversions
     if cia_to_cci and rom_file.endswith(".cia"):
@@ -322,7 +322,7 @@ def _get_3ds_conversion(rom_file, conversions, outputs):
         return untrim_3ds_cci, {"dest_3ds_file": outputs["3ds"]}
     if extract_cia and rom_file.endswith(".cia"):
         return extract_3ds_cia, {"extract_dir": outputs["extract_dir"]}
-    return None, None
+    return None, {}
 
 # Convert one rom by the first selected conversion its suffix allows, or else log its info when asked
 def _process_3ds_rom(rom_file, conversions, info, flags):

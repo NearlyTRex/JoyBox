@@ -1,4 +1,4 @@
-# Help text for the download_audio_files command, read by joybox/arguments.py
+# Help text for the download_audio_files command, read by joybox/arguments
 
 description = "Download new videos from a genre's configured channels as MP3 and back them up to a locker."
 details = """

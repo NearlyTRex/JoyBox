@@ -1,10 +1,12 @@
 # Imports
 import enum
 import functools
+import io
 import os
 import sys
 import logging
 import types
+import typing
 from datetime import datetime
 
 # Local imports
@@ -123,7 +125,7 @@ class Logger:
     # Attach a colored stdout handler at the logger's level, switching stdout to backslash-escape unencodable text
     def add_console_handler(self):
         # A replaced stdout, as under a test runner, may not be reconfigurable
-        if callable(getattr(sys.stdout, "reconfigure", None)):
+        if isinstance(sys.stdout, io.TextIOWrapper):
             sys.stdout.reconfigure(errors="backslashreplace")
         handler = logging.StreamHandler(sys.stdout)
         handler.setLevel(self.level)
@@ -222,6 +224,16 @@ def log_info(message, game_supercategory = None, game_category = None, game_subc
 # Warning message through the process-wide logger
 def log_warning(message, game_supercategory = None, game_category = None, game_subcategory = None, game_name = None):
     get_logger().warning(message, game_supercategory, game_category, game_subcategory, game_name)
+
+# Typed form for a call that always quits, so code after it is known not to run
+@typing.overload
+def log_error(message, game_supercategory = None, game_category = None, game_subcategory = None, game_name = None, *, quit_program: typing.Literal[True]) -> typing.NoReturn:
+    ...
+
+# Typed form for a call that returns after logging
+@typing.overload
+def log_error(message, game_supercategory = None, game_category = None, game_subcategory = None, game_name = None, quit_program: bool = False) -> None:
+    ...
 
 # Error message through the process-wide logger, quitting the program when asked
 def log_error(message, game_supercategory = None, game_category = None, game_subcategory = None, game_name = None, quit_program = False):

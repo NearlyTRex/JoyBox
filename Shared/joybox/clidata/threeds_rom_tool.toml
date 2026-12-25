@@ -1,4 +1,4 @@
-# Help text for the threeds_rom_tool command, read by joybox/arguments.py
+# Help text for the threeds_rom_tool command, read by joybox/arguments
 
 description = "Convert, trim, untrim, extract or inspect Nintendo 3DS CIA and CCI (.3ds) files."
 details = """

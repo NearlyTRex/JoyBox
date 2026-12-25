@@ -18,8 +18,8 @@ from joybox import runtime
 OLLAMA_API_BASE_DEFAULT = "http://localhost:11434"
 
 # Get the configured Ollama API base URL (falls back to the local default)
-def get_api_base():
-    return settings.get_value("Tools.Ollama", "ollama_api_base", OLLAMA_API_BASE_DEFAULT, throw_exception = False)
+def get_api_base() -> str:
+    return settings.get_optional_text("Tools.Ollama", "ollama_api_base") or OLLAMA_API_BASE_DEFAULT
 
 # Check if Ollama is running
 def is_running():
@@ -81,7 +81,7 @@ def read_helper_report():
 # Sizes set in the settings win, then the server's helper report, then this
 # machine, which is only right when the server is local.
 def get_server_hardware():
-    hw = dict(hardware.get_hardware_summary(), gpu_count = 1)
+    hw = {**hardware.get_hardware_summary(), "gpu_count": 1}
     report = read_helper_report()
     if report:
         names = [gpu.get("name", "?") for gpu in report.get("gpus", []) if gpu.get("compute")]

@@ -1,4 +1,4 @@
-# Help text for the locker_auth_tool command, read by joybox/arguments.py
+# Help text for the locker_auth_tool command, read by joybox/arguments
 
 description = "Sign a remote locker in to Google Drive with your own OAuth client and store the result in 1Password."
 details = """

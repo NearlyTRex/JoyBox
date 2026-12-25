@@ -1,4 +1,4 @@
-# Help text for the audio_metadata_tool command, read by joybox/arguments.py
+# Help text for the audio_metadata_tool command, read by joybox/arguments
 
 description = "Extract, clear or apply the tags of albums in the local locker's music tree."
 details = """

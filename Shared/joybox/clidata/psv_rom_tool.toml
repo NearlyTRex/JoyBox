@@ -1,4 +1,4 @@
-# Help text for the psv_rom_tool command, read by joybox/arguments.py
+# Help text for the psv_rom_tool command, read by joybox/arguments
 
 description = "Strip, unstrip, trim, untrim or verify PlayStation Vita cartridge dumps (.psv)."
 details = """

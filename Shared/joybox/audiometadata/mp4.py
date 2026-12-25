@@ -2,7 +2,7 @@
 import base64
 
 # Local imports
-from joybox.audiometadata.audiofile import build_audio_file_info, load_audio_file
+from joybox.audiometadata.audiofile import MutagenLibrary, build_audio_file_info, load_audio_file
 from joybox import logger
 from joybox import paths
 
@@ -20,7 +20,7 @@ def build_mp4_tag_value(tag_name, value):
 
 # AudioMetadata's iTunes-style tag methods for MP4 and M4A files, over the mutagen
 # class and tag mappings its constructor loads
-class Mp4TagsMixin:
+class Mp4TagsMixin(MutagenLibrary):
 
     # An MP4/M4A file's text atoms as strings (number pairs as n/total) and its covers as base64 artwork; empty when untagged, None when unreadable
     def get_mp4_tags(
@@ -94,8 +94,7 @@ class Mp4TagsMixin:
             return False
 
         # Add tags if they don't exist
-        if audio.tags is None:
-            audio.add_tags()
+        self.ensure_tags(audio)
 
         # Clear existing tags if requested
         if clear_existing:
@@ -171,8 +170,7 @@ class Mp4TagsMixin:
 
         # Restore artwork if preserved
         if preserve_artwork and preserved_covers:
-            if audio.tags is None:
-                audio.add_tags()
+            self.ensure_tags(audio)
             audio.tags["covr"] = preserved_covers
 
         # Save changes

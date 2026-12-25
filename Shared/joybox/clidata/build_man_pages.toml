@@ -1,4 +1,4 @@
-# Help text for the build_man_pages command, read by joybox/arguments.py
+# Help text for the build_man_pages command, read by joybox/arguments
 
 description = "Generate the command reference in Docs from every command's help text."
 details = """

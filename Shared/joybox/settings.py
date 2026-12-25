@@ -198,6 +198,21 @@ def get_path_value(section, field, default_value = None, throw_exception = True)
     value = get_text_value(section, field, default_value = default_value, throw_exception = throw_exception)
     return os.path.expandvars(value) if isinstance(value, str) else value
 
+# Text value of a setting that has to be set; raises RuntimeError naming it when it is not
+def get_required_value(section, field) -> str:
+    value = get_text_value(section, field)
+    if not isinstance(value, str):
+        raise RuntimeError("Settings value is not set [file=%s][section=%s][field=%s]" % (_state.settings_file, section, field))
+    return value
+
+# Text value of a setting that has to be set, with environment variables expanded
+def get_required_path(section, field) -> str:
+    return os.path.expandvars(get_required_value(section, field))
+
+# Text value without surrounding spaces; empty when unset, not text or unreadable
+def get_optional_text(section, field) -> str:
+    return (get_text_value(section, field, throw_exception = False) or "").strip()
+
 # Text value split on delimiter; a non-text value comes back unsplit
 def get_list_value(section, field, delimiter = ",", default_value = None, throw_exception = True):
     value = get_text_value(section, field, default_value = default_value, throw_exception = throw_exception)

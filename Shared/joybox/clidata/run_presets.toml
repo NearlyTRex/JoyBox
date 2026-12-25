@@ -1,4 +1,4 @@
-# Help text for the run_presets command, read by joybox/arguments.py
+# Help text for the run_presets command, read by joybox/arguments
 
 description = "Run another JoyBox tool once per platform of a named preset group."
 details = """

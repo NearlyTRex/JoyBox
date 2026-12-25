@@ -58,3 +58,9 @@ def test_a_failed_autoremove_fails_the_run(isolated_settings, action):
         aptget_results = {"auto_remove_packages": False})
 
     assert getattr(environment, action)() is False
+
+
+def test_a_local_machine_opens_no_public_ports(isolated_settings):
+    environment, _ = build()
+
+    assert environment.get_public_ports() == []

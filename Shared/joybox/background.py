@@ -27,7 +27,7 @@ class BackgroundJob:
 
         # Save params
         self.job = None
-        self.job_scheduler = None
+        self.job_scheduler = _get_schedule().Scheduler()
         self.job_func = job_func
         self.units_exact = units_exact
         self.units_range = units_range
@@ -66,8 +66,7 @@ class BackgroundJob:
     def start(self):
 
         # Create scheduler
-        schedule = _get_schedule()
-        self.job_scheduler = schedule.Scheduler()
+        self.job_scheduler = _get_schedule().Scheduler()
 
         # Create job
         self._create_job()

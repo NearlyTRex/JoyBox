@@ -1,4 +1,4 @@
-# Help text for the rebuild_hash_sidecars command, read by joybox/arguments.py
+# Help text for the rebuild_hash_sidecars command, read by joybox/arguments
 
 description = "Rebuild a remote locker's hash sidecar database from local content."
 details = """

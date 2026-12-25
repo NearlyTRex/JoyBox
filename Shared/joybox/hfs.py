@@ -145,6 +145,8 @@ def get_hfsplus_volume_name(image_file, volume_offset):
 # Name of the classic HFS volume at an offset: the Pascal string in the master directory block find_hfs_volume read; None when empty
 def get_classic_hfs_volume_name(image_file, volume_offset):
     mdb = serialization.read_binary_file(image_file, offset = volume_offset + 1024, length = HFS_VOLUME_NAME_OFFSET + 1 + HFS_VOLUME_NAME_MAX_LENGTH)
+    if mdb is None:
+        return None
     name_length = min(mdb[HFS_VOLUME_NAME_OFFSET], HFS_VOLUME_NAME_MAX_LENGTH)
     name_start = HFS_VOLUME_NAME_OFFSET + 1
     return mdb[name_start:name_start + name_length].decode("mac_roman") or None

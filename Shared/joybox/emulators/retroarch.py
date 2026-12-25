@@ -15,7 +15,7 @@ def get_core_file(game_platform):
     # Get core info
     cores_dir = programs.get_emulator_path_config_value("RetroArch", "cores_dir")
     cores_ext = programs.get_emulator_config_value("RetroArch", "cores_ext")
-    cores_mapping = programs.get_emulator_config_value("RetroArch", "cores_mapping")
+    cores_mapping = programs.get_emulator_config_value("RetroArch", "cores_mapping") or {}
 
     # Check if this platform is valid
     if game_platform not in cores_mapping:

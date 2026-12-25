@@ -1,4 +1,4 @@
-# Help text for the make_folders command, read by joybox/arguments.py
+# Help text for the make_folders command, read by joybox/arguments
 
 description = "Move each matching file into a folder of its own, named after the file."
 details = """

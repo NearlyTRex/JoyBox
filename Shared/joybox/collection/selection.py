@@ -6,7 +6,7 @@ from joybox import gamecollection
 # subcategories when any are given; all categories when none are
 def iterate_selected_subcategories(categories = None, subcategories = None):
     game_supercategory = config.Supercategory.ROMS
-    selected_categories = config.Category.from_list(categories) if categories else config.Category.members()
+    selected_categories = (config.Category.from_list(categories) if categories else config.Category.members()) or []
     selected_subcategories = config.Subcategory.from_list(subcategories) if subcategories else None
     for game_category in selected_categories:
         category_subcategories = config.subcategory_map[game_category]

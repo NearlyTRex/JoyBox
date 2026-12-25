@@ -151,7 +151,7 @@ def copy_binary_records(
         return False
 
 # Replace the file with contents, creating parent directories; False on failure
-def write_text_file(src, contents, encoding = "utf-8", newline = "\n", verbose = False, pretend_run = False, exit_on_failure = False):
+def write_text_file(src, contents, encoding = "utf-8", newline: str | None = "\n", verbose = False, pretend_run = False, exit_on_failure = False):
     try:
         if verbose:
             logger.log_info("Writing %s" % src)

@@ -1,4 +1,4 @@
-# Help text for the chdverify command, read by joybox/arguments.py
+# Help text for the chdverify command, read by joybox/arguments
 
 description = "Check CHD files against their internal SHA-1 checksums with chdman."
 details = """

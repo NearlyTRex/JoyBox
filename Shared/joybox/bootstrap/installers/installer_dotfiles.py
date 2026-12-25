@@ -256,8 +256,7 @@ class Dotfiles(installer.Installer):
         logger.log_info("Capturing dotfiles into the repo")
 
         # Make captures dir
-        io_flags = {"verbose": self.flags.verbose, "pretend_run": self.flags.pretend_run}
-        fileops.make_directory(self.captured_dir, **io_flags)
+        fileops.make_directory(self.captured_dir, verbose = self.flags.verbose, pretend_run = self.flags.pretend_run)
 
         # Build capture list
         # Only the genuinely-custom dotfiles are captured. The shell files
@@ -278,7 +277,7 @@ class Dotfiles(installer.Installer):
                 continue
             dest_path = os.path.join(self.captured_dir, repo_name)
             logger.log_info(f"Capturing {src_path} -> dotfiles/captured/{repo_name}")
-            if serialization.write_text_file(dest_path, contents, **io_flags):
+            if serialization.write_text_file(dest_path, contents, verbose = self.flags.verbose, pretend_run = self.flags.pretend_run):
                 captured += 1
 
         # All done

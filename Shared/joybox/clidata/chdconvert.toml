@@ -1,4 +1,4 @@
-# Help text for the chdconvert command, read by joybox/arguments.py
+# Help text for the chdconvert command, read by joybox/arguments
 
 description = "Convert CD disc images (ISO, CUE, GDI, Toast, MDS) to CHD files with chdman."
 details = """

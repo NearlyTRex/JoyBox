@@ -1,4 +1,4 @@
-# Help text for the sanitize_filenames command, read by joybox/arguments.py
+# Help text for the sanitize_filenames command, read by joybox/arguments
 
 description = "Rename files so their names are plain ASCII and safe on every filesystem."
 details = """

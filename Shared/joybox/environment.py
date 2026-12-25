@@ -438,7 +438,7 @@ def get_command_path(command_name):
 
 # Folder holding cloned repositories, from the UserData.Dirs repositories_dir setting
 def get_repositories_root_dir():
-    return settings.get_path_value("UserData.Dirs", "repositories_dir")
+    return settings.get_required_path("UserData.Dirs", "repositories_dir")
 
 ###########################################################
 # Cache
@@ -446,7 +446,7 @@ def get_repositories_root_dir():
 
 # Root of the local cache, from the UserData.Dirs cache_dir setting
 def get_cache_root_dir():
-    return settings.get_path_value("UserData.Dirs", "cache_dir")
+    return settings.get_required_path("UserData.Dirs", "cache_dir")
 
 # The Sync folder under the cache root
 def get_cache_sync_dir():

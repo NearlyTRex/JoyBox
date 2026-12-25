@@ -1,4 +1,4 @@
-# Help text for the verify_game_files command, read by joybox/arguments.py
+# Help text for the verify_game_files command, read by joybox/arguments
 
 description = "Check that game JSON, metadata and hash files agree with the files in the local locker."
 details = """

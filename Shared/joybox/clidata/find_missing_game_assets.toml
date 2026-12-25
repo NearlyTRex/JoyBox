@@ -1,4 +1,4 @@
-# Help text for the find_missing_game_assets command, read by joybox/arguments.py
+# Help text for the find_missing_game_assets command, read by joybox/arguments
 
 description = "Compare the games in the Pegasus metadata with the asset files in the local locker."
 details = """

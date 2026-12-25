@@ -54,3 +54,11 @@ def test_a_module_file_is_imported_and_registered(tmp_path, clean_modules):
 
 def test_a_missing_module_file_imports_nothing(tmp_path, clean_modules):
     assert modules.import_python_module_file(str(tmp_path / "absent.py"), "x") is None
+
+
+def test_a_file_python_cannot_load_imports_nothing(tmp_path, clean_modules):
+    source = tmp_path / "probe.txt"
+    source.write_text("VALUE = 9\n")
+
+    assert modules.import_python_module_file(str(source), "joybox_probe_text") is None
+    assert "joybox_probe_text" not in sys.modules

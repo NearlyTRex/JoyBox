@@ -1,4 +1,4 @@
-# Help text for the decompress_archives command, read by joybox/arguments.py
+# Help text for the decompress_archives command, read by joybox/arguments
 
 description = "Extract archive files into a folder beside each archive."
 details = """

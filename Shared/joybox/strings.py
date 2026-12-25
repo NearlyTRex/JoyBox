@@ -223,7 +223,7 @@ def join_strings_as_url(string1, string2, allow_fragments = True):
     return urllib.parse.urljoin(string1, string2, allow_fragments = allow_fragments)
 
 # The url with its query string removed, keeping any fragment
-def strip_string_query_params(string):
+def strip_string_query_params(string: str) -> str:
     return urllib.parse.urlunparse(urllib.parse.urlparse(string)._replace(query=""))
 
 # Lowercase identifier from text: spaces to underscores, only a-z, 0-9 and single underscores kept

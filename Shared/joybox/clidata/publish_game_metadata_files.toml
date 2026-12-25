@@ -1,4 +1,4 @@
-# Help text for the publish_game_metadata_files command, read by joybox/arguments.py
+# Help text for the publish_game_metadata_files command, read by joybox/arguments
 
 description = "Render the Pegasus metadata as one browsable HTML table per category."
 details = """

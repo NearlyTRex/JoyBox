@@ -248,7 +248,7 @@ def write_file_contents(src, contents, contents_mode = "w", encoding = None, pri
 
 # Create the file and its parent directories, writing contents over it when given any,
 # else leaving an existing file's contents alone; private files only their owner can read
-def touch_file(src, contents = "", contents_mode = "w", encoding = None, private = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def touch_file(src, contents: str | bytes = "", contents_mode = "w", encoding = None, private = False, verbose = False, pretend_run = False, exit_on_failure = False):
     try:
         if verbose:
             logger.log_info("Touching file %s" % src)
@@ -852,7 +852,7 @@ def get_link_info(lnk_path, lnk_base_path):
         module_path = programs.get_tool_program("PyLnk"),
         module_name = "pylnk")
     info = {"target": "", "cwd": "", "args": []}
-    if not paths.is_path_valid(lnk_path) or not os.path.isfile(lnk_path) or not lnk_path.endswith(".lnk"):
+    if pylnk is None or not paths.is_path_valid(lnk_path) or not os.path.isfile(lnk_path) or not lnk_path.endswith(".lnk"):
         return info
     if not paths.is_path_valid(lnk_base_path) or not os.path.isdir(lnk_base_path):
         return info

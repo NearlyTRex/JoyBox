@@ -145,6 +145,26 @@ def test_a_text_value_is_returned_as_written(config_file):
     assert settings.get_text_value("S", "root") == "$DATA/x"
 
 
+def test_a_required_value_is_returned(config_file):
+    config_file("[S]\nname = value\n")
+
+    assert settings.get_required_value("S", "name") == "value"
+
+
+def test_a_required_path_has_its_variables_expanded(config_file, monkeypatch):
+    monkeypatch.setenv("DATA", "/data")
+    config_file("[S]\nroot = $DATA/x\n")
+
+    assert settings.get_required_path("S", "root") == "/data/x"
+
+
+def test_a_required_value_that_is_not_set_is_named_in_the_error(config_file):
+    config_file("[S]\n")
+
+    with pytest.raises(RuntimeError, match = "field=absent"):
+        settings.get_required_value("S", "absent")
+
+
 ###########################################################
 # The overlay
 ###########################################################

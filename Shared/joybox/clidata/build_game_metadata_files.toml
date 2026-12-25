@@ -1,4 +1,4 @@
-# Help text for the build_game_metadata_files command, read by joybox/arguments.py
+# Help text for the build_game_metadata_files command, read by joybox/arguments
 
 description = "Add each game with a JSON file to its platform's Pegasus metadata file and fill in missing details."
 details = """

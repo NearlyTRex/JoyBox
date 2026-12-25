@@ -60,14 +60,12 @@ def is_local_game_installed(game_info):
     cache_dir = game_info.get_local_cache_dir()
     return paths.does_directory_contain_files(cache_dir)
 
-# Check the locker holds the game's ROM files, showing a popup when it does not
-def _check_source_files(game_info, game_rom_dir, locker_type = None):
-    if locker.does_path_contain_files(game_rom_dir, locker_type = locker_type):
-        return True
-    gui.display_error_popup(
-        title_text = "Source files unavailable",
-        message_text = "Source files are not available\n%s\n%s" % (game_info.get_name(), game_info.get_platform()))
-    return False
+# Quit with a popup unless the locker holds the game's ROM files
+def _require_source_files(game_info, game_rom_dir, locker_type = None):
+    if not locker.does_path_contain_files(game_rom_dir, locker_type = locker_type):
+        gui.display_error_popup(
+            title_text = "Source files unavailable",
+            message_text = "Source files are not available\n%s\n%s" % (game_info.get_name(), game_info.get_platform()))
 
 # Install the downloaded files into the cache behind a loading window, transformed when the platform needs it
 def _cache_game_from_dir(
@@ -109,14 +107,12 @@ def _cache_game_from_dir(
         image_file = game_info.get_boxfront_asset(),
         run_func = install_cached_game)
 
-# Check the cache now holds the game, showing a popup when it does not (a pretend run caches nothing)
-def _check_game_cached(game_info, pretend_run = False):
+# Quit with a popup unless the cache now holds the game (a pretend run caches nothing)
+def _require_game_cached(game_info, pretend_run = False):
     if not pretend_run and not is_local_game_installed(game_info):
         gui.display_error_popup(
             title_text = "Failed to cache game",
             message_text = "Game could not be cached\n%s\n%s" % (game_info.get_name(), game_info.get_platform()))
-        return False
-    return True
 
 # Decrypt the ROM files into a temp dir, install them into the cache from there and check they landed
 def _download_and_cache_game(
@@ -154,7 +150,8 @@ def _download_and_cache_game(
             exit_on_failure = exit_on_failure)
 
     # Check if game is now installed
-    return _check_game_cached(game_info, pretend_run = pretend_run)
+    _require_game_cached(game_info, pretend_run = pretend_run)
+    return True
 
 # Decrypt the game's ROM files from one locker into a temp dir and copy them, transformed when the platform needs it, into the local cache
 def install_local_game(
@@ -176,8 +173,7 @@ def install_local_game(
         return True
 
     # Check if source files are available
-    if not _check_source_files(game_info, game_rom_dir, locker_type = locker_type):
-        return False
+    _require_source_files(game_info, game_rom_dir, locker_type = locker_type)
 
     # Download and install game
     return _download_and_cache_game(

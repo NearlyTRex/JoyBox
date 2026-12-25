@@ -2,10 +2,36 @@
 
 # Imports
 import os
+import types
 
 # Local imports
 from joybox import logger
 from joybox import paths
+
+# The mutagen modules, classes and tag mappings the format mixins use, which AudioMetadata's
+# constructor sets
+class MutagenLibrary:
+    mutagen: types.ModuleType
+    mutagen_id3: types.ModuleType
+    mutagen_mp4: types.ModuleType
+    mp3_class: type
+    id3_class: type
+    mp4_class: type
+    comment_class: type
+    artwork_class: type
+    id3_frame_classes_by_key: dict[str, type]
+    text_mappings: dict[str, str]
+    mp4_tag_mappings: dict[str, str]
+    mp4_key_to_tag: dict[str, str]
+
+    # Give an opened audio file an empty tag when it has none
+    def ensure_tags(self, audio):
+        if audio.tags is None:
+            audio.add_tags()
+
+    # The file read as an MP3 with its ID3 tag
+    def open_mp3_file(self, audio_file):
+        return self.mp3_class(audio_file, ID3 = self.id3_class)
 
 # The file opened by open_func, logging the action message when verbose; None, after logging
 # the error, when the file is missing or open_func raises error_class

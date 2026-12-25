@@ -2,10 +2,19 @@
 
 # Imports
 import copy
+import typing
 
 ###########################################################
 # Run flags
 ###########################################################
+
+# The run flags most helpers take, as the keyword arguments to pass on
+class FlagArguments(typing.TypedDict):
+    verbose: bool
+    pretend_run: bool
+    exit_on_failure: bool
+
+# How a run behaves: what it logs, whether it changes anything and how it treats failures
 class RunFlags:
     def __init__(
         self,

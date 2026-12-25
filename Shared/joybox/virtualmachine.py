@@ -766,7 +766,7 @@ def run_vm_action(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-    flags = {"verbose": verbose, "pretend_run": pretend_run, "exit_on_failure": exit_on_failure}
+    flags: runoptions.FlagArguments = {"verbose": verbose, "pretend_run": pretend_run, "exit_on_failure": exit_on_failure}
     _dispatch_vm_action(action, {
         "create": lambda: _create_test_vm(vm_name, ssh_key_file, address, memory, vcpus, disk_size, release, flags),
         "destroy": lambda: destroy_vm(vm_name = vm_name, **flags),

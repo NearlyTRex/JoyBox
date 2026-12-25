@@ -1520,9 +1520,9 @@ pytest==9.2.0 \
     #   -r requirements-dev.in
     #   pytest-testrex
     #   pytest-xdist
-pytest-testrex==0.1.16 \
-    --hash=sha256:a49d5e7460e069329e82e915458f2c74d2f2d31bfd0c21c312e74ae761329511 \
-    --hash=sha256:f87443c67f4cfe86dc32514d3557b704cfc716617d3b1a76bcbfc60fb56e4b48
+pytest-testrex==0.1.18 \
+    --hash=sha256:62eeae31b58344e373eb47ebc8091f65e32bac09c3a4b7944f71cc7585776bf9 \
+    --hash=sha256:bd891cc4bd37efd8136ffc35c19c5c33adf50ca233fc0572de44c2ca00690138
     # via -r requirements-dev.in
 pytest-xdist==3.9.0 \
     --hash=sha256:be6fc4abb8221993f209b7b10ff02a00c98c42b14cf891b917bd56910ac2d1c8 \

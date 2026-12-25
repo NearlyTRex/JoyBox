@@ -1,4 +1,4 @@
-# Help text for the boot_vm_image command, read by joybox/arguments.py
+# Help text for the boot_vm_image command, read by joybox/arguments
 
 description = "Boot an installer image in a throwaway machine, the way the target will."
 details = """

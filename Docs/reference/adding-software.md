@@ -53,7 +53,7 @@ change.
 ## Docker Compose Apps
 
 Server apps that run as containers subclass `DockerAppInstaller`
-(`installers/installer_dockerapp.py`), which owns the whole lifecycle: directories, staging the
+(`installers/installer_dockerapp/`), which owns the whole lifecycle: directories, staging the
 compose and env files, nginx wiring, the compose lifecycle, backup and restore. A subclass
 declares data, not steps.
 

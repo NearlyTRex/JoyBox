@@ -106,7 +106,8 @@ def recreate_config(path, interactive):
 
     # Keep the old file, readable only by its owner since it may hold secrets
     backup_path = "%s.backup-%s" % (path, time.strftime("%Y%m%d-%H%M%S"))
-    if not fileops.touch_file(src = backup_path, contents = serialization.read_text_file(path), private = True):
+    contents = serialization.read_text_file(path)
+    if contents is None or not fileops.touch_file(src = backup_path, contents = contents, private = True):
         logger.log_error(f"Unable to back up '{path}' to '{backup_path}'")
         return False
     logger.log_info(f"Backed up '{path}' to '{backup_path}'")

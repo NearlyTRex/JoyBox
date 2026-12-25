@@ -158,7 +158,7 @@ def _find_game_entry_to_update(
 
     # Determine if update is needed
     game_entry = metadata_obj.get_game(game_platform, game_name)
-    if not force and not game_entry.is_missing_data(keys):
+    if not game_entry or (not force and not game_entry.is_missing_data(keys)):
         return None
     return metadata_file_path, metadata_obj, json_obj, game_entry
 
@@ -421,7 +421,7 @@ def publish_all_game_metadata_entries(
     verbose = False,
     pretend_run = False,
     exit_on_failure = False):
-    selected_categories = config.Category.from_list(categories) if categories else config.Category.members()
+    selected_categories = (config.Category.from_list(categories) if categories else config.Category.members()) or []
     selected_subcategories = config.Subcategory.from_list(subcategories) if subcategories else None
     for game_supercategory in [config.Supercategory.ROMS]:
         for game_category in selected_categories:

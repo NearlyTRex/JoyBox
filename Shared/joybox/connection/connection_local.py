@@ -3,6 +3,7 @@ import os
 import copy
 import contextlib
 import subprocess
+import typing
 import tempfile
 
 # Local imports
@@ -26,7 +27,7 @@ class ConnectionLocal(connection.Connection):
 
     # Map this connection's run flags to the keyword args shared fileops
     # primitives expect, so local file operations can delegate to them.
-    def _io_flags(self):
+    def _io_flags(self) -> runoptions.FlagArguments:
         return {
             "verbose": self.flags.verbose,
             "pretend_run": self.flags.pretend_run,
@@ -134,7 +135,8 @@ class ConnectionLocal(connection.Connection):
                     stdout = subprocess.PIPE,
                     stderr = subprocess.STDOUT,
                     bufsize = 0) as process:
-                    self.stream_command_output(iter(lambda: process.stdout.read(4096), b""))
+                    stdout = typing.cast(typing.IO[bytes], process.stdout)
+                    self.stream_command_output(iter(lambda: stdout.read(4096), b""))
                     return process.wait()
             return 0
         except (OSError, ValueError) as e:
@@ -153,7 +155,8 @@ class ConnectionLocal(connection.Connection):
             return None
         ok, temp_dir = fileops.create_temporary_directory(verbose = self.flags.verbose)
         if not ok:
-            return self.handle_error("Unable to make temporary directory", temp_dir, return_value = None)
+            self.handle_error("Unable to make temporary directory", temp_dir)
+            return None
         return temp_dir
 
     # Whether the local path exists, by os.path.exists
@@ -219,7 +222,8 @@ class ConnectionLocal(connection.Connection):
             return self.run_output(["cat", src], sudo = True)
         contents = serialization.read_text_file(src)
         if contents is None:
-            return self.handle_error(f"Unable to read file {src}", "read failed", return_value = None)
+            self.handle_error(f"Unable to read file {src}", "read failed")
+            return None
         return contents
 
     # Write via fileops; under sudo, write a 644 temp file and cp it into place as root

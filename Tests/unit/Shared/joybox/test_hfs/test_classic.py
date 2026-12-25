@@ -89,3 +89,7 @@ def test_a_write_that_fails_stops_the_extraction(monkeypatch, image, tmp_path, f
     monkeypatch.setattr(hfs.fileops, "touch_file", lambda src, **kwargs: src != failing and touch_file(src, **kwargs))
 
     assert hfs.extract_hfs(image, str(tmp_path / "Game")) is False
+
+
+def test_an_unreadable_image_has_no_classic_volume_name(tmp_path):
+    assert hfs.get_classic_hfs_volume_name(str(tmp_path / "absent.img"), 0) is None

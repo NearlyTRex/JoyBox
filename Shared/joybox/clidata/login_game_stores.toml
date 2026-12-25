@@ -1,4 +1,4 @@
-# Help text for the login_game_stores command, read by joybox/arguments.py
+# Help text for the login_game_stores command, read by joybox/arguments
 
 description = "Log in to the selected game stores so their purchases, metadata and downloads can be fetched."
 details = """

@@ -263,11 +263,11 @@ def test_declining_a_warning_quits(psg, quits):
     assert quits == [True]
 
 
-def test_an_error_popup_quits_after_showing(psg, quits):
-    gui.display_error_popup("Title", "Message")
+def test_an_error_popup_quits_after_showing(psg):
+    with pytest.raises(SystemExit):
+        gui.display_error_popup("Title", "Message")
 
     assert psg.popups[0][0] == "popup_error"
-    assert quits == [True]
 
 
 @pytest.mark.parametrize("func,expected", [
@@ -532,3 +532,10 @@ def test_the_primary_monitor_gives_the_resolution(monitors):
 def test_no_primary_monitor_reads_as_zero(monitors):
     monitors.append(Monitor(800, 600, False))
     assert gui.get_current_screen_resolution() == (0, 0)
+
+
+def test_a_popup_without_pysimplegui_says_it_is_not_installed(psg, monkeypatch):
+    monkeypatch.setattr(gui.modules, "import_python_module_file", lambda module_path, module_name: None)
+
+    with pytest.raises(ImportError, match = "PySimpleGUI is not installed"):
+        gui.display_popup("Title", "Message")

@@ -3,6 +3,7 @@ import dataclasses
 import importlib
 import os
 import os.path
+import typing
 
 # Local imports
 from joybox import config
@@ -53,11 +54,14 @@ POPUP_EXTRA_OPTION_NAMES = (
     (config.MessageType.GET_FILE, ("no_window", "save_as", "file_types", "initial_folder", "default_path")),
     (config.MessageType.GET_FOLDER, ("no_window", "initial_folder", "default_path")))
 
-# Load the PySimpleGUI module from its installed tool file
+# Load the PySimpleGUI module from its installed tool file; raises ImportError when it is not installed
 def _import_pysimplegui():
-    return modules.import_python_module_file(
+    psg = modules.import_python_module_file(
         module_path = programs.get_tool_program("PySimpleGUI"),
         module_name = "psg")
+    if psg is None:
+        raise ImportError("PySimpleGUI is not installed")
+    return psg
 
 # The PySimpleGUI popup function for the message type
 def _get_popup_func(psg, message_type):
@@ -158,7 +162,7 @@ def display_warning_popup(title_text, message_text):
         runtime.quit_program()
 
 # Show an error popup kept on top, then quit the program
-def display_error_popup(title_text, message_text):
+def display_error_popup(title_text, message_text) -> typing.NoReturn:
     display_popup(
         title_text = title_text,
         message_text = message_text,

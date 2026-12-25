@@ -4,13 +4,14 @@
 import os
 import sys
 import time
+import typing
 
 ###########################################################
 # Program control
 ###########################################################
 
 # Exit the process with the given code, -1 by default
-def quit_program(exit_code = -1):
+def quit_program(exit_code = -1) -> typing.NoReturn:
     sys.exit(exit_code)
 
 # Block the current thread for the given number of seconds

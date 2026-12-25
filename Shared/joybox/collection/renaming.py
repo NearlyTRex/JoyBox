@@ -110,7 +110,7 @@ def rename_game_metadata_entry(
     metadata_obj = load_metadata_file(metadata_file, verbose = verbose, exit_on_failure = exit_on_failure)
     game_platform = gamenaming.derive_game_platform_from_categories(game_subcategory)
     old_entry = metadata_obj.get_game(game_platform, old_name)
-    if not old_entry:
+    if not game_platform or not old_entry:
         return True
 
     # Replace it

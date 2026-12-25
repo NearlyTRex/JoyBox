@@ -46,7 +46,7 @@ class Dat:
 
     # The game entry whose ROM has this MD5; None when no imported dat lists it
     def get_by_md5(self, md5):
-        if md5 not in self.game_database:
+        if not self.is_md5_present(md5):
             return None
         return self.game_database[md5]
 
@@ -122,8 +122,8 @@ class Dat:
                 logger.log_info("Examining '%s'" % file)
             file_dir = paths.get_filename_directory(file)
             file_md5 = hashutil.calculate_file_md5(file, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
-            if self.is_md5_present(file_md5):
-                game_entry = self.get_by_md5(file_md5)
+            game_entry = self.get_by_md5(file_md5)
+            if game_entry:
                 file_path_new = paths.join_paths(file_dir, game_entry[config.DAT_KEY_FILE])
                 if file != file_path_new:
                     fileops.move_file_or_directory(

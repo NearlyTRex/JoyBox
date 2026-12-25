@@ -9,7 +9,7 @@ def get_libs(key):
     lib_files = []
     lib_root = programs.get_library_install_dir("DXVK", "lib")
     for potential_file in paths.build_file_list(lib_root):
-        for lib_file in programs.get_tool_config_value("DXVK", key):
+        for lib_file in programs.get_tool_config_value("DXVK", key) or []:
             if potential_file.endswith(lib_file):
                 lib_files.append(potential_file)
     return lib_files

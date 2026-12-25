@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox.connection import connection_ssh
+from joybox import platform_info
 from fakes import FakeSSHClient, FakeChannel
 from connection_ssh_helpers import build, logged
 
@@ -13,7 +14,7 @@ from connection_ssh_helpers import build, logged
 
 @pytest.mark.parametrize("windows", [True, False])
 def test_path_is_extended_the_unix_way_whatever_this_machine_runs(monkeypatch, windows):
-    monkeypatch.setattr(connection_ssh.connection.platform_info, "is_windows_platform", lambda: windows)
+    monkeypatch.setattr(platform_info, "is_windows_platform", lambda: windows)
     connection = build()
     added = []
     monkeypatch.setattr(connection, "add_to_unix_path", lambda src: added.append(src) or True)

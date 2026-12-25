@@ -1,4 +1,4 @@
-# Help text for the nds_rom_tool command, read by joybox/arguments.py
+# Help text for the nds_rom_tool command, read by joybox/arguments
 
 description = "Decrypt or encrypt Nintendo DS ROMs in place with NDecrypt."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the dat_renamer command, read by joybox/arguments.py
+# Help text for the dat_renamer command, read by joybox/arguments
 
 description = "Rename ROM files to the names a DAT file gives them, matching by MD5."
 details = """

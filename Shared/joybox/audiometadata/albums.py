@@ -1,5 +1,5 @@
 # Local imports
-from joybox.audiometadata.audiofile import build_audio_file_info, load_audio_file
+from joybox.audiometadata.anyformat import AnyFormatTagsMixin
 from joybox import logger
 from joybox import hashutil
 from joybox import paths
@@ -144,20 +144,7 @@ def assemble_album_tracks(
 
 # AudioMetadata's methods for a whole album directory: reading, setting and clearing
 # the tags its tracks share
-class AlbumTagsMixin:
-
-    # Path, size, bitrate, length, sample rate, channels and tag presence, read as an MP3; None when unreadable
-    def get_audio_file_info(self, audio_file, verbose = False, exit_on_failure = False):
-        audio = load_audio_file(
-            audio_file, self.open_mp3_file, self.mutagen.MutagenError, "Failed to get MP3 file info",
-            "Reading MP3 file info from %s" % audio_file, verbose = verbose, exit_on_failure = exit_on_failure)
-        if audio is None:
-            return None
-        return build_audio_file_info(audio_file, audio)
-
-    # The file read as an MP3 with its ID3 tag
-    def open_mp3_file(self, audio_file):
-        return self.mp3_class(audio_file, ID3 = self.id3_class)
+class AlbumTagsMixin(AnyFormatTagsMixin):
 
     # Album info, per-track tags and shared artwork for every audio file in the folder, sorted by name; None when there are none
     def get_album_tags(

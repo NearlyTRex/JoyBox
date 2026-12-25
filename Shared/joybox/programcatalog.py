@@ -16,7 +16,7 @@ from joybox import paths
 from joybox import platform_info
 from joybox import serialization
 from joybox import settings
-from joybox.nintendo import switchprofile
+from joybox import switchprofile
 
 ###########################################################
 # Data files

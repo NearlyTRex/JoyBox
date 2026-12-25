@@ -460,6 +460,10 @@ def local(monkeypatch, tmp_path):
                 handle.write("content")
         return state["copy_ok"]
 
+    def display_error_popup(title_text, message_text):
+        state["popups"].append(title_text)
+        raise SystemExit(message_text)
+
     monkeypatch.setattr(
         installing.locker, "does_path_contain_files",
         lambda path, locker_type = None: state["checked"].append((path, locker_type)) or state["source_available"])
@@ -472,9 +476,7 @@ def local(monkeypatch, tmp_path):
         lambda src, **kwargs: state["removed"].append(src) or True)
     monkeypatch.setattr(
         installing.platforms, "is_transform_platform", lambda platform: state["transform"])
-    monkeypatch.setattr(
-        installing.gui, "display_error_popup",
-        lambda title_text, message_text: state["popups"].append(title_text))
+    monkeypatch.setattr(installing.gui, "display_error_popup", display_error_popup)
     monkeypatch.setattr(
         installing.gui, "display_loading_window",
         lambda run_func, **kwargs: run_func())
@@ -496,7 +498,8 @@ def test_an_already_cached_game_is_not_installed_again(local):
 def test_a_game_without_source_files_is_not_installed(local):
     local["source_available"] = False
 
-    assert installing.install_local_game(a_local_game(local)) is False
+    with pytest.raises(SystemExit):
+        installing.install_local_game(a_local_game(local))
     assert local["popups"] == ["Source files unavailable"]
 
 
@@ -556,7 +559,8 @@ def test_a_game_that_did_not_reach_the_cache_fails_the_install(local):
     # Launching would otherwise start a game that is not there.
     local["populate"] = False
 
-    assert installing.install_local_game(a_local_game(local)) is False
+    with pytest.raises(SystemExit):
+        installing.install_local_game(a_local_game(local))
     assert local["popups"] == ["Failed to cache game"]
 
 

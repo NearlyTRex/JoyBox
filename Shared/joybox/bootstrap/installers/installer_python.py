@@ -106,7 +106,7 @@ class Python(installer.Installer):
 
     # The pip executable in the isolated package's venv
     def get_isolated_pip_tool(self, pkg):
-        return os.path.join(self.get_isolated_scripts_dir(pkg), settings.get_value("Tools.Python", "python_pip_exe"))
+        return os.path.join(self.get_isolated_scripts_dir(pkg), settings.get_required_value("Tools.Python", "python_pip_exe"))
 
     # Where isolated package commands are linked, ~/.local/bin
     def get_command_link_dir(self):

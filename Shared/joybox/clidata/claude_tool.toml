@@ -1,4 +1,4 @@
-# Help text for the claude_tool command, read by joybox/arguments.py
+# Help text for the claude_tool command, read by joybox/arguments
 
 description = "Run every file in a directory through Claude with a prompt template."
 details = """

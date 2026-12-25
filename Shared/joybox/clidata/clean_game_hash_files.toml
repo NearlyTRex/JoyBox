@@ -1,4 +1,4 @@
-# Help text for the clean_game_hash_files command, read by joybox/arguments.py
+# Help text for the clean_game_hash_files command, read by joybox/arguments
 
 description = "Rewrite every game hash file with its entries in sorted order."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the testvm command, read by joybox/arguments.py
+# Help text for the testvm command, read by joybox/arguments
 
 description = "Manage the local KVM virtual machine used to rehearse server changes."
 details = """

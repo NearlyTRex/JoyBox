@@ -1,4 +1,4 @@
-# Help text for the build_game_store_purchases command, read by joybox/arguments.py
+# Help text for the build_game_store_purchases command, read by joybox/arguments
 
 description = "Import the games you own on a store as JSON and metadata entries, and refresh the existing ones."
 details = """

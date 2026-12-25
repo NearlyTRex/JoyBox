@@ -1,4 +1,4 @@
-# Help text for the verify_server command, read by joybox/arguments.py
+# Help text for the verify_server command, read by joybox/arguments
 
 description = "Check that a server's hardening actually took effect."
 details = """

@@ -488,7 +488,7 @@ def load_store_class(dotted):
 @pytest.mark.parametrize("dotted", INSTALL_DIR_STORES)
 def test_an_install_dir_store_reports_its_install_dir(monkeypatch, tmp_path, dotted):
     store_class = load_store_class(dotted)
-    monkeypatch.setattr(storebase.store.settings, "get_path_value", lambda section, key: str(tmp_path))
+    monkeypatch.setattr(storebase.identity.settings, "get_path_value", lambda section, key: str(tmp_path))
 
     assert store_class().get_install_dir() == str(tmp_path)
 
@@ -496,7 +496,7 @@ def test_an_install_dir_store_reports_its_install_dir(monkeypatch, tmp_path, dot
 @pytest.mark.parametrize("dotted", INSTALL_DIR_STORES)
 def test_an_install_dir_store_refuses_a_missing_install_dir(monkeypatch, dotted):
     store_class = load_store_class(dotted)
-    monkeypatch.setattr(storebase.store.settings, "get_path_value", lambda section, key: None)
+    monkeypatch.setattr(storebase.identity.settings, "get_path_value", lambda section, key: None)
 
     with pytest.raises(RuntimeError):
         store_class()

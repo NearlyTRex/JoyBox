@@ -25,10 +25,10 @@ merge_strategy_names = {
 
 # Deep-merge dict2 into dict1 with the mergedeep strategy the merge type picks; whichever
 # side is a dict when only one is, dict1 unchanged on a type clash, None when neither is
-def merge_dictionaries(dict1, dict2, merge_type = None):
+def merge_dictionaries(dict1, dict2, merge_type = None) -> dict | None:
     if isinstance(dict1, dict) and isinstance(dict2, dict):
         mergedeep = _get_mergedeep()
-        strategy = getattr(mergedeep.Strategy, merge_strategy_names.get(merge_type, "REPLACE"))
+        strategy = getattr(mergedeep.Strategy, merge_strategy_names.get(merge_type or config.MergeType.REPLACE, "REPLACE"))
         try:
             return mergedeep.merge(dict1, dict2, strategy = strategy)
         except TypeError:

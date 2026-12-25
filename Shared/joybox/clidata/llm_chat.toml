@@ -1,4 +1,4 @@
-# Help text for the llm_chat command, read by joybox/arguments.py
+# Help text for the llm_chat command, read by joybox/arguments
 
 description = "Interactive chat with a local or cloud LLM, seeded with a prompt and files."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the locker_rename_tool command, read by joybox/arguments.py
+# Help text for the locker_rename_tool command, read by joybox/arguments
 
 description = "Rename a file or folder in the lockers, keeping their hash records in step."
 details = """
