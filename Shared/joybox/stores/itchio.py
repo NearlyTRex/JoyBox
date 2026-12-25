@@ -7,6 +7,7 @@ from joybox import config
 from joybox import logger
 from joybox import webpage
 from joybox import webcookies
+from joybox import webwindow
 from joybox import storebase
 from joybox import strings
 from joybox import metadataentry
@@ -18,6 +19,12 @@ PURCHASES_LOAD_TIMEOUT_SECONDS = 300
 
 # Lists the signed-in user's games; redirects to the login page when signed out
 PURCHASES_URL = "https://itch.io/my-purchases"
+
+# How to sign in; signed-out visitors get other cookies but not this one
+LOGIN_SITE = webwindow.WindowSite(
+    login_url = "https://itch.io/login",
+    account_url = PURCHASES_URL,
+    session_cookie = "itchio")
 
 # Info panel line labels in match order, with which metadata they fill
 GAME_DETAIL_LABELS = (
@@ -75,22 +82,18 @@ class Itchio(storebase.StoreBase):
     def get_login_files(self):
         return [self.get_cookie_file()]
 
-    # Sign in to itch.io in a visible browser and save its cookie file; True at once when already signed in
+    # Sign in to itch.io in an ordinary browser window, as its login page never lets an automated one past
+    # its bot check, and save the cookie file; True at once when already signed in
     def login(
         self,
         verbose = False,
         pretend_run = False,
         exit_on_failure = False):
-        return self.login_with_web_driver(
-            login_func = lambda web_driver: webcookies.login_cookie_website(
-                driver = web_driver,
-                url = "https://itch.io/login",
-                cookie = self.get_cookie_file(),
-                locator = webpage.ElementLocator({"link_text": "My feed"}),
-                verbose = verbose),
+        return self.login_once(lambda: webwindow.login_window_website(
+            site = LOGIN_SITE,
+            cookie = self.get_cookie_file(),
             verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            pretend_run = pretend_run))
 
     ############################################################
     # Purchases

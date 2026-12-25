@@ -44,9 +44,8 @@ def browser(itchio_store, monkeypatch):
         fake.load(url, cookie)
         return fake.load_ok
 
-    def login_cookie_website(driver, url, cookie, locator, **kwargs):
-        fake.load(url, cookie)
-        fake.login_locators.append(locator.get())
+    def login_window_website(site, cookie, **kwargs):
+        fake.logins.append((site, cookie))
         return fake.login_ok
 
     def wait_for_element(driver, locator, **kwargs):
@@ -59,7 +58,7 @@ def browser(itchio_store, monkeypatch):
     monkeypatch.setattr(itchio_store, "web_connect", web_connect)
     monkeypatch.setattr(itchio_store, "web_disconnect", web_disconnect)
     monkeypatch.setattr(itchio.webcookies, "load_cookie_website", load_cookie_website)
-    monkeypatch.setattr(itchio.webcookies, "login_cookie_website", login_cookie_website)
+    monkeypatch.setattr(itchio.webwindow, "login_window_website", login_window_website)
     monkeypatch.setattr(itchio.webpage, "wait_for_element", wait_for_element)
     monkeypatch.setattr(itchio.webpage, "scroll_to_end_of_page", scroll_to_end_of_page)
     monkeypatch.setattr(itchio.runtime, "sleep_program", fake.slept.append)

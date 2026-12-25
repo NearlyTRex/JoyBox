@@ -62,7 +62,7 @@ class FakeBrowser:
         self.connects = []
         self.disconnected = []
         self.loaded = []
-        self.login_locators = []
+        self.logins = []
         self.slept = []
         self.scrolls = 0
         self.loader_scrolls = 0
