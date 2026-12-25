@@ -70,6 +70,15 @@ class StoreWebMixin:
             return None
         return result
 
+    # Sign in with login_func() and record the sign-in when it succeeds; True at once when already signed in
+    def login_once(self, login_func):
+        if self.is_logged_in():
+            return True
+        if not login_func():
+            return False
+        self.set_logged_in(True)
+        return True
+
     # Sign in with login_func(web_driver) in a visible browser and record the sign-in when it
     # succeeds; True at once when already signed in
     def login_with_web_driver(
@@ -79,22 +88,12 @@ class StoreWebMixin:
         pretend_run = False,
         exit_on_failure = False):
 
-        # Check if already logged in
-        if self.is_logged_in():
-            return True
-
         # Log into website
-        success = self.run_with_web_driver(
+        return self.login_once(lambda: self.run_with_web_driver(
             func = login_func,
             verbose = verbose,
             pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
-        if not success:
-            return False
-
-        # Should be successful
-        self.set_logged_in(True)
-        return True
+            exit_on_failure = exit_on_failure))
 
     # A headless web driver for one scrape attempt; None in a pretend run that got none, else ScrapeFailed without one
     def connect_scrape_driver(self, verbose = False, pretend_run = False):

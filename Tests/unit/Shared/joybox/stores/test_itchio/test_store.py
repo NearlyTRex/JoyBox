@@ -46,48 +46,30 @@ def test_every_identifier_is_the_game_page(itchio_store):
 # Logging in
 ###########################################################
 
-def test_login_waits_for_the_feed_and_saves_the_cookie(itchio_store, browser):
+def test_login_saves_the_cookie_once_purchases_open(itchio_store, browser):
     assert itchio_store.login() is True
 
-    assert browser.loaded == [("https://itch.io/login", itchio_store.get_cookie_file())]
-    assert browser.login_locators[0][1] == "My feed"
-    assert browser.disconnected == [browser.page]
+    assert browser.logins == [
+        (("https://itch.io/login", "https://itch.io/my-purchases", "itchio"), itchio_store.get_cookie_file())]
     assert itchio_store.is_logged_in() is True
+
+
+def test_login_never_opens_an_automated_browser(itchio_store, browser):
+    # Its login page repeats the bot check forever in one.
+    itchio_store.login()
+
+    assert browser.connects == []
 
 
 def test_login_happens_once(itchio_store, browser):
     itchio_store.login()
 
     assert itchio_store.login() is True
-    assert len(browser.connects) == 1
+    assert len(browser.logins) == 1
 
 
-def test_login_needs_a_browser(itchio_store, browser):
-    browser.connect_ok = False
-
-    assert itchio_store.login() is False
-    assert itchio_store.is_logged_in() is False
-
-
-def test_a_failed_login_closes_the_browser_and_is_not_remembered(itchio_store, browser):
+def test_a_failed_login_is_not_remembered(itchio_store, browser):
     browser.login_ok = False
-
-    assert itchio_store.login() is False
-    assert browser.disconnected == [browser.page]
-    assert itchio_store.is_logged_in() is False
-
-
-def test_a_login_that_raises_still_closes_the_browser_once(itchio_store, browser):
-    browser.load_error = RuntimeError("session lost")
-
-    with pytest.raises(RuntimeError):
-        itchio_store.login()
-    assert browser.disconnected == [browser.page]
-    assert itchio_store.is_logged_in() is False
-
-
-def test_a_browser_that_will_not_close_fails_the_login(itchio_store, browser):
-    browser.disconnect_ok = False
 
     assert itchio_store.login() is False
     assert itchio_store.is_logged_in() is False

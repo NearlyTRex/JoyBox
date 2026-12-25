@@ -7,7 +7,7 @@ import pytest
 # Local imports
 from joybox import webpage
 from joybox import webcookies
-from webpage_helpers import LOCATOR, FakeDriver, FakeElement
+from webpage_helpers import FakeDriver
 
 pytest.importorskip("bs4")
 
@@ -160,9 +160,12 @@ def test_adding_cookies_counts_those_the_browser_took():
 # Cookie backed sessions
 ###########################################################
 
+ACCOUNT_URL = "https://store.example/library"
+
+
 @pytest.fixture
 def session(monkeypatch, tmp_path):
-    state = {"loaded": [], "element": FakeElement(text = "signed in"),
+    state = {"loaded": [],
              "saved": [], "cookie_loaded": True, "loads_ok": True}
 
     def load_url(driver, url, *args, **kwargs):
@@ -170,7 +173,6 @@ def session(monkeypatch, tmp_path):
         return state["loads_ok"]
 
     monkeypatch.setattr(webpage, "load_url", load_url)
-    monkeypatch.setattr(webpage, "wait_for_element", lambda **kwargs: state["element"])
     monkeypatch.setattr(
         webcookies, "save_cookie",
         lambda driver, path, **kwargs: state["saved"].append(path) or True)
@@ -178,27 +180,28 @@ def session(monkeypatch, tmp_path):
     return state
 
 
-def test_a_login_saves_its_cookie(session):
-    assert webcookies.login_cookie_website(
-        FakeDriver(), "https://store.example/login", "/cookies/store.pkl", LOCATOR) is True
-    assert session["saved"] == ["/cookies/store.pkl"]
+def test_a_signed_in_account_page_saves_its_cookie(session):
+    driver = FakeDriver(url = ACCOUNT_URL)
+
+    assert webcookies.save_signed_in_cookie(driver, ACCOUNT_URL, "/cookies/store.json") is True
+    assert session["loaded"] == [ACCOUNT_URL]
+    assert session["saved"] == ["/cookies/store.json"]
 
 
-def test_a_login_that_never_signed_in_saves_nothing(session):
-    # Saving before the login completed writes a cookie that authenticates
-    # nobody, and the next run believes it is signed in.
-    session["element"] = None
+def test_an_account_page_redirecting_to_the_login_saves_nothing(session):
+    # Saving a signed-out session writes a cookie that authenticates nobody,
+    # and the next run believes it is signed in.
+    driver = FakeDriver(url = "https://store.example/login?return_to=library")
 
-    assert webcookies.login_cookie_website(
-        FakeDriver(), "https://store.example/login", "/cookies/store.pkl", LOCATOR) is False
+    assert webcookies.save_signed_in_cookie(driver, ACCOUNT_URL, "/cookies/store.json") is False
     assert session["saved"] == []
 
 
-def test_a_login_page_that_will_not_load_saves_nothing(session):
+def test_an_account_page_that_will_not_load_saves_nothing(session):
     session["loads_ok"] = False
 
-    assert webcookies.login_cookie_website(
-        FakeDriver(), "https://store.example/login", "/cookies/store.pkl", LOCATOR) is False
+    assert webcookies.save_signed_in_cookie(
+        FakeDriver(url = ACCOUNT_URL), ACCOUNT_URL, "/cookies/store.json") is False
     assert session["saved"] == []
 
 

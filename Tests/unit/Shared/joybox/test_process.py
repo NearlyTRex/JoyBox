@@ -18,8 +18,10 @@ from joybox import process
 
 class FakeProcess:
 
-    def __init__(self, name, pid = 1000, running = True):
+    def __init__(self, name, pid = 1000, running = True, arguments = ()):
         self._name = name
+        self.arguments = list(arguments)
+        self.terminated = False
         self.pid = pid
         self.running = running
         self.killed = False
@@ -28,9 +30,15 @@ class FakeProcess:
     def name(self):
         return self._name
 
+    def cmdline(self):
+        return self.arguments
+
     def kill(self):
         self.killed = True
         self.running = False
+
+    def terminate(self):
+        self.terminated = True
 
     def send_signal(self, number):
         self.signals.append(number)
@@ -413,3 +421,44 @@ def test_a_denied_wait_is_reported_not_raised(psutil, monkeypatch):
     process.wait_for_named_processes(["dolphin"])
 
     assert warnings
+
+
+###########################################################
+# Asking to exit by argument
+###########################################################
+
+def test_only_processes_with_the_argument_are_asked_to_exit(psutil):
+    browser = FakeProcess("brave", arguments = ["brave", "--user-data-dir=/tmp/profile"])
+    other = FakeProcess("brave", arguments = ["brave", "--user-data-dir=/home/user/.config/brave"])
+    psutil["processes"] = [browser, other]
+
+    process.terminate_processes_with_argument("/tmp/profile")
+    assert browser.terminated is True
+    assert other.terminated is False
+
+
+def test_a_process_gone_before_its_arguments_are_read_is_passed_over(psutil):
+    class GoneProcess(FakeProcess):
+        def cmdline(self):
+            raise psutil["module"].ZombieProcess("gone")
+
+    browser = FakeProcess("brave", arguments = ["--user-data-dir=/tmp/profile"])
+    psutil["processes"] = [GoneProcess("brave"), browser]
+
+    process.terminate_processes_with_argument("/tmp/profile")
+    assert browser.terminated is True
+
+
+def test_a_process_that_refuses_to_exit_does_not_stop_the_rest(psutil, monkeypatch):
+    class RefusingProcess(FakeProcess):
+        def terminate(self):
+            raise psutil["module"].AccessDenied("denied")
+
+    errors = []
+    monkeypatch.setattr(process.logger, "log_error", errors.append)
+    browser = FakeProcess("brave", arguments = ["/tmp/profile"])
+    psutil["processes"] = [RefusingProcess("brave", arguments = ["/tmp/profile"]), browser]
+
+    process.terminate_processes_with_argument("/tmp/profile")
+    assert browser.terminated is True
+    assert len(errors) == 1

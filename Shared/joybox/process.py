@@ -48,6 +48,23 @@ def kill_active_named_processes(process_names = ()):
         except get_process_errors() as e:
             logger.log_error(e)
 
+# Whether any of a process's arguments contains text; one that has exited or cannot be read has none
+def has_process_argument(proc, text):
+    try:
+        return any(text in argument for argument in proc.cmdline())
+    except get_process_errors():
+        return False
+
+# Ask every running process with an argument containing text to exit
+def terminate_processes_with_argument(text):
+    for proc in list(_get_psutil().process_iter()):
+        if not has_process_argument(proc, text):
+            continue
+        try:
+            proc.terminate()
+        except get_process_errors() as e:
+            logger.log_error(e)
+
 # Send Ctrl+C (SIGINT off Windows) to every running process with a matching name
 def interrupt_active_named_processes(process_names = ()):
     number = signal.CTRL_C_EVENT if hasattr(signal, "CTRL_C_EVENT") else signal.SIGINT

@@ -123,45 +123,14 @@ def get_cookie_file(base_name):
 
 ###########################################################
 
-# Open the login page, wait for the user to sign in until locator appears, then save the session's cookies
-def login_cookie_website(
-    driver,
-    url,
-    cookie,
-    locator,
-    wait_time = 1000,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-
-    # Load the login page
-    success = webpage.load_url(
-        driver = driver,
-        url = url,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
-    if not success:
+# Save the session's cookies once account_url loads without redirecting to the login; False when signed out
+def save_signed_in_cookie(driver, account_url, cookie, verbose = False, pretend_run = False):
+    if not webpage.load_url(driver, account_url, verbose = verbose, pretend_run = pretend_run):
         return False
-
-    # Look for element
-    login_check = webpage.wait_for_element(
-        driver = driver,
-        locator = locator,
-        wait_time = wait_time,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
-    if not login_check:
+    if not webpage.is_url_loaded(driver, account_url, verbose):
+        logger.log_error("The browser was closed before the sign-in finished")
         return False
-
-    # Save cookie
-    success = save_cookie(
-        driver = driver,
-        path = cookie,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
-    return success
+    return save_cookie(driver, cookie, verbose = verbose, pretend_run = pretend_run)
 
 # Whether the browser is on a page under url and holds a cookie whose name starts with cookie_prefix
 def has_site_cookie(driver, url, cookie_prefix, verbose = False):
