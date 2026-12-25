@@ -233,7 +233,7 @@ god-modules = 12
 parameters = 409
 class-size = 11
 dead-code = 298
-types = 126
+types = 0
 
 # Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser
 [tool.deptry.per_rule_ignores]

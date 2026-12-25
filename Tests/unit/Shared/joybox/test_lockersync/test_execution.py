@@ -222,3 +222,11 @@ def test_a_secondary_sync_also_leaves_out_its_recycle_folder():
     sec_info = FakeLockerInfo("Backup", excluded_dirs = ["Cache/**"])
 
     assert lockersync.get_secondary_sync_excludes(sec_info) == ["Cache/**", lockersync.RECYCLE_FOLDER + "/**"]
+
+
+@pytest.mark.parametrize("action_type", ["Nonsense", config.SyncActionType.DELETE])
+def test_an_action_that_is_not_a_transfer_or_recycle_fails(action_type):
+    secondary = FakeBackend()
+
+    assert lockersync.execute_sync_action(transfer_action(action_type), FakeBackend(), secondary) is False
+    assert secondary.synced == []

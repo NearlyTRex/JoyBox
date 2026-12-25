@@ -159,7 +159,7 @@ class GOG(storebase.StoreBase):
             raise RuntimeError("Ini file does not have a valid email")
 
         # Get platform
-        self.platform = settings.get_value("UserData.GOG", "gog_platform")
+        self.platform = settings.get_required_value("UserData.GOG", "gog_platform")
         if not self.platform:
             raise RuntimeError("Ini file does not have a valid platform")
 
@@ -211,7 +211,8 @@ class GOG(storebase.StoreBase):
     # LGOGDownloader's config folder, inside its AppImage's portable home when it has one
     def get_lgog_config_dir(self):
         config_dir = self.get_user_config_dir()
-        appimage_home_dir = os.path.realpath(programs.get_tool_program("LGOGDownloader") + ".home")
+        lgog_program = programs.get_tool_program("LGOGDownloader")
+        appimage_home_dir = os.path.realpath(lgog_program + ".home") if lgog_program else None
         if paths.is_path_directory(appimage_home_dir):
             config_dir = paths.join_paths(appimage_home_dir, ".config")
         return paths.join_paths(config_dir, "lgogdownloader")

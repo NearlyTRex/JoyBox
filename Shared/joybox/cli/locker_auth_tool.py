@@ -27,12 +27,12 @@ def main():
     # Get the remote, where its options are kept, and what to sign in with
     remote = lockerauth.get_locker_remote(args.locker_type)
     reference = lockerauth.get_options_reference(args.locker_type) if remote else None
-    if not reference:
+    if not remote or not reference:
         return False
     options = lockerauth.read_stored_options(reference) if not args.client_file or not args.folder_id else {}
     client = lockerauth.choose_client(args.client_file, options)
     folder_id = lockerauth.choose_folder(args.folder_id, options) if client else None
-    if not folder_id:
+    if not client or not folder_id:
         return False
 
     # Show preview

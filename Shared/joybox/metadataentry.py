@@ -24,7 +24,7 @@ class MetadataEntry:
 
     # Constructor
     def __init__(self):
-        self.game_entry = {}
+        self.game_entry: dict = {}
 
     # Whether every key in config.metadata_keys_minimum is present
     def has_minimum_keys(self):
@@ -56,7 +56,7 @@ class MetadataEntry:
         self.game_entry = datautils.merge_dictionaries(
             dict1 = copy.deepcopy(other.game_entry),
             dict2 = self.game_entry,
-            merge_type = merge_type)
+            merge_type = merge_type) or {}
 
     # Game name
     def get_game(self, default_value = None):

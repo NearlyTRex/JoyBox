@@ -118,7 +118,7 @@ class EmulatorBase(ABC):
         save_sub_dirs = self.get_save_sub_dirs(emulator_platform)
 
         # Construct actual saves dir
-        if saves_base_dir and save_sub_dirs and game_platform:
+        if saves_base_dir and isinstance(save_sub_dirs, dict) and game_platform:
             if game_platform in save_sub_dirs.keys():
                 return paths.join_paths(saves_base_dir, save_sub_dirs[game_platform])
         return saves_dir
@@ -255,7 +255,7 @@ class EmulatorBase(ABC):
     # The value its config table maps the game's platform to; quits with an error popup when
     # the table has no entry for the platform
     def get_platform_config_value(self, key, game_platform):
-        values = programs.get_emulator_config_value(self.get_name(), key)
+        values = programs.get_emulator_config_value(self.get_name(), key) or {}
         if game_platform not in values:
             gui.display_error_popup(
                 title_text = "Launch platform not defined",

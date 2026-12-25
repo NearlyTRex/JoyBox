@@ -35,6 +35,10 @@ class Environment:
     def get_environment_type(self):
         return settings.get_value("UserData.General", "environment_type")
 
+    # The ports the components open to the public; none unless the environment serves something
+    def get_public_ports(self) -> list[str]:
+        return []
+
     # Limit processing to the named components, None for all; quits when a name is unknown
     def set_components_to_process(self, components):
         if components is not None:

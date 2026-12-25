@@ -364,6 +364,9 @@ def execute_sync_action(
     action_type = normalize_action_type(action)
     if action_type == config.SyncActionType.RECYCLE:
         return recycle_action_path(action, secondary_backend, verbose, pretend_run, exit_on_failure)
+    if action_type is None or action_type not in ACTION_CRYPTION_TYPES:
+        logger.log_error("Unknown sync action type '%s'" % action.get("type"), quit_program = exit_on_failure)
+        return False
     src_path = action.get("src", "")
     dest_path = action.get("dest", src_path)
     if verbose:
@@ -416,7 +419,8 @@ def normalize_action_type(action):
 def group_actions_by_cryption(actions):
     groups = {cryption_type: [] for cryption_type in (config.CryptionType.NONE, config.CryptionType.ENCRYPT, config.CryptionType.DECRYPT)}
     for action in actions:
-        cryption_type = ACTION_CRYPTION_TYPES.get(normalize_action_type(action))
+        action_type = normalize_action_type(action)
+        cryption_type = ACTION_CRYPTION_TYPES.get(action_type) if action_type else None
         if cryption_type is not None:
             groups[cryption_type].append(action)
     return groups

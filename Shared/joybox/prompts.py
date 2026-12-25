@@ -27,7 +27,7 @@ def prompt_for_int(description, default_value = None):
     while True:
         value = prompt_for_value(description, default_value)
         try:
-            return int(value)
+            return int("" if value is None else value)
         except (TypeError, ValueError):
             logger.log_warning("Entered value '%s' was not a valid integer, please try again" % value)
 
@@ -119,7 +119,7 @@ def prompt_for_selection(description, options, display_func = None, allow_cancel
     while True:
         value = prompt_for_value("Enter selection")
         try:
-            index = int(value)
+            index = int(value or "")
             if allow_cancel and index == 0:
                 return None
             if 1 <= index <= len(options):

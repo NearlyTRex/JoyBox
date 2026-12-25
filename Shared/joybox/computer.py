@@ -500,7 +500,7 @@ def _unmount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, ve
 # Copy what setup left in the prefix's public profile onto its C drive's Public folder
 def _copy_public_profile(game_setup_options, verbose, pretend_run, exit_on_failure):
     prefix_public_profile_path = prefixlayout.get_public_profile_path(game_setup_options)
-    if os.path.exists(prefix_public_profile_path):
+    if prefix_public_profile_path and os.path.exists(prefix_public_profile_path):
         fileops.make_directory(
             src = paths.join_paths(game_setup_options.get_prefix_c_drive_real(), "Public"),
             verbose = verbose,

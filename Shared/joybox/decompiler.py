@@ -78,7 +78,7 @@ def _resolve_script_paths(script_config, repo_path):
 def list_presets():
     presets = []
     for preset_name in get_decompiler_preset_names():
-        preset = get_decompiler_preset(preset_name)
+        preset = get_decompiler_preset(preset_name) or {}
         desc = preset.get("description", "No description")
         presets.append((preset_name, desc))
     return presets
@@ -319,7 +319,7 @@ def log_preset_scripts(preset_name = None):
         return True
     for name, _ in list_presets():
         logger.log_info("%s:" % name)
-        for script_name, desc in list_preset_scripts(name):
+        for script_name, desc in list_preset_scripts(name) or []:
             logger.log_info("  %s - %s" % (script_name, desc))
     return True
 

@@ -477,3 +477,13 @@ def test_entry_asset_files_are_split_into_found_and_missing(metadata_dir, monkey
     assert found == {str(tmp_path / "Mario-BoxFront")}
     assert str(tmp_path / "Zelda-BoxFront") in missing[config.AssetType.BOXFRONT]
     assert set(missing) == set(config.AssetType.members())
+
+
+def test_a_platform_without_categories_stops_a_pegasus_export(tmp_path, monkeypatch):
+    path = tmp_path / "metadata.pegasus.txt"
+    database = build(entry())
+    monkeypatch.setattr(metadata.gamenaming, "derive_game_categories_from_platform", lambda platform: (None, None, None))
+
+    with pytest.raises(ValueError, match = "has no category"):
+        database.export_to_pegasus_file(str(path))
+    assert not path.exists()

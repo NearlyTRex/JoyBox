@@ -107,8 +107,11 @@ def test_a_game_without_setup_has_no_steps(game_tree, store):
 @pytest.fixture
 def popups(monkeypatch):
     shown = {"errors": [], "choices": []}
-    monkeypatch.setattr(gameinfo.gui, "display_error_popup",
-        lambda title_text, message_text: shown["errors"].append(title_text))
+
+    def display_error_popup(title_text, message_text):
+        shown["errors"].append(title_text)
+        raise SystemExit(message_text)
+    monkeypatch.setattr(gameinfo.gui, "display_error_popup", display_error_popup)
     return shown
 
 
@@ -151,7 +154,8 @@ def test_an_install_with_nothing_runnable_is_reported(game_tree, store, popups, 
     game = build(game_tree, {})
     choose(monkeypatch, popups, None)
 
-    assert game.select_store_launch_program(str(tmp_path)) is None
+    with pytest.raises(SystemExit):
+        game.select_store_launch_program(str(tmp_path))
     assert popups["errors"] == ["No runnable files"]
     assert popups["choices"] == []
 

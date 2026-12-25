@@ -77,6 +77,22 @@ def parse_pegasus_entry(token, game_platform):
         in_description_section = apply_pegasus_line(game_entry, line, in_description_section)
     return game_entry
 
+# Pegasus text pieces opening a platform's collection, with the command that launches its games
+def format_pegasus_header(game_platform):
+    _, game_category, game_subcategory = gamenaming.derive_game_categories_from_platform(game_platform)
+    if not game_category or not game_subcategory:
+        raise ValueError("Platform '%s' has no category to launch its games by" % game_platform)
+    launch_cmd = [
+        "{env.JOYBOX_LAUNCH_JSON}",
+        "-c", "\"" + game_category + "\"",
+        "-s", "\"" + game_subcategory + "\"",
+        "-n", "{file.basename}"
+    ]
+    return [
+        "collection: %s\n" % game_platform.val(),
+        "launch: %s\n" % " ".join(launch_cmd),
+        "\n\n"]
+
 # Pegasus text pieces for one entry's set fields, ending with the entry divider
 def format_pegasus_entry(game_entry):
     contents = []
@@ -197,7 +213,7 @@ class Metadata:
 
     # Check if entry is missing data
     def is_entry_missing_data(self, game_platform, game_name, keys_to_check):
-        return self.get_game(game_platform, game_name).is_missing_data(keys_to_check)
+        return self.game_database[game_platform][game_name].is_missing_data(keys_to_check)
 
     # Check if missing data
     def is_missing_data(self, keys_to_check):
@@ -214,7 +230,7 @@ class Metadata:
         self.game_database = datautils.merge_dictionaries(
             dict1 = self.game_database,
             dict2 = other.game_database,
-            merge_type = merge_type)
+            merge_type = merge_type) or {}
 
     # Sync assets in each entry
     def sync_assets(self):
@@ -232,7 +248,7 @@ class Metadata:
                     logger.log_info("Checking '%s - %s' ..." % (game_platform, game_name))
 
                 # Get game entry
-                game_entry = self.get_game(game_platform, game_name)
+                game_entry = self.game_database[game_platform][game_name]
 
                 # Check file paths
                 file_path_relative = game_entry.get_file()
@@ -295,22 +311,7 @@ class Metadata:
                 verbose = verbose,
                 exit_on_failure = exit_on_failure) or "")
         for game_platform in self.get_sorted_platforms():
-            _, game_category, game_subcategory = gamenaming.derive_game_categories_from_platform(game_platform)
-
-            # Get launch command
-            launch_cmd = [
-                "{env.JOYBOX_LAUNCH_JSON}",
-                "-c", "\"" + game_category + "\"",
-                "-s", "\"" + game_subcategory + "\"",
-                "-n", "{file.basename}"
-            ]
-
-            # Write header
-            contents.append("collection: %s\n" % game_platform.val())
-            contents.append("launch: %s\n" % " ".join(launch_cmd))
-            contents.append("\n\n")
-
-            # Write each entry
+            contents += format_pegasus_header(game_platform)
             for game_entry in self.get_sorted_entries(game_platform):
                 contents += format_pegasus_entry(game_entry)
 

@@ -389,7 +389,7 @@ def render_module_report(name, entry, functions, source = None):
 def find_span(source, def_line):
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.lineno == def_line:
-            return (node.lineno, node.end_lineno)
+            return (node.lineno, node.end_lineno or node.lineno)
     return (def_line, def_line)
 
 ###########################################################

@@ -20,10 +20,12 @@ def import_python_module_package(module_path, module_name):
         return sys.modules[module_name]
     return None
 
-# Load a single .py file as module_name and register it in sys.modules; None when the file is missing
+# Load a single .py file as module_name and register it in sys.modules; None when the file is missing or not Python
 def import_python_module_file(module_path, module_name):
     if paths.is_path_file(module_path):
         spec = importlib.util.spec_from_file_location(module_name, module_path)
+        if spec is None or spec.loader is None:
+            return None
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
         spec.loader.exec_module(module)

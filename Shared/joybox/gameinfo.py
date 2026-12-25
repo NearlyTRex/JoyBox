@@ -325,14 +325,16 @@ class GameInfo:
 
     # One field of the game's Pegasus metadata entry; None when it has no entry
     def get_metadata_value(self, key):
-        if self.has_metadata():
-            return self.get_metadata().get_value(key)
+        game_metadata = self.get_metadata()
+        if game_metadata is not None:
+            return game_metadata.get_value(key)
         return None
 
     # Change one field of the game's metadata entry in memory; False when it has no entry
     def set_metadata_value(self, key, value):
-        if self.has_metadata():
-            return self.get_metadata().set_value(key, value)
+        game_metadata = self.get_metadata()
+        if game_metadata is not None:
+            return game_metadata.set_value(key, value)
         return False
 
     # Save the game's metadata entry back into its Pegasus metadata file; does nothing without one
@@ -664,7 +666,7 @@ class GameInfo:
         return self.get_subvalue(store_key if store_key else self.get_main_store_key(), config.JSON_KEY_STORE_LAUNCH, [])
     # The launch entries under the store key as computer.Program objects
     def get_store_launch_programs(self, store_key = None):
-        return [computer.Program(p) for p in self.get_store_launch(store_key)]
+        return [computer.Program(p) for p in self.get_store_launch(store_key) or []]
     # Store raw launch program entries under the given or platform store key, in memory only
     def set_store_launch(self, value, store_key = None):
         self.set_subvalue(store_key if store_key else self.get_main_store_key(), config.JSON_KEY_STORE_LAUNCH, value)
@@ -681,21 +683,21 @@ class GameInfo:
 
     # Raw installer program entries from the store setup section; empty when unset
     def get_store_setup_install(self, store_key = None):
-        return self.get_store_setup(store_key).get(config.JSON_KEY_STORE_SETUP_INSTALL, [])
+        return (self.get_store_setup(store_key) or {}).get(config.JSON_KEY_STORE_SETUP_INSTALL, [])
     # The setup section's installers as computer.Program objects
     def get_store_setup_install_programs(self, store_key = None):
         return [computer.Program(p) for p in self.get_store_setup_install(store_key)]
 
     # Raw steps to run before installing, from the store setup section; empty when unset
     def get_store_setup_preinstall(self, store_key = None):
-        return self.get_store_setup(store_key).get(config.JSON_KEY_STORE_SETUP_PREINSTALL, [])
+        return (self.get_store_setup(store_key) or {}).get(config.JSON_KEY_STORE_SETUP_PREINSTALL, [])
     # The setup section's preinstall steps as computer.ProgramStep objects
     def get_store_setup_preinstall_steps(self, store_key = None):
         return [computer.ProgramStep(p) for p in self.get_store_setup_preinstall(store_key)]
 
     # Raw steps to run after installing, from the store setup section; empty when unset
     def get_store_setup_postinstall(self, store_key = None):
-        return self.get_store_setup(store_key).get(config.JSON_KEY_STORE_SETUP_POSTINSTALL, [])
+        return (self.get_store_setup(store_key) or {}).get(config.JSON_KEY_STORE_SETUP_POSTINSTALL, [])
     # The setup section's postinstall steps as computer.ProgramStep objects
     def get_store_setup_postinstall_steps(self, store_key = None):
         return [computer.ProgramStep(p) for p in self.get_store_setup_postinstall(store_key)]
@@ -720,7 +722,6 @@ class GameInfo:
             gui.display_error_popup(
                 title_text = "No runnable files",
                 message_text = "Computer install has no runnable files")
-            return None
 
         # If we have exactly one choice, use that
         if len(launch_programs) == 1:

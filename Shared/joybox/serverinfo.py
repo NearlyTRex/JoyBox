@@ -26,7 +26,7 @@ SELECTION_FIELD = "server_index"
 class ServerInfo:
 
     # Constructor
-    def __init__(self, server_index = 0):
+    def __init__(self, server_index: int | str = 0):
         self.server_index = server_index
         prefix = "server_%s" % server_index
         self.host = self.read("%s_host" % prefix)

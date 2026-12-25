@@ -3,6 +3,7 @@ import os
 import copy
 import contextlib
 import subprocess
+import typing
 import tempfile
 
 # Local imports
@@ -26,7 +27,7 @@ class ConnectionLocal(connection.Connection):
 
     # Map this connection's run flags to the keyword args shared fileops
     # primitives expect, so local file operations can delegate to them.
-    def _io_flags(self):
+    def _io_flags(self) -> runoptions.FlagArguments:
         return {
             "verbose": self.flags.verbose,
             "pretend_run": self.flags.pretend_run,
@@ -134,7 +135,8 @@ class ConnectionLocal(connection.Connection):
                     stdout = subprocess.PIPE,
                     stderr = subprocess.STDOUT,
                     bufsize = 0) as process:
-                    self.stream_command_output(iter(lambda: process.stdout.read(4096), b""))
+                    stdout = typing.cast(typing.IO[bytes], process.stdout)
+                    self.stream_command_output(iter(lambda: stdout.read(4096), b""))
                     return process.wait()
             return 0
         except (OSError, ValueError) as e:

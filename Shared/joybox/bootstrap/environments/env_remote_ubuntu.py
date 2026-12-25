@@ -10,7 +10,7 @@ class RemoteUbuntu(env.Environment):
     def __init__(
         self,
         ssh_host = None,
-        ssh_port = None,
+        ssh_port = 22,
         ssh_user = None,
         ssh_password = None,
         ssh_key_filepath = None,

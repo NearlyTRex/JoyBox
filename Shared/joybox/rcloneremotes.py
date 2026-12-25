@@ -141,7 +141,8 @@ def get_remote_options(remote_name):
         logger.log_error("Locker %s names remote %s but has no type" % (locker_type, remote_name))
         return None
     options = {"type": config.RemoteType.to_lower_string(remote_type)}
-    options.update(TYPE_OPTIONS.get(config.RemoteType.from_string(remote_type), {}))
+    parsed_type = config.RemoteType.from_string(remote_type)
+    options.update(TYPE_OPTIONS.get(parsed_type, {}) if parsed_type else {})
     remote_config = get_locker_setting(locker_type, "config")
     if remote_config:
         parsed = serialization.parse_json_string(remote_config) if isinstance(remote_config, str) else remote_config
@@ -169,7 +170,7 @@ def can_sign_in(remote_name):
     if not options:
         return False
     remote_type = config.RemoteType.from_string(get_locker_setting(find_remote_locker_type(remote_name), "type"))
-    for group in SIGN_IN_OPTIONS.get(remote_type, []):
+    for group in SIGN_IN_OPTIONS.get(remote_type, []) if remote_type else []:
         if not any(options.get(option) for option in group):
             return False
     return True
@@ -189,7 +190,7 @@ def get_remote_environment(remote_names):
         # can reach it; a server whose key cannot be read is left unknown, and
         # rclone refuses it
         if options.get("known_hosts_file") == knownhosts.get_known_hosts_path() and options.get("host"):
-            knownhosts.remember_host(options["host"], options.get("port", 22))
+            knownhosts.remember_host(options["host"], options.get("port") or 22)
         for option, value in options.items():
             environment["RCLONE_CONFIG_%s_%s" % (remote_name.upper(), option.upper())] = value
     return environment

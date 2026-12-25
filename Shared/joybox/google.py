@@ -72,8 +72,8 @@ def parse_image_search_item(image_json_item):
     if not isinstance(item_image, dict):
         return None
     try:
-        item_width = int(item_image.get("width"))
-        item_height = int(item_image.get("height"))
+        item_width = int(item_image.get("width", ""))
+        item_height = int(item_image.get("height", ""))
     except (TypeError, ValueError):
         return None
     return (item_title, item_url, image_json_item.get("mime"), item_width, item_height)

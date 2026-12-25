@@ -84,8 +84,7 @@ def action_list():
 
 # Ask which purpose to list models for, offering all purposes first; None when declined
 def prompt_for_purpose():
-    purpose_options = [{"key": p, "label": "%s - %s" % (p, ollamacatalog.PURPOSE_DESCRIPTIONS[p])} for p in ollamacatalog.ALL_PURPOSES]
-    purpose_options.insert(0, {"key": None, "label": "All purposes"})
+    purpose_options = [{"key": None, "label": "All purposes"}] + [{"key": p, "label": "%s - %s" % (p, ollamacatalog.PURPOSE_DESCRIPTIONS[p])} for p in ollamacatalog.ALL_PURPOSES]
     return prompts.prompt_for_selection(
         "Select a purpose:",
         purpose_options,

@@ -119,11 +119,11 @@ def authorize_remote(
 
     # Get tool
     rclone_tool = programs.find_tool_program("RClone")
-    if not rclone_tool:
+    raw_type = sync.get_remote_raw_type(remote_type)
+    if not rclone_tool or not raw_type:
         return None
 
     # Get authorize command
-    raw_type = sync.get_remote_raw_type(remote_type)
     authorize_cmd = [rclone_tool, "authorize", raw_type]
     if not open_browser:
         authorize_cmd += ["--auth-no-open-browser"]

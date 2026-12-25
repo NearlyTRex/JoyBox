@@ -86,6 +86,7 @@ class ArgumentParser:
         self._target = self.parser
         self._groups = []
         self._added = []
+        self._declared: dict[argparse.Action, dict] = {}
         self._warned_unknown = set()
 
     #################################################
@@ -140,8 +141,7 @@ class ArgumentParser:
     def _add_argument(self, args, description, **kwargs):
         declared = tuple(args if isinstance(args, tuple) else (args,))
         action = self._target.add_argument(*self._expand_arg_aliases(declared), **kwargs)
-        action.joybox_flags = declared
-        action.joybox_description = description
+        self._declared[action] = {"flags": declared, "description": description, "choices": None}
         self._added.append((action, self._target))
         return action
 
@@ -170,7 +170,7 @@ class ArgumentParser:
     # Describe the parser as plain data, for generating documentation
     def describe(self):
         def describe_action(action):
-            flags = getattr(action, "joybox_flags", tuple(action.option_strings))
+            flags = self._declared[action]["flags"]
             default = action.default
             if isinstance(default, enum.Enum):
                 default = str(default)
@@ -182,9 +182,9 @@ class ArgumentParser:
                 "positional": not action.option_strings,
                 "takes_value": action.nargs != 0,
                 "required": bool(action.required) or (not action.option_strings and action.nargs != "?"),
-                "description": getattr(action, "joybox_description", action.help),
+                "description": self._declared[action]["description"],
                 "default": default,
-                "choices": getattr(action, "joybox_choices", None) or ([str(choice) for choice in action.choices] if action.choices else None),
+                "choices": self._declared[action]["choices"] or ([str(choice) for choice in action.choices] if action.choices else None),
             }
         def describe_target(title, target):
             return {
@@ -219,7 +219,7 @@ class ArgumentParser:
     # Resolved path given for the named option, quitting with an error when it does not exist
     def get_checked_path(self, argname):
         path = self.get_path(argname)
-        if not paths.does_path_exist(path):
+        if not path or not paths.does_path_exist(path):
             logger.log_error("Path '%s' does not exist" % path, quit_program = True)
         return path
 
@@ -332,7 +332,7 @@ class ArgumentParser:
             default = None,
             type = str,
             help = f"{description} (comma delimited).\nAllowed values are [{', '.join(quoted_enum_values)}]")
-        action.joybox_choices = [str(value) for value in enum_values]
+        self._declared[action]["choices"] = [str(value) for value in enum_values]
         return action
 
     #################################################

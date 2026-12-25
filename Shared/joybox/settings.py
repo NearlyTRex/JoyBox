@@ -209,6 +209,10 @@ def get_required_value(section, field) -> str:
 def get_required_path(section, field) -> str:
     return os.path.expandvars(get_required_value(section, field))
 
+# Text value without surrounding spaces; empty when unset, not text or unreadable
+def get_optional_text(section, field) -> str:
+    return (get_text_value(section, field, throw_exception = False) or "").strip()
+
 # Text value split on delimiter; a non-text value comes back unsplit
 def get_list_value(section, field, delimiter = ",", default_value = None, throw_exception = True):
     value = get_text_value(section, field, default_value = default_value, throw_exception = throw_exception)

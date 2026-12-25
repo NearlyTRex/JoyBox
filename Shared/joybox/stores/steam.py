@@ -92,13 +92,13 @@ class Steam(storebase.StoreBase):
             raise RuntimeError("Ini file does not have a valid platform/arch")
 
         # Get account name
-        self.accountname = settings.get_value("UserData.Steam", "steam_accountname")
+        self.accountname = settings.get_required_value("UserData.Steam", "steam_accountname")
         if not self.accountname:
             raise RuntimeError("Ini file does not have a valid account name")
 
         # Get user details
         self.username = settings.get_value("UserData.Steam", "steam_username")
-        self.userid = settings.get_value("UserData.Steam", "steam_userid")
+        self.userid = settings.get_required_value("UserData.Steam", "steam_userid")
         if not self.username or not self.userid:
             raise RuntimeError("Ini file does not have a valid username")
 

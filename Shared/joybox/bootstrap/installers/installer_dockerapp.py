@@ -228,13 +228,11 @@ class DockerAppInstaller(installer.Installer):
 
     # The age public key backups are encrypted to; empty when backups stay plain
     def get_backup_age_recipient(self):
-        return settings.get_value("UserData.Backup", "backup_age_recipient",
-            default_value = "", throw_exception = False).strip()
+        return settings.get_optional_text("UserData.Backup", "backup_age_recipient")
 
     # Local path of the age private key restores decrypt with; empty when unset
     def get_backup_age_identity(self):
-        return settings.get_value("UserData.Backup", "backup_age_identity",
-            default_value = "", throw_exception = False).strip()
+        return settings.get_optional_text("UserData.Backup", "backup_age_identity")
 
     # The backup directory name: the backup label, or the app name without one
     def get_backup_label(self):
@@ -250,8 +248,7 @@ class DockerAppInstaller(installer.Installer):
 
     # Image used to tar volumes, the UserData.Images override or the pinned one
     def get_helper_image(self):
-        return settings.get_value("UserData.Images", "backup_helper_image",
-            default_value = "", throw_exception = False).strip() \
+        return settings.get_optional_text("UserData.Images", "backup_helper_image") \
             or packages.docker_images["_backup"]["BACKUP_HELPER_IMAGE"]
 
     # Shell command printing the id of the compose service's container, found by label
