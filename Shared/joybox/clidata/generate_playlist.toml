@@ -1,4 +1,4 @@
-# Help text for the generate_playlist command, read by joybox/arguments.py
+# Help text for the generate_playlist command, read by joybox/arguments
 
 description = "Write `.m3u` playlists for the media files in a directory tree."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the locker_hash_tool command, read by joybox/arguments.py
+# Help text for the locker_hash_tool command, read by joybox/arguments
 
 description = "Record the XXH3 hash, size and modification time of every file in a locker directory."
 details = """

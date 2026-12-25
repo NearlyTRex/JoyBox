@@ -1,4 +1,4 @@
-# Help text for the scan_game_files command, read by joybox/arguments.py
+# Help text for the scan_game_files command, read by joybox/arguments
 
 description = "Run the whole collection pipeline: store purchases, JSON files, metadata, optional assets, and HTML publishing."
 details = """

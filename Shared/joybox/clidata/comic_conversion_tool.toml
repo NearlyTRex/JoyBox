@@ -1,4 +1,4 @@
-# Help text for the comic_conversion_tool command, read by joybox/arguments.py
+# Help text for the comic_conversion_tool command, read by joybox/arguments
 
 description = "Convert CBZ, CBR and CB7 comic archives to PDF."
 details = """

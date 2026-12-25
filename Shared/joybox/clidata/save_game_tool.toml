@@ -1,4 +1,4 @@
-# Help text for the save_game_tool command, read by joybox/arguments.py
+# Help text for the save_game_tool command, read by joybox/arguments
 
 description = "Archive, restore and back up game saves."
 details = """

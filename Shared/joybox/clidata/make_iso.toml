@@ -1,4 +1,4 @@
-# Help text for the make_iso command, read by joybox/arguments.py
+# Help text for the make_iso command, read by joybox/arguments
 
 description = "Build an ISO image from each folder, or each zip file, in a directory."
 details = """

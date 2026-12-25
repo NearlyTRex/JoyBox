@@ -1,4 +1,4 @@
-# Help text for the build_game_hash_files command, read by joybox/arguments.py
+# Help text for the build_game_hash_files command, read by joybox/arguments
 
 description = "Record hashes of each selected game's files in the per-subcategory hash file."
 details = """

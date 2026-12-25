@@ -1,4 +1,4 @@
-# Help text for the ollama_tool command, read by joybox/arguments.py
+# Help text for the ollama_tool command, read by joybox/arguments
 
 description = "Find, pull and manage Ollama models sized to this machine, and run a coding agent on one."
 details = """

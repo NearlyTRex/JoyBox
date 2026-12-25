@@ -1,4 +1,4 @@
-# Help text for the audio_conversion_tool command, read by joybox/arguments.py
+# Help text for the audio_conversion_tool command, read by joybox/arguments
 
 description = "Convert Audible AAX and AA audiobooks to M4A."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the download_game_metadata_assets command, read by joybox/arguments.py
+# Help text for the download_game_metadata_assets command, read by joybox/arguments
 
 description = "Download one kind of artwork or video for each selected game and back it up to the lockers."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the find_missing_game_metadata command, read by joybox/arguments.py
+# Help text for the find_missing_game_metadata command, read by joybox/arguments
 
 description = "Find games whose Pegasus metadata entries are missing fields."
 details = """

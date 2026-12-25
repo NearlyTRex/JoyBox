@@ -1,0 +1,57 @@
+# Imports
+
+# Third-party imports
+
+# Local imports
+from joybox import runoptions
+from joybox.bootstrap.installers import installer_dockerapp
+from fakes import RecordingConnection
+
+
+DEMO_RUNNING = "demo-app-1\trunning\tUp 1 minute\n"
+
+
+class DemoApp(installer_dockerapp.DockerAppInstaller):
+    def __init__(self, connection, flags = runoptions.RunFlags(verbose = False)):
+        super().__init__(connection, flags)
+        self.app_name = "demo"
+        self.app_subdirs = ["data", "config"]
+        self.docker_compose_template = "services: {}\n"
+        self.env_template = "DOMAIN={domain}\n"
+        self.env_values = {"domain": "joybox.test"}
+        self.nginx_config_values = {"subdomain": "demo", "domain": "joybox.test", "port_http": "8080"}
+        self.required_settings = ["domain", "port_http"]
+        self.nginx_ports = ["9000"]
+
+
+class FailingWrites(RecordingConnection):
+    def __init__(self, failing_fragment, **kwargs):
+        super().__init__(**kwargs)
+        self.failing_fragment = failing_fragment
+
+    def write_file(self, src, contents, sudo = False):
+        if self.failing_fragment in src:
+            self._record("write_file", src, contents, sudo = sudo)
+            return False
+        return super().write_file(src, contents, sudo = sudo)
+
+
+def build_demo(connection = None, installed = False, flags = None, **items):
+    if connection is None:
+        connection = RecordingConnection(command_output = {"docker ps -a": DEMO_RUNNING})
+    app = DemoApp(connection, flags if flags is not None else runoptions.RunFlags(verbose = False))
+    for name, value in items.items():
+        setattr(app, name, value)
+    if installed:
+        connection.existing_paths.add(app.get_install_marker())
+    return app
+
+
+REMOTE_HOME = "/home/deploy"
+
+
+def docker_app(purge_data = False, app_name = "testapp"):
+    connection = RecordingConnection(command_output = {"printf": REMOTE_HOME})
+    app = installer_dockerapp.DockerAppInstaller(connection, runoptions.RunFlags(verbose = False, purge_data = purge_data))
+    app.app_name = app_name
+    return app, connection

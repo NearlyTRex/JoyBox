@@ -1,4 +1,4 @@
-# Help text for the coverage_tool command, read by joybox/arguments.py
+# Help text for the coverage_tool command, read by joybox/arguments
 
 description = "Measure the library's test coverage and report where it falls short."
 details = """

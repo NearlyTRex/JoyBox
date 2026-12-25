@@ -1,4 +1,4 @@
-# Help text for the launch_game_json command, read by joybox/arguments.py
+# Help text for the launch_game_json command, read by joybox/arguments
 
 description = "Launch a game described by its JSON file, installing it and restoring its save first."
 details = """

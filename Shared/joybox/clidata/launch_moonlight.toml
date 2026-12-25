@@ -1,4 +1,4 @@
-# Help text for the launch_moonlight command, read by joybox/arguments.py
+# Help text for the launch_moonlight command, read by joybox/arguments
 
 description = "Start the Moonlight game-streaming client installed by setup_tools."
 details = """

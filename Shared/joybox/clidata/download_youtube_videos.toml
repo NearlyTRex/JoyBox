@@ -1,4 +1,4 @@
-# Help text for the download_youtube_videos command, read by joybox/arguments.py
+# Help text for the download_youtube_videos command, read by joybox/arguments
 
 description = "Download a video, playlist or channel with yt-dlp as MP4 or MP3."
 details = """

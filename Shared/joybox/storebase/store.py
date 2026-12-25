@@ -5,12 +5,12 @@ import os.path
 
 # Local imports
 from joybox import config
+from joybox.storebase import signin
+from joybox.storebase import web
 from joybox import command
-from joybox import commandbase
 from joybox import logger
 from joybox import backup
 from joybox import jsondata
-from joybox.storebase import web
 from joybox import paths
 from joybox import strings
 from joybox import manifest
@@ -18,7 +18,6 @@ from joybox import storepaths
 from joybox import environment
 from joybox import fileops
 from joybox import serialization
-from joybox import settings
 from joybox import webfetch
 from joybox import metadataassetcollector
 from joybox import metadatacollector
@@ -85,253 +84,12 @@ def get_appdata_path_variants(path):
     return variants
 
 # Base store
-class StoreBase(web.StoreWebMixin):
-
-    # What each store sets to say which store it is and where its games are filed
-    TYPE = None
-    PLATFORM = ""
-    SUPERCATEGORY = ""
-    CATEGORY = ""
-    SUBCATEGORY = ""
-    KEY = ""
-    IDENTIFIER_KEYS = types.MappingProxyType({})
-
-    # The store's name in Ludusavi manifest "when" conditions; None for one the manifest never names
-    MANIFEST_STORE = None
+class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
 
     # A store that sets this takes videos from the YouTube embed on the game page, found
     # from this base url, and looks up only box fronts and videos
     PAGE_VIDEO_BASE_URL = None
     PAGE_VIDEO_ENDS_WITH = ""
-
-    # Constructor
-    def __init__(self):
-        self.logged_in = False
-        self.install_dir = None
-
-    ############################################################
-    # Store
-    ############################################################
-
-    # The store's name, as its StoreType spells it
-    def get_name(self):
-        return self.TYPE.val() if self.TYPE else ""
-
-    # Which StoreType the store is
-    def get_type(self):
-        return self.TYPE
-
-    # The platform its games are filed under
-    def get_platform(self):
-        return self.PLATFORM
-
-    # The supercategory its games are filed under
-    def get_supercategory(self):
-        return self.SUPERCATEGORY
-
-    # The category its games are filed under
-    def get_category(self):
-        return self.CATEGORY
-
-    # The subcategory its games are filed under
-    def get_subcategory(self):
-        return self.SUBCATEGORY
-
-    # The key its section of a game's json file is stored under
-    def get_key(self):
-        return self.KEY
-
-    # Which json key identifies a game for each kind of lookup (info, install, launch...)
-    def get_identifier_keys(self):
-        return dict(self.IDENTIFIER_KEYS)
-
-    # Platform to request builds for; None in the base, letting the store choose
-    def get_preferred_platform(self) -> str | None:
-        return None
-
-    # Architecture to request builds for; None in the base, letting the store choose
-    def get_preferred_architecture(self) -> str | None:
-        return None
-
-    # Store account login name; None in the base
-    def get_account_name(self) -> str | None:
-        return None
-
-    # Store display user name; None in the base
-    def get_user_name(self) -> str | None:
-        return None
-
-    # Store account email address; None in the base
-    def get_email(self) -> str | None:
-        return None
-
-    # Where the store installs games, from the settings; None when it has none
-    def get_install_dir(self):
-        return self.install_dir
-
-    # Read the install dir from the settings field; RuntimeError when it is not a valid path
-    def load_install_dir(self, section, field):
-        self.install_dir = settings.get_path_value(section, field)
-        if not paths.is_path_valid(self.install_dir):
-            raise RuntimeError("Ini file does not have a valid install dir")
-
-    # Check if store can handle installing
-    def can_handle_installing(self) -> bool:
-        return False
-
-    # Check if store can handle launching
-    def can_handle_launching(self) -> bool:
-        return False
-
-    # Check if purchases can be imported
-    def can_import_purchases(self) -> bool:
-        return False
-
-    # Check if purchases can be downloaded
-    def can_download_purchases(self) -> bool:
-        return False
-
-    ############################################################
-    # Identifiers
-    ############################################################
-
-    # Json key that identifies a game for this lookup type; None when the store has none
-    def get_identifier_key(self, identifier_type):
-        return self.get_identifier_keys().get(identifier_type)
-
-    # Json key identifying a game when fetching its store info
-    def get_info_identifier_key(self):
-        return self.get_identifier_key(config.StoreIdentifierType.INFO)
-
-    # Json key identifying a game when installing it
-    def get_install_identifier_key(self):
-        return self.get_identifier_key(config.StoreIdentifierType.INSTALL)
-
-    # Json key identifying a game when launching it
-    def get_launch_identifier_key(self):
-        return self.get_identifier_key(config.StoreIdentifierType.LAUNCH)
-
-    # Json key identifying a game when downloading it
-    def get_download_identifier_key(self):
-        return self.get_identifier_key(config.StoreIdentifierType.DOWNLOAD)
-
-    # Json key identifying a game when looking up its artwork
-    def get_asset_identifier_key(self):
-        return self.get_identifier_key(config.StoreIdentifierType.ASSET)
-
-    # Json key identifying a game when collecting its metadata
-    def get_metadata_identifier_key(self):
-        return self.get_identifier_key(config.StoreIdentifierType.METADATA)
-
-    # Json key identifying a game when building its store page url
-    def get_page_identifier_key(self):
-        return self.get_identifier_key(config.StoreIdentifierType.PAGE)
-
-    # True for any non-empty string; stores override per lookup type
-    def is_valid_identifier(self, identifier):
-        return isinstance(identifier, str) and len(identifier) > 0
-
-    # Whether the value can look up store info; any non-empty string in the base
-    def is_valid_info_identifier(self, identifier):
-        return self.is_valid_identifier(identifier)
-
-    # Whether the value can install a game; any non-empty string in the base
-    def is_valid_install_identifier(self, identifier):
-        return self.is_valid_identifier(identifier)
-
-    # Whether the value can launch a game; any non-empty string in the base
-    def is_valid_launch_identifier(self, identifier):
-        return self.is_valid_identifier(identifier)
-
-    # Whether the value can download a game; any non-empty string in the base
-    def is_valid_download_identifier(self, identifier):
-        return self.is_valid_identifier(identifier)
-
-    # Whether the value can look up artwork; any non-empty string in the base
-    def is_valid_asset_identifier(self, identifier):
-        return self.is_valid_identifier(identifier)
-
-    # Whether the value can look up metadata; any non-empty string in the base
-    def is_valid_metadata_identifier(self, identifier):
-        return self.is_valid_identifier(identifier)
-
-    # Whether the value can build a store page url; any non-empty string in the base
-    def is_valid_page_identifier(self, identifier):
-        return self.is_valid_identifier(identifier)
-
-    ############################################################
-    # Connection
-    ############################################################
-
-    # Check if logged in
-    def is_logged_in(self):
-        return self.logged_in
-
-    # Record whether a sign-in succeeded this run
-    def set_logged_in(self, value):
-        self.logged_in = value
-
-    # Get files the purchase listing's saved sign-in is kept in; empty when it cannot be checked
-    def get_login_files(self):
-        return []
-
-    # Check if the purchase listing has a saved sign-in to use
-    def has_saved_login(self):
-        return all(paths.is_path_file(login_file) for login_file in self.get_login_files())
-
-    # Get how to sign in again
-    def get_login_hint(self):
-        return "login_game_stores -c %s -s \"%s\"" % (self.get_category(), self.get_subcategory())
-
-    # Get the config dir command-line tools keep their settings in
-    def get_user_config_dir(self):
-        return os.environ.get("XDG_CONFIG_HOME") or paths.expand_path("~/.config")
-
-    # Sign in to the store; the base has no sign-in and returns False
-    def login(
-        self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False) -> bool:
-        del verbose, pretend_run, exit_on_failure
-        return False
-
-    # Captured output of a store tool's query, run with its stdin closed so a tool that
-    # wants to prompt, such as for a sign-in, fails at once instead of waiting unseen
-    def run_query_command(
-        self,
-        cmd,
-        options = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        options = options.copy() if options else commandbase.create_command_options()
-        options.set_stdin_input("")
-        return command.run_output_command(
-            cmd = cmd,
-            options = options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
-
-    # Run an interactive sign-in command and record the sign-in when it exits cleanly
-    def run_login_command(
-        self,
-        login_cmd,
-        options = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        code = command.run_interactive_command(
-            cmd = login_cmd,
-            options = options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
-        if code != 0:
-            return False
-        self.set_logged_in(True)
-        return True
 
     ############################################################
     # Versions
@@ -836,5 +594,3 @@ class StoreBase(web.StoreWebMixin):
         for path in sorted(new_paths):
             new_paths += get_appdata_path_variants(path)
         return new_paths
-
-    ############################################################

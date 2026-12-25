@@ -1,4 +1,4 @@
-# Help text for the decompiler_tool command, read by joybox/arguments.py
+# Help text for the decompiler_tool command, read by joybox/arguments
 
 description = "Open Ghidra with Python support, or run a PyGhidra script against a Ghidra project."
 details = """

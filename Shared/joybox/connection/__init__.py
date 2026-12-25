@@ -1,15 +1,32 @@
+from joybox.connection.session import (
+    ConnectionSession)
+from joybox.connection.hostoperations import (
+    HostOperations)
 from joybox.connection.connection import (
     Connection)
 from joybox.connection.connection_local import (
     ConnectionLocal)
-from joybox.connection.connection_ssh import (
+from joybox.connection.sshlibrary import (
+    get_paramiko,
+    get_ssh_errors)
+from joybox.connection.sshsession import (
     RememberNewHostKeyPolicy,
+    SSHSession)
+from joybox.connection.sftpfiles import (
+    SftpFilesMixin)
+from joybox.connection.connection_ssh import (
     ConnectionSSH)
 
 # The names this package re-exports
 __all__ = [
     "Connection",
     "ConnectionLocal",
-    "RememberNewHostKeyPolicy",
+    "ConnectionSession",
     "ConnectionSSH",
+    "get_paramiko",
+    "get_ssh_errors",
+    "HostOperations",
+    "RememberNewHostKeyPolicy",
+    "SftpFilesMixin",
+    "SSHSession",
 ]

@@ -1,4 +1,4 @@
-# Help text for the locker_sync_tool command, read by joybox/arguments.py
+# Help text for the locker_sync_tool command, read by joybox/arguments
 
 description = "Sync a primary locker to one or more secondary lockers, reviewing each change in an editor."
 details = """

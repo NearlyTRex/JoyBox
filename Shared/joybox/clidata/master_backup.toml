@@ -1,4 +1,4 @@
-# Help text for the master_backup command, read by joybox/arguments.py
+# Help text for the master_backup command, read by joybox/arguments
 
 description = "Back up the local locker to one or more remote lockers in one unattended run."
 details = """

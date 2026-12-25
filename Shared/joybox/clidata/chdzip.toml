@@ -1,4 +1,4 @@
-# Help text for the chdzip command, read by joybox/arguments.py
+# Help text for the chdzip command, read by joybox/arguments
 
 description = "Repack the files on each CHD disc image into a zip archive."
 details = """

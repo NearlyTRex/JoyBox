@@ -1,4 +1,4 @@
-# Help text for the crypt_tool command, read by joybox/arguments.py
+# Help text for the crypt_tool command, read by joybox/arguments
 
 description = "Encrypt or decrypt files in place with GPG."
 details = """

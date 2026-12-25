@@ -231,8 +231,8 @@ pylint-source = 0
 component-cycles = 0
 god-modules = 12
 parameters = 409
-class-size = 11
-dead-code = 298
+class-size = 0
+dead-code = 295
 types = 0
 
 # Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser

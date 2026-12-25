@@ -1,4 +1,4 @@
-# Help text for the switch_rom_tool command, read by joybox/arguments.py
+# Help text for the switch_rom_tool command, read by joybox/arguments
 
 description = "Trim or untrim Nintendo Switch cartridge images (.xci)."
 details = """

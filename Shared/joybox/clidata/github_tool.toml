@@ -1,4 +1,4 @@
-# Help text for the github_tool command, read by joybox/arguments.py
+# Help text for the github_tool command, read by joybox/arguments
 
 description = "Archive your GitHub repositories into the locker, or sync your forks with upstream."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the clean_exif_data command, read by joybox/arguments.py
+# Help text for the clean_exif_data command, read by joybox/arguments
 
 description = "Strip all EXIF and other embedded metadata from image files."
 details = """

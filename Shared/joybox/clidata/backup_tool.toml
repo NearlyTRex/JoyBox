@@ -1,4 +1,4 @@
-# Help text for the backup_tool command, read by joybox/arguments.py
+# Help text for the backup_tool command, read by joybox/arguments
 
 description = "Copy, encrypt, decrypt or archive a directory tree into another directory."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the rezip_files command, read by joybox/arguments.py
+# Help text for the rezip_files command, read by joybox/arguments
 
 description = "Rebuild zip files in place with fixed, reproducible 7-Zip settings."
 details = """

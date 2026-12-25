@@ -1,4 +1,4 @@
-# Help text for the find_missing_hash_sidecars command, read by joybox/arguments.py
+# Help text for the find_missing_hash_sidecars command, read by joybox/arguments
 
 description = "List files on a remote locker that have no entry in its hash sidecar database."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the list_dupes command, read by joybox/arguments.py
+# Help text for the list_dupes command, read by joybox/arguments
 
 description = "List duplicate files under a directory."
 details = """

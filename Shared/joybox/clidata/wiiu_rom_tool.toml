@@ -1,4 +1,4 @@
-# Help text for the wiiu_rom_tool command, read by joybox/arguments.py
+# Help text for the wiiu_rom_tool command, read by joybox/arguments
 
 description = "Decrypt or test-decrypt Nintendo Wii U NUS packages."
 details = """

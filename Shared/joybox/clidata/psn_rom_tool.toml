@@ -1,4 +1,4 @@
-# Help text for the psn_rom_tool command, read by joybox/arguments.py
+# Help text for the psn_rom_tool command, read by joybox/arguments
 
 description = "Rename PlayStation Network packages and license files to their content IDs."
 details = """

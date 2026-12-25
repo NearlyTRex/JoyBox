@@ -1,4 +1,4 @@
-# Help text for the setup_tools command, read by joybox/arguments.py
+# Help text for the setup_tools command, read by joybox/arguments
 
 description = "Install, update, or rebuild the third-party tools JoyBox depends on."
 details = """

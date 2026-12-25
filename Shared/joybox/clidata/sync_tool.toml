@@ -1,4 +1,4 @@
-# Help text for the sync_tool command, read by joybox/arguments.py
+# Help text for the sync_tool command, read by joybox/arguments
 
 description = "Run an rclone operation between the local locker and a remote locker."
 details = """

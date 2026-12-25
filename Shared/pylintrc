@@ -30,5 +30,5 @@ min-similarity-lines = 7
 
 [DESIGN]
 # Option, info and interface classes hold one accessor per value they carry
-max-public-methods = 113
+max-public-methods = 30
 max-attributes = 21

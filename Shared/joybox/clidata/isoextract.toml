@@ -1,4 +1,4 @@
-# Help text for the isoextract command, read by joybox/arguments.py
+# Help text for the isoextract command, read by joybox/arguments
 
 description = "Extract the files from ISO and Toast images into a folder beside each image."
 details = """

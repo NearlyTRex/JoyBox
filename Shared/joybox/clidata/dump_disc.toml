@@ -1,4 +1,4 @@
-# Help text for the dump_disc command, read by joybox/arguments.py
+# Help text for the dump_disc command, read by joybox/arguments
 
 description = "Dump the disc in an optical drive to an ISO or BIN/CUE image."
 details = """

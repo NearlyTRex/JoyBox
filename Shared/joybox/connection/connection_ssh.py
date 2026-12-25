@@ -1,164 +1,15 @@
 # Imports
-import importlib
-import os
-import posixpath
 import shlex
-import threading
 import time
-import uuid
-import concurrent.futures
-from io import StringIO
 
 # Local imports
 from joybox import runtime, cmdline
-from joybox import logger, runoptions
-from joybox import paths
-from joybox import knownhosts
-from . import connection
-
-# Get paramiko, imported on first use since only SSH connections need it
-def _get_paramiko():
-    return importlib.import_module("paramiko")
-
-# The errors an SSH session or SFTP transfer fails with
-def _get_ssh_errors():
-    return (_get_paramiko().SSHException, OSError, EOFError)
-
-# Load a private key without assuming its type. RSAKey.from_private_key* accepts
-# only RSA, so an ed25519 key - what ssh-keygen produces by default - is rejected
-# outright. Newer paramiko exposes PKey.from_path, which sniffs the type; fall back
-# to trying each class in turn when it is unavailable.
-def _load_private_key(filepath = None, key_str = None):
-    paramiko = _get_paramiko()
-    if filepath and hasattr(paramiko.PKey, "from_path"):
-        return paramiko.PKey.from_path(filepath)
-    attempts = []
-    for key_class in [paramiko.Ed25519Key, paramiko.ECDSAKey, paramiko.RSAKey]:
-        try:
-            if filepath:
-                return key_class.from_private_key_file(filepath)
-            return key_class.from_private_key(StringIO(key_str))
-        except _get_ssh_errors() + (ValueError,) as e:
-            attempts.append("%s: %s" % (key_class.__name__, e))
-    raise ValueError("Could not load SSH private key (%s)" % "; ".join(attempts))
-
-# Trust and remember a server's key the first time, as StrictHostKeyChecking=
-# accept-new does; paramiko refuses a later different key, since the known
-# keys are loaded before connecting
-class RememberNewHostKeyPolicy:
-    def __init__(self, known_hosts_path):
-        self.known_hosts_path = known_hosts_path
-
-    # Append the host's key to known_hosts; OSError when it cannot be written
-    def remember_key(self, hostname, key):
-        line = "%s %s %s" % (hostname, key.get_name(), key.get_base64())
-        if not knownhosts.append_known_hosts_lines([line], known_hosts_path = self.known_hosts_path):
-            raise OSError("Unable to remember the host key of %s in %s" % (hostname, self.known_hosts_path))
-
-    # Paramiko's hook for an unseen key: remember it and accept it for this session
-    def missing_host_key(self, client, hostname, key):
-        self.remember_key(hostname, key)
-        client.get_host_keys().add(hostname, key.get_name(), key)
-        logger.log_info("Trusting the %s host key of %s, seen for the first time" % (key.get_name(), hostname))
+from joybox import logger
+from . import sftpfiles
+from . import sshlibrary
 
 # Connection to a remote host over paramiko: commands via exec_command, file contents and uploads via SFTP
-class ConnectionSSH(connection.Connection):
-
-    def __init__(
-        self,
-        ssh_host,
-        ssh_port = 22,
-        ssh_user = None,
-        ssh_key_filepath = None,
-        ssh_key_str = None,
-        ssh_password = None,
-        flags = runoptions.RunFlags(),
-        options = runoptions.RunOptions()):
-        super().__init__(flags, options)
-        self.ssh_host = ssh_host
-        self.ssh_port = ssh_port
-        self.ssh_user = ssh_user
-        self.ssh_key_filepath = ssh_key_filepath
-        self.ssh_key_str = ssh_key_str
-        self.ssh_password = ssh_password
-        self.remote_home_directory = None
-        self.ssh_client = None
-
-    # Log in with the key (string preferred over file) or else the password; no-op when a session is already live
-    def connect(self, timeout = None):
-        paramiko = _get_paramiko()
-        if not self.ssh_client:
-            self.ssh_client = paramiko.SSHClient()
-            known_hosts_path = knownhosts.get_known_hosts_path()
-            if paths.does_path_exist(known_hosts_path):
-                self.ssh_client.load_host_keys(known_hosts_path)
-            self.ssh_client.set_missing_host_key_policy(RememberNewHostKeyPolicy(known_hosts_path))
-        if self.is_connected():
-            return
-        if self.ssh_key_str or self.ssh_key_filepath:
-            private_key = _load_private_key(
-                filepath = self.ssh_key_filepath if not self.ssh_key_str else None,
-                key_str = self.ssh_key_str)
-            self.ssh_client.connect(
-                self.ssh_host,
-                port = self.ssh_port,
-                username = self.ssh_user,
-                pkey = private_key,
-                timeout = timeout,
-                allow_agent = False,
-                look_for_keys = False
-            )
-        elif self.ssh_password:
-            self.ssh_client.connect(
-                self.ssh_host,
-                port = self.ssh_port,
-                username = self.ssh_user,
-                password = self.ssh_password,
-                timeout = timeout
-            )
-        else:
-            raise ValueError("Either ssh_key_str, ssh_key_filepath, or ssh_password must be provided.")
-
-    # Connect, logging and re-raising any failure
-    def setup(self):
-        try:
-            self.connect()
-        except Exception as e:
-            logger.log_error("SSH connection failed")
-            logger.log_error(e)
-            raise
-
-    # Try to log in, for when a refusal is an answer rather than an error
-    def try_setup(self, timeout = 15):
-        try:
-            self.connect(timeout = timeout)
-            return True
-        except _get_ssh_errors() + (ValueError,):
-            self.teardown()
-            return False
-
-    # Whether this connection's SSH client has an active transport
-    def is_connected(self):
-        if not self.ssh_client:
-            return False
-        transport = self.ssh_client.get_transport()
-        return bool(transport and transport.is_active())
-
-    # Open an SFTP session on the live connection
-    def _open_sftp(self):
-        if not self.ssh_client:
-            raise ConnectionError("SSH client not initialized")
-        return self.ssh_client.open_sftp()
-
-    # Close this connection's SSH client and forget it, logging a close failure rather than raising
-    def teardown(self):
-        try:
-            if self.ssh_client:
-                self.ssh_client.close()
-        except _get_ssh_errors() as e:
-            logger.log_error("Failed to close SSH connection")
-            logger.log_error(e)
-        self.ssh_client = None
+class ConnectionSSH(sftpfiles.SftpFilesMixin):
 
     # Remote home, as SFTP resolves the login directory; cached after the first lookup, None when not connected
     def get_home_directory(self):
@@ -172,7 +23,7 @@ class ConnectionSSH(connection.Connection):
                 self.remote_home_directory = sftp.normalize(".")
             finally:
                 sftp.close()
-        except _get_ssh_errors() as e:
+        except sshlibrary.get_ssh_errors() as e:
             self.handle_error("Unable to resolve remote home directory", e)
             return None
         return self.remote_home_directory
@@ -220,7 +71,7 @@ class ConnectionSSH(connection.Connection):
             if self.flags.pretend_run:
                 return pretend_result
             return run(self.ssh_client, self.process_command(cmd))
-        except _get_ssh_errors() as e:
+        except sshlibrary.get_ssh_errors() as e:
             if self.flags.exit_on_failure:
                 logger.log_error(e)
                 runtime.quit_program()
@@ -292,161 +143,11 @@ class ConnectionSSH(connection.Connection):
             logger.log_info(f"Created temporary directory: {temp_dir}")
         return temp_dir
 
-    # Whether the remote path exists, by an SFTP stat
-    def does_file_or_directory_exist(self, src):
-        try:
-            if self.flags.verbose:
-                logger.log_info(f"Checking existence of {src}")
-            if not self.flags.pretend_run:
-                sftp = self._open_sftp()
-                try:
-                    sftp.stat(src)
-                finally:
-                    sftp.close()
-            return True
-        except FileNotFoundError:
-            return False
-        except _get_ssh_errors() as e:
-            return self.handle_error(f"Error checking existence of {src}", e)
-
-    # Upload a local file or tree over SFTP, eight files at a time; under sudo, upload to /tmp then cp into place as root
-    def transfer_files(self, src, dest, excludes = None, sudo = False):
-        excludes = [] if excludes is None else excludes
-        try:
-            if self.flags.verbose:
-                logger.log_info(f"Transferring {src} to {dest}")
-            if self.flags.pretend_run:
-                return True
-            upload_dest = "/tmp/transfer_" + uuid.uuid4().hex if sudo else dest
-            try:
-                sftp = self._open_sftp()
-                try:
-                    uploaded = self._upload_files(sftp, self._plan_upload(sftp, src, upload_dest, excludes))
-                finally:
-                    sftp.close()
-                if not all(uploaded):
-                    return self.handle_error(f"Failed to transfer {src} to {dest}", "%d file(s) failed" % uploaded.count(False))
-                if sudo:
-                    return self._copy_upload_as_root(src, upload_dest, dest)
-                return True
-            finally:
-                if sudo:
-                    self.run_blocking(["rm", "-rf", "--", upload_dest])
-        except _get_ssh_errors() + (ValueError,) as e:
-            return self.handle_error(f"Failed to transfer {src} to {dest}", e)
-
-    # Copy an upload staged in /tmp into dest as root, recursively when src is a directory
-    def _copy_upload_as_root(self, src, upload_dest, dest):
-        if os.path.isdir(src):
-            cmds = [["mkdir", "-p", dest], ["cp", "-r", upload_dest + "/.", dest]]
-        else:
-            cmds = [["cp", upload_dest, dest]]
-        for cmd in cmds:
-            if self.run_blocking(cmd, sudo = True) != 0:
-                return self.handle_error(f"Failed to transfer {src} to {dest}", "copy failed")
-        return True
-
-    def _plan_upload(self, sftp, src, dest, excludes):
-        if not os.path.isdir(src):
-            return [(src, dest)]
-        file_tasks = []
-        for dirpath, dirnames, filenames in os.walk(src):
-            relative = os.path.relpath(dirpath, src)
-            dirnames[:] = [name for name in dirnames
-                if not paths.is_exclude_path(os.path.join(relative, name), excludes = excludes)]
-            remote_dir = dest if dirpath == src else posixpath.join(dest, *relative.split(os.sep))
-            if self.flags.verbose:
-                logger.log_info(f"Making remote directory: {remote_dir}")
-            try:
-                sftp.stat(remote_dir)
-            except FileNotFoundError:
-                sftp.mkdir(remote_dir)
-            for filename in filenames:
-                if not paths.is_exclude_path(filename, excludes = excludes):
-                    file_tasks.append((os.path.join(dirpath, filename), posixpath.join(remote_dir, filename)))
-        return file_tasks
-
-    def _upload_files(self, sftp, file_tasks):
-        sftp_lock = threading.Lock()
-
-        def upload_file(task):
-            local_file, remote_file = task
-            try:
-                with sftp_lock:
-                    if self.flags.verbose:
-                        logger.log_info(f"Transferring file: {local_file} to {remote_file}")
-                    sftp.put(local_file, remote_file)
-                return True
-            except _get_ssh_errors() as e:
-                logger.log_error(f"Failed to transfer file {local_file} to {remote_file}: {e}")
-                return False
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers = 8) as executor:
-            return list(executor.map(upload_file, file_tasks))
-
-    # Read a remote file over SFTP, or by sudo cat when sudo is set
-    def read_file(self, src, sudo = False):
-        try:
-            if self.flags.verbose:
-                logger.log_info(f"Reading remote file {src}")
-            if self.flags.pretend_run:
-                return None
-            if sudo:
-                return self.run_output(["cat", src], sudo = True)
-            sftp = self._open_sftp()
-            try:
-                with sftp.file(src, "r") as f:
-                    return f.read().decode()
-            finally:
-                sftp.close()
-        except _get_ssh_errors() + (ValueError,) as e:
-            self.handle_error(f"Unable to read file from {src}", e)
-            return None
-
-    # Write a remote file over SFTP; under sudo, write to /tmp then cp into place as root
-    def write_file(self, src, contents, sudo = False):
-        try:
-            if self.flags.verbose:
-                logger.log_info(f"Writing remote file {src}")
-            if self.flags.pretend_run:
-                return True
-            if sudo:
-                code = self._write_file_as_root(src, contents)
-                if code != 0:
-                    return self.handle_error(f"Failed to write file {src}", "copy failed")
-            else:
-                sftp = self._open_sftp()
-                try:
-                    self._write_sftp_file(sftp, src, contents)
-                finally:
-                    sftp.close()
-            return True
-        except _get_ssh_errors() + (ValueError,) as e:
-            return self.handle_error(f"Failed to write file {src}", e)
-
-    # Write and flush text to a path through an open SFTP session
-    def _write_sftp_file(self, sftp, path, contents):
-        with sftp.file(path, "w") as remote_file:
-            remote_file.write(contents)
-            remote_file.flush()
-
-    # Upload contents to a /tmp file, cp it to dest as root, then remove it; the cp exit code
-    def _write_file_as_root(self, dest, contents):
-        temp_path = "/tmp/tmp_write_file_" + uuid.uuid4().hex
-        sftp = self._open_sftp()
-        try:
-            self._write_sftp_file(sftp, temp_path, contents)
-            code = self.run_blocking(["cp", temp_path, dest], sudo = True)
-        finally:
-            sftp.remove(temp_path)
-            sftp.close()
-        return code
-
     def _run_operation(self, cmd, sudo, message):
         try:
             self.run_checked(cmd, sudo = sudo, throw_exception = True)
             return True
-        except _get_ssh_errors() + (ValueError,) as e:
+        except sshlibrary.get_ssh_errors() + (ValueError,) as e:
             return self.handle_error(message, e)
 
     # Create the remote directory and parents by mkdir -p

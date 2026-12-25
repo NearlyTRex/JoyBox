@@ -1,4 +1,4 @@
-# Help text for the rename_game command, read by joybox/arguments.py
+# Help text for the rename_game command, read by joybox/arguments
 
 description = "Rename a game everywhere it is named: its locker files, saves and assets, hash entries, JSON file and metadata entry."
 details = """

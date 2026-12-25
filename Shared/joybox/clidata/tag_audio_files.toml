@@ -1,4 +1,4 @@
-# Help text for the tag_audio_files command, read by joybox/arguments.py
+# Help text for the tag_audio_files command, read by joybox/arguments
 
 description = "Tag audio files with the right per-genre defaults, then apply them in one run."
 details = """

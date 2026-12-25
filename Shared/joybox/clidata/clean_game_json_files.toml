@@ -1,4 +1,4 @@
-# Help text for the clean_game_json_files command, read by joybox/arguments.py
+# Help text for the clean_game_json_files command, read by joybox/arguments
 
 description = "Tidy every game JSON file: sort its keys and drop empty values."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the sort_game_metadata command, read by joybox/arguments.py
+# Help text for the sort_game_metadata command, read by joybox/arguments
 
 description = "Rewrite every Pegasus metadata file found under the metadata repository in sorted order."
 details = """

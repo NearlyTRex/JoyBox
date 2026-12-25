@@ -1,4 +1,4 @@
-# Help text for the analyze_game_json_files command, read by joybox/arguments.py
+# Help text for the analyze_game_json_files command, read by joybox/arguments
 
 description = "List games whose JSON file has no files, or whose metadata marks them unplayable."
 details = """

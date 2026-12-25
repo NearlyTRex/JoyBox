@@ -1,4 +1,4 @@
-# Help text for the chdextract command, read by joybox/arguments.py
+# Help text for the chdextract command, read by joybox/arguments
 
 description = "Extract CD disc images from CHD files with chdman."
 details = """

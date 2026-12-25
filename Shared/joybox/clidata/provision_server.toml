@@ -1,4 +1,4 @@
-# Help text for the provision_server command, read by joybox/arguments.py
+# Help text for the provision_server command, read by joybox/arguments
 
 description = "Take a server entry from nothing to deployed, hardened and verified."
 details = """

@@ -1,4 +1,4 @@
-# Help text for the setup_game_assets command, read by joybox/arguments.py
+# Help text for the setup_game_assets command, read by joybox/arguments
 
 description = "Link the Pegasus frontend's asset folders to the artwork in the locker."
 details = """

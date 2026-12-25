@@ -1,4 +1,4 @@
-# Help text for the ps3_rom_tool command, read by joybox/arguments.py
+# Help text for the ps3_rom_tool command, read by joybox/arguments
 
 description = "Check that PlayStation 3 disc CHDs decrypt and extract with their disc keys."
 details = """
