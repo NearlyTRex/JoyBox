@@ -4,6 +4,7 @@ from joybox import logger
 from joybox import prompts
 from joybox import gamenaming
 from joybox import google
+from joybox import runoptions
 from joybox import steamlookups
 
 ############################################################
@@ -12,8 +13,7 @@ from joybox import steamlookups
 def find_metadata_assets_from_google_images(
     game_name,
     asset_type,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Only allow BoxFront
     if asset_type != config.AssetType.BOXFRONT:
@@ -23,8 +23,7 @@ def find_metadata_assets_from_google_images(
     return google.find_images(
         search_name = gamenaming.derive_regular_name_from_game_name(game_name),
         image_dimensions = config.asset_boxfront_dimensions,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -32,9 +31,7 @@ def find_metadata_assets_from_google_images(
 def find_metadata_assets_from_youtube(
     game_name,
     asset_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Only allow Video
     if asset_type != config.AssetType.VIDEO:
@@ -43,9 +40,7 @@ def find_metadata_assets_from_youtube(
     # Return search results
     return google.find_videos(
         search_name = gamenaming.derive_regular_name_from_game_name(game_name, custom_suffix = " trailer"),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -53,9 +48,7 @@ def find_metadata_assets_from_youtube(
 def find_metadata_assets_from_steam(
     game_name,
     asset_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Only allow BoxFront and Video
     if asset_type not in [config.AssetType.BOXFRONT, config.AssetType.VIDEO]:
@@ -65,9 +58,7 @@ def find_metadata_assets_from_steam(
     return steamlookups.find_steam_assets(
         search_name = gamenaming.derive_regular_name_from_game_name(game_name),
         asset_type = asset_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -75,8 +66,7 @@ def find_metadata_assets_from_steam(
 def find_metadata_assets_from_steamgriddb(
     game_name,
     asset_type,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Only allow BoxFront
     if asset_type != config.AssetType.BOXFRONT:
@@ -87,8 +77,7 @@ def find_metadata_assets_from_steamgriddb(
         search_name = gamenaming.derive_regular_name_from_game_name(game_name),
         image_dimensions = config.asset_boxfront_dimensions,
         image_types = config.ImageFileType.members(),
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -96,9 +85,7 @@ def find_metadata_assets_from_steamgriddb(
 def gather_metadata_asset_candidates(
     game_name,
     asset_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Search results
     search_results = []
@@ -107,31 +94,25 @@ def gather_metadata_asset_candidates(
     search_results += find_metadata_assets_from_google_images(
         game_name = game_name,
         asset_type = asset_type,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Try searching YouTube
     search_results += find_metadata_assets_from_youtube(
         game_name = game_name,
         asset_type = asset_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Try searching Steam
     search_results += find_metadata_assets_from_steam(
         game_name = game_name,
         asset_type = asset_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Try searching SteamGridDB
     search_results += find_metadata_assets_from_steamgriddb(
         game_name = game_name,
         asset_type = asset_type,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return search_results
 
 # Log the numbered candidate list for manual selection
@@ -155,17 +136,13 @@ def find_metadata_asset(
     game_platform,
     game_name,
     asset_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Show possible assets to the user
     search_results = gather_metadata_asset_candidates(
         game_name = game_name,
         asset_type = asset_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     log_metadata_asset_candidates(game_platform, game_name, asset_type, search_results)
 
     # Ask them which one they want to use

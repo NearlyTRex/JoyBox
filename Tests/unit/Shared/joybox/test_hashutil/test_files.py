@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import hashutil
+from joybox import runoptions
 
 
 ###########################################################
@@ -47,7 +48,7 @@ def test_a_missing_file_hashes_to_empty(algorithm, tmp_path):
 @pytest.mark.parametrize("algorithm", sorted(HELLO_VECTORS))
 def test_pretend_run_hashes_nothing(algorithm, tmp_path):
     target = write(str(tmp_path / "a.bin"))
-    assert hasher(algorithm)(target, pretend_run = True) == ""
+    assert hasher(algorithm)(target, flags = runoptions.CallFlags(pretend_run = True)) == ""
 
 
 @pytest.mark.parametrize("algorithm", sorted(HELLO_VECTORS))

@@ -14,6 +14,7 @@ from joybox import command
 from joybox import fileops
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import settings
 
 # Tools a direct boot needs
@@ -142,14 +143,10 @@ def get_boot_command(
 def create_boot_disk(
     disk_image,
     disk_size = DEFAULT_BOOT_DISK_SIZE,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     code = command.run_returncode_command(
         cmd = get_create_boot_disk_command(disk_image, disk_size),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         logger.log_error("Unable to create disk %s" % disk_image)
         return False
@@ -159,17 +156,13 @@ def create_boot_disk(
 def prepare_boot_firmware(
     firmware_vars,
     template_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if paths.is_path_file(firmware_vars):
         return True
     return fileops.copy_file_or_directory(
         src = template_file,
         dest = firmware_vars,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # (firmware code, firmware template) once the workstation has the tools, uefi firmware and
 # any image the boot needs; None, logged, when something is missing
@@ -190,27 +183,23 @@ def _check_boot_requirements(iso_file):
     return firmware
 
 # Create the folder that keeps the disk and firmware variables; False, logged, on failure
-def _make_boot_dir(boot_dir, verbose, pretend_run, exit_on_failure):
+def _make_boot_dir(boot_dir, flags):
     target_dir = get_boot_dir(boot_dir)
     success = fileops.make_directory(
         src = target_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to create %s" % target_dir)
         return False
     return True
 
 # Remove an existing disk and firmware variables, never exiting on failure
-def _remove_stale_boot_files(disk_image, firmware_vars, verbose, pretend_run):
+def _remove_stale_boot_files(disk_image, firmware_vars, flags):
     for stale in [disk_image, firmware_vars]:
         if paths.is_path_file(stale):
             fileops.remove_file(
                 src = stale,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = False)
+                flags = flags.having(exit_on_failure = False))
 
 # Make the disk when it is missing (warning when an install will go over an existing one)
 # and the machine's firmware variables; False when either fails
@@ -221,16 +210,12 @@ def _prepare_boot_disk(
     firmware_template,
     iso_file,
     reset,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
     if not paths.is_path_file(disk_image):
         success = create_boot_disk(
             disk_image = disk_image,
             disk_size = disk_size,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     elif iso_file and not reset:
@@ -239,9 +224,7 @@ def _prepare_boot_disk(
     success = prepare_boot_firmware(
         firmware_vars = firmware_vars,
         template_file = firmware_template,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to prepare firmware variables")
         return False
@@ -270,31 +253,29 @@ def _prepare_boot_files(
     firmware_template,
     iso_file,
     reset,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
 
     # Somewhere to keep the disk and the firmware variables
-    if not _make_boot_dir(boot_dir, verbose, pretend_run, exit_on_failure):
+    if not _make_boot_dir(boot_dir, flags):
         return None
     disk_image = get_boot_disk(vm_name, boot_dir)
     firmware_vars = get_boot_firmware_vars(vm_name, boot_dir)
 
     # Start over when asked, so a second install is not laid over the first
     if reset:
-        _remove_stale_boot_files(disk_image, firmware_vars, verbose, pretend_run)
+        _remove_stale_boot_files(disk_image, firmware_vars, flags)
 
     # A disk to install onto, and firmware variables of its own
     success = _prepare_boot_disk(
         disk_image, disk_size, firmware_vars, firmware_template, iso_file, reset,
-        verbose, pretend_run, exit_on_failure)
+        flags)
     if not success:
         return None
     return disk_image, firmware_vars
 
 # (disk, firmware code, firmware variables) for the machine once the workstation has what
 # booting needs and the disk and variables are prepared; None when either step fails
-def _prepare_boot(vm_name, iso_file, boot_dir, disk_size, reset, verbose, pretend_run, exit_on_failure):
+def _prepare_boot(vm_name, iso_file, boot_dir, disk_size, reset, flags):
 
     # Check what this workstation is missing before anything is made
     firmware = _check_boot_requirements(iso_file)
@@ -305,7 +286,7 @@ def _prepare_boot(vm_name, iso_file, boot_dir, disk_size, reset, verbose, preten
     # A disk to install onto and firmware variables of its own, started over when asked
     boot_files = _prepare_boot_files(
         vm_name, boot_dir, disk_size, firmware_template, iso_file, reset,
-        verbose, pretend_run, exit_on_failure)
+        flags)
     if not boot_files:
         return None
     disk_image, firmware_vars = boot_files
@@ -323,9 +304,7 @@ def _run_boot(
     ssh_port,
     headless,
     serial_file,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
 
     # Say what will happen
     accelerated = is_acceleration_available()
@@ -344,9 +323,7 @@ def _run_boot(
             headless = headless,
             serial_file = serial_file,
             accelerated = accelerated),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Boot a machine, installing from an image when one is given
@@ -361,9 +338,7 @@ def boot_vm_image(
     headless = False,
     serial_file = None,
     reset = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Anything not given comes from the configuration
     disk_size = get_boot_setting("vm_disk_size", DEFAULT_BOOT_DISK_SIZE, disk_size)
@@ -372,11 +347,11 @@ def boot_vm_image(
     ssh_port = get_boot_setting("vm_ssh_port", DEFAULT_SSH_PORT, ssh_port)
 
     # Check the workstation, then make the disk and firmware variables
-    boot_files = _prepare_boot(vm_name, iso_file, boot_dir, disk_size, reset, verbose, pretend_run, exit_on_failure)
+    boot_files = _prepare_boot(vm_name, iso_file, boot_dir, disk_size, reset, flags)
     if not boot_files:
         return False
 
     # Say what will happen, then run it
     return _run_boot(
         *boot_files, iso_file, memory, vcpus, ssh_port,
-        headless, serial_file, verbose, pretend_run, exit_on_failure)
+        headless, serial_file, flags)

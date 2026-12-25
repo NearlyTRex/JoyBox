@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import hfs
+from joybox import runoptions
 from hfs_helpers import (
     CLASSIC_VOLUME_SIZE, HFS_START_BLOCK, NEW_YEAR_2005, APPLICATION_INFO, HFSPlusBuilder,
     make_classic_volume, make_apm_image, make_signed_image, make_wrapped_image, read_appledouble_entries)
@@ -213,14 +214,14 @@ def volume_image(request, write_image):
 
 
 def test_extracting_deletes_the_image_when_asked(volume_image, tmp_path):
-    assert hfs.extract_hfs(volume_image, str(tmp_path / "Game"), delete_original = True, verbose = True) is True
+    assert hfs.extract_hfs(volume_image, str(tmp_path / "Game"), delete_original = True, flags = runoptions.CallFlags(verbose = True)) is True
     assert not os.path.exists(volume_image)
 
 
 def test_pretending_to_extract_writes_nothing(volume_image, tmp_path):
     output = tmp_path / "Game"
 
-    assert hfs.extract_hfs(volume_image, str(output), pretend_run = True) is True
+    assert hfs.extract_hfs(volume_image, str(output), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not output.exists()
 
 

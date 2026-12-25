@@ -1,4 +1,8 @@
 # Imports
+import dataclasses
+import types
+
+# Third-party imports
 import pytest
 
 # Local imports
@@ -105,3 +109,31 @@ def test_set_on_options_updates_in_place_and_returns_self():
 
     assert options.set(shell = True) is options
     assert options.shell is True
+
+
+###########################################################
+# CallFlags
+###########################################################
+
+def test_call_flags_ask_for_nothing_by_default():
+    flags = runoptions.CallFlags()
+
+    assert (flags.verbose, flags.pretend_run, flags.exit_on_failure) == (False, False, False)
+
+
+def test_call_flags_are_read_from_parsed_arguments():
+    args = types.SimpleNamespace(verbose = True, pretend_run = False, exit_on_failure = True, clean = True)
+
+    assert runoptions.CallFlags.of(args) == runoptions.CallFlags(verbose = True, exit_on_failure = True)
+
+
+def test_changed_call_flags_leave_the_first_alone():
+    flags = runoptions.CallFlags(verbose = True, pretend_run = True)
+
+    assert flags.having(pretend_run = False) == runoptions.CallFlags(verbose = True)
+    assert flags == runoptions.CallFlags(verbose = True, pretend_run = True)
+
+
+def test_call_flags_cannot_be_changed_in_place():
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        runoptions.CallFlags().verbose = True

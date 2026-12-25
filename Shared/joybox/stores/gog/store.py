@@ -3,6 +3,7 @@ import types
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.stores.gog import login
 from joybox import command
 from joybox import commandbase
@@ -51,7 +52,7 @@ def _read_detail_row(element_detail_text, metadata_entry):
         metadata_entry.set_genre(genre_text)
 
 # Move dlc/extra into the download's extra folder, keeping files already there
-def _merge_dlc_extras(download_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+def _merge_dlc_extras(download_dir, flags = runoptions.CallFlags()):
     tmp_dir_extra = paths.join_paths(download_dir, "extra")
     tmp_dir_dlc = paths.join_paths(download_dir, "dlc")
     tmp_dir_dlc_extra = paths.join_paths(tmp_dir_dlc, "extra")
@@ -60,28 +61,22 @@ def _merge_dlc_extras(download_dir, verbose = False, pretend_run = False, exit_o
             src = tmp_dir_dlc_extra,
             dest = tmp_dir_extra,
             skip_existing = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         fileops.remove_directory(
             src = tmp_dir_dlc_extra,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Move the downloaded files into output_dir, emptying it first when clean_output is set
 def _move_to_output(
     download_dir, output_dir,
     clean_output = False, show_progress = False, skip_existing = False, skip_identical = False,
-    verbose = False, pretend_run = False, exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Clean output
     if clean_output:
         fileops.remove_directory_contents(
             src = output_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Move downloaded files
     return filebulk.move_contents(
@@ -90,9 +85,7 @@ def _move_to_output(
         show_progress = show_progress,
         skip_existing = skip_existing,
         skip_identical = skip_identical,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # GOG store
 class GOG(login.GogLogin):
@@ -184,9 +177,7 @@ class GOG(login.GogLogin):
     def get_latest_url(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_page_identifier(identifier):
@@ -204,29 +195,27 @@ class GOG(login.GogLogin):
     # Owned games with slug, product id, page and title, from a cache under a day old or else LGOGDownloader's JSON list
     def get_latest_purchases(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get cache file path
         cache_dir = self.get_purchases_cache_dir()
         cache_file_manifest = paths.join_paths(cache_dir, "gog_purchases_cache.json")
 
         # Load from cache if available
-        gog_json = self.read_purchases_cache(cache_file_manifest, "GOG", verbose = verbose)
+        gog_json = self.read_purchases_cache(cache_file_manifest, "GOG", flags = flags)
 
         # Fetch fresh data if not using cache
         if gog_json is None:
-            gog_json = self._list_owned_games(verbose = verbose, exit_on_failure = exit_on_failure)
+            gog_json = self._list_owned_games(flags = flags)
             if gog_json is None:
                 return None
-            self.write_purchases_cache(cache_dir, cache_file_manifest, gog_json, "GOG", verbose = verbose, pretend_run = pretend_run)
+            self.write_purchases_cache(cache_dir, cache_file_manifest, gog_json, "GOG", flags = flags)
 
         # Parse json
         return [self._create_purchase(entry) for entry in gog_json]
 
     # LGOGDownloader's JSON game list, read back from a temporary file; None, logged, when it fails
-    def _list_owned_games(self, verbose = False, exit_on_failure = False):
+    def _list_owned_games(self, flags = runoptions.CallFlags()):
 
         # Get tool
         gog_tool = programs.find_tool_program("LGOGDownloader")
@@ -234,7 +223,7 @@ class GOG(login.GogLogin):
             return None
 
         # List purchases into a temporary manifest
-        with fileops.temporary_directory(verbose = verbose) as tmp_dir_result:
+        with fileops.temporary_directory(flags = flags.having(pretend_run = False)) as tmp_dir_result:
             if not tmp_dir_result:
                 return None
             tmp_file_manifest = paths.join_paths(tmp_dir_result, "manifest.json")
@@ -248,8 +237,7 @@ class GOG(login.GogLogin):
                 options = commandbase.create_command_options(
                     stdout = tmp_file_manifest,
                     stdin_input = ""),
-                verbose = False,
-                exit_on_failure = exit_on_failure)
+                flags = runoptions.CallFlags(exit_on_failure = flags.exit_on_failure))
             if code != 0:
                 logger.log_error("Unable to find gog purchases")
                 return None
@@ -257,8 +245,7 @@ class GOG(login.GogLogin):
             # Get gog json
             gog_json = serialization.read_json_file(
                 src = tmp_file_manifest,
-                verbose = verbose,
-                exit_on_failure = False)
+                flags = flags.having(exit_on_failure = False))
             if not isinstance(gog_json, list) or not all(isinstance(entry, dict) for entry in gog_json):
                 logger.log_error("Unable to parse gog game list")
                 return None
@@ -292,12 +279,10 @@ class GOG(login.GogLogin):
         self,
         identifier,
         branch = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get gog url
-        del branch, pretend_run
+        del branch
         gog_url = "https://api.gog.com/products/%s?expand=downloads" % identifier
         if not network.is_url_reachable(gog_url):
             return None
@@ -305,8 +290,7 @@ class GOG(login.GogLogin):
         # Get gog json
         gog_json = network.get_remote_json(
             url = gog_url,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not gog_json:
             logger.log_error("Unable to find gog release information from '%s'" % gog_url)
             return None
@@ -347,26 +331,22 @@ class GOG(login.GogLogin):
     def get_latest_metadata(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        del exit_on_failure
+        flags = runoptions.CallFlags()):
         return self.scrape_latest_metadata(
             identifier = identifier,
-            scrape_func = lambda web_driver: self._scrape_metadata_page(web_driver, identifier, verbose = verbose),
+            scrape_func = lambda web_driver: self._scrape_metadata_page(web_driver, identifier, flags = flags.having(pretend_run = False)),
             store_label = "GOG",
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
 
     # Load the game page and read its description and detail rows into a metadata entry
-    def _scrape_metadata_page(self, web_driver, identifier, verbose = False):
+    def _scrape_metadata_page(self, web_driver, identifier, flags = runoptions.CallFlags()):
 
         # Load url
         self.load_scrape_page(web_driver, identifier)
         metadata_entry = metadataentry.MetadataEntry()
 
         # Look for game description
-        game_description = self.wait_for_page_text(web_driver, {"class": "description"}, verbose = verbose)
+        game_description = self.wait_for_page_text(web_driver, {"class": "description"}, flags = flags)
         if game_description:
             metadata_entry.set_description(game_description)
 
@@ -375,8 +355,7 @@ class GOG(login.GogLogin):
             parent = web_driver,
             locator = webpage.ElementLocator({"class": "details__row"}),
             all_elements = True,
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         for elements_detail in elements_details or []:
             element_detail_text = webpage.get_element_children_text(elements_detail)
             if element_detail_text:
@@ -395,9 +374,7 @@ class GOG(login.GogLogin):
     def is_installed(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         if not self.is_valid_install_identifier(identifier):
             return False
         return paths.does_directory_contain_files(self.get_install_path(identifier))
@@ -406,9 +383,7 @@ class GOG(login.GogLogin):
     def install(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_install_identifier(identifier):
@@ -431,9 +406,7 @@ class GOG(login.GogLogin):
         # Run install command
         code = command.run_returncode_command(
             cmd = install_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         return code == 0
 
     # HeroicGogDL download command for the preferred OS, as gogdl names it, into the game's install path
@@ -464,9 +437,7 @@ class GOG(login.GogLogin):
         show_progress = False,
         skip_existing = False,
         skip_identical = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_download_identifier(identifier):
@@ -479,24 +450,24 @@ class GOG(login.GogLogin):
             return False
 
         # Download into a temporary directory and move it to the output
-        with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+        with fileops.temporary_directory(flags = flags) as tmp_dir_result:
             if not tmp_dir_result:
                 return False
 
             # Download game files
-            if not self._fetch_lgog_download(gog_tool, identifier, tmp_dir_result, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+            if not self._fetch_lgog_download(gog_tool, identifier, tmp_dir_result, flags = flags):
                 return False
 
             # Move downloaded files
             if not _move_to_output(tmp_dir_result, output_dir, clean_output = clean_output, show_progress = show_progress, skip_existing = skip_existing, skip_identical = skip_identical,
-                verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+                flags = flags):
                 return False
 
         # Check result
         return paths.does_directory_contain_files(output_dir)
 
     # Fetch installers, extras and DLC into download_dir with LGOGDownloader, then fold DLC extras into extra
-    def _fetch_lgog_download(self, gog_tool, identifier, download_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+    def _fetch_lgog_download(self, gog_tool, identifier, download_dir, flags = runoptions.CallFlags()):
 
         # Get download command
         download_cmd = [
@@ -525,12 +496,10 @@ class GOG(login.GogLogin):
             cmd = download_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [gog_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
             return False
 
         # Move dlc extra into main extra
-        _merge_dlc_extras(download_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        _merge_dlc_extras(download_dir, flags = flags)
         return True

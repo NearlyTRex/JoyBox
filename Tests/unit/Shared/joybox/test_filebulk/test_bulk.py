@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import fileops
 from joybox import filebulk
+from joybox import runoptions
 from file_helpers import write
 from fileops_helpers import read, tree, make_source
 
@@ -30,7 +31,7 @@ GLOBBED = [
 def test_bulk_transfer_keeps_the_layout(tmp_path, function, moves):
     src = make_source(tmp_path / "src")
     dest = tmp_path / "dest"
-    assert getattr(filebulk, function)(src, str(dest), verbose = True)
+    assert getattr(filebulk, function)(src, str(dest), flags = runoptions.CallFlags(verbose = True))
     assert read(dest / "a.txt") == "a"
     assert read(dest / "sub" / "b.txt") == "b"
     assert os.path.exists(os.path.join(src, "a.txt")) is not moves
@@ -39,7 +40,7 @@ def test_bulk_transfer_keeps_the_layout(tmp_path, function, moves):
 @pytest.mark.parametrize("function,moves", BULK)
 def test_bulk_transfer_of_a_missing_source_exits_when_asked(tmp_path, function, moves):
     with pytest.raises(SystemExit):
-        getattr(filebulk, function)(str(tmp_path / "missing"), str(tmp_path / "dest"), exit_on_failure = True)
+        getattr(filebulk, function)(str(tmp_path / "missing"), str(tmp_path / "dest"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 @pytest.mark.parametrize("function,moves", BULK)
@@ -83,7 +84,7 @@ def test_globbed_transfer_takes_only_matches(tmp_path, function, moves):
     write(tmp_path / "src" / "a.txt", "a")
     write(tmp_path / "src" / "b.log", "b")
     dest = tmp_path / "dest"
-    assert getattr(filebulk, function)(str(tmp_path / "src" / "*.txt"), str(dest), verbose = True)
+    assert getattr(filebulk, function)(str(tmp_path / "src" / "*.txt"), str(dest), flags = runoptions.CallFlags(verbose = True))
     assert tree(dest) == {"a.txt"}
     assert (tmp_path / "src" / "a.txt").exists() is not moves
 
@@ -162,7 +163,7 @@ def test_sync_contents_replaces_the_destination(tmp_path):
 
 def test_sync_contents_of_a_missing_source_exits_when_asked(tmp_path):
     with pytest.raises(SystemExit):
-        filebulk.sync_contents(str(tmp_path / "missing"), str(tmp_path / "dest"), exit_on_failure = True)
+        filebulk.sync_contents(str(tmp_path / "missing"), str(tmp_path / "dest"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_sync_contents_of_a_missing_source_keeps_the_destination(tmp_path):
@@ -186,7 +187,7 @@ def test_bulk_transfer_of_a_missing_source_reports_failure(tmp_path, function, m
 def test_pretending_a_bulk_transfer_of_a_missing_source_carries_on(tmp_path, function, moves):
     dest = tmp_path / "dest"
 
-    assert getattr(filebulk, function)(str(tmp_path / "missing"), str(dest), pretend_run = True) is True
+    assert getattr(filebulk, function)(str(tmp_path / "missing"), str(dest), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not dest.exists()
 
 
@@ -194,7 +195,7 @@ def test_pretending_to_sync_a_missing_source_carries_on(tmp_path):
     dest = tmp_path / "dest"
     write(dest / "kept.txt")
 
-    assert filebulk.sync_contents(str(tmp_path / "missing"), str(dest), pretend_run = True) is True
+    assert filebulk.sync_contents(str(tmp_path / "missing"), str(dest), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert tree(dest) == {"kept.txt"}
 
 
@@ -229,7 +230,7 @@ def test_sync_data_of_a_glob_into_a_directory(tmp_path):
     write(tmp_path / "src" / "b.sav", "b")
     write(tmp_path / "src" / "c.txt", "c")
     (tmp_path / "dest").mkdir()
-    assert filebulk.sync_data(str(tmp_path / "src" / "*.sav"), str(tmp_path / "dest"), verbose = True)
+    assert filebulk.sync_data(str(tmp_path / "src" / "*.sav"), str(tmp_path / "dest"), flags = runoptions.CallFlags(verbose = True))
     assert tree(tmp_path / "dest") == {"a.sav", "b.sav"}
     assert read(tmp_path / "dest" / "b.sav") == "b"
 
@@ -248,13 +249,13 @@ def test_sync_data_of_a_glob_without_matches_succeeds(tmp_path):
 
 def test_sync_data_of_a_glob_in_a_pretend_run_copies_nothing(tmp_path):
     write(tmp_path / "src" / "a.sav", "a")
-    assert filebulk.sync_data(str(tmp_path / "src" / "*.sav"), str(tmp_path / "dest"), pretend_run = True)
+    assert filebulk.sync_data(str(tmp_path / "src" / "*.sav"), str(tmp_path / "dest"), flags = runoptions.CallFlags(pretend_run = True))
     assert not (tmp_path / "dest").exists()
 
 
 def test_sync_data_of_a_glob_fails_when_the_directory_cannot_be_made(tmp_path, monkeypatch):
     write(tmp_path / "src" / "a.sav", "a")
-    monkeypatch.setattr(fileops, "make_directory", lambda src, verbose = False, pretend_run = False, exit_on_failure = False: False)
+    monkeypatch.setattr(fileops, "make_directory", lambda src, flags = runoptions.CallFlags(): False)
     assert not filebulk.sync_data(str(tmp_path / "src" / "*.sav"), str(tmp_path / "dest"))
 
 
@@ -262,4 +263,4 @@ def test_sync_data_of_a_missing_source(tmp_path):
     src = str(tmp_path / "missing")
     assert not filebulk.sync_data(src, str(tmp_path / "dest"))
     with pytest.raises(SystemExit):
-        filebulk.sync_data(src, str(tmp_path / "dest"), exit_on_failure = True)
+        filebulk.sync_data(src, str(tmp_path / "dest"), flags = runoptions.CallFlags(exit_on_failure = True))

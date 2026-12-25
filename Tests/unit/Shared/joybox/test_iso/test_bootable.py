@@ -1,5 +1,6 @@
 # Local imports
 from joybox import iso
+from joybox import runoptions
 from iso_helpers import bootable_command
 
 
@@ -141,4 +142,4 @@ def test_a_pack_that_writes_nothing_reports_failure(installed, recording_command
 
 def test_a_pretend_pack_succeeds_without_an_image(installed, recording_command, tmp_path):
     assert iso.create_bootable_iso(
-        str(tmp_path / "out.iso"), "/tree", pretend_run = True) is True
+        str(tmp_path / "out.iso"), "/tree", flags = runoptions.CallFlags(pretend_run = True)) is True

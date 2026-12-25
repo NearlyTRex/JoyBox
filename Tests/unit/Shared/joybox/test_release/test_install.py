@@ -10,6 +10,7 @@ from joybox import archive
 from joybox import filebulk
 from joybox import fileops
 from joybox import release
+from joybox import runoptions
 from file_helpers import tree, write
 from fakes import failing
 from module_helpers import owner_of
@@ -299,7 +300,7 @@ def test_a_scratch_directory_that_will_not_go_away_does_not_fail_the_install(wor
         lambda src, **kwargs: removals.append(kwargs) or False)
 
     assert setup_archive(workspace) is True
-    assert removals[0]["exit_on_failure"] is False
+    assert removals[0]["flags"].exit_on_failure is False
 
 
 def test_a_cleanup_failure_never_quits_the_program(workspace, monkeypatch):
@@ -308,9 +309,9 @@ def test_a_cleanup_failure_never_quits_the_program(workspace, monkeypatch):
         release.fileops, "remove_directory",
         lambda src, **kwargs: removals.append(kwargs) or True)
 
-    setup_archive(workspace, exit_on_failure = True)
+    setup_archive(workspace, flags = runoptions.CallFlags(exit_on_failure = True))
 
-    assert removals[0]["exit_on_failure"] is False
+    assert removals[0]["flags"].exit_on_failure is False
 
 
 ###########################################################
@@ -333,7 +334,7 @@ def test_a_file_matched_by_two_renames_is_moved_once(workspace):
 ###########################################################
 
 def test_a_pretend_install_reports_success_without_installing(workspace):
-    assert setup_archive(workspace, pretend_run = True) is True
+    assert setup_archive(workspace, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(workspace["install_dir"])
 
 
@@ -343,6 +344,6 @@ def test_run_flags_reach_the_extractor(workspace, monkeypatch, flag):
     monkeypatch.setattr(
         release.archive, "extract_archive",
         lambda **kwargs: seen.append(kwargs) or True)
-    setup_archive(workspace, **{flag: True})
+    setup_archive(workspace, flags = runoptions.CallFlags(**{flag: True}))
 
-    assert seen[0][flag] is True
+    assert getattr(seen[0]["flags"], flag) is True

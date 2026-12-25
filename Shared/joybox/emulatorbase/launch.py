@@ -7,6 +7,7 @@ from joybox import emulatorcommon
 from joybox import gui
 from joybox import programcatalog
 from joybox import programs
+from joybox import runoptions
 from joybox.emulatorbase.data import EmulatorData
 
 # The game placeholders an emulator's [launch] data can use, and the launch tokens they become
@@ -23,8 +24,8 @@ PLATFORM_CONFIG_VALUE = re.compile(r"^\{platform_config:([A-Za-z0-9_]+)\}$")
 class EmulatorLaunch(EmulatorData):
 
     # Work a launch needs done before its command runs; True when it needs none
-    def prepare_launch(self, game_info, verbose = False, pretend_run = False, exit_on_failure = False) -> bool:
-        del game_info, verbose, pretend_run, exit_on_failure
+    def prepare_launch(self, game_info, flags = runoptions.CallFlags()) -> bool:
+        del game_info, flags
         return True
 
     # Values for the emulator's own {name} launch placeholders, beyond the game ones; none by default
@@ -69,10 +70,8 @@ class EmulatorLaunch(EmulatorData):
         capture_type = None,
         capture_file = None,
         fullscreen = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        if not self.prepare_launch(game_info, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+        flags = runoptions.CallFlags()):
+        if not self.prepare_launch(game_info, flags = flags):
             return False
         launch_cmd = self.get_launch_command(game_info, fullscreen = fullscreen)
         if not launch_cmd:
@@ -82,6 +81,4 @@ class EmulatorLaunch(EmulatorData):
             launch_cmd = launch_cmd,
             capture_type = capture_type,
             capture_file = capture_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)

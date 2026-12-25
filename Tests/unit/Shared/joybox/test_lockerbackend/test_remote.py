@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import syncremotes
 from joybox import config, lockerbackend
 from lockerbackend_helpers import REMOTE_NAME, REMOTE_PATH, FakeLockerInfo, FakeLocalBackend, backend, called, only
@@ -66,7 +67,7 @@ def stat(monkeypatch):
     # Answers rclone lsjson --stat with the entry set for each remote path.
     state = {"entries": {}, "queries": []}
 
-    def run_remote_query(remote_name, remote_type, remote_path, subcommand, verbose = False, pretend_run = False, exit_on_failure = False):
+    def run_remote_query(remote_name, remote_type, remote_path, subcommand, flags = runoptions.CallFlags()):
         state["queries"].append({"remote_path": remote_path, "subcommand": subcommand})
         if remote_path not in state["entries"]:
             return ("", 3)
@@ -101,7 +102,7 @@ def test_a_missing_file_does_not_exist(stat):
 
 
 def test_a_file_check_without_rclone_finds_nothing(monkeypatch):
-    def run_remote_query(remote_name, remote_type, remote_path, subcommand, verbose = False, pretend_run = False, exit_on_failure = False):
+    def run_remote_query(remote_name, remote_type, remote_path, subcommand, flags = runoptions.CallFlags()):
         return None
 
     monkeypatch.setattr(lockerbackend.sync, "run_remote_query", run_remote_query)
@@ -403,10 +404,10 @@ def test_the_recycle_file_list_is_removed_even_when_recycling_fails(remote):
 
 
 def test_run_flags_reach_the_recycle(remote):
-    backend().recycle_file("Game.zip", verbose = True, pretend_run = True, exit_on_failure = True)
+    backend().recycle_file("Game.zip", flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     passed = only(remote, "recycle_files_on_remote")
-    assert (passed["verbose"], passed["pretend_run"], passed["exit_on_failure"]) == (True, True, True)
+    assert (passed["flags"].verbose, passed["flags"].pretend_run, passed["flags"].exit_on_failure) == (True, True, True)
 
 
 ###########################################################
@@ -414,14 +415,14 @@ def test_run_flags_reach_the_recycle(remote):
 ###########################################################
 
 def test_the_sidecar_is_rebuilt_from_local_content(remote):
-    assert backend().update_sidecar_from_local("/locker", excludes = ["Cache/**"], pretend_run = True) is True
+    assert backend().update_sidecar_from_local("/locker", excludes = ["Cache/**"], flags = runoptions.CallFlags(pretend_run = True)) is True
 
     passed = only(remote, "upload_hash_sidecar_files")
     assert passed["local_path"] == "/locker"
     assert passed["remote_path"] == REMOTE_PATH
     assert passed["local_root"] == REMOTE_PATH
     assert passed["excludes"] == ["Cache/**"]
-    assert passed["pretend_run"] is True
+    assert passed["flags"].pretend_run is True
     assert called(remote, "clear_hash_sidecar_files") == []
 
 

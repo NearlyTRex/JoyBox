@@ -5,6 +5,7 @@ import os.path
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.storebase import signin
 from joybox.storebase import web
 from joybox import command
@@ -100,17 +101,13 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         self,
         identifier,
         branch = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get latest jsondata
         latest_jsondata = self.get_latest_jsondata(
             identifier = identifier,
             branch = branch,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not latest_jsondata:
             return None
 
@@ -125,10 +122,8 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     def get_latest_url(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        del identifier, verbose, pretend_run, exit_on_failure
+        flags = runoptions.CallFlags()):
+        del identifier, flags
 
     ############################################################
     # Purchases
@@ -142,7 +137,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
 
     # Purchase dicts saved in cache_file when it is under a day old and holds a list of
     # dicts; None otherwise. store_label names the store in the log
-    def read_purchases_cache(self, cache_file, store_label, verbose = False):
+    def read_purchases_cache(self, cache_file, store_label, flags = runoptions.CallFlags()):
 
         # Check if cache exists and is recent (less than 24 hours old)
         if not paths.does_path_exist(cache_file):
@@ -150,17 +145,16 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         cache_age_hours = paths.get_file_age_in_hours(cache_file)
         if cache_age_hours >= 24:
             return None
-        if verbose:
+        if flags.verbose:
             logger.log_info("Using cached %s purchases data (%.1f hours old)" % (store_label, cache_age_hours))
 
         # Load from cache
         cached_data = serialization.read_json_file(
             src = cache_file,
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if isinstance(cached_data, list) and all(isinstance(entry, dict) for entry in cached_data):
             return cached_data
-        if verbose:
+        if flags.verbose:
             logger.log_warning("Failed to load %s cache, will fetch fresh data" % store_label)
         return None
 
@@ -171,18 +165,15 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         cache_file,
         purchases_data,
         store_label,
-        verbose = False,
-        pretend_run = False):
-        fileops.make_directory(cache_dir, verbose = verbose, pretend_run = pretend_run)
+        flags = runoptions.CallFlags()):
+        fileops.make_directory(cache_dir, flags = flags.having(exit_on_failure = False))
         success = serialization.write_json_file(
             src = cache_file,
             json_data = purchases_data,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = False)
-        if success and verbose:
+            flags = flags.having(exit_on_failure = False))
+        if success and flags.verbose:
             logger.log_info("Saved %s purchases data to cache" % store_label)
-        elif not success and verbose:
+        elif not success and flags.verbose:
             logger.log_warning("Failed to save %s cache" % store_label)
 
     # Wrap each purchase dict as a JsonData for the store's platform
@@ -195,10 +186,8 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     # Games the account owns, from the store; empty in the base
     def get_latest_purchases(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False) -> list | None:
-        del verbose, pretend_run, exit_on_failure
+        flags = runoptions.CallFlags()) -> list | None:
+        del flags
         return []
 
     ############################################################
@@ -226,12 +215,10 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         self,
         json_data,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get existing paths and keys
-        del verbose, pretend_run, exit_on_failure
+        del flags
         game_paths = list(json_data.get_value(config.JSON_KEY_STORE_PATHS))
         game_keys = list(json_data.get_value(config.JSON_KEY_STORE_KEYS))
 
@@ -261,10 +248,8 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         self,
         identifier,
         branch = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False) -> jsondata.JsonData | None:
-        del identifier, branch, verbose, pretend_run, exit_on_failure
+        flags = runoptions.CallFlags()) -> jsondata.JsonData | None:
+        del identifier, branch, flags
         return self.create_default_jsondata()
 
     # Store json from fetch_latest_jsondata, augmented from the manifest; None for an invalid
@@ -273,9 +258,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         self,
         identifier,
         branch = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_info_identifier(identifier):
@@ -286,9 +269,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         json_data = self.fetch_latest_jsondata(
             identifier = identifier,
             branch = branch,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if json_data is None:
             return None
 
@@ -296,9 +277,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         return self.augment_jsondata(
             json_data = json_data,
             identifier = identifier,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     ############################################################
     # Metadata
@@ -308,10 +287,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     def get_latest_metadata(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        del exit_on_failure
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_metadata_identifier(identifier):
@@ -323,8 +299,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
             game_platform = self.get_platform(),
             game_name = identifier,
             keys_to_check = config.metadata_keys_downloadable,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
 
     ############################################################
     # Assets
@@ -338,9 +313,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         identifier,
         asset_type,
         game_name = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_asset_identifier(identifier):
@@ -349,11 +322,11 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
 
         # Collect asset url
         if not self.PAGE_VIDEO_BASE_URL:
-            return self.find_collected_asset_url(identifier, asset_type, game_name, verbose, pretend_run, exit_on_failure)
+            return self.find_collected_asset_url(identifier, asset_type, game_name, flags)
         if asset_type == config.AssetType.BOXFRONT:
-            return self.find_boxfront_url(identifier, game_name, verbose, pretend_run, exit_on_failure)
+            return self.find_boxfront_url(identifier, game_name, flags)
         if asset_type == config.AssetType.VIDEO:
-            return self.find_page_video_url(identifier, verbose, pretend_run, exit_on_failure)
+            return self.find_page_video_url(identifier, flags)
         return None
 
     # Url of an artwork asset found by the asset collectors, searched by game name or else the identifier
@@ -362,42 +335,32 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         identifier,
         asset_type,
         game_name = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         return metadataassetcollector.find_metadata_asset(
             game_platform = self.get_platform(),
             game_name = game_name if game_name else identifier,
             asset_type = asset_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Box front url for a store with a PAGE_VIDEO_BASE_URL; the asset collectors' in the base
     def find_boxfront_url(
         self,
         identifier,
         game_name = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        return self.find_collected_asset_url(identifier, config.AssetType.BOXFRONT, game_name, verbose, pretend_run, exit_on_failure)
+        flags = runoptions.CallFlags()):
+        return self.find_collected_asset_url(identifier, config.AssetType.BOXFRONT, game_name, flags)
 
     # The YouTube embed url on the game page, matched from PAGE_VIDEO_BASE_URL; None when there is none
     def find_page_video_url(
         self,
         page_url,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         return webfetch.get_matching_url(
             url = page_url,
             base_url = self.PAGE_VIDEO_BASE_URL,
             starts_with = YOUTUBE_EMBED_URL,
             ends_with = self.PAGE_VIDEO_ENDS_WITH,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     ############################################################
     # Install
@@ -407,30 +370,24 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     def is_installed(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False) -> bool:
-        del identifier, verbose, pretend_run, exit_on_failure
+        flags = runoptions.CallFlags()) -> bool:
+        del identifier, flags
         return False
 
     # Install a game through the store client; False in the base
     def install(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False) -> bool:
-        del identifier, verbose, pretend_run, exit_on_failure
+        flags = runoptions.CallFlags()) -> bool:
+        del identifier, flags
         return False
 
     # Remove a game through the store client; False in the base
     def uninstall(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        del identifier, verbose, pretend_run, exit_on_failure
+        flags = runoptions.CallFlags()):
+        del identifier, flags
         return False
 
     ############################################################
@@ -441,10 +398,8 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     def launch(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False) -> bool:
-        del identifier, verbose, pretend_run, exit_on_failure
+        flags = runoptions.CallFlags()) -> bool:
+        del identifier, flags
         return False
 
     ############################################################
@@ -465,14 +420,10 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         tool_cmd,
         identifier,
         download_dir,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         code = command.run_returncode_command(
             cmd = self.build_download_cmd(tool_cmd, identifier, download_dir),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         return code == 0
 
     # Fetch the game with the download tool into a temp dir and archive it into output_dir; True
@@ -487,9 +438,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         show_progress = False,
         skip_existing = False,
         skip_identical = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         del branch
 
         # Check identifier
@@ -505,16 +454,14 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         # Download and archive
         return self.download_and_archive(
             fetch_func = lambda download_dir: self.run_download_command(
-                tool_cmd, identifier, download_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure),
+                tool_cmd, identifier, download_dir, flags = flags),
             output_dir = output_dir,
             output_name = output_name,
             clean_output = clean_output,
             show_progress = show_progress,
             skip_existing = skip_existing,
             skip_identical = skip_identical,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Run fetch_func(download_dir) in a temporary directory and archive what it fetched
     # into output_dir; True when the fetch succeeds and output_dir ends up with files
@@ -527,12 +474,10 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         show_progress = False,
         skip_existing = False,
         skip_identical = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Download into a temporary directory and archive it
-        with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+        with fileops.temporary_directory(flags = flags) as tmp_dir_result:
             if not tmp_dir_result:
                 return False
             if not fetch_func(tmp_dir_result):
@@ -545,9 +490,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
                 show_progress = show_progress,
                 skip_existing = skip_existing,
                 skip_identical = skip_identical,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return False
 

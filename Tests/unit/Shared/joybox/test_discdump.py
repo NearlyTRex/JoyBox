@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import config
 from joybox import discdump
+from joybox import runoptions
 from fakes import RecordingCommand
 
 
@@ -298,8 +299,8 @@ def test_a_failed_ddrescue_fails_the_dump(tools, monkeypatch, tmp_path, caplog):
 def test_a_pretend_iso_dump_checks_no_map(tools, recording_command, tmp_path):
     iso_file = str(tmp_path / "Game.iso")
 
-    assert discdump.dump_disc_iso("/dev/sr0", iso_file, pretend_run = True) is True
-    assert recording_command.calls[0]["kwargs"]["pretend_run"] is True
+    assert discdump.dump_disc_iso("/dev/sr0", iso_file, flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True
 
 
 def test_an_iso_dump_without_ddrescue_fails(monkeypatch, recording_command, tmp_path):
@@ -415,7 +416,7 @@ def test_dumping_makes_the_output_folder_and_runs_the_iso_dump(monkeypatch, tmp_
 
     assert discdump.dump_disc("/dev/sr0", ISO, [iso_file], retry_passes = 4) is True
     assert (tmp_path / "out").is_dir()
-    assert calls == [("/dev/sr0", iso_file, 4, False, False, False)]
+    assert calls == [("/dev/sr0", iso_file, 4, runoptions.CallFlags())]
 
 
 def test_dumping_runs_the_bincue_dump(monkeypatch, tmp_path):
@@ -423,8 +424,8 @@ def test_dumping_runs_the_bincue_dump(monkeypatch, tmp_path):
     monkeypatch.setattr(discdump, "dump_disc_bincue", lambda *args: calls.append(args) or True)
     files = [str(tmp_path / "Game.bin"), str(tmp_path / "Game.cue")]
 
-    assert discdump.dump_disc("/dev/sr0", BINCUE, files, verbose = True) is True
-    assert calls == [("/dev/sr0", files[0], files[1], True, False, False)]
+    assert discdump.dump_disc("/dev/sr0", BINCUE, files, flags = runoptions.CallFlags(verbose = True)) is True
+    assert calls == [("/dev/sr0", files[0], files[1], runoptions.CallFlags(verbose = True))]
 
 
 def test_dumping_stops_when_the_output_folder_cannot_be_made(monkeypatch, tmp_path):

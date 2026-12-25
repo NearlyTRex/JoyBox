@@ -65,9 +65,9 @@ def test_the_connections_flags_reach_the_primitive(connection, delegated, method
     getattr(connection, method)(*args)
     passed = only(delegated, delegate)["kwargs"]
 
-    assert passed["pretend_run"] is True
-    assert passed["verbose"] is True
-    assert passed["exit_on_failure"] is False
+    assert passed["flags"].pretend_run is True
+    assert passed["flags"].verbose is True
+    assert passed["flags"].exit_on_failure is False
 
 
 ###########################################################

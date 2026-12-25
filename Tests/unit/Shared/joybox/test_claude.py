@@ -9,6 +9,7 @@ import pytest
 
 # Local imports
 from joybox import claude
+from joybox import runoptions
 
 anthropic = pytest.importorskip("anthropic")
 httpx2 = pytest.importorskip("httpx2")
@@ -127,7 +128,7 @@ def test_a_message_uses_the_defaults(client):
 
 def test_a_message_carries_its_options(client):
     claude.send_message(
-        "hello", model = "other", max_tokens = 10, system_prompt = "be brief", verbose = True)
+        "hello", model = "other", max_tokens = 10, system_prompt = "be brief", flags = runoptions.CallFlags(verbose = True))
 
     assert client.requests[0]["model"] == "other"
     assert client.requests[0]["max_tokens"] == 10
@@ -241,7 +242,7 @@ def output_text(tree, *parts):
 
 
 def test_every_file_is_written_beside_its_relative_path(tree):
-    assert run(tree, verbose = True) == (2, 0, 0)
+    assert run(tree, flags = runoptions.CallFlags(verbose = True)) == (2, 0, 0)
     assert output_text(tree, "a.txt") == "done"
     assert output_text(tree, "sub", "b.md") == "done"
 
@@ -256,7 +257,7 @@ def test_an_existing_output_is_skipped_when_asked(tree):
     with open(os.path.join(tree["output"], "a.txt"), "w", encoding = "utf-8") as handle:
         handle.write("kept")
 
-    assert run(tree, skip_existing = True, verbose = True) == (1, 1, 0)
+    assert run(tree, skip_existing = True, flags = runoptions.CallFlags(verbose = True)) == (1, 1, 0)
     assert output_text(tree, "a.txt") == "kept"
 
 
@@ -269,7 +270,7 @@ def test_an_existing_output_is_skipped_quietly(tree):
 
 
 def test_a_pretend_run_writes_nothing(tree):
-    assert run(tree, pretend_run = True) == (2, 0, 0)
+    assert run(tree, flags = runoptions.CallFlags(pretend_run = True)) == (2, 0, 0)
     assert tree["seen"] == []
     assert not os.path.exists(tree["output"])
 

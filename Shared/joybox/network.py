@@ -18,6 +18,7 @@ from joybox import fileops
 from joybox import archive
 from joybox import programs
 from joybox import locker
+from joybox import runoptions
 from joybox import platform_info, runtime
 
 # Get requests, imported on first use
@@ -60,22 +61,21 @@ def get_remote_json(
     headers = None,
     params = None,
     timeout = REQUEST_TIMEOUT_SECONDS,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     requests = _get_requests()
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Processing GET request to '%s'" % url)
         if not headers:
             headers = {"Accept": "application/json"}
         get = requests.get(url, headers=headers, params=params, timeout=timeout)
-        if verbose:
+        if flags.verbose:
             logger.log_info("Got response: %s" % str(get.status_code))
         if get.status_code == 200:
             return get.json()
         return None
     except requests.RequestException as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to process GET request to '%s'" % url)
             logger.log_error(e, quit_program = True)
         return None
@@ -85,22 +85,21 @@ def get_remote_html(
     url,
     headers = None,
     timeout = REQUEST_TIMEOUT_SECONDS,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     requests = _get_requests()
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Processing GET request to '%s'" % url)
         if not headers:
             headers = {}
         get = requests.get(url, headers=headers, timeout=timeout)
-        if verbose:
+        if flags.verbose:
             logger.log_info("Got response: %s" % str(get.status_code))
         if get.status_code == 200:
             return get.text
         return None
     except requests.RequestException as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to process GET request to '%s'" % url)
             logger.log_error(e, quit_program = True)
         return None
@@ -111,26 +110,24 @@ def post_remote_json(
     headers = None,
     data = None,
     timeout = REQUEST_TIMEOUT_SECONDS,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if pretend_run:
+    flags = runoptions.CallFlags()):
+    if flags.pretend_run:
         logger.log_info("Would POST to '%s'" % url)
         return None
     requests = _get_requests()
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Processing POST request to '%s'" % url)
         if not headers:
             headers = {"Accept": "application/json"}
         post = requests.post(url, headers=headers, json=data, timeout=timeout)
-        if verbose:
+        if flags.verbose:
             logger.log_info("Got response: %s" % str(post.status_code))
         if post.status_code == 200:
             return post.json()
         return None
     except requests.RequestException as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to process POST request to '%s'" % url)
             logger.log_error(e, quit_program = True)
         return None
@@ -140,23 +137,22 @@ def get_remote_xml(
     url,
     headers = None,
     timeout = REQUEST_TIMEOUT_SECONDS,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     requests = _get_requests()
     xmltodict = _get_xmltodict()
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Processing GET request to '%s'" % url)
         if not headers:
             headers = {"Accept": "text/xml"}
         get = requests.get(url, headers=headers, timeout=timeout)
-        if verbose:
+        if flags.verbose:
             logger.log_info("Got response: %s" % str(get.status_code))
         if get.status_code == 200:
             return xmltodict.parse(get.text)
         return None
     except (requests.RequestException, ExpatError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to process GET request to '%s'" % url)
             logger.log_error(e, quit_program = True)
         return None
@@ -197,13 +193,11 @@ def is_url_downloaded(url, output_dir, output_file):
     return False
 
 # Run a download command, logging the failure message when it exits nonzero; True on success
-def run_download_command(download_cmd, options, failure_message, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_download_command(download_cmd, options, failure_message, flags = runoptions.CallFlags()):
     code = command.run_returncode_command(
         cmd = download_cmd,
         options = options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         logger.log_error(failure_message)
         return False
@@ -216,9 +210,7 @@ def download_url(
     output_file = None,
     retries = DOWNLOAD_RETRIES,
     connect_timeout = DOWNLOAD_CONNECT_TIMEOUT_SECONDS,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     download_tool = programs.find_tool_program("Curl")
@@ -232,36 +224,30 @@ def download_url(
     if output_dir:
         fileops.make_directory(
             src = output_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Run download command
     options = commandbase.create_command_options(
         blocking_processes = [download_tool])
-    if not run_download_command(download_cmd, options, "Download of %s failed" % url, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+    if not run_download_command(download_cmd, options, "Download of %s failed" % url, flags = flags):
         return False
 
     # A pretend run downloads nothing, so there is nothing to check
-    if pretend_run:
+    if flags.pretend_run:
         return True
 
     # Check result
     return is_url_downloaded(url, output_dir, output_file)
 
 # Open up and empty an existing clone directory so it can be cloned into afresh
-def clear_git_output_dir(output_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+def clear_git_output_dir(output_dir, flags = runoptions.CallFlags()):
     fileops.chmod_file_or_directory(
         src = output_dir,
         perms = 777,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     fileops.remove_directory_contents(
         src = output_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Git clone command for url into output_dir, with the branch and submodule options
 def build_git_clone_cmd(download_tool, url, output_dir, branch, recursive):
@@ -287,13 +273,11 @@ def download_git_url(
     recursive = True,
     clean = False,
     env_vars = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Clear output dir
     if clean and paths.is_path_directory(output_dir):
-        clear_git_output_dir(output_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        clear_git_output_dir(output_dir, flags = flags)
 
     # Check output dir
     if paths.is_path_directory(output_dir) and paths.does_directory_contain_files(output_dir):
@@ -310,11 +294,11 @@ def download_git_url(
         cwd = os.path.expanduser("~"),
         env = {**os.environ, **(env_vars or {})},
         blocking_processes = [download_tool])
-    if not run_download_command(download_cmd, options, "Git download of %s failed" % url, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+    if not run_download_command(download_cmd, options, "Git download of %s failed" % url, flags = flags):
         return False
 
     # A pretend run clones nothing, so there is nothing to check
-    if pretend_run:
+    if flags.pretend_run:
         return True
 
     # Check result
@@ -395,9 +379,7 @@ def mount_windows_network_share(
     network_share,
     username,
     password,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check if already mounted
     if paths.is_path_directory(mount_dir):
@@ -406,13 +388,13 @@ def mount_windows_network_share(
     # Map drive
     drive = "%s:" % paths.get_directory_drive(mount_dir)
     remote = "\\\\%s\\%s" % (base_location, network_share)
-    if verbose:
+    if flags.verbose:
         logger.log_info("Mapping %s to %s" % (drive, remote))
-    if pretend_run:
+    if flags.pretend_run:
         return True
     code = map_windows_drive(drive, remote, username, password)
     if code != 0:
-        logger.log_error("Unable to map %s to %s (error %d)" % (drive, remote, code), quit_program = exit_on_failure)
+        logger.log_error("Unable to map %s to %s (error %d)" % (drive, remote, code), quit_program = flags.exit_on_failure)
         return False
     return True
 
@@ -422,9 +404,7 @@ def mount_cifs_share(
     base_location,
     network_share,
     credentials_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get mount command
     mount_cmd = [
@@ -439,9 +419,7 @@ def mount_cifs_share(
     # Run mount command
     code = command.run_returncode_command(
         cmd = mount_cmd,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Create mount_dir and sudo-mount the share there over CIFS with a temporary credentials file; True when already mounted
@@ -451,16 +429,12 @@ def mount_linux_network_share(
     network_share,
     username,
     password,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Make mount directory
     code = command.run_returncode_command(
         cmd = ["sudo", "mkdir", "-p", mount_dir],
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         return False
 
@@ -469,16 +443,16 @@ def mount_linux_network_share(
         return True
 
     # Keep the password off the command line; a pretend run writes nothing
-    if pretend_run:
+    if flags.pretend_run:
         credentials_file = paths.join_paths(get_cifs_credentials_dir(), "joybox-cifs-pretend.cred")
     else:
         credentials_file = write_cifs_credentials(username, password)
     try:
         return mount_cifs_share(
             mount_dir, base_location, network_share, credentials_file,
-            verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            flags = flags)
     finally:
-        if not pretend_run:
+        if not flags.pretend_run:
             fileops.remove_file(credentials_file)
 
 # Mount an SMB share at mount_dir, as a mapped drive on Windows or a sudo CIFS mount on Linux; True when already mounted
@@ -488,26 +462,24 @@ def mount_network_share(
     network_share,
     username,
     password,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Credentials containing a line break cannot be expressed to either platform
     if "\n" in username or "\n" in password:
-        logger.log_error("Share credentials must not contain line breaks", quit_program = exit_on_failure)
+        logger.log_error("Share credentials must not contain line breaks", quit_program = flags.exit_on_failure)
         return False
 
     # Windows
     if platform_info.is_windows_platform():
         return mount_windows_network_share(
             mount_dir, base_location, network_share, username, password,
-            verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Linux
     if platform_info.is_linux_platform():
         return mount_linux_network_share(
             mount_dir, base_location, network_share, username, password,
-            verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Network share was not mounted
     return False
@@ -521,17 +493,16 @@ def get_github_repository(
     github_user,
     github_repo,
     github_token = None,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     github = _get_github()
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Getting github repository '%s/%s'" % (github_user, github_repo))
         gh = github.Github(github_token)
         repo = gh.get_repo("%s/%s" % (github_user, github_repo))
         return repo
     except (github.GithubException, OSError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to get github repository '%s/%s'" % (github_user, github_repo))
             logger.log_error(e, quit_program = True)
         return None
@@ -550,11 +521,10 @@ def get_github_repositories(
     exclude_repos = (),
     exclude_forks = False,
     exclude_private = False,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     github = _get_github()
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Getting github repositories for '%s'" % github_user)
         gh = github.Github(github_token)
         user = gh.get_user()
@@ -570,7 +540,7 @@ def get_github_repositories(
                 repositories.append(repo)
         return repositories
     except (github.GithubException, OSError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to get github repositories for '%s'" % github_user)
             logger.log_error(e, quit_program = True)
         return []
@@ -594,9 +564,7 @@ def download_github_repository(
     output_dir = "",
     recursive = True,
     clean = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     env_vars = None
     if github_token and isinstance(github_token, str) and len(github_token):
         env_vars = get_github_auth_env(github_token)
@@ -607,9 +575,7 @@ def download_github_repository(
         recursive = recursive,
         clean = clean,
         env_vars = env_vars,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Log whether a merge-upstream response reports an update or an already current branch
 def log_github_update_response(github_user, github_repo, update_response):
@@ -636,9 +602,7 @@ def update_github_repository(
     github_repo,
     github_branch,
     github_token = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # The API refuses an unauthenticated merge
     if not github_token:
@@ -646,7 +610,7 @@ def update_github_repository(
         return False
 
     # A pretend run must not merge anything
-    if pretend_run:
+    if flags.pretend_run:
         logger.log_info("Would update repository '%s' - '%s' from upstream" % (github_user, github_repo))
         return True
 
@@ -660,9 +624,7 @@ def update_github_repository(
         data = {
             "branch": github_branch
         },
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not update_response:
         return False
 
@@ -682,12 +644,10 @@ def archive_github_repository(
     recursive = True,
     clean = False,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Archive through a temporary directory
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+    with fileops.temporary_directory(flags = flags) as tmp_dir_result:
         if not tmp_dir_result:
             return False
         return archive_github_repository_via(
@@ -700,22 +660,16 @@ def archive_github_repository(
             recursive = recursive,
             clean = clean,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Make the download and archive staging directories
-def make_github_archive_dirs(tmp_dir_download, tmp_dir_archive, verbose = False, pretend_run = False, exit_on_failure = False):
+def make_github_archive_dirs(tmp_dir_download, tmp_dir_archive, flags = runoptions.CallFlags()):
     fileops.make_directory(
         src = tmp_dir_download,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     fileops.make_directory(
         src = tmp_dir_archive,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Back the archive up to out_file_archive's locker path, skipping an existing or identical copy; False with an error on failure
 def backup_github_repository_archive(
@@ -724,12 +678,10 @@ def backup_github_repository_archive(
     locker_type,
     github_user,
     github_repo,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     dest_rel_path = locker.convert_to_relative_path(out_file_archive)
     success = locker.backup_if_absent(
-        tmp_file_archive, dest_rel_path, locker_type, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        tmp_file_archive, dest_rel_path, locker_type, flags = flags)
     if not success:
         logger.log_error("Backup failed for archive of repository '%s' - '%s'" % (github_user, github_repo))
         return False
@@ -744,9 +696,7 @@ def download_github_repository_snapshot(
     github_branch = None,
     recursive = True,
     clean = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     success = download_github_repository(
         github_user = github_user,
         github_repo = github_repo,
@@ -755,9 +705,7 @@ def download_github_repository_snapshot(
         output_dir = tmp_dir_download,
         recursive = recursive,
         clean = clean,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to download repository '%s' - '%s'" % (github_user, github_repo))
         return False
@@ -765,9 +713,7 @@ def download_github_repository_snapshot(
         return True
     return fileops.remove_directory(
         src = paths.join_paths(tmp_dir_download, ".git"),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Zip a downloaded repository and test the zip, logging which step failed; a pretend run writes no archive to look for
 def zip_github_repository_download(
@@ -775,23 +721,17 @@ def zip_github_repository_download(
     tmp_dir_download,
     github_user,
     github_repo,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     archive.create_archive_from_folder(
         archive_file = tmp_file_archive,
         source_dir = tmp_dir_download,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
-    if not pretend_run and not os.path.exists(tmp_file_archive):
+        flags = flags)
+    if not flags.pretend_run and not os.path.exists(tmp_file_archive):
         logger.log_error("Unable to archive repository '%s' - '%s'" % (github_user, github_repo))
         return False
     success = archive.test_archive(
         archive_file = tmp_file_archive,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Validation failed for archive of repository '%s' - '%s'" % (github_user, github_repo))
         return False
@@ -812,30 +752,28 @@ def archive_github_repository_via(
     recursive = True,
     clean = False,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Make temporary dirs
     tmp_dir_download = paths.join_paths(tmp_dir, "download")
     tmp_dir_archive = paths.join_paths(tmp_dir, "archive")
     tmp_file_archive = paths.join_paths(tmp_dir_archive, "tmp.zip")
-    make_github_archive_dirs(tmp_dir_download, tmp_dir_archive, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+    make_github_archive_dirs(tmp_dir_download, tmp_dir_archive, flags = flags)
 
     # Download repository
     if not download_github_repository_snapshot(
         tmp_dir_download, github_user, github_repo,
         github_token = github_token, github_branch = github_branch, recursive = recursive, clean = clean,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+        flags = flags):
         return False
 
     # Archive repository
     if not zip_github_repository_download(
         tmp_file_archive, tmp_dir_download, github_user, github_repo,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+        flags = flags):
         return False
 
     # Backup archive
     return backup_github_repository_archive(
         tmp_file_archive, get_github_repository_archive_path(output_dir, github_repo), locker_type, github_user, github_repo,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        flags = flags)

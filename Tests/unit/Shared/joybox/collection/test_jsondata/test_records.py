@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import jsondata
 from file_helpers import write
 
@@ -299,7 +300,7 @@ def test_a_dry_run_updates_a_new_game_without_writing_it(json_root, game_root, n
     write(game_root / "game.exe")
 
     assert jsondata.update_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, str(game_root), pretend_run = True) is True
+        ROMS, CATEGORY, SUBCATEGORY, GAME, str(game_root), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(json_file(json_root))
 
 
@@ -307,7 +308,7 @@ def test_a_dry_run_builds_a_new_game_without_writing_it(json_root, game_root, no
     write(game_root / "game.exe")
 
     assert jsondata.build_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, game_root = str(game_root), pretend_run = True) is True
+        ROMS, CATEGORY, SUBCATEGORY, GAME, game_root = str(game_root), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(json_file(json_root))
 
 

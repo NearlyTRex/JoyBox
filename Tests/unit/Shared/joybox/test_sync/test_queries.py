@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from joybox import command
 from joybox import programs
+from joybox import runoptions
 from joybox import sync
 from sync_helpers import REMOTE, REMOTE_TYPE, REMOTE_PATH, record
 
@@ -40,12 +41,12 @@ def test_a_query_with_no_output_reads_as_empty_text(monkeypatch):
 def test_a_query_passes_its_run_flags_on(monkeypatch):
     recorder = record(monkeypatch)
     sync.run_query_command(
-        ["rclone"], verbose = True, pretend_run = True, exit_on_failure = True)
+        ["rclone"], flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
     kwargs = recorder.calls[0]["kwargs"]
 
-    assert kwargs["verbose"] is True
-    assert kwargs["pretend_run"] is True
-    assert kwargs["exit_on_failure"] is True
+    assert kwargs["flags"].verbose is True
+    assert kwargs["flags"].pretend_run is True
+    assert kwargs["flags"].exit_on_failure is True
     assert kwargs["capture_output"] is True
 
 
@@ -161,6 +162,6 @@ def test_a_directory_creation_captures_stderr(rclone, recording_command):
 
 
 def test_a_verbose_directory_creation_is_verbose(rclone, recording_command):
-    sync.create_remote_directory(REMOTE, REMOTE_TYPE, "/Gaming/New", verbose = True)
+    sync.create_remote_directory(REMOTE, REMOTE_TYPE, "/Gaming/New", flags = runoptions.CallFlags(verbose = True))
 
     assert "--verbose" in recording_command.only()

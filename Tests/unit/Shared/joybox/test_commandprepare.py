@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import commandbase, config
 from joybox import commandprepare
+from joybox import runoptions
 from joybox import sandbox
 from joybox import sandboxpaths
 from joybox import sandboxprefix
@@ -194,9 +195,9 @@ def test_preprocessing_passes_the_run_flags_to_the_prefix_setup(monkeypatch):
     monkeypatch.setattr(sandbox, "should_be_run_via_wine", lambda cmd: True)
     monkeypatch.setattr(commandprepare, "setup_prefix_command", setup_prefix_command)
 
-    commandprepare.preprocess_command(["/games/Game.exe"], verbose = True, pretend_run = True, exit_on_failure = True)
+    commandprepare.preprocess_command(["/games/Game.exe"], flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
-    assert seen == {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+    assert seen == {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
 
 
 def test_a_prefix_can_be_forced_onto_a_native_command(monkeypatch):
@@ -278,14 +279,14 @@ def test_the_command_is_wrapped_then_given_its_environment(prefix_sandbox):
 
 
 def test_prefix_setup_passes_the_run_flags_to_every_step(prefix_sandbox):
-    flags = {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+    flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)
 
-    commandprepare.setup_prefix_command(["/games/Game.exe"], **flags)
+    commandprepare.setup_prefix_command(["/games/Game.exe"], flags = flags)
 
     created = prefix_sandbox["created"][0]
-    assert {key: created[key] for key in flags} == flags
+    assert created["flags"] == flags
     # Wrapping the command reads no flags; giving it its environment takes them all
-    assert [kwargs for _, kwargs in prefix_sandbox["steps"]] == [{}, flags]
+    assert [kwargs for _, kwargs in prefix_sandbox["steps"]] == [{}, {"flags": flags}]
 
 
 def test_prefix_setup_leaves_the_original_options_alone(prefix_sandbox):
@@ -365,11 +366,11 @@ def test_output_paths_that_are_not_a_list_are_ignored(monkeypatch):
 
 
 def test_postprocessing_passes_the_run_flags_to_every_step(monkeypatch):
-    flags = {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+    flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)
     seen = []
 
     def record(**kwargs):
-        seen.append({key: kwargs[key] for key in flags})
+        seen.append(kwargs["flags"])
 
     monkeypatch.setattr(sandbox, "should_be_run_via_wine", lambda cmd: True)
     monkeypatch.setattr(sandbox, "should_be_run_via_sandboxie", lambda cmd: True)
@@ -377,6 +378,6 @@ def test_postprocessing_passes_the_run_flags_to_every_step(monkeypatch):
     monkeypatch.setattr(sandboxpaths, "transfer_from_sandbox", record)
     options = commandbase.create_command_options(output_paths = ["/out/one"])
 
-    commandprepare.postprocess_command(["/games/Game.exe"], options = options, **flags)
+    commandprepare.postprocess_command(["/games/Game.exe"], options = options, flags = flags)
 
     assert seen == [flags, flags]

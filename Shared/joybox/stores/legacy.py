@@ -4,6 +4,7 @@ import types
 # Local imports
 from joybox import config
 from joybox import logger
+from joybox import runoptions
 from joybox import webpage
 from joybox import storebase
 from joybox import strings
@@ -44,9 +45,7 @@ class Legacy(storebase.StoreBase):
     def get_latest_url(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_page_identifier(identifier):
@@ -55,13 +54,12 @@ class Legacy(storebase.StoreBase):
 
         # Search the store with retries
         return self.scrape_with_retries(
-            scrape_func = lambda web_driver: self._search_store_url(web_driver, identifier, verbose = verbose),
+            scrape_func = lambda web_driver: self._search_store_url(web_driver, identifier, flags = flags),
             operation_name = "Legacy store URL search for '%s'" % identifier,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
 
     # Search Big Fish Games for the title and return the best close match's page; ScrapeFailed when the search does not load
-    def _search_store_url(self, web_driver, identifier, verbose = False):
+    def _search_store_url(self, web_driver, identifier, flags = runoptions.CallFlags()):
 
         # Get search terms
         search_terms = strings.encode_url_string(identifier.strip(), use_plus = True)
@@ -75,17 +73,16 @@ class Legacy(storebase.StoreBase):
         element_search_result = webpage.wait_for_element(
             driver = web_driver,
             locator = webpage.ElementLocator({"class": "productcollection__root"}),
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if not element_search_result:
             return None  # No search results found, not an error
 
         # Score results and pick the best url
-        scores_list = self._score_search_results(element_search_result, identifier, verbose = verbose)
-        return self._get_best_match_url(scores_list, verbose = verbose)
+        scores_list = self._score_search_results(element_search_result, identifier, flags = flags)
+        return self._get_best_match_url(scores_list, flags = flags)
 
     # Similarity of each titled search result to the title, as element/ratio entries
-    def _score_search_results(self, element_search_result, identifier, verbose = False):
+    def _score_search_results(self, element_search_result, identifier, flags = runoptions.CallFlags()):
 
         # Score each potential title compared to the original title
         scores_list = []
@@ -93,14 +90,12 @@ class Legacy(storebase.StoreBase):
             parent = element_search_result,
             locator = webpage.ElementLocator({"class": "productcollection__items"}),
             all_elements = True,
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         for game_cell in game_cells or []:
             game_title_element = webpage.get_element(
                 parent = game_cell,
                 locator = webpage.ElementLocator({"class": "productcollection__item-title"}),
-                verbose = verbose,
-                exit_on_failure = False)
+                flags = flags.having(exit_on_failure = False))
             if not game_title_element:
                 continue
             game_cell_text = webpage.get_element_children_text(game_title_element)
@@ -115,7 +110,7 @@ class Legacy(storebase.StoreBase):
         return scores_list
 
     # Link of the highest-scoring result at or above the minimum match score, query stripped; None when none has one
-    def _get_best_match_url(self, scores_list, verbose = False):
+    def _get_best_match_url(self, scores_list, flags = runoptions.CallFlags()):
 
         # Get the best url match among results close enough to the name
         appurl = None
@@ -127,8 +122,7 @@ class Legacy(storebase.StoreBase):
             game_link_element = webpage.get_element(
                 parent = game_cell,
                 locator = webpage.ElementLocator({"tag": "a"}),
-                verbose = verbose,
-                exit_on_failure = False)
+                flags = flags.having(exit_on_failure = False))
             if game_link_element:
                 appurl = webpage.get_element_attribute(game_link_element, "href")
                 if appurl:

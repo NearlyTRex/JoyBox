@@ -1,5 +1,6 @@
 # Local imports
 from joybox import network
+from joybox import runoptions
 
 
 ###########################################################
@@ -235,12 +236,12 @@ def test_a_pretend_download_reports_success(installed, recording_command, tmp_pa
     assert network.download_url(
         "https://example.test/file.bin",
         output_file = str(tmp_path / "absent.bin"),
-        pretend_run = True) is True
+        flags = runoptions.CallFlags(pretend_run = True)) is True
 
 
 def test_a_pretend_clone_reports_success(installed, recording_command, tmp_path):
     assert network.download_git_url(
-        "https://example.test/repo.git", str(tmp_path / "absent"), pretend_run = True) is True
+        "https://example.test/repo.git", str(tmp_path / "absent"), flags = runoptions.CallFlags(pretend_run = True)) is True
 
 
 def test_a_clone_runs_from_the_home_directory(installed, recording_command, tmp_path):

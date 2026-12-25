@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.emulators import citra
 from emulator_helpers import (
     make_packages, SETUP_METHODS, Seams, check_configure_passes_the_setup_params_through,
@@ -129,12 +130,12 @@ def test_install_addons_installs_each_cia_into_the_sd_card(seams, tmp_path):
     dlc = make_packages(tmp_path / "dlc", "dlc.cia", "readme.txt")
     update = make_packages(tmp_path / "update", "v1.cia")
 
-    assert seams.emulator().install_addons(dlc_dirs = [dlc], update_dirs = [update], verbose = True) is True
+    assert seams.emulator().install_addons(dlc_dirs = [dlc], update_dirs = [update], flags = runoptions.CallFlags(verbose = True)) is True
 
     assert installed.values("src_3ds_file", "sdmc_dir") == [
         (dlc + "/dlc.cia", "/emu/Citra/setup_dir/None/sdmc"),
         (update + "/v1.cia", "/emu/Citra/setup_dir/None/sdmc")]
-    assert installed.calls[0]["verbose"] is True
+    assert installed.calls[0]["flags"].verbose is True
 
 
 def test_install_addons_stops_at_the_first_failed_cia(seams, tmp_path):

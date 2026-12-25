@@ -14,6 +14,7 @@ from joybox import logger
 from joybox import manifest
 from joybox import metadata
 from joybox import paths
+from joybox import runoptions
 from .asset import download_all_metadata_assets
 from .jsondata import build_all_game_json_files
 from .metadata import build_all_game_metadata_entries
@@ -55,27 +56,24 @@ def scan_game_files(
     load_manifest = False,
     create_playlists = False,
     download_assets = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    flags = {"verbose": verbose, "pretend_run": pretend_run, "exit_on_failure": exit_on_failure}
+    flags = runoptions.CallFlags()):
     filters = {"categories": categories, "subcategories": subcategories}
     scanned_locker_type = (locker_type or config.LockerType.LOCAL) if skip_purchases else None
     if load_manifest:
         logger.log_info("Loading manifest ...")
-        manifest.get_manifest_instance().load(verbose = verbose, exit_on_failure = exit_on_failure)
+        manifest.get_manifest_instance().load(flags = flags)
     if not skip_purchases:
         _run_scan_step("Building store purchases ...", "Building store purchases failed",
-            build_all_game_store_purchases, **filters, **flags)
+            build_all_game_store_purchases, **filters, flags = flags)
     _run_scan_step("Building json files ...", "Building json files failed",
-        build_all_game_json_files, locker_type = locker_type, **filters, create_disc_playlists = create_playlists, **flags)
+        build_all_game_json_files, locker_type = locker_type, **filters, create_disc_playlists = create_playlists, flags = flags)
     _run_scan_step("Building metadata files ...", "Building metadata files failed",
-        build_all_game_metadata_entries, **filters, locker_type = scanned_locker_type, **flags)
+        build_all_game_metadata_entries, **filters, locker_type = scanned_locker_type, flags = flags)
     if download_assets:
         _run_scan_step("Downloading metadata assets ...", "Downloading metadata assets failed",
-            download_all_metadata_assets, **filters, locker_type = scanned_locker_type, skip_existing = True, **flags)
+            download_all_metadata_assets, **filters, locker_type = scanned_locker_type, skip_existing = True, flags = flags)
     _run_scan_step("Publishing metadata files ...", "Publishing metadata files failed",
-        publish_all_game_metadata_entries, **filters, **flags)
+        publish_all_game_metadata_entries, **filters, flags = flags)
 
 ############################################################
 # Verifying
@@ -92,25 +90,24 @@ def _check_json_files_have_games():
             logger.log_error("Extraneous json file '%s' found" % json_file, quit_program = True)
 
 # Verify the files every category's metadata file names, quitting on the first missing one
-def _verify_metadata_files(verbose):
+def _verify_metadata_files(flags):
     for game_category in config.Category.members():
         for game_subcategory in config.subcategory_map[game_category]:
             metadata_file = environment.get_game_metadata_file(game_category, game_subcategory)
             if paths.is_path_file(metadata_file):
                 metadata_obj = metadata.Metadata()
                 metadata_obj.import_from_metadata_file(metadata_file)
-                metadata_obj.verify_files(verbose = verbose, exit_on_failure = True)
+                metadata_obj.verify_files(flags = flags.having(exit_on_failure = True))
 
 # Quit on a file a game's json names, its files plus its transform or else launch file,
 # that is missing from the game's locker directory; a game without a json file is skipped
-def _check_json_game_files(game_supercategory, game_category, game_subcategory, game_name, verbose, exit_on_failure):
+def _check_json_game_files(game_supercategory, game_category, game_subcategory, game_name, flags):
     json_file = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, game_name)
     if not paths.is_path_file(json_file):
         return
     game_info = gameinfo.GameInfo(
         json_file = json_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(pretend_run = False))
     files_to_check = list(game_info.get_files())
     json_launch_file = game_info.get_launch_file()
     json_transform_file = game_info.get_transform_file()
@@ -139,11 +136,11 @@ def _check_hash_file_references(game_supercategory, game_category, game_subcateg
 
 # Check every json file has a game, the files each metadata, json and hash file names
 # exist, in that order; quits on the first mismatch
-def verify_game_files(verbose = False, exit_on_failure = False):
+def verify_game_files(flags = runoptions.CallFlags()):
     _check_json_files_have_games()
-    _verify_metadata_files(verbose)
+    _verify_metadata_files(flags)
     for game_supercategory, game_category, game_subcategory in gamecollection.iterate_all_categories():
         for game_name in gamecollection.find_json_game_names(game_supercategory, game_category, game_subcategory):
-            _check_json_game_files(game_supercategory, game_category, game_subcategory, game_name, verbose, exit_on_failure)
+            _check_json_game_files(game_supercategory, game_category, game_subcategory, game_name, flags)
     for game_supercategory, game_category, game_subcategory in gamecollection.iterate_all_categories():
         _check_hash_file_references(game_supercategory, game_category, game_subcategory)

@@ -5,6 +5,7 @@ import pytest
 from joybox import config
 from joybox import emulators
 from joybox import environment
+from joybox import runoptions
 
 
 ###########################################################
@@ -28,7 +29,7 @@ def test_a_pretend_configure_succeeds_and_writes_nothing(name, tmp_path, monkeyp
         lambda emulator_name: str(tmp_path / "locker" / emulator_name))
     emulator = emulators.get_emulator_by_name(name)
 
-    assert emulator.configure(config.SetupParams(pretend_run = True)) is True
+    assert emulator.configure(config.SetupParams(flags = runoptions.CallFlags(pretend_run = True))) is True
     assert list(tmp_path.iterdir()) == []
 
 

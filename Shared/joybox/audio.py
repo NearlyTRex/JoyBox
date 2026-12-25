@@ -2,6 +2,7 @@
 from joybox import config
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import environment
 from joybox import fileops
@@ -63,7 +64,7 @@ def is_audio_filename(file_name):
     return file_name.lower().endswith(('.mp3', '.m4a', '.wav', '.flac', '.ogg'))
 
 # Move the directory's top-level audio files into audio_only_dir, making it on the first move
-def move_audio_files(work_dir, audio_only_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+def move_audio_files(work_dir, audio_only_dir, flags = runoptions.CallFlags()):
     for file_name in paths.get_directory_contents(work_dir):
         if not is_audio_filename(file_name):
             continue
@@ -71,16 +72,14 @@ def move_audio_files(work_dir, audio_only_dir, verbose = False, pretend_run = Fa
         if not paths.is_path_file(src_file):
             continue
         if not paths.is_path_directory(audio_only_dir):
-            fileops.make_directory(src = audio_only_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            fileops.make_directory(src = audio_only_dir, flags = flags)
         fileops.move_file_or_directory(
             src = src_file,
             dest = paths.join_paths(audio_only_dir, file_name),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Collect audio files in a directory and upload them to the channel's music dir
-def collect_and_upload_audio(work_dir, channel_music_dir, locker_type = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def collect_and_upload_audio(work_dir, channel_music_dir, locker_type = None, flags = runoptions.CallFlags()):
 
     # Nothing to do without a directory
     if not paths.is_path_directory(work_dir):
@@ -90,7 +89,7 @@ def collect_and_upload_audio(work_dir, channel_music_dir, locker_type = None, ve
     # etc.). The subdir may already hold files from a previous interrupted upload,
     # so we merge into it rather than treating an empty top level as "nothing to do".
     audio_only_dir = paths.join_paths(work_dir, "audio_only")
-    move_audio_files(work_dir, audio_only_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+    move_audio_files(work_dir, audio_only_dir, flags = flags)
 
     # Upload anything pending (just-moved or left by a previous interrupted run)
     if not paths.is_path_directory(audio_only_dir):
@@ -103,13 +102,13 @@ def collect_and_upload_audio(work_dir, channel_music_dir, locker_type = None, ve
     logger.log_info(f"Backing up {len(pending)} audio file(s) to {channel_music_dir}")
     dest_rel_path = locker.convert_to_relative_path(channel_music_dir)
     backup_success = locker.backup_if_absent(
-        audio_only_dir, dest_rel_path, locker_type, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        audio_only_dir, dest_rel_path, locker_type, flags = flags)
     if not backup_success:
         logger.log_error("Backup process failed")
         return False
 
     # Remove just the uploaded copies; the working dir itself is left for the caller
-    fileops.remove_directory(src = audio_only_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+    fileops.remove_directory(src = audio_only_dir, flags = flags)
     return True
 
 # Download a batch, then collect and upload its audio. It works in the persistent directory,
@@ -121,10 +120,8 @@ def download_audio_batch(
     music_dir,
     cookie_source = None,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    with fileops.existing_or_temporary_directory(persistent_dir, verbose = verbose, pretend_run = pretend_run) as work_dir:
+    flags = runoptions.CallFlags()):
+    with fileops.existing_or_temporary_directory(persistent_dir, flags = flags) as work_dir:
         if not work_dir:
             logger.log_error("Failed to create temporary directory for batch")
             return False
@@ -136,14 +133,12 @@ def download_audio_batch(
             cookie_source = cookie_source,
             concurrent_fragments = getattr(config, "AUDIO_DOWNLOAD_CONCURRENT_FRAGMENTS", 1),
             sanitize_filenames = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error("Failed to download batch")
             return False
         return collect_and_upload_audio(
-            work_dir, music_dir, locker_type = locker_type, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            work_dir, music_dir, locker_type = locker_type, flags = flags)
 
 # The channels named channel_name, by exact then substring match ignoring case;
 # None after logging the available names when nothing matches
@@ -163,16 +158,14 @@ def _video_target_url(vid, url):
     return url or f"https://www.youtube.com/watch?v={vid}"
 
 # The channel's (id, url) videos and those not yet in its archive, the new ones oldest first when asked
-def _get_new_channel_videos(channel_url, archive_file, oldest_first, cookie_source, verbose, pretend_run, exit_on_failure):
+def _get_new_channel_videos(channel_url, archive_file, oldest_first, cookie_source, flags):
 
     # The id is used for archive matching; the url is used verbatim to build
     # download targets so non-YouTube sites work too.
     all_videos = google.get_playlist_video_ids(
         video_url = channel_url,
         cookie_source = cookie_source,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     archived_ids = get_archived_video_ids(archive_file)
     new_videos = [(vid, url) for (vid, url) in all_videos if vid not in archived_ids]
 
@@ -208,19 +201,19 @@ def _build_batch_targets(channel_url, all_videos, new_videos):
     return batch_targets
 
 # The download targets for a channel's videos not yet in its archive file, in batches
-def _get_channel_batch_targets(channel_url, archive_file, oldest_first, cookie_source, verbose, pretend_run, exit_on_failure):
+def _get_channel_batch_targets(channel_url, archive_file, oldest_first, cookie_source, flags):
     all_videos, new_videos = _get_new_channel_videos(
-        channel_url, archive_file, oldest_first, cookie_source, verbose, pretend_run, exit_on_failure)
+        channel_url, archive_file, oldest_first, cookie_source, flags)
     return _build_batch_targets(channel_url, all_videos, new_videos)
 
 # Make the channel's persistent directory and upload any audio a previous interrupted run left there
-def _resume_persistent_dir(persistent_dir, channel_music_dir, locker_type, verbose, pretend_run, exit_on_failure):
-    fileops.make_directory(src = persistent_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+def _resume_persistent_dir(persistent_dir, channel_music_dir, locker_type, flags):
+    fileops.make_directory(src = persistent_dir, flags = flags)
     logger.log_info(f"Resuming from persistent directory: {persistent_dir}")
-    return collect_and_upload_audio(persistent_dir, channel_music_dir, locker_type = locker_type, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+    return collect_and_upload_audio(persistent_dir, channel_music_dir, locker_type = locker_type, flags = flags)
 
 # Download and upload each batch in turn (download -> collect audio -> upload -> clean); False on the first failure
-def _download_batches(batch_targets, channel_name, persistent_dir, archive_file, music_dir, cookie_source, locker_type, verbose, pretend_run, exit_on_failure):
+def _download_batches(batch_targets, channel_name, persistent_dir, archive_file, music_dir, cookie_source, locker_type, flags):
     for b_index, target in enumerate(batch_targets, 1):
         if len(batch_targets) > 1:
             logger.log_info(f"[{channel_name}] Batch {b_index}/{len(batch_targets)}")
@@ -231,15 +224,13 @@ def _download_batches(batch_targets, channel_name, persistent_dir, archive_file,
             music_dir = music_dir,
             cookie_source = cookie_source,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
 
 # Download one channel's new videos as audio into its music album; False on the first failure
-def _download_channel_audio(channel, genre_type, oldest_first, cookie_source, locker_type, output_path, verbose, pretend_run, exit_on_failure):
+def _download_channel_audio(channel, genre_type, oldest_first, cookie_source, locker_type, output_path, flags):
     channel_name = channel.get("name")
     channel_url = channel.get("url")
     logger.log_info(f"Channel URL: {channel_url}")
@@ -256,30 +247,28 @@ def _download_channel_audio(channel, genre_type, oldest_first, cookie_source, lo
     # Make target music dir
     fileops.make_directory(
         src = channel_music_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Resolve the working directory. With an output path it is persistent and
     # resumable (per channel); otherwise each batch uses a throwaway temp dir.
     persistent_dir = None
     if output_path:
         persistent_dir = paths.join_paths(output_path, channel_name)
-        if not _resume_persistent_dir(persistent_dir, channel_music_dir, locker_type, verbose, pretend_run, exit_on_failure):
+        if not _resume_persistent_dir(persistent_dir, channel_music_dir, locker_type, flags):
             return False
 
     # Enumerate channel videos and build batch targets
     batch_targets = _get_channel_batch_targets(
-        channel_url, channel_archive_file, oldest_first, cookie_source, verbose, pretend_run, exit_on_failure)
+        channel_url, channel_archive_file, oldest_first, cookie_source, flags)
 
     # Process each batch
     return _download_batches(
         batch_targets, channel_name, persistent_dir, channel_archive_file, channel_music_dir,
-        cookie_source, locker_type, verbose, pretend_run, exit_on_failure)
+        cookie_source, locker_type, flags)
 
 # Download every channel's not-yet-archived videos as audio in batches and upload them to its music album;
 # channel_name narrows to one channel by exact then substring match
-def download_channel_audio_files(channels, genre_type, channel_name = None, oldest_first = None, cookie_source = None, locker_type = None, output_path = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def download_channel_audio_files(channels, genre_type, channel_name = None, oldest_first = None, cookie_source = None, locker_type = None, output_path = None, flags = runoptions.CallFlags()):
 
     # Resolve download order. oldest_first is tri-state: True/False force the order,
     # None falls back to the config default (audio_download_oldest_first).
@@ -298,7 +287,7 @@ def download_channel_audio_files(channels, genre_type, channel_name = None, olde
     for i, channel in enumerate(channels, 1):
         logger.log_info(f"[{i}/{len(channels)}] Processing channel: {channel.get('name')}")
         success = _download_channel_audio(
-            channel, genre_type, oldest_first, cookie_source, locker_type, output_path, verbose, pretend_run, exit_on_failure)
+            channel, genre_type, oldest_first, cookie_source, locker_type, output_path, flags)
         if not success:
             return False
         logger.log_info(f"[{i}/{len(channels)}] Completed processing channel: {channel.get('name')}")
@@ -306,7 +295,7 @@ def download_channel_audio_files(channels, genre_type, channel_name = None, olde
     return True
 
 # Download new audio from the configured story channels into the story genre
-def download_story_audio_files(channel_name = None, oldest_first = None, cookie_source = None, locker_type = None, output_path = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def download_story_audio_files(channel_name = None, oldest_first = None, cookie_source = None, locker_type = None, output_path = None, flags = runoptions.CallFlags()):
     return download_channel_audio_files(
         channels = config.story_channels,
         genre_type = config.AudioGenreType.STORY,
@@ -315,12 +304,10 @@ def download_story_audio_files(channel_name = None, oldest_first = None, cookie_
         cookie_source = cookie_source,
         locker_type = locker_type,
         output_path = output_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Download new audio from the configured ASMR channels into the ASMR genre
-def download_asmr_audio_files(channel_name = None, oldest_first = None, cookie_source = None, locker_type = None, output_path = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def download_asmr_audio_files(channel_name = None, oldest_first = None, cookie_source = None, locker_type = None, output_path = None, flags = runoptions.CallFlags()):
     return download_channel_audio_files(
         channels = config.asmr_channels,
         genre_type = config.AudioGenreType.ASMR,
@@ -329,9 +316,7 @@ def download_asmr_audio_files(channel_name = None, oldest_first = None, cookie_s
         cookie_source = cookie_source,
         locker_type = locker_type,
         output_path = output_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Artist folder an album sits in, or None when it sits directly under its genre folder
 # (always the case without a genre, where albums are found one level under each genre)
@@ -350,14 +335,12 @@ def get_album_metadata_file(genre_type, album_name, artist_name = None):
         artist_name)
 
 # Write the album's tags to its JSON metadata file, logging the outcome; False on failure
-def write_album_metadata_file(json_file, album_data, verbose = False, pretend_run = False, exit_on_failure = False):
+def write_album_metadata_file(json_file, album_data, flags = runoptions.CallFlags()):
     if serialization.write_json_file(
         src = json_file,
         json_data = album_data,
         sort_keys = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
         logger.log_info(f"Generated metadata file: {json_file}")
         return True
     logger.log_error(f"Failed to write metadata file: {json_file}")
@@ -366,7 +349,7 @@ def write_album_metadata_file(json_file, album_data, verbose = False, pretend_ru
 # Read one album's tags and write them to its JSON metadata file; False on failure
 def _build_album_metadata_file(
     audio_metadata, album_dir, genre_type, store_individual_artwork, exclude_comments,
-    use_index_for_track_number, force_tags, verbose, pretend_run, exit_on_failure):
+    use_index_for_track_number, force_tags, flags):
     album_name = paths.get_filename_file(album_dir)
 
     # Detect artist name
@@ -381,15 +364,14 @@ def _build_album_metadata_file(
         exclude_comments = exclude_comments,
         use_index_for_track_number = use_index_for_track_number,
         force_tags = force_tags,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not album_data:
         logger.log_error(f"Failed to extract metadata from album: {album_name}")
         return False
 
     # Write album metadata JSON
     json_file = get_album_metadata_file(genre_type, album_name, detected_artist_name)
-    return write_album_metadata_file(json_file, album_data, verbose, pretend_run, exit_on_failure)
+    return write_album_metadata_file(json_file, album_data, flags)
 
 # Read the tags of each selected album and write them to its JSON metadata file; False on the first failure
 def build_audio_metadata_files(
@@ -400,9 +382,7 @@ def build_audio_metadata_files(
     exclude_comments = False,
     use_index_for_track_number = False,
     force_tags = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create audio metadata handler
     audio_metadata = audiometadata.AudioMetadata()
@@ -416,7 +396,7 @@ def build_audio_metadata_files(
     for album_dir in sorted(album_dirs):
         built = _build_album_metadata_file(
             audio_metadata, album_dir, genre_type, store_individual_artwork, exclude_comments,
-            use_index_for_track_number, force_tags, verbose, pretend_run, exit_on_failure)
+            use_index_for_track_number, force_tags, flags)
         if not built:
             return False
     return True
@@ -427,9 +407,7 @@ def clear_audio_metadata_tags(
     album_name = None,
     artist_name = None,
     preserve_artwork = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create audio metadata handler
     audio_metadata = audiometadata.AudioMetadata()
@@ -451,9 +429,7 @@ def clear_audio_metadata_tags(
         if audio_metadata.clear_album_tags(
             album_dir = album_dir,
             preserve_artwork = preserve_artwork,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure):
+            flags = flags):
             logger.log_info(f"Cleared tags from album: {album_name}")
         else:
             logger.log_error(f"Failed to clear tags from album: {album_name}")
@@ -461,21 +437,20 @@ def clear_audio_metadata_tags(
     return True
 
 # The album's JSON metadata, or None after logging that it is missing or unreadable
-def read_album_metadata_file(json_file, verbose = False, exit_on_failure = False):
+def read_album_metadata_file(json_file, flags = runoptions.CallFlags()):
     if not paths.is_path_file(json_file):
         logger.log_error(f"Metadata file not found: {json_file}")
         return None
     album_data = serialization.read_json_file(
         src = json_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not album_data:
         logger.log_error(f"Failed to read metadata file: {json_file}")
         return None
     return album_data
 
 # Write one album's JSON metadata file back into its track tags; False on failure
-def _apply_album_metadata_file(audio_metadata, album_dir, genre_type, clear_existing, verbose, pretend_run, exit_on_failure):
+def _apply_album_metadata_file(audio_metadata, album_dir, genre_type, clear_existing, flags):
     album_name = paths.get_filename_file(album_dir)
 
     # Detect artist name
@@ -483,7 +458,7 @@ def _apply_album_metadata_file(audio_metadata, album_dir, genre_type, clear_exis
 
     # Read album metadata
     json_file = get_album_metadata_file(genre_type, album_name, detected_artist_name)
-    album_data = read_album_metadata_file(json_file, verbose, exit_on_failure)
+    album_data = read_album_metadata_file(json_file, flags)
     if not album_data:
         return False
 
@@ -493,9 +468,7 @@ def _apply_album_metadata_file(audio_metadata, album_dir, genre_type, clear_exis
         album_dir = album_dir,
         album_metadata = album_data,
         clear_existing = clear_existing,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
         logger.log_info(f"Applied tags to album: {album_name}")
         return True
     logger.log_error(f"Failed to apply tags to album: {album_name}")
@@ -507,9 +480,7 @@ def apply_audio_metadata_tags(
     album_name = None,
     artist_name = None,
     clear_existing = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create audio metadata handler
     audio_metadata = audiometadata.AudioMetadata()
@@ -521,7 +492,7 @@ def apply_audio_metadata_tags(
 
     # Process each album
     for album_dir in sorted(album_dirs):
-        if not _apply_album_metadata_file(audio_metadata, album_dir, genre_type, clear_existing, verbose, pretend_run, exit_on_failure):
+        if not _apply_album_metadata_file(audio_metadata, album_dir, genre_type, clear_existing, flags):
             return False
     return True
 
@@ -530,14 +501,12 @@ def apply_audio_metadata_tags(
 ###########################################################
 
 # Keyword options shared by the album metadata functions: which albums, and how to run
-def _album_selection(genre_type, album_name, artist_name, verbose, pretend_run, exit_on_failure):
+def _album_selection(genre_type, album_name, artist_name, flags):
     return {
         "genre_type": genre_type,
         "album_name": album_name,
         "artist_name": artist_name,
-        "verbose": verbose,
-        "pretend_run": pretend_run,
-        "exit_on_failure": exit_on_failure,
+        "flags": flags,
     }
 
 # Run a single metadata action for one genre
@@ -551,12 +520,10 @@ def run_metadata_action(
     preserve_artwork = False,
     clear_existing = False,
     force_tags = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Options every action takes
-    selection = _album_selection(genre_type, album_name, artist_name, verbose, pretend_run, exit_on_failure)
+    selection = _album_selection(genre_type, album_name, artist_name, flags)
 
     # Run the action
     if action == config.AudioMetadataAction.TAG:
@@ -588,9 +555,7 @@ def tag_genre_with_policy(
     extra_force_tags = None,
     apply_tags = True,
     clear_existing = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Nothing to do for a genre with no albums (not a failure)
     if not get_album_directories(genre_type, album_name, artist_name):
@@ -604,7 +569,7 @@ def tag_genre_with_policy(
         + (" (renumbering tracks by index)" if use_index_for_track_number else ""))
 
     # Options both steps take
-    selection = _album_selection(genre_type, album_name, artist_name, verbose, pretend_run, exit_on_failure)
+    selection = _album_selection(genre_type, album_name, artist_name, flags)
 
     # Build the metadata files (reads existing tags, writes JSON sidecars)
     if not build_audio_metadata_files(
@@ -656,9 +621,7 @@ def download_genre_audio_files(
     cookie_source = None,
     locker_type = None,
     output_path = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if genre_type == config.AudioGenreType.STORY:
         download_function, genre_label = download_story_audio_files, "Story"
     elif genre_type == config.AudioGenreType.ASMR:
@@ -671,9 +634,7 @@ def download_genre_audio_files(
         cookie_source = cookie_source,
         locker_type = locker_type,
         output_path = output_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("%s audio download failed" % genre_label)
     return success
@@ -697,9 +658,7 @@ def run_metadata_action_for_genres(
     use_index_for_track_number = False,
     preserve_artwork = False,
     clear_existing = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Resolve forced tag overrides (TAG only)
     force_tags = _get_action_force_tags(action, set_values)
@@ -718,9 +677,7 @@ def run_metadata_action_for_genres(
             preserve_artwork = preserve_artwork,
             clear_existing = clear_existing,
             force_tags = force_tags,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Single genre, else all genres
     if genre_type is not None:

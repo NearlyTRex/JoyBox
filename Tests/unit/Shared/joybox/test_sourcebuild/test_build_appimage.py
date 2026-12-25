@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import release
+from joybox import runoptions
 from joybox import sourcebuild
 from joybox import filebulk
 from joybox import symlinks
@@ -177,16 +178,16 @@ def test_the_appimage_scratch_directory_is_always_removed(builder, options):
 def test_a_pretend_appimage_build_reports_success_without_installing(builder):
     builder["outputs"]["AppImageTool"] = {}
 
-    assert build_appimage(builder, pretend_run = True) is True
+    assert build_appimage(builder, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(builder["install_dir"])
 
 
 @pytest.mark.parametrize("flag", ["verbose", "pretend_run", "exit_on_failure"])
 def test_run_flags_reach_the_pack_and_the_backup(builder, backups, flag):
-    build_appimage(builder, backups_dir = "/locker/tools", **{flag: True})
+    build_appimage(builder, backups_dir = "/locker/tools", flags = runoptions.CallFlags(**{flag: True}))
 
-    assert builder["commands"][-1]["kwargs"][flag] is True
-    assert backups[0][2][flag] is True
+    assert getattr(builder["commands"][-1]["kwargs"]["flags"], flag) is True
+    assert getattr(backups[0][2]["flags"], flag) is True
 
 
 def test_appimage_build_options_reach_the_source_build(builder, monkeypatch):

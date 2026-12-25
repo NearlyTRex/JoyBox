@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import compress_folders
 
 ARCHIVE_PHRASE = "folder-archive-phrase"
@@ -41,9 +42,7 @@ def test_each_top_level_folder_without_an_archive_is_compressed(tool, folders):
         "password": None,
         "volume_size": None,
         "delete_original": False,
-        "verbose": False,
-        "pretend_run": False,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
 
 
 def test_archive_options_reach_the_archiver(tool, folders):

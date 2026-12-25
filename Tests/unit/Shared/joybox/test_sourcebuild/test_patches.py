@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import sourcebuild
 from fakes import failing
 from sourcebuild_helpers import PATCH_BODY
@@ -186,6 +187,6 @@ def test_run_flags_reach_git_apply(patching, monkeypatch, flag):
     monkeypatch.setattr(
         sourcebuild.command, "run_returncode_command",
         lambda cmd, options = None, **kwargs: seen.append(kwargs) or 0)
-    apply(patching, [{"file": "fix.patch", "content": PATCH_BODY}], **{flag: True})
+    apply(patching, [{"file": "fix.patch", "content": PATCH_BODY}], flags = runoptions.CallFlags(**{flag: True}))
 
-    assert seen[0][flag] is True
+    assert getattr(seen[0]["flags"], flag) is True

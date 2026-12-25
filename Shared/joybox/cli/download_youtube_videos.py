@@ -1,6 +1,7 @@
 # Imports
 import os
 import os.path
+from joybox import runoptions
 from joybox import system
 from joybox import google
 from joybox import arguments
@@ -38,9 +39,7 @@ def main():
         download_archive = args.download_archive,
         cookie_source = args.cookie_source,
         sanitize_filenames = args.sanitize_filenames,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

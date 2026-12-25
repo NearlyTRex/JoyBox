@@ -1,6 +1,7 @@
 # Imports
 from joybox import arguments
 from joybox import logger
+from joybox import runoptions
 from joybox import setup
 from joybox import system
 from joybox import imageboot
@@ -63,9 +64,7 @@ def main():
         headless = args.headless,
         serial_file = args.serial_file,
         reset = args.reset,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
     if not success:
         logger.log_error("Unable to boot the machine", quit_program = True)
 

@@ -7,6 +7,7 @@ from joybox import command
 from joybox import fileops
 from joybox import logger
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 
 ###########################################################
@@ -48,36 +49,29 @@ def get_wheels_dir(tool_name):
 # Run the venv's pip
 def run_pip(
     pip_args,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     pip_tool = programs.find_tool_program("PythonVenvPip")
     if not pip_tool:
         return False
     code = command.run_returncode_command(
         cmd = [pip_tool] + pip_args,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Install a downloaded tool's requirements into the venv, without upgrading
 # anything the venv already has, and keep them as wheels for offline setup
 def setup_tool_requirements(
     tool_name,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     requirements = get_declared_requirements(programs.get_library_install_dir(tool_name, "lib"))
     if not requirements:
         return True
-    flags = {"verbose": verbose, "pretend_run": pretend_run, "exit_on_failure": exit_on_failure}
-    if not run_pip(["install"] + requirements, **flags):
+    if not run_pip(["install"] + requirements, flags = flags):
         logger.log_error("Unable to install the requirements of %s" % tool_name)
         return False
     wheels_dir = get_wheels_dir(tool_name)
-    fileops.remove_directory(src = wheels_dir, **flags)
-    if not run_pip(["wheel", "--wheel-dir", wheels_dir] + requirements, **flags):
+    fileops.remove_directory(src = wheels_dir, flags = flags)
+    if not run_pip(["wheel", "--wheel-dir", wheels_dir] + requirements, flags = flags):
         logger.log_error("Unable to keep the requirements of %s for offline setup" % tool_name)
         return False
     return True
@@ -86,9 +80,7 @@ def setup_tool_requirements(
 # with no network access
 def setup_tool_requirements_offline(
     tool_name,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     requirements = get_declared_requirements(programs.get_library_install_dir(tool_name, "lib"))
     if not requirements:
         return True
@@ -96,7 +88,7 @@ def setup_tool_requirements_offline(
     wheels_dir = get_wheels_dir(tool_name)
     if os.path.isdir(wheels_dir):
         pip_args += ["--find-links", wheels_dir]
-    if not run_pip(pip_args + requirements, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+    if not run_pip(pip_args + requirements, flags = flags):
         logger.log_error("Unable to install the requirements of %s offline" % tool_name)
         return False
     return True

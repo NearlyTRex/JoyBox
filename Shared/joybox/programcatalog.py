@@ -14,6 +14,7 @@ from joybox import config
 from joybox import logger
 from joybox import paths
 from joybox import platform_info
+from joybox import runoptions
 from joybox import serialization
 from joybox import settings
 from joybox import switchprofile
@@ -77,7 +78,7 @@ def load_family(family):
     loaded = {}
     for name in sorted(os.listdir(family_dir)):
         program_dir = paths.join_paths(family_dir, name)
-        data = serialization.read_toml_file(paths.join_paths(program_dir, "program.toml"), exit_on_failure = True)
+        data = serialization.read_toml_file(paths.join_paths(program_dir, "program.toml"), flags = runoptions.CallFlags(exit_on_failure = True))
         loaded[name] = {"dir": program_dir, "data": data}
     return loaded
 
@@ -238,7 +239,7 @@ def get_config_files(family, name):
         template = config_file.get("template")
         contents = ""
         if template:
-            contents = serialization.read_text_file(paths.join_paths(entry["dir"], template), exit_on_failure = True)
+            contents = serialization.read_text_file(paths.join_paths(entry["dir"], template), flags = runoptions.CallFlags(exit_on_failure = True))
         files[config_file["path"]] = contents
     return files
 

@@ -6,6 +6,7 @@ from cli_helpers import CommandHarness, assert_entry_points
 from joybox import command
 from joybox import config
 from joybox import commandpaths
+from joybox import runoptions
 from joybox.cli import run_presets
 
 
@@ -17,7 +18,7 @@ def tool(monkeypatch, tmp_path, isolated_settings):
     harness.output = str(tmp_path)
     monkeypatch.setattr(commandpaths, "get_command_path", lambda name: f"/bin/{name}")
 
-    def fake_run(cmd, verbose = False, pretend_run = False, exit_on_failure = False):
+    def fake_run(cmd, flags = runoptions.CallFlags()):
         harness.commands.append(cmd)
         return harness.codes.pop(0) if harness.codes else 0
     monkeypatch.setattr(command, "run_returncode_command", fake_run)

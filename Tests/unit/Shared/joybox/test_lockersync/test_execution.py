@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, lockersync
 from lockersync_helpers import FakeBackend, FakeLockerInfo, orphan_action, transfer_action
 
@@ -177,13 +178,13 @@ def test_an_empty_batched_plan_succeeds():
 ])
 def test_a_verbose_transfer_names_what_it_does(messages, action_type, label):
     lockersync.execute_sync_actions(
-        [transfer_action(action_type)], FakeBackend(), FakeBackend(), verbose = True)
+        [transfer_action(action_type)], FakeBackend(), FakeBackend(), flags = runoptions.CallFlags(verbose = True))
 
     assert label + "Game.zip -> Game.zip" in messages["info"]
 
 
 def test_a_verbose_recycle_names_the_file(messages):
-    lockersync.execute_sync_actions([orphan_action()], FakeBackend(), FakeBackend(), verbose = True)
+    lockersync.execute_sync_actions([orphan_action()], FakeBackend(), FakeBackend(), flags = runoptions.CallFlags(verbose = True))
 
     assert "Recycling: Old.zip" in messages["info"]
 
@@ -196,7 +197,7 @@ def test_a_failed_recycle_fails_the_sync(messages):
 
 def test_a_verbose_batched_recycle_names_the_file(messages):
     lockersync.execute_sync_actions_batched(
-        [orphan_action()], FakeBackend(), FakeBackend(), verbose = True)
+        [orphan_action()], FakeBackend(), FakeBackend(), flags = runoptions.CallFlags(verbose = True))
 
     assert "Recycling: Old.zip" in messages["info"]
 
@@ -205,13 +206,13 @@ def test_run_flags_reach_the_batch(messages):
     secondary = FakeBackend()
     lockersync.execute_sync_actions_batched(
         [transfer_action()], FakeBackend(), secondary,
-        passphrase = "example", show_progress = True, pretend_run = True, exit_on_failure = True)
+        passphrase = "example", show_progress = True, flags = runoptions.CallFlags(pretend_run = True, exit_on_failure = True))
 
     passed = secondary.batched[0]["kwargs"]
     assert passed["passphrase"] == "example"
     assert passed["show_progress"] is True
-    assert passed["pretend_run"] is True
-    assert passed["exit_on_failure"] is True
+    assert passed["flags"].pretend_run is True
+    assert passed["flags"].exit_on_failure is True
 
 
 ###########################################################

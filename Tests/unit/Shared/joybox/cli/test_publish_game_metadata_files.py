@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
+from joybox import runoptions
 from joybox.cli import publish_game_metadata_files
 
 
@@ -29,7 +30,7 @@ def test_the_preview_names_the_publish_directory(tool):
     tool.run("-v")
 
     assert tool.previews == [("Publish game metadata files to HTML", ["/published"])]
-    assert tool.published == [{"verbose": True, "pretend_run": False, "exit_on_failure": False}]
+    assert tool.published == [{"flags": runoptions.CallFlags(verbose = True)}]
 
 
 def test_a_declined_preview_publishes_nothing(tool):

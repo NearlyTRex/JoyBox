@@ -5,6 +5,7 @@ import pytest
 
 # Local imports
 from joybox import release
+from joybox import runoptions
 from file_helpers import write
 from release_helpers import install_stored
 
@@ -127,9 +128,9 @@ def test_run_flags_reach_the_install(stored, tmp_path, flag):
     archives = tmp_path / "archives"
     write(archives / "Tool-1.0.zip")
 
-    install_stored(archives, **{flag: True})
+    install_stored(archives, flags = runoptions.CallFlags(**{flag: True}))
 
-    assert stored[0][flag] is True
+    assert getattr(stored[0]["flags"], flag) is True
 
 
 def test_the_install_result_is_returned(stored, tmp_path, monkeypatch):

@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import webpage
 from webpage_helpers import LOCATOR, FakeDriver
 
@@ -24,7 +25,7 @@ exceptions = pytest.importorskip("selenium.common.exceptions")
 def test_a_group_wait_for_nothing_returns_at_once(waits, waiter, locators, verbose):
     # "Any of nothing" never becomes true, so the wait would sit out its
     # whole timeout.
-    assert waiter(FakeDriver(), locators, verbose = verbose) is None
+    assert waiter(FakeDriver(), locators, flags = runoptions.CallFlags(verbose = verbose)) is None
     assert waits["timeouts"] == []
 
 
@@ -42,7 +43,7 @@ def test_a_group_wait_against_a_dead_session_finds_nothing(waits, waiter):
     webpage.wait_for_any_element,
 ])
 def test_a_verbose_group_wait_returns_the_same_result(waits, waiter):
-    assert waiter(FakeDriver(), [LOCATOR, LOCATOR], verbose = True) is waits["result"]
+    assert waiter(FakeDriver(), [LOCATOR, LOCATOR], flags = runoptions.CallFlags(verbose = True)) is waits["result"]
 
 
 @pytest.mark.parametrize("waiter", [
@@ -52,7 +53,7 @@ def test_a_verbose_group_wait_returns_the_same_result(waits, waiter):
 def test_a_verbose_failed_group_wait_finds_nothing(waits, waiter):
     waits["error"] = exceptions.TimeoutException("timed out")
 
-    assert waiter(FakeDriver(), [LOCATOR], verbose = True) is None
+    assert waiter(FakeDriver(), [LOCATOR], flags = runoptions.CallFlags(verbose = True)) is None
 
 
 ###########################################################
@@ -60,7 +61,7 @@ def test_a_verbose_failed_group_wait_finds_nothing(waits, waiter):
 ###########################################################
 
 def test_a_verbose_wait_returns_the_element(waits):
-    assert webpage.wait_for_element(FakeDriver(), LOCATOR, verbose = True) is waits["result"]
+    assert webpage.wait_for_element(FakeDriver(), LOCATOR, flags = runoptions.CallFlags(verbose = True)) is waits["result"]
 
 
 @pytest.mark.parametrize("error", [
@@ -70,14 +71,14 @@ def test_a_verbose_wait_returns_the_element(waits):
 def test_a_verbose_failed_wait_finds_nothing(waits, error):
     waits["error"] = error
 
-    assert webpage.wait_for_element(FakeDriver(), LOCATOR, verbose = True) is None
+    assert webpage.wait_for_element(FakeDriver(), LOCATOR, flags = runoptions.CallFlags(verbose = True)) is None
 
 
 def test_a_wait_the_driver_fails_can_quit_the_program(waits):
     waits["error"] = exceptions.WebDriverException("disconnected")
 
     with pytest.raises(SystemExit):
-        webpage.wait_for_element(FakeDriver(), LOCATOR, exit_on_failure = True)
+        webpage.wait_for_element(FakeDriver(), LOCATOR, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_bug_in_a_wait_is_not_taken_for_a_missing_element(waits):
@@ -91,4 +92,4 @@ def test_a_timed_out_wait_does_not_quit_the_program(waits):
     # A missing element is an ordinary answer, as the readers above treat it.
     waits["error"] = exceptions.TimeoutException("timed out")
 
-    assert webpage.wait_for_element(FakeDriver(), LOCATOR, exit_on_failure = True) is None
+    assert webpage.wait_for_element(FakeDriver(), LOCATOR, flags = runoptions.CallFlags(exit_on_failure = True)) is None

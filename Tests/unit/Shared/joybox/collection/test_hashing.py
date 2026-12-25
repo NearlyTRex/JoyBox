@@ -5,6 +5,7 @@ import types
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox.collection import hashing
 
 
@@ -123,8 +124,7 @@ class SubcategoryGameInfo(FakeGameInfo):
 
 def test_sorting_a_game_sorts_its_hash_file(hash_files):
     assert hashing.sort_hash_file(SubcategoryGameInfo("Nintendo NES")) is True
-    assert hash_files["calls"] == [("sort", {"src": hash_files["present"], "verbose": False,
-                                            "pretend_run": False, "exit_on_failure": False})]
+    assert hash_files["calls"] == [("sort", {"src": hash_files["present"], "flags": runoptions.CallFlags()})]
 
 
 def test_sorting_a_game_without_a_hash_file_fails(hash_files):
@@ -155,7 +155,7 @@ def test_sorting_everything_stops_at_a_failure(hash_files):
 def every_game(monkeypatch):
     state = {"built": [], "result": True}
 
-    def iterate_rom_game_infos(verbose = False, pretend_run = False, exit_on_failure = False):
+    def iterate_rom_game_infos(flags = runoptions.CallFlags()):
         return iter([types.SimpleNamespace(name = "Alpha"), types.SimpleNamespace(name = "Beta")])
 
     def build_hash_files(game_info, **kwargs):

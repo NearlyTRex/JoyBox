@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import fileops
+from joybox import runoptions
 from file_helpers import write
 from fileops_helpers import read, tree, fail
 
@@ -17,9 +18,9 @@ from fileops_helpers import read, tree, fail
 
 def test_make_directory(tmp_path):
     path = tmp_path / "a" / "b"
-    assert fileops.make_directory(str(path), pretend_run = True)
+    assert fileops.make_directory(str(path), flags = runoptions.CallFlags(pretend_run = True))
     assert not path.exists()
-    assert fileops.make_directory(str(path), verbose = True)
+    assert fileops.make_directory(str(path), flags = runoptions.CallFlags(verbose = True))
     assert path.is_dir()
     assert fileops.make_directory(str(path))
 
@@ -28,7 +29,7 @@ def test_make_directory_over_a_file(tmp_path):
     path = write(tmp_path / "file")
     assert not fileops.make_directory(path)
     with pytest.raises(SystemExit):
-        fileops.make_directory(path, exit_on_failure = True)
+        fileops.make_directory(path, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_make_directory_tolerates_a_racing_creator(tmp_path, monkeypatch):
@@ -42,9 +43,9 @@ def test_make_directory_tolerates_a_racing_creator(tmp_path, monkeypatch):
 
 def test_remove_file(tmp_path):
     path = write(tmp_path / "file")
-    assert fileops.remove_file(path, pretend_run = True)
+    assert fileops.remove_file(path, flags = runoptions.CallFlags(pretend_run = True))
     assert os.path.exists(path)
-    assert fileops.remove_file(path, verbose = True)
+    assert fileops.remove_file(path, flags = runoptions.CallFlags(verbose = True))
     assert not os.path.exists(path)
     assert fileops.remove_file(path)
 
@@ -53,9 +54,9 @@ def test_remove_symlink(tmp_path):
     target = write(tmp_path / "target")
     link = tmp_path / "link"
     os.symlink(target, link)
-    assert fileops.remove_symlink(str(link), pretend_run = True)
+    assert fileops.remove_symlink(str(link), flags = runoptions.CallFlags(pretend_run = True))
     assert os.path.lexists(link)
-    assert fileops.remove_symlink(str(link), verbose = True)
+    assert fileops.remove_symlink(str(link), flags = runoptions.CallFlags(verbose = True))
     assert not os.path.lexists(link)
     assert fileops.remove_symlink(target)
     assert os.path.exists(target)
@@ -64,9 +65,9 @@ def test_remove_symlink(tmp_path):
 def test_remove_directory(tmp_path):
     path = tmp_path / "dir"
     write(path / "file")
-    assert fileops.remove_directory(str(path), pretend_run = True)
+    assert fileops.remove_directory(str(path), flags = runoptions.CallFlags(pretend_run = True))
     assert path.exists()
-    assert fileops.remove_directory(str(path), verbose = True)
+    assert fileops.remove_directory(str(path), flags = runoptions.CallFlags(verbose = True))
     assert not path.exists()
 
 
@@ -81,7 +82,7 @@ def test_removal_failures(tmp_path, monkeypatch, function, target, patch):
     remove = getattr(fileops, function)
     assert not remove(str(tmp_path / target))
     with pytest.raises(SystemExit):
-        remove(str(tmp_path / target), exit_on_failure = True)
+        remove(str(tmp_path / target), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_remove_directory_failure(tmp_path, monkeypatch):
@@ -89,14 +90,14 @@ def test_remove_directory_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(fileops.shutil, "rmtree", fail)
     assert not fileops.remove_directory(str(tmp_path / "dir"))
     with pytest.raises(SystemExit):
-        fileops.remove_directory(str(tmp_path / "dir"), exit_on_failure = True)
+        fileops.remove_directory(str(tmp_path / "dir"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_remove_directory_contents_keeps_the_directory(tmp_path):
     root = tmp_path / "root"
     write(root / "a.txt")
     write(root / "sub" / "b.txt")
-    assert fileops.remove_directory_contents(str(root), verbose = True)
+    assert fileops.remove_directory_contents(str(root), flags = runoptions.CallFlags(verbose = True))
     assert root.is_dir()
     assert os.listdir(root) == []
 
@@ -146,7 +147,7 @@ def test_clearing_a_read_only_directory_leaves_linked_directories_alone(tmp_path
 
 def test_remove_directory_contents_in_a_pretend_run(tmp_path):
     write(tmp_path / "a.txt")
-    assert fileops.remove_directory_contents(str(tmp_path), pretend_run = True)
+    assert fileops.remove_directory_contents(str(tmp_path), flags = runoptions.CallFlags(pretend_run = True))
     assert tree(tmp_path) == {"a.txt"}
 
 
@@ -155,7 +156,7 @@ def test_remove_directory_contents_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(fileops.os, "unlink", fail)
     assert not fileops.remove_directory_contents(str(tmp_path))
     with pytest.raises(SystemExit):
-        fileops.remove_directory_contents(str(tmp_path), exit_on_failure = True)
+        fileops.remove_directory_contents(str(tmp_path), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -167,13 +168,13 @@ def test_remove_by_glob_takes_every_kind_of_match(tmp_path):
     write(tmp_path / "match_dir" / "inner.txt")
     os.symlink(tmp_path / "gone", tmp_path / "match_link")
     write(tmp_path / "keep")
-    assert fileops.remove_file_or_directory(str(tmp_path / "match_*"), verbose = True)
+    assert fileops.remove_file_or_directory(str(tmp_path / "match_*"), flags = runoptions.CallFlags(verbose = True))
     assert os.listdir(tmp_path) == ["keep"]
 
 
 def test_remove_by_glob_in_a_pretend_run(tmp_path):
     write(tmp_path / "match_file")
-    assert fileops.remove_file_or_directory(str(tmp_path / "match_*"), pretend_run = True)
+    assert fileops.remove_file_or_directory(str(tmp_path / "match_*"), flags = runoptions.CallFlags(pretend_run = True))
     assert os.listdir(tmp_path) == ["match_file"]
 
 
@@ -181,7 +182,7 @@ def test_remove_by_glob_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(fileops.glob, "glob", fail)
     assert not fileops.remove_file_or_directory(str(tmp_path / "*"))
     with pytest.raises(SystemExit):
-        fileops.remove_file_or_directory(str(tmp_path / "*"), exit_on_failure = True)
+        fileops.remove_file_or_directory(str(tmp_path / "*"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_remove_by_glob_reports_a_match_it_could_not_remove(tmp_path, monkeypatch):
@@ -206,7 +207,7 @@ def recycled(root):
 
 def test_recycle_keeps_the_relative_path(tmp_path):
     src = write(tmp_path / "games" / "save.dat")
-    assert fileops.recycle_file(src, str(tmp_path), verbose = True)
+    assert fileops.recycle_file(src, str(tmp_path), flags = runoptions.CallFlags(verbose = True))
     assert not os.path.exists(src)
     assert os.path.join("games", "save.dat") in recycled(tmp_path)
 
@@ -221,12 +222,12 @@ def test_recycle_timestamps_a_name_already_in_the_bin(tmp_path, monkeypatch):
 
 
 def test_recycle_of_a_missing_file_is_a_no_op(tmp_path):
-    assert fileops.recycle_file(str(tmp_path / "missing"), str(tmp_path), verbose = True)
+    assert fileops.recycle_file(str(tmp_path / "missing"), str(tmp_path), flags = runoptions.CallFlags(verbose = True))
 
 
 def test_recycle_leaves_the_bin_alone(tmp_path):
     src = write(tmp_path / ".recycle_bin" / "save.dat")
-    assert fileops.recycle_file(src, str(tmp_path), verbose = True)
+    assert fileops.recycle_file(src, str(tmp_path), flags = runoptions.CallFlags(verbose = True))
     assert os.path.exists(src)
 
 
@@ -246,6 +247,6 @@ def test_recycle_matches_the_bin_by_whole_name(tmp_path):
 
 def test_empty_recycle_bin(tmp_path):
     write(tmp_path / ".recycle_bin" / "a" / "save.dat")
-    assert fileops.empty_recycle_bin(str(tmp_path), verbose = True)
+    assert fileops.empty_recycle_bin(str(tmp_path), flags = runoptions.CallFlags(verbose = True))
     assert os.listdir(tmp_path / ".recycle_bin") == []
-    assert fileops.empty_recycle_bin(str(tmp_path / "elsewhere"), verbose = True)
+    assert fileops.empty_recycle_bin(str(tmp_path / "elsewhere"), flags = runoptions.CallFlags(verbose = True))

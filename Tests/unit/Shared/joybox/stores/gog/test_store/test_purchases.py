@@ -8,6 +8,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.stores import gog
 from stores_helpers import appids
 
@@ -30,9 +31,9 @@ def listing(gog_store, tools, temp_dir, monkeypatch, tmp_path):
     state = {"json": LISTING, "code": 0, "calls": []}
     monkeypatch.setattr(gog_store, "get_purchases_cache_dir", lambda: str(tmp_path / "cache"))
 
-    def run_returncode_command(cmd, options = None, pretend_run = False, **kwargs):
+    def run_returncode_command(cmd, options = None, flags = runoptions.CallFlags(), **kwargs):
         state["calls"].append((list(cmd), options))
-        if state["json"] is not None and not pretend_run:
+        if state["json"] is not None and not flags.pretend_run:
             with open(options.get_stdout(), "w", encoding = "utf-8") as handle:
                 handle.write(json.dumps(state["json"]))
         return state["code"]
@@ -61,7 +62,7 @@ def test_the_listing_cannot_wait_on_a_sign_in_prompt(gog_store, listing, temp_di
 
 def test_a_dry_run_still_lists_purchases(gog_store, listing, temp_dir):
     # Listing changes nothing, and a dry run that skipped it would always fail to parse.
-    assert appids(gog_store.get_latest_purchases(pretend_run = True)) == ["1207658924", "1207658932"]
+    assert appids(gog_store.get_latest_purchases(flags = runoptions.CallFlags(pretend_run = True))) == ["1207658924", "1207658932"]
 
 
 def test_the_listing_temp_is_removed(gog_store, listing, temp_dir):
@@ -72,10 +73,10 @@ def test_the_listing_temp_is_removed(gog_store, listing, temp_dir):
 
 @pytest.mark.parametrize("verbose", [True, False])
 def test_purchases_are_cached_for_a_day(gog_store, listing, temp_dir, verbose):
-    gog_store.get_latest_purchases(verbose = verbose)
+    gog_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))
     listing["json"] = [{"gamename": "other", "product_id": 1, "title": "Other"}]
 
-    again = gog_store.get_latest_purchases(verbose = verbose)
+    again = gog_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))
 
     assert len(listing["calls"]) == 1
     assert appids(again) == ["1207658924", "1207658932"]
@@ -98,7 +99,7 @@ def test_an_unusable_cache_is_refetched(gog_store, listing, cached, verbose):
     listing["cache"].parent.mkdir(parents = True)
     listing["cache"].write_text(json.dumps(cached))
 
-    assert appids(gog_store.get_latest_purchases(verbose = verbose)) == ["1207658924", "1207658932"]
+    assert appids(gog_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))) == ["1207658924", "1207658932"]
     assert len(listing["calls"]) == 1
 
 
@@ -144,7 +145,7 @@ def test_purchases_need_a_temp_directory(gog_store, listing, temp_dir):
 def test_a_failed_cache_write_still_returns_purchases(gog_store, listing, monkeypatch):
     monkeypatch.setattr(gog.store.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert len(gog_store.get_latest_purchases(verbose = True)) == 2
+    assert len(gog_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))) == 2
 
 
 ###########################################################

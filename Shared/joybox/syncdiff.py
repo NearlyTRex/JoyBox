@@ -8,6 +8,7 @@ import contextlib
 # Local imports
 from joybox import config
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 from joybox import logger
 from joybox import paths
@@ -41,21 +42,19 @@ def log_diff_counts(diff_combined_path, remote_type, remote_path, local_path):
     logger.log_info("Number of error files: %d" % counts["!"])
 
 # Report a finished diff: the combined diff file's counts, and every diff file written sorted
-def report_diff(diff_paths, remote_type, remote_path, local_path, verbose, pretend_run, exit_on_failure):
+def report_diff(diff_paths, remote_type, remote_path, local_path, flags):
     if diff_paths[0] and os.path.exists(diff_paths[0]):
         log_diff_counts(diff_paths[0], remote_type, remote_path, local_path)
     for diff_path in diff_paths:
         if diff_path and os.path.exists(diff_path):
             fileedits.sort_file_contents(
                 src = diff_path,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
 
 # Run rclone check of local against remote, skipping hidden files, writing each diff file
 # diff_paths names (combined, intersected, missing on source, missing on destination, errors)
 # and reporting them; False only when rclone is missing; size-only when quick
-def write_diff_files(remote_name, remote_type, remote_path, local_path, excludes, diff_paths, quick, verbose, pretend_run, exit_on_failure):
+def write_diff_files(remote_name, remote_type, remote_path, local_path, excludes, diff_paths, quick, flags):
     rclone_tool = programs.find_tool_program("RClone")
     if not rclone_tool:
         return False
@@ -65,10 +64,10 @@ def write_diff_files(remote_name, remote_type, remote_path, local_path, excludes
     check_cmd += get_diff_output_flags(diff_paths)
     if quick:
         check_cmd += ["--size-only"]
-    check_cmd += sync.get_run_flags(verbose = verbose)
+    check_cmd += sync.get_run_flags(flags = flags.having(pretend_run = False))
     sync.run_rclone_command(
-        check_cmd, [remote_name], verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
-    report_diff(diff_paths, remote_type, remote_path, local_path, verbose, pretend_run, exit_on_failure)
+        check_cmd, [remote_name], flags = flags)
+    report_diff(diff_paths, remote_type, remote_path, local_path, flags)
     return True
 
 # Compare local and remote with rclone check, skipping hidden files, and write the requested diff lists
@@ -85,9 +84,7 @@ def diff_files(
     diff_missing_dest_path = None,
     diff_error_path = None,
     quick = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return write_diff_files(
         remote_name = remote_name,
         remote_type = remote_type,
@@ -96,9 +93,7 @@ def diff_files(
         excludes = excludes,
         diff_paths = [diff_combined_path, diff_intersected_path, diff_missing_src_path, diff_missing_dest_path, diff_error_path],
         quick = quick,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Write a transfer list to a temporary file, tracking it for cleanup
 def write_transfer_list(entries, temp_files):
@@ -141,7 +136,7 @@ def diff_workspace(diff_dir):
 # Remove the temporary files a diff sync made
 def remove_temporary_files(temp_files):
     for temp_file in temp_files:
-        fileops.remove_file(temp_file, exit_on_failure = False)
+        fileops.remove_file(temp_file, flags = runoptions.CallFlags())
 
 # Get a diff sync's excludes: hidden files and folders, and the recycle folder when there is one
 def get_diff_sync_excludes(excludes, recycle_folder):
@@ -174,17 +169,15 @@ def compare_changed_files(transfer, changed_files):
             remote_name = transfer["remote_name"],
             remote_type = transfer["remote_type"],
             remote_path = os.path.join(transfer["remote_path"], file_path).replace("\\", "/"),
-            verbose = transfer["verbose"],
-            pretend_run = transfer["pretend_run"],
-            exit_on_failure = transfer["exit_on_failure"])
+            flags = transfer["flags"])
         if not local_mtime or not remote_mtime:
-            if transfer["verbose"]:
+            if transfer["flags"].verbose:
                 logger.log_warning("Could not get modtime for: %s" % file_path)
             continue
         if local_mtime == remote_mtime:
             continue
         local_newer = local_mtime > remote_mtime
-        if transfer["verbose"]:
+        if transfer["flags"].verbose:
             logger.log_info("%s is newer: %s" % ("Local" if local_newer else "Remote", file_path))
         (to_upload if local_newer else to_download).append(file_path)
     logger.log_info("Changed files to upload (local newer): %d" % len(to_upload))
@@ -264,14 +257,11 @@ def diff_sync_files(
     recycle_folder = ".recycle_bin",
     quick = False,
     interactive = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return sync_diff_workspace(
         transfer = {
             "remote_name": remote_name, "remote_type": remote_type, "remote_path": remote_path,
-            "local_path": local_path, "verbose": verbose, "pretend_run": pretend_run,
-            "exit_on_failure": exit_on_failure},
+            "local_path": local_path, "flags": flags},
         excludes = excludes,
         diff_dir = diff_dir,
         diff_file_names = diff_file_names,

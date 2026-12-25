@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import network
+from joybox import runoptions
 from network_helpers import FakeRepo, names
 
 real_github = pytest.importorskip("github")
@@ -207,22 +208,22 @@ def test_a_failed_repository_lookup_can_quit_the_program(monkeypatch):
     install_broken_github(monkeypatch)
 
     with pytest.raises(SystemExit):
-        network.get_github_repository("testuser", "JoyBox", exit_on_failure = True)
+        network.get_github_repository("testuser", "JoyBox", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_failed_repository_listing_can_quit_the_program(monkeypatch):
     install_broken_github(monkeypatch)
 
     with pytest.raises(SystemExit):
-        network.get_github_repositories("testuser", exit_on_failure = True)
+        network.get_github_repositories("testuser", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_verbose_github_calls_name_what_they_fetch(github, monkeypatch):
     logged = []
     monkeypatch.setattr(network.logger, "log_info", logged.append)
 
-    network.get_github_repositories("testuser", verbose = True)
-    network.get_github_repository("testuser", "JoyBox", verbose = True)
+    network.get_github_repositories("testuser", flags = runoptions.CallFlags(verbose = True))
+    network.get_github_repository("testuser", "JoyBox", flags = runoptions.CallFlags(verbose = True))
 
     assert any("'testuser'" in line for line in logged)
     assert any("'testuser/JoyBox'" in line for line in logged)
@@ -348,7 +349,7 @@ def test_a_refused_merge_fails(merge):
 
 
 def test_a_pretend_update_merges_nothing(merge):
-    assert network.update_github_repository("NearlyTRex", "Nile", "dev", github_token = GITHUB_TOKEN, pretend_run = True) is True
+    assert network.update_github_repository("NearlyTRex", "Nile", "dev", github_token = GITHUB_TOKEN, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert merge["calls"] == []
 
 

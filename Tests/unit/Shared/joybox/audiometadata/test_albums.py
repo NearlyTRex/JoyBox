@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import config
 from joybox import logger
+from joybox import runoptions
 from audiometadata_helpers import MP3_FRAME, build_m4a, artwork
 
 GENRE = config.AudioGenreType.REGULAR
@@ -182,7 +183,7 @@ def test_a_pretend_album_write_changes_nothing(metadata, tmp_path):
     album = make_album(tmp_path, ["01.mp3", "02.m4a"])
     data = {"tracks": [{"filename": name, "tags": {"title": "Pretend"}} for name in ["01.mp3", "02.m4a"]]}
 
-    assert metadata.set_album_tags(album, data, pretend_run = True) is True
+    assert metadata.set_album_tags(album, data, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata.has_tags(track(album, "01.mp3")) is False
     assert metadata.has_tags(track(album, "02.m4a")) is False
 
@@ -206,7 +207,7 @@ def test_a_pretend_clear_changes_nothing(metadata, tmp_path):
     for name in ["01.mp3", "02.m4a"]:
         metadata.set_tags(track(album, name), {"title": "A Title"})
 
-    assert metadata.clear_album_tags(album, pretend_run = True) is True
+    assert metadata.clear_album_tags(album, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata.get_tags(track(album, "01.mp3"))["title"] == "A Title"
     assert metadata.get_tags(track(album, "02.m4a"))["title"] == "A Title"
 
@@ -243,7 +244,7 @@ CALLS = [
 def test_a_verbose_run_names_the_file(metadata, mp3_file, monkeypatch, call):
     logged = []
     monkeypatch.setattr(logger, "log_info", logged.append)
-    call(metadata, mp3_file, verbose = True)
+    call(metadata, mp3_file, flags = runoptions.CallFlags(verbose = True))
 
     assert len(logged) == 1
     assert mp3_file in logged[0]

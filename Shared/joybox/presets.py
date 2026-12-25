@@ -8,16 +8,17 @@ from joybox import config
 from joybox import command
 from joybox import logger
 from joybox import commandpaths
+from joybox import runoptions
 
 # The command a preset tool run starts with: the tool's path, plus --verbose and
 # --exit_on_failure when set
-def get_preset_base_command(preset_tool_type, verbose = False, exit_on_failure = False):
+def get_preset_base_command(preset_tool_type, flags = runoptions.CallFlags()):
     base_cmd = [
         commandpaths.get_command_path(preset_tool_type.val())
     ]
-    if verbose:
+    if flags.verbose:
         base_cmd += ["--verbose"]
-    if exit_on_failure:
+    if flags.exit_on_failure:
         base_cmd += ["--exit_on_failure"]
     return base_cmd
 
@@ -41,14 +42,12 @@ def get_backup_tool_preset_commands(base_cmd, preset_options, output_path, skip_
     return [category_cmd + ["-s", subcategory] for subcategory in preset_options["subcategories"]]
 
 # Run each preset command, logging any that fails; True when all succeed
-def run_preset_commands(preset_cmds, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_preset_commands(preset_cmds, flags = runoptions.CallFlags()):
     success = True
     for preset_cmd in preset_cmds:
         code = command.run_returncode_command(
             cmd = preset_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
             logger.log_error("Preset command failed with code %d" % code)
             success = False
@@ -62,11 +61,9 @@ def run_presets(
     output_path,
     skip_existing = False,
     skip_identical = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     preset_options = config.presets_option_groups[preset_option_group_type]
-    base_cmd = get_preset_base_command(preset_tool_type, verbose = verbose, exit_on_failure = exit_on_failure)
+    base_cmd = get_preset_base_command(preset_tool_type, flags = flags)
     if preset_tool_type != config.PresetToolType.BACKUP_TOOL:
         logger.log_error("Unsupported preset tool %s" % preset_tool_type)
         return False
@@ -78,6 +75,4 @@ def run_presets(
         skip_identical = skip_identical)
     return run_preset_commands(
         preset_cmds,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

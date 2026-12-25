@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, metadata, metadataentry
 
 
@@ -284,7 +285,7 @@ def metadata_root(tmp_path, monkeypatch):
 def test_verifying_present_files_reports_nothing(metadata_root):
     root, errors = metadata_root
     (root / "game.z64").write_text("")
-    build(entry("A")).verify_files(verbose = True)
+    build(entry("A")).verify_files(flags = runoptions.CallFlags(verbose = True))
 
     assert errors == []
 
@@ -292,7 +293,7 @@ def test_verifying_present_files_reports_nothing(metadata_root):
 def test_verifying_a_missing_file_quits_when_asked_to(metadata_root):
     _, errors = metadata_root
 
-    assert build(entry("A")).verify_files(exit_on_failure = True) is False
+    assert build(entry("A")).verify_files(flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert "game.z64" in errors[0][0]
     assert errors[-1][1] == {"quit_program": True}
 
@@ -386,7 +387,7 @@ def test_a_dry_run_export_leaves_the_file_alone(tmp_path):
     build(entry("A")).export_to_pegasus_file(str(path))
     before = path.read_text(encoding = "utf8")
 
-    build(entry("B")).export_to_pegasus_file(str(path), pretend_run = True)
+    build(entry("B")).export_to_pegasus_file(str(path), flags = runoptions.CallFlags(pretend_run = True))
 
     assert path.read_text(encoding = "utf8") == before
 
@@ -394,7 +395,7 @@ def test_a_dry_run_export_leaves_the_file_alone(tmp_path):
 def test_a_dry_run_export_creates_nothing(tmp_path):
     path = tmp_path / "sub" / "metadata.pegasus.txt"
 
-    build(entry()).export_to_pegasus_file(str(path), pretend_run = True)
+    build(entry()).export_to_pegasus_file(str(path), flags = runoptions.CallFlags(pretend_run = True))
 
     assert not (tmp_path / "sub").exists()
 

@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import steamlookups
 from steamapp_helpers import STEAM_APPID
 
@@ -288,7 +289,7 @@ def griddb_logs(griddb, monkeypatch):
 
 
 def test_a_search_says_what_it_searches_for_when_verbose(griddb, griddb_logs):
-    steamlookups.find_steam_griddb_covers("Half-Life 2", verbose = True)
+    steamlookups.find_steam_griddb_covers("Half-Life 2", flags = runoptions.CallFlags(verbose = True))
 
     assert griddb_logs == [("Searching SteamGridDB for 'Half-Life 2'", {})]
 
@@ -296,7 +297,7 @@ def test_a_search_says_what_it_searches_for_when_verbose(griddb, griddb_logs):
 def test_a_missing_api_key_finds_no_covers(griddb, griddb_logs, isolated_settings):
     isolated_settings.set_value("UserData.Scraping", "steamgriddb_api_key", "")
 
-    assert steamlookups.find_steam_griddb_covers("Half-Life 2", exit_on_failure = True) == []
+    assert steamlookups.find_steam_griddb_covers("Half-Life 2", flags = runoptions.CallFlags(exit_on_failure = True)) == []
     assert griddb_logs == [("No steamgriddb_api_key in UserData.Scraping", {"quit_program": True})]
     assert griddb["searched"] == []
 

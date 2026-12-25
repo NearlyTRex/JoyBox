@@ -40,7 +40,7 @@ def test_options_reach_the_download(tool, tmp_path):
     call = tool.download.calls[0]
     assert (call["audio_only"], call["output_file"], call["output_dir"]) == (True, "clip.mp3", str(tmp_path))
     assert (call["download_archive"], call["cookie_source"], call["sanitize_filenames"]) == (archive, "cookies.txt", True)
-    assert (call["verbose"], call["pretend_run"], call["exit_on_failure"]) == (True, True, True)
+    assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
 
 
 def test_running_the_module_starts_the_command(monkeypatch):

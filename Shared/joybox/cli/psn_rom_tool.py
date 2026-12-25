@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import playstation
 from joybox import arguments
@@ -35,9 +36,7 @@ def main():
     if args.rename:
         playstation.rename_psn_files(
             input_path = input_path,
-            verbose = args.verbose,
-            pretend_run = args.pretend_run,
-            exit_on_failure = args.exit_on_failure)
+            flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

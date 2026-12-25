@@ -4,6 +4,7 @@ import shutil
 # Local imports
 from joybox import config
 from joybox import logger
+from joybox import runoptions
 from joybox import serialization
 from joybox import command
 from joybox import commandbase
@@ -136,8 +137,7 @@ def find_images(
     image_size = None,
     image_dimensions = None,
     num_results = 20,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get authorization info
     google_search_engine_id = settings.get_value("UserData.Scraping", "google_search_engine_id")
@@ -153,8 +153,7 @@ def find_images(
     image_json = network.get_remote_json(
         url = search_url,
         params = {"cx": google_search_engine_id, "key": google_search_engine_api_key},
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not isinstance(image_json, dict):
         logger.log_error("Unable to find images for '%s'" % search_name)
         return []
@@ -233,9 +232,7 @@ def _build_video_search_results(search_name, search_output):
 def find_videos(
     search_name,
     num_results = 20,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     youtube_tool = programs.find_tool_program("YtDlp")
@@ -250,9 +247,7 @@ def find_videos(
         cmd = search_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [youtube_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Build search results
     search_results = _build_video_search_results(search_name, search_output)
@@ -275,9 +270,7 @@ def _build_playlist_list_command(youtube_tool, video_url, cookie_source):
 def get_playlist_video_ids(
     video_url,
     cookie_source = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Rumble channel pages need bespoke enumeration: yt-dlp's RumbleChannel
     # extractor no longer parses the current markup (it returns 0 items), so
@@ -285,9 +278,7 @@ def get_playlist_video_ids(
     if rumble.is_rumble_channel_url(video_url):
         return rumble.get_channel_video_urls(
             video_url,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Get tool
     youtube_tool = programs.find_tool_program("YtDlp")
@@ -302,9 +293,7 @@ def get_playlist_video_ids(
     output = command.run_output_command(
         cmd = list_cmd,
         options = commandbase.create_command_options(blocking_processes = [youtube_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return parse_playlist_video_ids(output)
 
 # Ordered unique (id, url) pairs from yt-dlp's "id<TAB>url" lines; a missing url becomes empty
@@ -367,8 +356,7 @@ def _build_download_command(
     download_archive,
     cookie_source,
     concurrent_fragments,
-    verbose,
-    pretend_run):
+    flags):
     download_cmd = [
         youtube_tool,
         "--windows-filenames",
@@ -381,9 +369,9 @@ def _build_download_command(
         download_cmd += ["--concurrent-fragments", str(concurrent_fragments)]
     download_cmd += get_javascript_runtime_args()
     download_cmd += _get_download_format_args(audio_only)
-    if verbose:
+    if flags.verbose:
         download_cmd += ["--progress"]
-    if pretend_run:
+    if flags.pretend_run:
         download_cmd += ["--simulate"]
     if paths.is_path_valid(output_dir):
         download_cmd += ["-P", output_dir]
@@ -426,9 +414,9 @@ def _report_download_result(code, new_files_count):
 
 # Run the download, then count the new media files in output_dir and report the result;
 # False on a serious yt-dlp error
-def _run_and_check_download(youtube_tool, download_cmd, output_dir, verbose, pretend_run, exit_on_failure):
+def _run_and_check_download(youtube_tool, download_cmd, output_dir, flags):
     media_files_before = get_media_files(output_dir)
-    code = _run_download_command(youtube_tool, download_cmd, verbose, pretend_run, exit_on_failure)
+    code = _run_download_command(youtube_tool, download_cmd, flags)
     new_files_count = _count_new_media_files(output_dir, media_files_before)
     return _report_download_result(code, new_files_count)
 
@@ -438,9 +426,7 @@ def _sanitize_downloaded_filenames(
     audio_only,
     output_file,
     output_dir,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
     logger.log_info("Starting filename sanitization...")
 
     # Get sanitize dir
@@ -458,9 +444,7 @@ def _sanitize_downloaded_filenames(
     success = fileops.sanitize_filenames(
         path = sanitize_dir,
         extension = ".mp3" if audio_only else ".mp4",
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Filename sanitization failed")
         return False
@@ -476,15 +460,13 @@ def _get_download_urls(video_url):
     return video_urls
 
 # Run the download command, blocking on yt-dlp and logging its start and return code
-def _run_download_command(youtube_tool, download_cmd, verbose, pretend_run, exit_on_failure):
+def _run_download_command(youtube_tool, download_cmd, flags):
     logger.log_info(f"Executing download command: {' '.join(download_cmd[:5])}...")
     code = command.run_returncode_command(
         cmd = download_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [youtube_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     logger.log_info(f"Download command completed with return code: {code}")
     return code
 
@@ -498,9 +480,7 @@ def download_video(
     cookie_source = None,
     concurrent_fragments = 1,
     sanitize_filenames = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     youtube_tool = programs.find_tool_program("YtDlp")
@@ -515,15 +495,15 @@ def download_video(
     # Get download command, with concurrency clamped to a safe range
     download_cmd = _build_download_command(
         youtube_tool, video_urls, audio_only, output_file, output_dir, download_archive,
-        cookie_source, _clamp_concurrent_fragments(concurrent_fragments), verbose, pretend_run)
+        cookie_source, _clamp_concurrent_fragments(concurrent_fragments), flags)
 
     # Run download command and check what was downloaded
-    if not _run_and_check_download(youtube_tool, download_cmd, output_dir, verbose, pretend_run, exit_on_failure):
+    if not _run_and_check_download(youtube_tool, download_cmd, output_dir, flags):
         return False
 
     # Sanitize filenames
     if sanitize_filenames and not _sanitize_downloaded_filenames(
-        audio_only, output_file, output_dir, verbose, pretend_run, exit_on_failure):
+        audio_only, output_file, output_dir, flags):
         return False
 
     # Return success

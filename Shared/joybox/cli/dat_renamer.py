@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import dat
 from joybox import arguments
@@ -44,9 +45,7 @@ def main():
         dat_directory = dat_directory,
         dat_cachefile = dat_cachefile,
         generate_cachefile = args.generate_cachefile,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

@@ -7,6 +7,7 @@ from joybox import emulatorcommon
 from joybox import gui
 from joybox import programcatalog
 from joybox import programs
+from joybox import runoptions
 from emulatorbase_helpers import Bare
 
 
@@ -33,8 +34,8 @@ class Prepared(Bare):
         self.values = values or {}
         self.prepare_calls = []
 
-    def prepare_launch(self, game_info, verbose = False, pretend_run = False, exit_on_failure = False):
-        self.prepare_calls.append((game_info, verbose, pretend_run, exit_on_failure))
+    def prepare_launch(self, game_info, flags = runoptions.CallFlags()):
+        self.prepare_calls.append((game_info, flags.verbose, flags.pretend_run, flags.exit_on_failure))
         return self.prepared
 
     def get_launch_values(self, game_info):
@@ -60,10 +61,10 @@ def launcher(monkeypatch):
 def test_a_launch_runs_the_program_with_its_filled_in_args(launcher):
     game = FakeGame()
 
-    assert Prepared().launch(game, capture_type = "video", capture_file = "/cap.mp4", verbose = True) is True
+    assert Prepared().launch(game, capture_type = "video", capture_file = "/cap.mp4", flags = runoptions.CallFlags(verbose = True)) is True
     launched = launcher["launched"][0]
     assert launched["launch_cmd"] == ["/bin/TestMulator", "--system", "N64", config.TOKEN_GAME_FILE]
-    assert (launched["game_info"], launched["capture_type"], launched["capture_file"], launched["verbose"]) == (game, "video", "/cap.mp4", True)
+    assert (launched["game_info"], launched["capture_type"], launched["capture_file"], launched["flags"].verbose) == (game, "video", "/cap.mp4", True)
 
 
 def test_a_fullscreen_launch_adds_the_fullscreen_args(launcher):
@@ -92,7 +93,7 @@ def test_a_platform_missing_from_the_config_table_stops_with_a_popup(launcher):
 def test_a_failed_preparation_launches_nothing(launcher):
     emulator = Prepared(prepared = False)
 
-    assert emulator.launch(FakeGame(), verbose = True, pretend_run = True, exit_on_failure = True) is False
+    assert emulator.launch(FakeGame(), flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)) is False
     assert emulator.prepare_calls[0][1:] == (True, True, True)
     assert launcher["launched"] == []
 

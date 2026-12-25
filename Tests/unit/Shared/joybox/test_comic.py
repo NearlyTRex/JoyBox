@@ -11,6 +11,7 @@ from PIL import Image
 # Local imports
 from joybox import comic
 from joybox import config
+from joybox import runoptions
 
 
 ###########################################################
@@ -249,7 +250,7 @@ def test_an_existing_output_is_skipped_unless_overwriting(tmp_path, unzip_extrac
 def test_a_pretend_run_writes_nothing(tmp_path, unzip_extract):
     source = make_comic(tmp_path / "issue.cbz", [("p1.jpg", (100, 200))])
 
-    assert comic.convert_comic_to_pdf(source, pretend_run = True)
+    assert comic.convert_comic_to_pdf(source, flags = runoptions.CallFlags(pretend_run = True))
 
     assert unzip_extract == []
     assert not (tmp_path / "issue.pdf").exists()
@@ -335,7 +336,7 @@ def test_a_failure_quits_when_asked_to(tmp_path, monkeypatch, caplog):
     quits = []
     monkeypatch.setattr(comic.runtime, "quit_program", lambda: quits.append(True))
 
-    assert not comic.convert_comic_path(str(tmp_path / "missing"), exit_on_failure = True)
+    assert not comic.convert_comic_path(str(tmp_path / "missing"), flags = runoptions.CallFlags(exit_on_failure = True))
 
     assert quits == [True]
     assert "Input is not a file or directory" in caplog.text
@@ -354,7 +355,7 @@ def test_no_scratch_folder_fails_the_comic(tmp_path, unzip_extract, monkeypatch,
 def test_pretending_to_write_pages_says_so_and_writes_nothing(tmp_path, caplog):
     output = tmp_path / "issue.pdf"
 
-    assert comic.write_pages_to_pdf(["p1.jpg", "p2.jpg"], str(output), comic.PageSettings(), verbose = True, pretend_run = True)
+    assert comic.write_pages_to_pdf(["p1.jpg", "p2.jpg"], str(output), comic.PageSettings(), flags = runoptions.CallFlags(verbose = True, pretend_run = True))
 
     assert f"Writing 2 pages into {output}" in caplog.text
     assert not output.exists()

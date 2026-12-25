@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import fileops
 from joybox import fileedits
+from joybox import runoptions
 from file_helpers import write
 from fileops_helpers import read
 
@@ -112,7 +113,7 @@ def test_two_temporary_files_do_not_collide():
 ])
 def test_pretending_creates_nothing_temporary(creator):
     # The planned path comes back so a pretend run can carry on with it
-    created, result = creator(pretend_run = True)
+    created, result = creator(flags = runoptions.CallFlags(pretend_run = True))
 
     assert created is True
     assert not os.path.exists(result)
@@ -247,14 +248,14 @@ def test_a_file_is_marked_executable(tmp_path):
 def test_pretend_run_does_not_create(tmp_path):
     target = str(tmp_path / "new.txt")
 
-    assert fileops.touch_file(target, pretend_run = True) is True
+    assert fileops.touch_file(target, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(target)
 
 
 def test_pretend_run_does_not_make_directories(tmp_path):
     target = str(tmp_path / "new-dir")
 
-    fileops.make_directory(target, pretend_run = True)
+    fileops.make_directory(target, flags = runoptions.CallFlags(pretend_run = True))
 
     assert not os.path.exists(target)
 
@@ -262,7 +263,7 @@ def test_pretend_run_does_not_make_directories(tmp_path):
 def test_pretend_run_does_not_remove_a_file(tmp_path):
     target = write(str(tmp_path / "a.txt"), "content")
 
-    fileops.remove_file(target, pretend_run = True)
+    fileops.remove_file(target, flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.isfile(target)
 
@@ -272,7 +273,7 @@ def test_pretend_run_does_not_remove_a_directory(tmp_path):
     target.mkdir()
     write(str(target / "inner.txt"), "content")
 
-    fileops.remove_directory(str(target), pretend_run = True)
+    fileops.remove_directory(str(target), flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.isdir(str(target))
 
@@ -282,7 +283,7 @@ def test_pretend_run_does_not_empty_a_directory(tmp_path):
     target.mkdir()
     write(str(target / "inner.txt"), "content")
 
-    fileops.remove_directory_contents(str(target), pretend_run = True)
+    fileops.remove_directory_contents(str(target), flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.listdir(str(target)) == ["inner.txt"]
 
@@ -291,7 +292,7 @@ def test_pretend_run_does_not_edit_a_file(tmp_path):
     target = write(str(tmp_path / "config.txt"), "host = old\n")
 
     fileedits.replace_strings_in_file(
-        target, [{"from": "old", "to": "new"}], pretend_run = True)
+        target, [{"from": "old", "to": "new"}], flags = runoptions.CallFlags(pretend_run = True))
 
     assert read(target) == "host = old\n"
 
@@ -299,7 +300,7 @@ def test_pretend_run_does_not_edit_a_file(tmp_path):
 def test_pretend_run_does_not_append(tmp_path):
     target = write(str(tmp_path / "log.txt"), "first\n")
 
-    fileedits.append_line_to_file(target, "second", pretend_run = True)
+    fileedits.append_line_to_file(target, "second", flags = runoptions.CallFlags(pretend_run = True))
 
     assert read(target) == "first\n"
 
@@ -308,7 +309,7 @@ def test_pretend_run_does_not_copy(tmp_path):
     source = write(str(tmp_path / "a.txt"), "content")
     destination = str(tmp_path / "b.txt")
 
-    fileops.copy_file_or_directory(source, destination, pretend_run = True)
+    fileops.copy_file_or_directory(source, destination, flags = runoptions.CallFlags(pretend_run = True))
 
     assert not os.path.exists(destination)
 
@@ -317,7 +318,7 @@ def test_pretend_run_does_not_move(tmp_path):
     source = write(str(tmp_path / "a.txt"), "content")
     destination = str(tmp_path / "b.txt")
 
-    fileops.move_file_or_directory(source, destination, pretend_run = True)
+    fileops.move_file_or_directory(source, destination, flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.isfile(source)
     assert not os.path.exists(destination)
@@ -401,7 +402,7 @@ def test_pretending_does_not_lowercase(tmp_path):
     root = tmp_path / "tree"
     root.mkdir()
     (root / "FILE.TXT").write_text("content")
-    fileops.lowercase_all_paths(str(root), pretend_run = True)
+    fileops.lowercase_all_paths(str(root), flags = runoptions.CallFlags(pretend_run = True))
 
     assert (root / "FILE.TXT").exists()
 

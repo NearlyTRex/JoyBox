@@ -6,6 +6,7 @@ from joybox import command
 from joybox import config
 from joybox import presets
 from joybox import commandpaths
+from joybox import runoptions
 
 
 ###########################################################
@@ -20,7 +21,7 @@ def runs(monkeypatch):
     calls = []
     monkeypatch.setattr(commandpaths, "get_command_path", lambda name: f"/bin/{name}")
 
-    def run_returncode_command(cmd, verbose = False, pretend_run = False, exit_on_failure = False):
+    def run_returncode_command(cmd, flags = runoptions.CallFlags()):
         calls.append(cmd)
         return 0
     monkeypatch.setattr(command, "run_returncode_command", run_returncode_command)
@@ -28,7 +29,7 @@ def runs(monkeypatch):
 
 
 def test_the_base_command_carries_the_verbose_and_failure_flags(runs):
-    base_cmd = presets.get_preset_base_command(config.PresetToolType.BACKUP_TOOL, verbose = True, exit_on_failure = True)
+    base_cmd = presets.get_preset_base_command(config.PresetToolType.BACKUP_TOOL, flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))
 
     assert base_cmd == ["/bin/backup_tool", "--verbose", "--exit_on_failure"]
 
@@ -58,7 +59,7 @@ def test_a_failed_command_fails_the_run_but_the_rest_still_run(monkeypatch):
     codes = [2, 0]
     ran = []
 
-    def run_returncode_command(cmd, verbose = False, pretend_run = False, exit_on_failure = False):
+    def run_returncode_command(cmd, flags = runoptions.CallFlags()):
         ran.append(cmd)
         return codes.pop(0)
     monkeypatch.setattr(command, "run_returncode_command", run_returncode_command)

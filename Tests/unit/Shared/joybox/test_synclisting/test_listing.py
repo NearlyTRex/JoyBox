@@ -5,6 +5,7 @@ import pytest
 from joybox import logger
 from joybox import platform_info
 from joybox import config
+from joybox import runoptions
 from joybox import synclisting
 from sync_helpers import REMOTE, REMOTE_TYPE, REMOTE_PATH, connection_path, record
 
@@ -294,7 +295,7 @@ def test_a_hash_listing_runs_for_real_on_a_pretend_run(rclone, monkeypatch):
     listed = synclisting.list_files_with_hashes(REMOTE, REMOTE_TYPE, REMOTE_PATH)
 
     assert "Games/Game.zip" in listed
-    assert recorder.calls[0]["kwargs"]["pretend_run"] is False
+    assert recorder.calls[0]["kwargs"]["flags"].pretend_run is False
 
 
 def test_a_hash_listing_without_rclone_is_a_failure(no_rclone, quiet, recording_command):
@@ -370,6 +371,6 @@ def test_a_verbose_listing_reports_its_count(rclone, monkeypatch):
     listing(monkeypatch, '[{"Path": "a.zip", "Hashes": {"MD5": "aaaa"}}]')
     messages = []
     monkeypatch.setattr(logger, "log_info", messages.append)
-    synclisting.list_files_with_hashes(REMOTE, REMOTE_TYPE, REMOTE_PATH, verbose = True)
+    synclisting.list_files_with_hashes(REMOTE, REMOTE_TYPE, REMOTE_PATH, flags = runoptions.CallFlags(verbose = True))
 
     assert "Loaded 1 file hashes" in messages

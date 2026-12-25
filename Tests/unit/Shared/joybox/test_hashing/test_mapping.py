@@ -6,6 +6,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, hashing, hashutil
 from hashing_helpers import write_file
 
@@ -99,7 +100,7 @@ def test_a_verbose_map_reports_progress_every_hundred_files(tmp_path, monkeypatc
     messages = []
     monkeypatch.setattr(hashing.logger, "log_info", messages.append)
 
-    assert len(hashing.build_hash_map(str(tmp_path), verbose = True)) == 100
+    assert len(hashing.build_hash_map(str(tmp_path), flags = runoptions.CallFlags(verbose = True))) == 100
     assert "Processed 100/100 files" in messages
     assert messages[-1] == "Hash map complete: 100 files"
 
@@ -186,7 +187,7 @@ def test_a_pretend_clean_leaves_the_manifest_as_it_was(tmp_path, locker):
     hash_file = write_manifest(os.path.join(str(tmp_path), "hashes.json"), [
         {"dir": "Games", "filename": "gone.zip", "hash": "b", "size": 7, "mtime": 1}])
 
-    assert hashing.clean_missing_hash_entries(hash_file, locker, pretend_run = True) is True
+    assert hashing.clean_missing_hash_entries(hash_file, locker, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert list(hashing.read_hash_file_json(hash_file)) == ["Games/gone.zip"]
 
 
@@ -284,7 +285,7 @@ def test_no_manifests_still_yields_an_empty_first_group(tmp_path):
 def test_a_verbose_clean_reports_each_dropped_entry(tmp_path, locker, caplog):
     hash_file = write_manifest(os.path.join(str(tmp_path), "hashes.json"), [
         {"dir": "Games", "filename": "gone.zip", "hash": "b", "size": 7, "mtime": 1}])
-    hashing.clean_missing_hash_entries(hash_file, locker, verbose = True)
+    hashing.clean_missing_hash_entries(hash_file, locker, flags = runoptions.CallFlags(verbose = True))
 
     assert "Removing (missing): Games/gone.zip" in caplog.text
 

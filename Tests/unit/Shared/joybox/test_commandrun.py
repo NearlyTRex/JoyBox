@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from joybox import commandbase
 from joybox import commandrun
+from joybox import runoptions
 
 
 ###########################################################
@@ -62,7 +63,7 @@ def test_the_return_code_is_returned(processes):
 
 
 def test_a_pretend_run_launches_nothing(processes):
-    assert run_for_code(pretend_run = True) == 0
+    assert run_for_code(flags = runoptions.CallFlags(pretend_run = True)) == 0
     assert processes.launched == []
 
 
@@ -85,12 +86,12 @@ def test_a_command_that_cannot_start_fails_quietly(processes, monkeypatch):
     assert errors == []
 
 
-@pytest.mark.parametrize("flags", [{"verbose": True}, {"exit_on_failure": True}])
+@pytest.mark.parametrize("flags", [runoptions.CallFlags(verbose = True), runoptions.CallFlags(exit_on_failure = True)])
 def test_a_command_that_cannot_start_is_reported_when_asked(processes, monkeypatch, flags):
     errors = []
     monkeypatch.setattr(commandrun.logger, "log_error",
                         lambda message, quit_program = False: errors.append((str(message), quit_program)))
     processes.error = FileNotFoundError("no wineboot")
 
-    assert run_for_code(**flags) == 1
-    assert errors == [("no wineboot", flags.get("exit_on_failure", False))]
+    assert run_for_code(flags = flags) == 1
+    assert errors == [("no wineboot", flags.exit_on_failure)]

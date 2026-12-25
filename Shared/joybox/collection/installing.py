@@ -6,6 +6,7 @@ from joybox import paths
 from joybox import environment
 from joybox import fileops
 from joybox import filebulk
+from joybox import runoptions
 from joybox import transform
 from joybox import platforms
 from joybox import locker
@@ -26,32 +27,24 @@ def is_store_game_installed(game_info):
 # Install the game through its store client by its install identifier; False when the store does not handle installing
 def install_store_game(
     game_info,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     store_obj, store_identifier = stores.get_store_for_game(game_info)
     if not store_obj or not store_obj.can_handle_installing():
         return False
     return store_obj.install(
         identifier = store_identifier,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Remove the game through its store client by its install identifier; False when the store does not handle installing
 def uninstall_store_game(
     game_info,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     store_obj, store_identifier = stores.get_store_for_game(game_info)
     if not store_obj or not store_obj.can_handle_installing():
         return False
     return store_obj.uninstall(
         identifier = store_identifier,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ###########################################################
 
@@ -72,9 +65,7 @@ def _cache_game_from_dir(
     game_info,
     source_dir,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     game_platform = game_info.get_platform()
     game_label = "%s\n%s" % (game_info.get_name(), game_platform)
 
@@ -91,15 +82,11 @@ def _cache_game_from_dir(
                 game_info = game_info,
                 source_dir = source_dir,
                 keep_setup_files = keep_setup_files,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
         return install_local_untransformed_game(
             game_info = game_info,
             source_dir = source_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     gui.display_loading_window(
         title_text = "Installing to cache",
         message_text = message_text,
@@ -108,8 +95,8 @@ def _cache_game_from_dir(
         run_func = install_cached_game)
 
 # Quit with a popup unless the cache now holds the game (a pretend run caches nothing)
-def _require_game_cached(game_info, pretend_run = False):
-    if not pretend_run and not is_local_game_installed(game_info):
+def _require_game_cached(game_info, flags = runoptions.CallFlags()):
+    if not flags.pretend_run and not is_local_game_installed(game_info):
         gui.display_error_popup(
             title_text = "Failed to cache game",
             message_text = "Game could not be cached\n%s\n%s" % (game_info.get_name(), game_info.get_platform()))
@@ -120,12 +107,10 @@ def _download_and_cache_game(
     game_rom_dir,
     locker_type = None,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Download into a temporary directory and install from there
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+    with fileops.temporary_directory(flags = flags) as tmp_dir_result:
         if not tmp_dir_result:
             return False
 
@@ -134,9 +119,7 @@ def _download_and_cache_game(
             src = game_rom_dir,
             dest = tmp_dir_result,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
 
@@ -145,12 +128,10 @@ def _download_and_cache_game(
             game_info = game_info,
             source_dir = tmp_dir_result,
             keep_setup_files = keep_setup_files,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Check if game is now installed
-    _require_game_cached(game_info, pretend_run = pretend_run)
+    _require_game_cached(game_info, flags = flags)
     return True
 
 # Decrypt the game's ROM files from one locker into a temp dir and copy them, transformed when the platform needs it, into the local cache
@@ -158,9 +139,7 @@ def install_local_game(
     game_info,
     locker_type = None,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Installing reads from one locker
     if locker_type == config.LockerType.ALL:
@@ -181,26 +160,20 @@ def install_local_game(
         game_rom_dir = game_rom_dir,
         locker_type = locker_type,
         keep_setup_files = keep_setup_files,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Copy the source dir's files into the game's local cache; True when the cache then holds files
 def install_local_untransformed_game(
     game_info,
     source_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Copy game files
     success = filebulk.copy_contents(
         src = source_dir,
         dest = game_info.get_local_cache_dir(),
         show_progress = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -212,12 +185,10 @@ def install_local_transformed_game(
     game_info,
     source_dir,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Transform game file into a temporary directory and add it to the cache
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+    with fileops.temporary_directory(flags = flags) as tmp_dir_result:
         if not tmp_dir_result:
             return False
         transform_success, transform_result = transform.transform_game_file(
@@ -225,25 +196,19 @@ def install_local_transformed_game(
             source_dir = source_dir,
             output_dir = tmp_dir_result,
             keep_setup_files = keep_setup_files,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not transform_success:
             logger.log_error(transform_result)
             return False
         return install_local_untransformed_game(
             game_info = game_info,
             source_dir = paths.get_filename_directory(transform_result),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Hand the game's DLC and update folders from the locker to each emulator for its platform; True when the platform takes no addons
 def install_local_game_addons(
     game_info,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get game info
     game_platform = game_info.get_platform()
@@ -266,9 +231,7 @@ def install_local_game_addons(
             success = emulator.install_addons(
                 dlc_dirs = source_dlc_dirs,
                 update_dirs = source_update_dirs,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return False
 
@@ -278,9 +241,7 @@ def install_local_game_addons(
 # Remove the game's local and remote cache dirs; True when it is not cached
 def uninstall_local_game(
     game_info,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check if already installed
     if not is_local_game_installed(game_info):
@@ -289,18 +250,14 @@ def uninstall_local_game(
     # Remove local cache
     success = fileops.remove_directory(
         src = game_info.get_local_cache_dir(),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
     # Remove remote cache
     success = fileops.remove_directory(
         src = game_info.get_remote_cache_dir(),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 ###########################################################
@@ -316,55 +273,39 @@ def install_game(
     game_info,
     locker_type = None,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if stores.is_store_platform(game_info.get_platform()):
         return install_store_game(
             game_info = game_info,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return install_local_game(
         game_info = game_info,
         locker_type = locker_type,
         keep_setup_files = keep_setup_files,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Install a local game's DLC and updates into its emulators; store games pass, as their clients fetch add-ons
 def install_game_addons(
     game_info,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if stores.is_store_platform(game_info.get_platform()):
         # Store clients fetch their own add-ons
         return True
     return install_local_game_addons(
         game_info = game_info,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Uninstall through the store client for store platforms, otherwise remove the local game's cache
 def uninstall_game(
     game_info,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if stores.is_store_platform(game_info.get_platform()):
         return uninstall_store_game(
             game_info = game_info,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return uninstall_local_game(
         game_info = game_info,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ###########################################################
 
@@ -402,14 +343,12 @@ def _confirm_game_json_install(json_file, game_info, locker_type):
     return True
 
 # Install the game, then its addons when asked, quitting through an error popup at a failed step
-def _install_game_and_addons(game_info, json_file, locker_type = None, keep_setup_files = False, install_addon_files = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def _install_game_and_addons(game_info, json_file, locker_type = None, keep_setup_files = False, install_addon_files = False, flags = runoptions.CallFlags()):
     success = install_game(
         game_info = game_info,
         locker_type = locker_type,
         keep_setup_files = keep_setup_files,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         gui.display_error_popup(
             title_text = "Json file failed to install",
@@ -418,9 +357,7 @@ def _install_game_and_addons(game_info, json_file, locker_type = None, keep_setu
         return
     success = install_game_addons(
         game_info = game_info,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         gui.display_error_popup(
             title_text = "Json file addons failed to install",
@@ -437,16 +374,13 @@ def install_game_from_json(
     keep_setup_files = False,
     install_addon_files = False,
     show_preview = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if not json_file:
         json_file = get_named_game_json_file(game_category, game_subcategory, game_name)
     check_game_json_file(json_file)
     game_info = gameinfo.GameInfo(
         json_file = json_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(pretend_run = False))
     if show_preview and not _confirm_game_json_install(json_file, game_info, locker_type):
         return
     _install_game_and_addons(
@@ -454,6 +388,4 @@ def install_game_from_json(
         locker_type = locker_type,
         keep_setup_files = keep_setup_files,
         install_addon_files = install_addon_files,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

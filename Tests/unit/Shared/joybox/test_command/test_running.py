@@ -10,6 +10,7 @@ from joybox import command
 from joybox import commandrun
 from joybox import commandbase
 from joybox import commandprepare
+from joybox import runoptions
 
 
 ###########################################################
@@ -29,7 +30,7 @@ def run(cmd = None, **kwargs):
 ###########################################################
 
 def test_a_pretend_run_launches_nothing(processes):
-    assert run(pretend_run = True) == ("", 0)
+    assert run(flags = runoptions.CallFlags(pretend_run = True)) == ("", 0)
     assert processes.launched == []
     assert processes.called == []
 
@@ -125,7 +126,7 @@ def test_a_verbose_run_prints_the_command(processes, monkeypatch):
     printed = []
     monkeypatch.setattr(commandrun, "print_command", printed.append)
 
-    run(verbose = True)
+    run(flags = runoptions.CallFlags(verbose = True))
 
     assert printed == [["/usr/bin/tool", "--flag"]]
 
@@ -255,10 +256,10 @@ def test_no_blocking_processes_means_no_wait(processes):
 
 
 def test_the_run_is_postprocessed(processes):
-    run(verbose = False, exit_on_failure = True)
+    run(flags = runoptions.CallFlags(exit_on_failure = True))
 
     assert len(processes.postprocessed) == 1
-    assert processes.postprocessed[0]["kwargs"]["exit_on_failure"] is True
+    assert processes.postprocessed[0]["kwargs"]["flags"].exit_on_failure is True
 
 
 def test_a_run_without_processing_is_neither_pre_nor_postprocessed(processes, monkeypatch):
@@ -365,7 +366,7 @@ def test_a_failed_launch_is_a_failed_run(processes, logged):
 def test_a_verbose_failed_launch_is_logged(processes, logged):
     processes.error = OSError("no such program")
 
-    run(verbose = True)
+    run(flags = runoptions.CallFlags(verbose = True))
 
     assert len(logged.errors) == 1
     assert logged.quits == [False]
@@ -375,7 +376,7 @@ def test_a_verbose_failed_launch_is_logged(processes, logged):
 def test_a_failed_launch_quits_when_asked_whether_verbose_or_not(processes, logged, verbose):
     processes.error = OSError("no such program")
 
-    run(verbose = verbose, exit_on_failure = True)
+    run(flags = runoptions.CallFlags(verbose = verbose, exit_on_failure = True))
 
     assert logged.quits == [True]
 
@@ -410,11 +411,11 @@ def test_the_wrappers_pass_the_run_flags_through(monkeypatch, wrapper):
 
     monkeypatch.setattr(command, "run_command", run_command)
 
-    wrapper(["/usr/bin/tool"], verbose = True, pretend_run = True, exit_on_failure = True)
+    wrapper(["/usr/bin/tool"], flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
-    assert seen["verbose"] is True
-    assert seen["pretend_run"] is True
-    assert seen["exit_on_failure"] is True
+    assert seen["flags"].verbose is True
+    assert seen["flags"].pretend_run is True
+    assert seen["flags"].exit_on_failure is True
 
 
 ###########################################################

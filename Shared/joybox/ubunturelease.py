@@ -12,6 +12,7 @@ from joybox import logger
 from joybox import network
 from joybox import paths
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 from joybox import settings
 
@@ -33,11 +34,10 @@ def get_release_listing_url(version):
     return "%s/%s/" % (RELEASES_URL_BASE, version)
 
 # Find the server images published for a release
-def find_release_images(version, verbose = False, exit_on_failure = False):
+def find_release_images(version, flags = runoptions.CallFlags()):
     listing = network.get_remote_html(
         url = get_release_listing_url(version),
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not listing:
         return []
     found = set(re.findall(r"ubuntu-[0-9.]+-live-server-amd64\.iso", listing))
@@ -57,11 +57,10 @@ def get_image_version(image):
     return tuple(parts)
 
 # Find the newest server image published for a release
-def find_latest_release_image(version, verbose = False, exit_on_failure = False):
+def find_latest_release_image(version, flags = runoptions.CallFlags()):
     images = find_release_images(
         version = version,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not images:
         logger.log_error("No Ubuntu %s server images found at %s" % (
             version, get_release_listing_url(version)))
@@ -69,11 +68,10 @@ def find_latest_release_image(version, verbose = False, exit_on_failure = False)
     return images[-1]
 
 # Find the download url of the newest server image for a release
-def find_latest_release_url(version, verbose = False, exit_on_failure = False):
+def find_latest_release_url(version, flags = runoptions.CallFlags()):
     image = find_latest_release_image(
         version = version,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not image:
         return None
     return get_release_listing_url(version) + image
@@ -136,8 +134,7 @@ def verify_checksum_signature(
     signature_file,
     keyring_file = None,
     fingerprint = None,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     signature_tool = get_signature_tool()
@@ -156,9 +153,7 @@ def verify_checksum_signature(
     # Run verify command
     status_output = command.run_output_command(
         cmd = _get_verify_command(signature_tool, keyring_file, signature_file, listing_file),
-        verbose = verbose,
-        pretend_run = False,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(pretend_run = False))
     verified = get_verified_fingerprint(status_output)
     if not verified:
         logger.log_error("The checksums for this release are not correctly signed")
@@ -191,58 +186,49 @@ def fetch_release_checksums(
     version,
     work_dir,
     verify_signature = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get the listing itself
     listing_file = paths.join_paths(work_dir, "SHA256SUMS")
     success = network.download_url(
         url = get_checksum_listing_url(version),
         output_file = listing_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to download the checksums for Ubuntu %s" % version)
         return None
 
     # Check who signed it
     if verify_signature:
-        success = _verify_listing_signature(version, work_dir, listing_file, verbose, pretend_run, exit_on_failure)
+        success = _verify_listing_signature(version, work_dir, listing_file, flags)
         if not success:
             return None
 
     # Read it
     return parse_checksum_listing(serialization.read_text_file(
         src = listing_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure))
+        flags = flags))
 
 # Download the release's checksum signature into work_dir and check it over the listing
-def _verify_listing_signature(version, work_dir, listing_file, verbose, pretend_run, exit_on_failure):
+def _verify_listing_signature(version, work_dir, listing_file, flags):
     signature_file = paths.join_paths(work_dir, "SHA256SUMS.gpg")
     success = network.download_url(
         url = get_checksum_signature_url(version),
         output_file = signature_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to download the signature for Ubuntu %s" % version)
         return False
     return verify_checksum_signature(
         listing_file = listing_file,
         signature_file = signature_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Read the published checksums for a release
-def find_release_checksums(version, verbose = False, exit_on_failure = False):
+def find_release_checksums(version, flags = runoptions.CallFlags()):
     listing = network.get_remote_html(
         url = get_checksum_listing_url(version),
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return parse_checksum_listing(listing)
 
 # Parse a published checksum listing
@@ -262,11 +248,10 @@ def parse_checksum_listing(listing):
     return checksums
 
 # Find the published checksum for one image
-def find_image_checksum(version, image, verbose = False, exit_on_failure = False):
+def find_image_checksum(version, image, flags = runoptions.CallFlags()):
     checksums = find_release_checksums(
         version = version,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return checksums.get(image)
 
 # Check a downloaded image against its published checksum
@@ -275,17 +260,15 @@ def verify_image_checksum(
     version,
     image,
     verify_signature = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # A pretend run downloads nothing, so there is nothing to check
-    if pretend_run:
+    if flags.pretend_run:
         logger.log_info("Would verify %s against the published checksum for %s" % (iso_file, image))
         return True
 
     # Read the published checksums, having checked who signed them
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as work_dir:
+    with fileops.temporary_directory(flags = flags) as work_dir:
         if not work_dir:
             logger.log_error("Unable to create temporary directory")
             return False
@@ -293,23 +276,19 @@ def verify_image_checksum(
             version = version,
             work_dir = work_dir,
             verify_signature = verify_signature,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     expected = (checksums or {}).get(image)
     if not expected:
         logger.log_error("No published checksum was found for %s" % image)
         return False
-    return does_file_match_checksum(iso_file, expected, verbose, pretend_run, exit_on_failure)
+    return does_file_match_checksum(iso_file, expected, flags)
 
 # Whether the file's sha256 is the expected checksum, logging both when it is not or cannot be read
-def does_file_match_checksum(iso_file, expected, verbose = False, pretend_run = False, exit_on_failure = False):
+def does_file_match_checksum(iso_file, expected, flags = runoptions.CallFlags()):
     logger.log_info("Verifying %s" % iso_file)
     actual = hashutil.calculate_file_sha256(
         src = iso_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not actual or actual.lower() != expected:
         logger.log_error("Checksum mismatch for %s" % iso_file)
         logger.log_error("  published: %s" % expected)

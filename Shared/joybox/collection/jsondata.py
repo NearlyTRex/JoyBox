@@ -2,6 +2,7 @@
 from joybox import config
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import environment
 from joybox import fileops
@@ -31,8 +32,7 @@ def read_game_json_data(
     game_category,
     game_subcategory,
     game_name,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check categories
     if not are_game_json_file_possible(game_supercategory):
@@ -46,8 +46,7 @@ def read_game_json_data(
     # Read json data
     json_file_data = serialization.read_json_file(
         src = json_file_path,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Get platform
     game_platform = gamenaming.derive_game_platform_from_categories(game_subcategory)
@@ -64,16 +63,12 @@ def read_game_json_data(
 def write_new_json_file(
     json_file_path,
     json_obj,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create json directory
     success = fileops.make_directory(
         src = paths.get_filename_directory(json_file_path),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -81,9 +76,7 @@ def write_new_json_file(
     success = serialization.write_json_file(
         src = json_file_path,
         json_data = json_obj.get_data(),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Write the game's JSON file from the initial data; True without writing when it exists or the supercategory takes none
@@ -93,9 +86,7 @@ def create_game_json_file(
     game_subcategory,
     game_name,
     initial_data = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check categories
     if not are_game_json_file_possible(game_supercategory):
@@ -123,9 +114,7 @@ def create_game_json_file(
     return write_new_json_file(
         json_file_path = json_file_path,
         json_obj = json_obj,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -140,13 +129,11 @@ _ROM_SUBFILE_KEYS = (
 def read_game_json_obj(
     json_file_path,
     game_subcategory,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check json file
     json_file_exists = paths.does_path_exist(json_file_path)
-    if not json_file_exists and not pretend_run:
+    if not json_file_exists and not flags.pretend_run:
         return None
 
     # Read json data, or start from the empty file a dry run did not create
@@ -154,8 +141,7 @@ def read_game_json_obj(
     if json_file_exists:
         json_file_data = serialization.read_json_file(
             src = json_file_path,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Create json data object
     return jsondata.JsonData(
@@ -166,8 +152,7 @@ def read_game_json_obj(
 def list_game_root_files(
     game_root,
     locker_type = None,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get passphrase
     passphrase = lockerinfo.LockerInfo(locker_type).get_passphrase()
@@ -178,8 +163,7 @@ def list_game_root_files(
         all_files = cryption.get_real_file_paths(
             src = all_files,
             passphrase = passphrase,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Get rebased files
     return paths.convert_file_list_to_relative_paths(all_files, game_root) if game_root else []
@@ -202,15 +186,13 @@ def _fill_game_file_keys(
     game_supercategory,
     game_root,
     locker_type = None,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get rebased files
     rebased_files = list_game_root_files(
         game_root = game_root,
         locker_type = locker_type,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     subfiles = _classify_rebased_files(game_supercategory, rebased_files)
 
     # Get best game file
@@ -259,9 +241,7 @@ def _merge_store_subdata_key(json_obj, store_key, latest_jsondata, store_subdata
 def _merge_latest_store_jsondata(
     json_obj,
     store_obj,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get latest jsondata
     if not store_obj:
@@ -269,9 +249,7 @@ def _merge_latest_store_jsondata(
     latest_jsondata = store_obj.get_latest_jsondata(
         identifier = json_obj.get_subvalue(store_obj.get_key(), store_obj.get_info_identifier_key()),
         branch = json_obj.get_subvalue(store_obj.get_key(), config.JSON_KEY_STORE_BRANCHID),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Merge current data
     if not latest_jsondata:
@@ -283,17 +261,13 @@ def _merge_latest_store_jsondata(
     _fill_missing_store_appurl(
         json_obj = json_obj,
         store_obj = store_obj,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Set the game's empty store app url from the store's page lookup by its page identifier; left empty when nothing is found
 def _fill_missing_store_appurl(
     json_obj,
     store_obj,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if json_obj.get_subvalue(store_obj.get_key(), config.JSON_KEY_STORE_APPURL):
         return
     page_identifier = json_obj.get_subvalue(store_obj.get_key(), store_obj.get_page_identifier_key())
@@ -301,9 +275,7 @@ def _fill_missing_store_appurl(
         return
     appurl = store_obj.get_latest_url(
         identifier = page_identifier,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if appurl:
         json_obj.set_subvalue(store_obj.get_key(), config.JSON_KEY_STORE_APPURL, appurl)
 
@@ -329,18 +301,14 @@ def _fill_rom_keys(
     game_category,
     game_name,
     best_game_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get store
     if game_supercategory not in [config.Supercategory.ROMS]:
         return
     store_obj = stores.get_store_by_platform(
         store_platform = json_obj.get_platform(),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Set computer keys, or other platforms' launch file
     if game_category == config.Category.COMPUTER:
@@ -357,25 +325,19 @@ def _fill_rom_keys(
     _merge_latest_store_jsondata(
         json_obj = json_obj,
         store_obj = store_obj,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Write the json data and clean the file, sorting keys and dropping empty values
 def write_and_clean_json_file(
     json_file_path,
     json_obj,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Write json file
     success = serialization.write_json_file(
         src = json_file_path,
         json_data = json_obj.get_data(),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -384,9 +346,7 @@ def write_and_clean_json_file(
         src = json_file_path,
         sort_keys = True,
         remove_empty_values = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Fill the json's file, ROM and store keys from the game root and the store, then write it sorted
@@ -398,9 +358,7 @@ def _refill_and_write_game_json(
     game_name,
     game_root,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Fill file keys
     best_game_file = _fill_game_file_keys(
@@ -408,8 +366,7 @@ def _refill_and_write_game_json(
         game_supercategory = game_supercategory,
         game_root = game_root,
         locker_type = locker_type,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Fill rom keys
     _fill_rom_keys(
@@ -418,17 +375,13 @@ def _refill_and_write_game_json(
         game_category = game_category,
         game_name = game_name,
         best_game_file = best_game_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Write json file
     return write_and_clean_json_file(
         json_file_path = json_file_path,
         json_obj = json_obj,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Refill the game's JSON with its file, DLC, update, extra and launch entries from the game root, merge the store's latest data, and write it sorted
 def update_game_json_file(
@@ -438,9 +391,7 @@ def update_game_json_file(
     game_name,
     game_root,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check categories
     if not are_game_json_file_possible(game_supercategory):
@@ -451,9 +402,7 @@ def update_game_json_file(
     json_obj = read_game_json_obj(
         json_file_path = json_file_path,
         game_subcategory = game_subcategory,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not json_obj:
         return False
 
@@ -466,9 +415,7 @@ def update_game_json_file(
         game_name = game_name,
         game_root = game_root,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -480,9 +427,7 @@ def _create_and_update_game_json_file(
     game_name,
     game_root,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create json file
     success = create_game_json_file(
@@ -490,9 +435,7 @@ def _create_and_update_game_json_file(
         game_category = game_category,
         game_subcategory = game_subcategory,
         game_name = game_name,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -504,9 +447,7 @@ def _create_and_update_game_json_file(
         game_name = game_name,
         game_root = game_root,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Write the disc playlist when asked, so the json picks it as the game file, then create and update the json
@@ -518,18 +459,14 @@ def _build_game_json_in_root(
     game_root,
     locker_type = None,
     create_disc_playlists = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create disc playlist, so the json picks it as the game file
     if create_disc_playlists and game_supercategory == config.Supercategory.ROMS:
         success = playlist.generate_disc_playlist(
             source_dir = game_root,
             playlist_name = game_name,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
 
@@ -541,9 +478,7 @@ def _build_game_json_in_root(
         game_name = game_name,
         game_root = game_root,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Create and refresh the game's JSON from its locker folder, first writing a disc playlist when asked; False when the folder is missing
 def build_game_json_file(
@@ -554,9 +489,7 @@ def build_game_json_file(
     game_root = None,
     locker_type = None,
     create_disc_playlists = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get game root
     game_root = gamecollection.resolve_game_root(game_supercategory, game_category, game_subcategory, game_name, game_root, locker_type)
@@ -576,9 +509,7 @@ def build_game_json_file(
         game_root = game_root,
         locker_type = locker_type,
         create_disc_playlists = create_disc_playlists,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Build the JSON of every locker ROM game in the chosen categories and subcategories; stops at the first failure
 def build_all_game_json_files(
@@ -586,9 +517,7 @@ def build_all_game_json_files(
     categories = None,
     subcategories = None,
     create_disc_playlists = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for game_supercategory, game_category, game_subcategory, game_name in iterate_selected_locker_games(
         categories, subcategories, locker_type):
         success = build_game_json_file(
@@ -598,9 +527,7 @@ def build_all_game_json_files(
             game_name = game_name,
             locker_type = locker_type,
             create_disc_playlists = create_disc_playlists,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
@@ -612,9 +539,7 @@ def get_game_json_ignore_entries(
     game_supercategory,
     game_category,
     game_subcategory,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check categories
     if not are_game_json_file_possible(game_supercategory):
@@ -628,42 +553,33 @@ def get_game_json_ignore_entries(
         fileops.touch_file(
             src = json_file_path,
             contents = "{}",
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Read json data
     json_file_data = serialization.read_json_file(
         src = json_file_path,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return json_file_data
 
 # Write the ignore entries sorted, then clean the file of empty values
 def _write_game_json_ignore_entries(
     json_file_path,
     json_obj,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Write json file
     serialization.write_json_file(
         src = json_file_path,
         json_data = json_obj.get_data(),
         sort_keys = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Clean json file
     success = serialization.clean_json_file(
         src = json_file_path,
         sort_keys = True,
         remove_empty_values = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Record an identifier and game name in the category's JSON ignore file, creating it when missing
@@ -673,9 +589,7 @@ def add_game_json_ignore_entry(
     game_subcategory,
     game_identifier,
     game_name,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check categories
     if not are_game_json_file_possible(game_supercategory):
@@ -686,9 +600,7 @@ def add_game_json_ignore_entry(
         game_supercategory = game_supercategory,
         game_category = game_category,
         game_subcategory = game_subcategory,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Create json data object and add entry
     json_obj = jsondata.JsonData(
@@ -700,9 +612,7 @@ def add_game_json_ignore_entry(
     return _write_game_json_ignore_entries(
         json_file_path = environment.get_game_json_metadata_ignore_file(game_supercategory, game_category, game_subcategory),
         json_obj = json_obj,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -740,7 +650,7 @@ def get_json_build_games(categories, game_name = None, input_path = None, locker
     return games
 
 # Build the JSON file of each game from get_json_build_games; quits at the first failure
-def build_json_files_for_games(games, locker_type = None, create_disc_playlists = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def build_json_files_for_games(games, locker_type = None, create_disc_playlists = False, flags = runoptions.CallFlags()):
     for game_supercategory, game_category, game_subcategory, game_name, game_root, _ in games:
         success = build_game_json_file(
             game_supercategory = game_supercategory,
@@ -750,9 +660,7 @@ def build_json_files_for_games(games, locker_type = None, create_disc_playlists 
             game_root = game_root,
             locker_type = locker_type,
             create_disc_playlists = create_disc_playlists,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error(
                 message = "Build of json file failed!",
@@ -763,7 +671,7 @@ def build_json_files_for_games(games, locker_type = None, create_disc_playlists 
                 quit_program = True)
 
 # The JSON files of every game in every category: (those listing no files, those not marked playable)
-def find_problem_game_json_files(verbose = False, exit_on_failure = False):
+def find_problem_game_json_files(flags = runoptions.CallFlags()):
     json_files_no_files = []
     json_files_unplayable = []
     for game_supercategory, game_category, game_subcategory, game_name in gamecollection.iterate_all_json_game_names():
@@ -772,8 +680,7 @@ def find_problem_game_json_files(verbose = False, exit_on_failure = False):
             game_category = game_category,
             game_subcategory = game_subcategory,
             game_name = game_name,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags.having(pretend_run = False))
         game_files = game_info.get_files()
         if isinstance(game_files, list) and len(game_files) == 0:
             json_files_no_files.append(game_info.get_json_file())
@@ -791,8 +698,8 @@ def _log_json_file_list(heading, json_files):
 
 # Log the games whose JSON file lists no files, those not marked playable, or both, as the
 # analyze mode picks; changes nothing
-def analyze_game_json_files(mode = config.AnalyzeModeType.ALL, verbose = False, exit_on_failure = False):
-    json_files_no_files, json_files_unplayable = find_problem_game_json_files(verbose, exit_on_failure)
+def analyze_game_json_files(mode = config.AnalyzeModeType.ALL, flags = runoptions.CallFlags()):
+    json_files_no_files, json_files_unplayable = find_problem_game_json_files(flags)
     if mode in (config.AnalyzeModeType.ALL, config.AnalyzeModeType.MISSING_GAME_FILES):
         _log_json_file_list("Games with no files:", json_files_no_files)
     if mode in (config.AnalyzeModeType.ALL, config.AnalyzeModeType.UNPLAYABLE_GAMES):
@@ -808,12 +715,10 @@ def find_existing_game_json_files():
     return json_files
 
 # Sort the keys of each JSON file and remove its empty values
-def clean_game_json_files(json_files, verbose = False, pretend_run = False, exit_on_failure = False):
+def clean_game_json_files(json_files, flags = runoptions.CallFlags()):
     for json_file in json_files:
         serialization.clean_json_file(
             src = json_file,
             sort_keys = True,
             remove_empty_values = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)

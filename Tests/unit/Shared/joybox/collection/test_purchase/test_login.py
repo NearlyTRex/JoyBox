@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import purchase
 from purchase_helpers import FakeStore
 
@@ -54,8 +55,8 @@ def test_logging_in_reports_the_stores_result(monkeypatch, result):
         config.Supercategory.ROMS,
         config.Category.COMPUTER,
         config.subcategory_map[config.Category.COMPUTER][0],
-        verbose = True) is result
-    assert store.login_calls[0]["verbose"] is True
+        flags = runoptions.CallFlags(verbose = True)) is result
+    assert store.login_calls[0]["flags"].verbose is True
 
 
 def test_logging_into_every_store_visits_every_subcategory(monkeypatch):

@@ -6,6 +6,7 @@ import stat
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import virtualmachine
 from fakes import RecordingCommand
 from vm_helpers import NAME, fake_connection
@@ -224,7 +225,7 @@ def test_a_download_names_the_image_it_fetched(monkeypatch, tmp_path):
 
 def test_the_local_connection_carries_the_flags():
     connection = virtualmachine.get_local_connection(
-        verbose = True, pretend_run = True, exit_on_failure = True)
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     assert connection.flags.verbose is True
     assert connection.flags.pretend_run is True

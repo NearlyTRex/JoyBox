@@ -8,6 +8,7 @@ import pytest
 from joybox import config
 from joybox import programcatalog
 from joybox import programsetup
+from joybox import runoptions
 
 
 ###########################################################
@@ -18,7 +19,7 @@ from joybox import programsetup
 # argument installs into the wrong place for every program at once.
 ###########################################################
 
-PARAMS = types.SimpleNamespace(verbose = True, pretend_run = False, exit_on_failure = False, locker_type = "LOCKER", skip_autobackup = True)
+PARAMS = types.SimpleNamespace(flags = runoptions.CallFlags(verbose = True), locker_type = "LOCKER", skip_autobackup = True)
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ def run(state, steps, family = programcatalog.FAMILY_TOOLS, name = "Tool", offli
     return programsetup.run_setup_steps(family, name, offline = offline, setup_params = PARAMS)
 
 
-FLAGS = {"verbose": True, "pretend_run": False, "exit_on_failure": False}
+FLAGS = {"flags": runoptions.CallFlags(verbose = True)}
 
 
 @pytest.mark.parametrize("kind, function_name", [
@@ -242,7 +243,7 @@ def test_default_run_flags_are_used_without_setup_params(setup_world):
     setup_world["needs_install"] = {("Tool", "linux")}
 
     assert programsetup.run_setup_steps(programcatalog.FAMILY_TOOLS, "Tool") is True
-    assert setup_world["calls"][0][1]["pretend_run"] is False
+    assert setup_world["calls"][0][1]["flags"].pretend_run is False
 
 
 def test_an_unknown_step_kind_is_refused(setup_world):

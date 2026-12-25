@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import build_autoinstall_iso
 
 
@@ -58,7 +59,7 @@ def test_command_line_values_override_the_profile(tool, tmp_path):
     assert call["output_file"] == str(tmp_path / "server.iso")
     assert call["profile"] == {"version": "26.04", "hostname": "box", "serial_console": True}
     assert (call["source_file"], call["overlay_file"], call["user_data_file"]) == ("ubuntu.iso", "overlay.yaml", "user-data.yaml")
-    assert (call["verify"], call["verify_signature"], call["pretend_run"]) == (False, False, True)
+    assert (call["verify"], call["verify_signature"], call["flags"].pretend_run) == (False, False, True)
     assert "  sudo dd if=%s of=/dev/sdX bs=4M status=progress conv=fsync" % (tmp_path / "server.iso") in tool.infos
 
 
@@ -109,7 +110,7 @@ def test_show_seed_reads_the_configured_overlay(tool, capsys):
 
     tool.main("-w", "-v")
 
-    assert tool.read_overlay.calls == [{"overlay_file": "configured.yaml", "verbose": True, "exit_on_failure": False}]
+    assert tool.read_overlay.calls == [{"overlay_file": "configured.yaml", "flags": runoptions.CallFlags(verbose = True)}]
     assert "user-data configured {'packages': ['vim']}" in capsys.readouterr().out
 
 

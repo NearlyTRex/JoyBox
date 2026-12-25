@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import playstation
 from joybox import fileedits
+from joybox import runoptions
 from playstation_helpers import FAKE_DISC_KEY
 
 
@@ -112,7 +113,7 @@ def test_an_empty_key_file_can_quit_the_program(installed, recording_command, tm
     empty.write_text("")
 
     with pytest.raises(SystemExit):
-        wrapper("/in/Game.iso", "/out/Game.dec.iso", str(empty), exit_on_failure = True)
+        wrapper("/in/Game.iso", "/out/Game.dec.iso", str(empty), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 @pytest.mark.parametrize("wrapper", [
@@ -135,7 +136,7 @@ def test_a_failed_conversion_can_quit_the_program(installed, monkeypatch, key_fi
     RecordingCommand(monkeypatch, returncode = 1)
 
     with pytest.raises(SystemExit):
-        wrapper("/in/Game.iso", "/out/Game.dec.iso", key_file, exit_on_failure = True)
+        wrapper("/in/Game.iso", "/out/Game.dec.iso", key_file, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 @pytest.mark.parametrize("wrapper", [
@@ -265,14 +266,14 @@ def test_a_wrong_header_can_quit_the_program(decrypted, extracted, key_file, mon
     monkeypatch.setattr(fileedits, "is_file_correctly_headered", lambda src, header: False)
 
     with pytest.raises(SystemExit):
-        playstation.extract_ps3_iso("/in/Game.iso", key_file, extracted, exit_on_failure = True)
+        playstation.extract_ps3_iso("/in/Game.iso", key_file, extracted, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_wrong_eboot_header_can_quit_the_program(decrypted, extracted, key_file, monkeypatch):
     monkeypatch.setattr(fileedits, "is_file_correctly_headered", lambda src, header: header != "SCE")
 
     with pytest.raises(SystemExit):
-        playstation.extract_ps3_iso("/in/Game.iso", key_file, extracted, exit_on_failure = True)
+        playstation.extract_ps3_iso("/in/Game.iso", key_file, extracted, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_an_image_without_those_files_is_not_judged_by_them(decrypted, monkeypatch, tmp_path, key_file):
@@ -294,7 +295,7 @@ def on_disk(monkeypatch, tmp_path):
     source.parent.mkdir()
     source.write_bytes(b"encrypted")
 
-    def decrypt_ps3_iso(iso_file_enc, iso_file_dec, dkey_file, verbose = False, pretend_run = False, exit_on_failure = False):
+    def decrypt_ps3_iso(iso_file_enc, iso_file_dec, dkey_file, flags = runoptions.CallFlags()):
         with open(iso_file_dec, "wb") as handle:
             handle.write(b"decrypted")
         return True
@@ -330,7 +331,7 @@ def test_a_bad_key_quit_still_removes_the_decrypted_copy(on_disk, extracted, key
     monkeypatch.setattr(fileedits, "is_file_correctly_headered", lambda src, header: False)
 
     with pytest.raises(SystemExit):
-        playstation.extract_ps3_iso(str(on_disk), key_file, extracted, exit_on_failure = True)
+        playstation.extract_ps3_iso(str(on_disk), key_file, extracted, flags = runoptions.CallFlags(exit_on_failure = True))
 
     assert on_disk.exists()
     assert not (on_disk.parent / "Game.dec.iso").exists()
@@ -340,7 +341,7 @@ def test_the_decrypted_copy_is_extracted_without_the_extractor_deleting_it(decry
     # Removal is left to extract_ps3_iso, which removes the copy exactly once.
     seen = {}
 
-    def extract_iso(iso_file, extract_dir, delete_original = False, verbose = False, pretend_run = False, exit_on_failure = False):
+    def extract_iso(iso_file, extract_dir, delete_original = False, flags = runoptions.CallFlags()):
         seen["delete_original"] = delete_original
         os.makedirs(extract_dir, exist_ok = True)
         return True

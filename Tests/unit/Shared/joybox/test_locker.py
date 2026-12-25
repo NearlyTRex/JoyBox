@@ -6,6 +6,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import syncdiff, syncremotes
 from joybox import config, cryption, hashutil, locker
 
@@ -452,7 +453,7 @@ def test_a_backup_of_a_missing_source_is_refused(backends, tmp_path):
 
 def test_a_pretend_backup_of_an_unwritten_source_succeeds(backends, tmp_path):
     # A pretend run never writes the archive it would back up.
-    assert locker.backup(str(tmp_path / "absent.zip"), "Games/Game.zip", locker_type = REMOTE, pretend_run = True) is True
+    assert locker.backup(str(tmp_path / "absent.zip"), "Games/Game.zip", locker_type = REMOTE, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert remote_backend(backends).copied == []
 
 
@@ -545,7 +546,7 @@ def test_a_failed_backup_stops_early_when_asked(backends, monkeypatch, tmp_path)
 
     assert locker.backup(
         str(source), "Games/Game.zip", locker_type = config.LockerType.ALL,
-        exit_on_failure = True) is False
+        flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert local_backend(backends).copied == []
 
 

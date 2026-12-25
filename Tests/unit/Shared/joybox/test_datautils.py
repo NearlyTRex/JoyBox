@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, datautils, logger
 
 
@@ -349,7 +350,7 @@ def test_verbose_retries_report_each_attempt_and_the_final_failure(monkeypatch, 
         retry_on = (RuntimeError,),
         cleanup_func = bad_cleanup,
         max_retries = 2,
-        verbose = True,
+        flags = runoptions.CallFlags(verbose = True),
         operation_name = operation_name) is None
     assert warnings[0].startswith("%s failed (attempt 1/2): boom" % label)
     assert "Cleanup failed: stuck" in warnings

@@ -3,6 +3,7 @@ import os
 
 # Local imports
 from joybox import command
+from joybox import runoptions
 
 # Format C/C++ file
 def format_cpp_file(
@@ -10,9 +11,7 @@ def format_cpp_file(
     style_name = None,
     style_inline = None,
     style_file = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get format command
     format_cmd = [
@@ -31,7 +30,5 @@ def format_cpp_file(
     # Run format command
     code = command.run_returncode_command(
         cmd = format_cmd,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0

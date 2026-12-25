@@ -5,6 +5,7 @@ import types
 # Local imports
 from joybox import config
 from joybox import logger
+from joybox import runoptions
 from joybox import webpage
 from joybox import webcookies
 from joybox import webwindow
@@ -86,14 +87,11 @@ class Itchio(storebase.StoreBase):
     # its bot check, and save the cookie file; True at once when already signed in
     def login(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         return self.login_once(lambda: webwindow.login_window_website(
             site = LOGIN_SITE,
             cookie = self.get_cookie_file(),
-            verbose = verbose,
-            pretend_run = pretend_run))
+            flags = flags))
 
     ############################################################
     # Purchases
@@ -102,29 +100,25 @@ class Itchio(storebase.StoreBase):
     # Owned games with id, page and title, from a cache under a day old or else scraped from the my-purchases page
     def get_latest_purchases(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get cache file path
         cache_dir = self.get_purchases_cache_dir()
         cache_file_purchases = paths.join_paths(cache_dir, "itchio_purchases_cache.json")
 
         # Load from cache if recent
-        cached_data = self.read_purchases_cache(cache_file_purchases, "itch.io", verbose = verbose)
+        cached_data = self.read_purchases_cache(cache_file_purchases, "itch.io", flags = flags)
         if cached_data is not None:
             return self.make_purchases(cached_data)
 
         # Scrape purchases
         purchases_data = self._scrape_purchases_headless(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if purchases_data is None:
             return None
 
         # Save to cache
-        self.write_purchases_cache(cache_dir, cache_file_purchases, purchases_data, "itch.io", verbose = verbose, pretend_run = pretend_run)
+        self.write_purchases_cache(cache_dir, cache_file_purchases, purchases_data, "itch.io", flags = flags)
 
         # Return purchases
         return self.make_purchases(purchases_data)
@@ -132,20 +126,14 @@ class Itchio(storebase.StoreBase):
     # Scrape the purchase dicts in a headless browser; None when it cannot connect, scrape or disconnect
     def _scrape_purchases_headless(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         return self.run_with_web_driver(
             func = lambda web_driver: self.scrape_purchases(
                 web_driver = web_driver,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure),
+                flags = flags),
             headless = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Scroll to the end of the page until its grid loader is gone; False when it is still there at the deadline
     def scroll_until_loaded(self, web_driver):
@@ -165,23 +153,19 @@ class Itchio(storebase.StoreBase):
     def scrape_purchases(
         self,
         web_driver,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Load url
         success = webcookies.load_cookie_website(
             driver = web_driver,
             url = PURCHASES_URL,
             cookie = self.get_cookie_file(),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return None
 
         # A signed-out session lands on the login page, which must not pass for an empty library
-        if not pretend_run and not webpage.is_url_loaded(web_driver, PURCHASES_URL, verbose = verbose):
+        if not flags.pretend_run and not webpage.is_url_loaded(web_driver, PURCHASES_URL, flags = flags):
             logger.log_error("Unable to list itch.io purchases: the saved sign-in has expired")
             return None
 
@@ -231,28 +215,22 @@ class Itchio(storebase.StoreBase):
     def get_latest_metadata(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        del exit_on_failure
+        flags = runoptions.CallFlags()):
         return self.scrape_latest_metadata(
             identifier = identifier,
-            scrape_func = lambda web_driver: self._scrape_metadata_page(web_driver, identifier, verbose = verbose, pretend_run = pretend_run),
+            scrape_func = lambda web_driver: self._scrape_metadata_page(web_driver, identifier, flags = flags),
             store_label = "Itch.io",
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
 
     # Load the game page with the saved cookie and read its metadata; ScrapeFailed when it does not load
-    def _scrape_metadata_page(self, web_driver, identifier, verbose = False, pretend_run = False):
+    def _scrape_metadata_page(self, web_driver, identifier, flags = runoptions.CallFlags()):
 
         # Load url with cookie
         success = webcookies.load_cookie_website(
             driver = web_driver,
             url = identifier,
             cookie = self.get_cookie_file(),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if not success:
             raise webpage.ScrapeFailed("Failed to load URL: %s" % identifier)
 
@@ -263,40 +241,37 @@ class Itchio(storebase.StoreBase):
         element_more_information = webpage.wait_for_element(
             driver = web_driver,
             locator = webpage.ElementLocator({"xpath": "//div[@class='toggle_row']//a[contains(text(), 'More information')]"}),
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if element_more_information:
             webpage.click_element(element_more_information)
             runtime.sleep_program(3)
 
         # Read description and details
-        self._read_game_description(web_driver, metadata_entry, verbose = verbose)
-        self._read_game_details(web_driver, metadata_entry, verbose = verbose)
+        self._read_game_description(web_driver, metadata_entry, flags = flags)
+        self._read_game_details(web_driver, metadata_entry, flags = flags)
         return metadata_entry
 
     # Set the entry's description from the page's formatted description, when it has one
-    def _read_game_description(self, web_driver, metadata_entry, verbose = False):
+    def _read_game_description(self, web_driver, metadata_entry, flags = runoptions.CallFlags()):
 
         # Look for game description
         element_game_description = webpage.wait_for_element(
             driver = web_driver,
             locator = webpage.ElementLocator({"class": "formatted_description"}),
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if element_game_description:
             raw_game_description = webpage.get_element_text(element_game_description)
             if raw_game_description:
                 metadata_entry.set_description(raw_game_description)
 
     # Apply each line of the page's info panel to the entry
-    def _read_game_details(self, web_driver, metadata_entry, verbose = False):
+    def _read_game_details(self, web_driver, metadata_entry, flags = runoptions.CallFlags()):
 
         # Look for game details
         element_game_details = webpage.get_element(
             parent = web_driver,
             locator = webpage.ElementLocator({"class": "game_info_panel_widget"}),
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if not element_game_details:
             return
         raw_game_details = webpage.get_element_text(element_game_details)
@@ -335,30 +310,22 @@ class Itchio(storebase.StoreBase):
         self,
         identifier,
         game_name = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         del game_name
         return self.run_with_web_driver(
             func = lambda web_driver: self.search_cover(
                 web_driver = web_driver,
                 identifier = identifier,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure),
+                flags = flags),
             headless = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Search itch.io by the page's path and return the cover image of the result linking to that exact page, else None
     def search_cover(
         self,
         web_driver,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Load search page
         search_terms = strings.get_url_path(identifier).strip("/")
@@ -366,9 +333,7 @@ class Itchio(storebase.StoreBase):
             driver = web_driver,
             url = "https://itch.io/search?q=" + search_terms,
             cookie = self.get_cookie_file(),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return None
 
@@ -376,8 +341,7 @@ class Itchio(storebase.StoreBase):
         element_search_result = webpage.wait_for_element(
             driver = web_driver,
             locator = webpage.ElementLocator({"class": "browse_game_grid"}),
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not element_search_result:
             return None
 

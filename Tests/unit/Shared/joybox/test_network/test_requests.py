@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import network
+from joybox import runoptions
 from network_helpers import FakeResponse, only_call
 
 real_requests = pytest.importorskip("requests")
@@ -53,7 +54,7 @@ def test_a_json_request_keeps_its_query_parameters_out_of_what_is_logged(request
     logged = []
     monkeypatch.setattr(network.logger, "log_info", lambda message, *a, **k: logged.append(message))
 
-    network.get_remote_json("https://example.test/api", params = {"key": "api-key-value"}, verbose = True)
+    network.get_remote_json("https://example.test/api", params = {"key": "api-key-value"}, flags = runoptions.CallFlags(verbose = True))
 
     assert only_call(requests_module)["params"] == {"key": "api-key-value"}
     assert logged and not any("api-key-value" in line for line in logged)
@@ -63,6 +64,12 @@ def test_json_is_returned_from_a_successful_response(requests_module):
     requests_module["response"] = FakeResponse(payload = {"models": []})
 
     assert network.get_remote_json("https://example.test/api") == {"models": []}
+
+
+def test_a_pretend_run_still_reads_json(requests_module):
+    requests_module["response"] = FakeResponse(payload = {"models": []})
+
+    assert network.get_remote_json("https://example.test/api", flags = runoptions.CallFlags(pretend_run = True)) == {"models": []}
 
 
 def test_a_json_request_asks_for_json(requests_module):
@@ -100,7 +107,7 @@ def test_a_failed_json_request_can_quit_the_program(requests_module):
     requests_module["error"] = real_requests.ConnectionError("no route to host")
 
     with pytest.raises(SystemExit):
-        network.get_remote_json("https://example.test/api", exit_on_failure = True)
+        network.get_remote_json("https://example.test/api", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_json_is_posted_as_the_request_body(requests_module):
@@ -135,7 +142,7 @@ def test_a_failed_post_can_quit_the_program(requests_module):
     requests_module["error"] = real_requests.ConnectionError("no route to host")
 
     with pytest.raises(SystemExit):
-        network.post_remote_json("https://example.test/api", exit_on_failure = True)
+        network.post_remote_json("https://example.test/api", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -234,7 +241,7 @@ def test_a_failed_html_request_can_quit_the_program(requests_module):
     requests_module["error"] = real_requests.ConnectionError("no route to host")
 
     with pytest.raises(SystemExit):
-        network.get_remote_html("https://example.test", exit_on_failure = True)
+        network.get_remote_html("https://example.test", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_an_xml_request_can_carry_its_own_headers(requests_module):
@@ -257,7 +264,7 @@ def test_a_failed_xml_request_can_quit_the_program(requests_module):
     requests_module["error"] = real_requests.ConnectionError("no route to host")
 
     with pytest.raises(SystemExit):
-        network.get_remote_xml("https://example.test/feed", exit_on_failure = True)
+        network.get_remote_xml("https://example.test/feed", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -284,7 +291,7 @@ def test_a_post_does_not_wait_forever(requests_module):
 
 def test_a_pretend_post_sends_nothing(requests_module):
     # A POST changes state at the far end, which a pretend run must not do.
-    assert network.post_remote_json("https://example.test/api", data = {}, pretend_run = True) is None
+    assert network.post_remote_json("https://example.test/api", data = {}, flags = runoptions.CallFlags(pretend_run = True)) is None
     assert requests_module["calls"] == []
 
 
@@ -293,10 +300,10 @@ def test_a_pretend_post_sends_nothing(requests_module):
 ###########################################################
 
 @pytest.mark.parametrize("call", [
-    lambda: network.get_remote_json("https://example.test/api", verbose = True),
-    lambda: network.get_remote_html("https://example.test", verbose = True),
-    lambda: network.post_remote_json("https://example.test/api", verbose = True),
-    lambda: network.get_remote_xml("https://example.test/feed", verbose = True),
+    lambda: network.get_remote_json("https://example.test/api", flags = runoptions.CallFlags(verbose = True)),
+    lambda: network.get_remote_html("https://example.test", flags = runoptions.CallFlags(verbose = True)),
+    lambda: network.post_remote_json("https://example.test/api", flags = runoptions.CallFlags(verbose = True)),
+    lambda: network.get_remote_xml("https://example.test/feed", flags = runoptions.CallFlags(verbose = True)),
 ])
 def test_a_verbose_request_logs_the_url_and_status(requests_module, monkeypatch, call):
     logged = []

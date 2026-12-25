@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import fileops
 from joybox import logger
+from joybox import runoptions
 from joybox import sync
 from joybox import synctransfers
 from sync_helpers import REMOTE, REMOTE_TYPE, REMOTE_PATH, make_database, read_database
@@ -45,7 +46,7 @@ def test_a_sidecar_entry_without_a_path_is_skipped(remote, temp_dirs):
 
 def test_a_remote_without_a_sidecar_lists_nothing(remote, temp_dirs):
     assert synctransfers.list_files_with_hashes_from_sidecar(
-        REMOTE, REMOTE_TYPE, REMOTE_PATH, verbose = True) == {}
+        REMOTE, REMOTE_TYPE, REMOTE_PATH, flags = runoptions.CallFlags(verbose = True)) == {}
     assert not os.path.exists(temp_dirs[0])
 
 
@@ -58,14 +59,14 @@ def test_a_sidecar_is_read_for_real_on_a_pretend_run(remote, temp_dirs):
 
     assert synctransfers.list_files_with_hashes_from_sidecar(
         REMOTE, REMOTE_TYPE, REMOTE_PATH)
-    assert remote.downloads[0]["pretend_run"] is False
+    assert remote.downloads[0]["flags"].pretend_run is False
 
 
 def test_the_sidecar_download_directory_is_removed(remote, temp_dirs, monkeypatch):
     make_database(remote.store, [{"file_path": "a.zip", "hash": "aaaa"}])
     messages = []
     monkeypatch.setattr(logger, "log_info", messages.append)
-    synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH, verbose = True)
+    synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH, flags = runoptions.CallFlags(verbose = True))
 
     assert not os.path.exists(temp_dirs[0])
     assert "Loaded 1 file hashes from database" in messages
@@ -114,9 +115,9 @@ def test_clearing_the_sidecar_deletes_only_the_database(monkeypatch):
     monkeypatch.setattr(
         sync, "delete_file_on_remote", lambda **kwargs: deleted.append(kwargs) or True)
 
-    assert synctransfers.clear_hash_sidecar_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, pretend_run = True) is True
+    assert synctransfers.clear_hash_sidecar_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert deleted[0]["remote_path"] == synctransfers.get_hash_database_path(REMOTE_PATH)
-    assert deleted[0]["pretend_run"] is True
+    assert deleted[0]["flags"].pretend_run is True
 
 
 def test_clearing_a_subpath_keeps_the_entries_outside_it(remote, temp_dirs, monkeypatch):
@@ -229,8 +230,8 @@ def test_a_directory_can_be_limited_to_named_files(tree):
 
 
 def test_a_pretend_hash_records_nothing(tree):
-    assert synctransfers.build_hash_sidecar_data(str(tree / "top.zip"), pretend_run = True) == {}
-    assert synctransfers.build_hash_sidecar_data(str(tree / "Games"), pretend_run = True) == {}
+    assert synctransfers.build_hash_sidecar_data(str(tree / "top.zip"), flags = runoptions.CallFlags(pretend_run = True)) == {}
+    assert synctransfers.build_hash_sidecar_data(str(tree / "Games"), flags = runoptions.CallFlags(pretend_run = True)) == {}
 
 
 def test_a_missing_path_hashes_nothing(tmp_path):
@@ -243,7 +244,7 @@ def test_a_large_hashing_run_reports_progress(tmp_path, monkeypatch):
     messages = []
     monkeypatch.setattr(logger, "log_info", messages.append)
 
-    assert len(synctransfers.build_hash_sidecar_data(str(tmp_path), verbose = True)) == 101
+    assert len(synctransfers.build_hash_sidecar_data(str(tmp_path), flags = runoptions.CallFlags(verbose = True))) == 101
     assert "  Hashing 101 files..." in messages
     assert "  Hashed 100/101 files..." in messages
 

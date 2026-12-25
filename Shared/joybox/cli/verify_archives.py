@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import archive
 from joybox import arguments
@@ -45,9 +46,7 @@ def main():
         logger.log_info("Verifying %s ..." % file)
         verification_success = archive.test_archive(
             archive_file = file,
-            verbose = args.verbose,
-            pretend_run = args.pretend_run,
-            exit_on_failure = args.exit_on_failure)
+            flags = runoptions.CallFlags.of(args))
         if verification_success:
             logger.log_info("Verified!")
         else:

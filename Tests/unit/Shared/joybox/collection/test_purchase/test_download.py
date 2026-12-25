@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import purchase
 from purchase_helpers import FakeStore
 
@@ -141,7 +142,7 @@ def all_downloads(monkeypatch):
 
     monkeypatch.setattr(
         purchase.gamecollection, "iterate_rom_game_infos",
-        lambda verbose = False, pretend_run = False, exit_on_failure = False: (
+        lambda flags = runoptions.CallFlags(): (
             FakeGameInfo(name = name, platform = state["platforms"].get(name, "Computer"))
             for name in state["names"]))
     monkeypatch.setattr(

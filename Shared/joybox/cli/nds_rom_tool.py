@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox.nintendo import ds
 from joybox import arguments
@@ -42,9 +43,7 @@ def main():
         decrypt = args.decrypt,
         encrypt = args.encrypt,
         generate_hash = args.generate_hash,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

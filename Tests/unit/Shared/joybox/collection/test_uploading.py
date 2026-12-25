@@ -5,6 +5,7 @@ import types
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox.collection import uploading
 
 
@@ -121,7 +122,7 @@ def test_the_upload_reports_the_sync_result(upload, monkeypatch):
 def every_game(monkeypatch):
     state = {"uploaded": [], "result": True}
 
-    def iterate_rom_game_infos(verbose = False, pretend_run = False, exit_on_failure = False):
+    def iterate_rom_game_infos(flags = runoptions.CallFlags()):
         return iter([types.SimpleNamespace(name = "Alpha"), types.SimpleNamespace(name = "Beta")])
 
     def upload_game_files(game_info, **kwargs):

@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import gamecollection
 from joybox import collection
@@ -31,9 +32,7 @@ def main():
             game_supercategory = game_supercategory,
             game_category = game_category,
             game_subcategory = game_subcategory,
-            verbose = args.verbose,
-            pretend_run = args.pretend_run,
-            exit_on_failure = args.exit_on_failure)
+            flags = runoptions.CallFlags.of(args))
         if not success:
             logger.log_error(
                 message = "Login of store failed!",

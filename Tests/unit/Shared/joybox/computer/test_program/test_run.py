@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from joybox import computer
 from joybox import gamecommands
+from joybox import runoptions
 from computer_helpers import FakeOptions, TOKEN_MAP, program
 
 
@@ -128,13 +129,13 @@ def test_the_launch_settings_reach_the_launcher(launcher):
     options = FakeOptions()
     program(exe = "game.exe").run(
         options, TOKEN_MAP, capture_type = "video", capture_file = "/out.mp4",
-        verbose = True, pretend_run = True, exit_on_failure = True)
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
     call = launcher["capture"][0]
 
     assert call["options"] is options
     assert (call["capture_type"], call["capture_file"]) == ("video", "/out.mp4")
-    assert (call["verbose"], call["pretend_run"], call["exit_on_failure"]) == (True, True, True)
-    assert launcher["restore"][0]["pretend_run"] is True
+    assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
+    assert launcher["restore"][0]["flags"].pretend_run is True
 
 
 def test_a_dos_program_runs_under_dosbox(launcher):
@@ -220,13 +221,12 @@ def installer(monkeypatch, tmp_path):
     (tmp_path / "drive_c" / "Game").mkdir(parents = True)
     (tmp_path / "drive_c" / "Game" / "SETUP.EXE").write_text("")
 
-    def run_returncode_command(cmd, options = None, verbose = False, pretend_run = False, exit_on_failure = False):
-        state["runs"].append({"cmd": cmd, "options": options, "verbose": verbose,
-                              "pretend_run": pretend_run, "exit_on_failure": exit_on_failure})
+    def run_returncode_command(cmd, options = None, flags = runoptions.CallFlags()):
+        state["runs"].append({"cmd": cmd, "options": options, "flags": flags})
         return state["code"]
 
-    def restore_default_screen_resolution(verbose = False, pretend_run = False, exit_on_failure = False):
-        state["restores"].append(exit_on_failure)
+    def restore_default_screen_resolution(flags = runoptions.CallFlags()):
+        state["restores"].append(flags.exit_on_failure)
         return state["restore"]
 
     monkeypatch.setattr(computer.program.command, "run_returncode_command", run_returncode_command)
@@ -256,7 +256,7 @@ def test_an_installer_that_exits_cleanly_succeeds(installer):
 def test_an_installer_that_cannot_be_found_is_not_started(installer):
     entry = program(exe = "missing.exe", cwd = "Game")
 
-    assert entry.run_setup(installer["options"], {}, exit_on_failure = True) is False
+    assert entry.run_setup(installer["options"], {}, flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert installer["runs"] == []
     assert installer["errors"][0][1] is True
 
@@ -264,8 +264,8 @@ def test_an_installer_that_cannot_be_found_is_not_started(installer):
 def test_a_pretend_run_does_not_need_the_installer(installer):
     entry = program(exe = "missing.exe", cwd = "Game")
 
-    assert entry.run_setup(installer["options"], {}, pretend_run = True) is True
-    assert installer["runs"][0]["pretend_run"] is True
+    assert entry.run_setup(installer["options"], {}, flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert installer["runs"][0]["flags"].pretend_run is True
 
 
 def test_an_installer_with_nothing_to_run_is_refused(installer):
@@ -286,7 +286,7 @@ def test_a_strict_installer_fails_on_a_non_zero_exit(installer):
     entry = program(exe = "setup.exe", cwd = "Game", check_exit_code = True)
 
     assert entry.should_check_exit_code() is True
-    assert entry.run_setup(installer["options"], {}, exit_on_failure = True) is False
+    assert entry.run_setup(installer["options"], {}, flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert installer["errors"] == [(installer["errors"][0][0], True)]
     assert "code 2" in installer["errors"][0][0]
     assert installer["restores"] == []
@@ -295,7 +295,7 @@ def test_a_strict_installer_fails_on_a_non_zero_exit(installer):
 def test_an_unrestored_resolution_does_not_fail_the_install(installer):
     installer["restore"] = False
 
-    assert program(exe = "setup.exe", cwd = "Game").run_setup(installer["options"], {}, exit_on_failure = True) is True
+    assert program(exe = "setup.exe", cwd = "Game").run_setup(installer["options"], {}, flags = runoptions.CallFlags(exit_on_failure = True)) is True
     assert installer["restores"] == [False]
     assert installer["warnings"]
 

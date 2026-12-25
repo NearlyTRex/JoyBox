@@ -7,6 +7,7 @@ from joybox import commandbase
 from joybox import programs
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import storebase
 from joybox import manifest
 
@@ -62,12 +63,10 @@ class SteamAppInfo(storebase.StoreBase):
         self,
         identifier,
         branch = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get app info
-        info_output = self._run_app_info_print(identifier, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        info_output = self._run_app_info_print(identifier, flags = flags)
         if info_output is None:
             return None
 
@@ -96,7 +95,7 @@ class SteamAppInfo(storebase.StoreBase):
         return json_data
 
     # SteamCMD's anonymous app_info_print output for the appid; None without SteamCMD or output
-    def _run_app_info_print(self, identifier, verbose = False, pretend_run = False, exit_on_failure = False):
+    def _run_app_info_print(self, identifier, flags = runoptions.CallFlags()):
 
         # Get tool
         steamcmd_tool = programs.find_tool_program("SteamCMD")
@@ -116,9 +115,7 @@ class SteamAppInfo(storebase.StoreBase):
             cmd = info_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steamcmd_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if len(info_output) == 0:
             logger.log_error("Unable to find steam information for '%s'" % identifier)
             return None

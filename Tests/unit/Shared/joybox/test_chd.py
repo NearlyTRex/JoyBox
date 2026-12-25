@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import chd
+from joybox import runoptions
 
 
 ###########################################################
@@ -197,20 +198,20 @@ def test_verifying_without_the_tool_reports_failure(missing, recording_command):
 ###########################################################
 
 @pytest.mark.parametrize("call", [
-    lambda: chd.create_disc_chd("/out/Game.chd", "/in/Game.iso", pretend_run = True),
-    lambda: chd.extract_disc_chd("/in/Game.chd", "/o/Game.bin", "/o/Game.toc", pretend_run = True),
-    lambda: chd.verify_disc_chd("/in/Game.chd", pretend_run = True),
+    lambda: chd.create_disc_chd("/out/Game.chd", "/in/Game.iso", flags = runoptions.CallFlags(pretend_run = True)),
+    lambda: chd.extract_disc_chd("/in/Game.chd", "/o/Game.bin", "/o/Game.toc", flags = runoptions.CallFlags(pretend_run = True)),
+    lambda: chd.verify_disc_chd("/in/Game.chd", flags = runoptions.CallFlags(pretend_run = True)),
 ])
 def test_pretending_still_builds_the_command(installed, recording_command, existing_output, call):
     # The command has to be built so a pretend run can print what it would do.
     call()
 
     assert recording_command.ran() is True
-    assert recording_command.calls[0]["kwargs"].get("pretend_run") is True
+    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True
 
 @pytest.mark.parametrize("call", [
-    lambda: chd.create_disc_chd("/out/Game.chd", "/in/Game.iso", pretend_run = True),
-    lambda: chd.extract_disc_chd("/in/Game.chd", "/o/Game.bin", "/o/Game.toc", pretend_run = True),
+    lambda: chd.create_disc_chd("/out/Game.chd", "/in/Game.iso", flags = runoptions.CallFlags(pretend_run = True)),
+    lambda: chd.extract_disc_chd("/in/Game.chd", "/o/Game.bin", "/o/Game.toc", flags = runoptions.CallFlags(pretend_run = True)),
 ])
 def test_pretending_reports_success_without_an_output(installed, recording_command, call):
     # Nothing is written, so the output check alone would call every pretend run a failure.
@@ -555,7 +556,7 @@ def test_no_temporary_directory_reports_failure(monkeypatch, installed):
 
 
 def test_pretending_to_extract_an_iso_writes_nothing(tmp_path, installed, recording_command):
-    assert chd.extract_disc_chd_to_iso(str(tmp_path / "Game.chd"), str(tmp_path / "Game.iso"), pretend_run = True) is True
+    assert chd.extract_disc_chd_to_iso(str(tmp_path / "Game.chd"), str(tmp_path / "Game.iso"), flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert recording_command.only()[:2] == ["/tools/chdman", "extractcd"]
     assert sorted(path.name for path in tmp_path.iterdir()) == []
@@ -581,7 +582,7 @@ def converter(monkeypatch, tmp_path):
     state["result"] = (state["work"] + "/Game.cue", ["/in/Game.img", "/in/Game.sub"])
 
     def convert(source_file, output_dir, **kwargs):
-        state["calls"].append((source_file, output_dir, kwargs.get("pretend_run")))
+        state["calls"].append((source_file, output_dir, kwargs["flags"].pretend_run))
         return state["result"]
 
     monkeypatch.setattr(chd, "disc_sheet_converters", {})
@@ -662,10 +663,10 @@ def test_a_missing_temporary_directory_converts_nothing(installed, recording_com
 
 
 def test_pretending_a_conversion_passes_pretend_through(installed, recording_command, converter):
-    assert chd.create_disc_chd("/out/Game.chd", "/in/Game.img", delete_original = True, pretend_run = True) is True
+    assert chd.create_disc_chd("/out/Game.chd", "/in/Game.img", delete_original = True, flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert converter["calls"][0][2] is True
-    assert recording_command.calls[0]["kwargs"].get("pretend_run") is True
+    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True
 
 
 @pytest.mark.parametrize("path, expected", [("/in/Game.chd", True), ("/in/Game.iso", False), ("/in/Game.chd.txt", False)])

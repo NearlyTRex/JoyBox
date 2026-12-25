@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import syncremotes
 from sync_helpers import REMOTE, REMOTE_TYPE, REMOTE_PATH, connection_path, record
 
@@ -66,9 +67,9 @@ def test_the_browser_can_be_left_closed(rclone, monkeypatch):
 def test_a_pretend_sign_in_gets_nothing(rclone, monkeypatch):
     recorder = record(monkeypatch, output = AUTHORIZE_OUTPUT)
 
-    assert sign_in(pretend_run = True, verbose = True) is None
-    assert recorder.calls[0]["kwargs"]["pretend_run"] is True
-    assert recorder.calls[0]["kwargs"]["verbose"] is True
+    assert sign_in(flags = runoptions.CallFlags(verbose = True, pretend_run = True)) is None
+    assert recorder.calls[0]["kwargs"]["flags"].pretend_run is True
+    assert recorder.calls[0]["kwargs"]["flags"].verbose is True
 
 
 def test_signing_in_without_rclone_gets_nothing(no_rclone, quiet, monkeypatch):

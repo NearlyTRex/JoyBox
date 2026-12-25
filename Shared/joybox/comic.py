@@ -11,6 +11,7 @@ from joybox import archive
 from joybox import fileops
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import runtime
 from joybox import serialization
 from joybox import validation
@@ -59,9 +60,9 @@ def _get_img2pdf():
     return importlib.import_module("img2pdf")
 
 # Log the message, quitting when asked to; always False
-def _fail(message, exit_on_failure):
+def _fail(message, flags):
     logger.log_error(message)
-    if exit_on_failure:
+    if flags.exit_on_failure:
         runtime.quit_program()
     return False
 
@@ -170,45 +171,41 @@ def _get_conversion_errors():
         img2pdf.NegativeDimensionError)
 
 # Write the pages, in order, into one PDF with a page per image; False on failure
-def write_pages_to_pdf(page_files, output_file, settings, verbose = False, pretend_run = False, exit_on_failure = False):
-    if verbose:
+def write_pages_to_pdf(page_files, output_file, settings, flags = runoptions.CallFlags()):
+    if flags.verbose:
         logger.log_info(f"Writing {len(page_files)} pages into {output_file}")
-    if pretend_run:
+    if flags.pretend_run:
         return True
     try:
         pdf_bytes = _get_img2pdf().convert([encode_page(page_file, settings) for page_file in page_files])
     except _get_conversion_errors() as e:
-        return _fail(f"Unable to make {output_file}: {e}", exit_on_failure)
+        return _fail(f"Unable to make {output_file}: {e}", flags)
     return serialization.write_binary_file(
         src = output_file,
         contents = pdf_bytes,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(pretend_run = False))
 
 # Unpack the comic into a scratch folder and write its pages into the PDF
-def _convert_extracted_comic(input_file, output_file, settings, verbose, exit_on_failure):
-    with fileops.temporary_directory(verbose = verbose) as page_dir:
+def _convert_extracted_comic(input_file, output_file, settings, flags):
+    with fileops.temporary_directory(flags = flags.having(pretend_run = False)) as page_dir:
         if not page_dir:
-            return _fail("Unable to create a temporary directory", exit_on_failure)
+            return _fail("Unable to create a temporary directory", flags)
         if not archive.extract_archive(
             archive_file = input_file,
             extract_dir = page_dir,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure):
-            return _fail(f"Unable to extract {input_file}", exit_on_failure)
+            flags = flags.having(pretend_run = False)):
+            return _fail(f"Unable to extract {input_file}", flags)
         page_files = find_page_files(page_dir)
         if not page_files:
-            return _fail(f"No page images found in {input_file}", exit_on_failure)
+            return _fail(f"No page images found in {input_file}", flags)
         fileops.make_directory(
             src = paths.get_filename_directory(output_file),
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags.having(pretend_run = False))
         return write_pages_to_pdf(
             page_files = page_files,
             output_file = output_file,
             settings = settings,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags.having(pretend_run = False))
 
 # Convert a CBZ, CBR or CB7 into a PDF, by default the input path with a .pdf extension;
 # an existing output is skipped, as a success, unless overwrite is set
@@ -217,21 +214,19 @@ def convert_comic_to_pdf(
     output_file = None,
     settings = None,
     overwrite = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     validation.assert_is_valid_path(input_file, "input_file")
     if not paths.is_path_file(input_file):
-        return _fail(f"Input file does not exist: {input_file}", exit_on_failure)
+        return _fail(f"Input file does not exist: {input_file}", flags)
     if not output_file:
         output_file = paths.get_filename_split(input_file)[0] + ".pdf"
     if paths.does_path_exist(output_file) and not overwrite:
         logger.log_info(f"Skipping {input_file}, {output_file} already exists")
         return True
     logger.log_info(f"Converting {input_file} to {output_file}")
-    if pretend_run:
+    if flags.pretend_run:
         return True
-    return _convert_extracted_comic(input_file, output_file, settings or PageSettings(), verbose, exit_on_failure)
+    return _convert_extracted_comic(input_file, output_file, settings or PageSettings(), flags)
 
 # Whether the file name has a comic archive extension
 def is_comic_filename(filename):
@@ -254,9 +249,7 @@ def convert_comic_directory(
     settings = None,
     recursive = False,
     overwrite = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     comic_files = find_comic_files(input_dir, recursive)
     if not comic_files:
         logger.log_warning(f"No comic archives found in: {input_dir}")
@@ -266,7 +259,7 @@ def convert_comic_directory(
     for comic_file in comic_files:
         relative_file = paths.get_relative_path(comic_file, input_dir)
         output_file = paths.join_paths(output_dir or input_dir, paths.get_filename_split(relative_file)[0] + ".pdf")
-        if not convert_comic_to_pdf(comic_file, output_file, settings, overwrite, verbose, pretend_run, exit_on_failure):
+        if not convert_comic_to_pdf(comic_file, output_file, settings, overwrite, flags):
             failed_files.append(comic_file)
     logger.log_info(f"Converted {len(comic_files) - len(failed_files)} of {len(comic_files)} comic archives")
     for failed_file in failed_files:
@@ -280,11 +273,9 @@ def convert_comic_path(
     settings = None,
     recursive = False,
     overwrite = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if paths.is_path_directory(input_path):
-        return convert_comic_directory(input_path, output_path, settings, recursive, overwrite, verbose, pretend_run, exit_on_failure)
+        return convert_comic_directory(input_path, output_path, settings, recursive, overwrite, flags)
     if paths.is_path_file(input_path):
-        return convert_comic_to_pdf(input_path, output_path, settings, overwrite, verbose, pretend_run, exit_on_failure)
-    return _fail(f"Input is not a file or directory: {input_path}", exit_on_failure)
+        return convert_comic_to_pdf(input_path, output_path, settings, overwrite, flags)
+    return _fail(f"Input is not a file or directory: {input_path}", flags)

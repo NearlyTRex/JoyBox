@@ -6,6 +6,7 @@ from joybox import cmdline
 from joybox import commandbase
 from joybox import config
 from joybox import paths
+from joybox import runoptions
 from joybox import sandbox
 from joybox import sandboxpaths
 from joybox import sandboxprefix
@@ -59,9 +60,7 @@ def setup_appimage_command(
 def setup_prefix_command(
     cmd,
     options = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Copy params
     new_cmd = cmd
@@ -74,9 +73,7 @@ def setup_prefix_command(
             is_wine_prefix = sandbox.should_be_run_via_wine(cmd),
             is_sandboxie_prefix = sandbox.should_be_run_via_sandboxie(cmd),
             prefix_name = config.PrefixType.DEFAULT,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Setup prefix command
     new_cmd, new_options = sandbox.setup_prefix_command(
@@ -85,18 +82,14 @@ def setup_prefix_command(
     new_cmd, new_options = sandbox.setup_prefix_environment(
         cmd = new_cmd,
         options = new_options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return (new_cmd, new_options)
 
 # Pre-process command
 def preprocess_command(
     cmd,
     options = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if not options:
         options = commandbase.create_command_options()
 
@@ -117,9 +110,7 @@ def preprocess_command(
         cmd, options = setup_prefix_command(
             cmd = cmd,
             options = options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Return any changes
     return (cmd, options)
@@ -128,18 +119,14 @@ def preprocess_command(
 def postprocess_command(
     cmd,
     options = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if not options:
         options = commandbase.create_command_options()
 
     # Postprocess for wine; Sandboxie has nothing to stop
     if sandbox.should_be_run_via_wine(cmd):
         sandboxprefix.cleanup_wine(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Transfer files from sandbox if necessary
     if isinstance(options.get_output_paths(), list):
@@ -147,17 +134,13 @@ def postprocess_command(
             sandboxpaths.transfer_from_sandbox(
                 path = output_path,
                 options = options,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
 
 # Turn a command into an argument list with options, pre-processed unless the options say not to
 def prepare_command(
     cmd,
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     cmd = cmdline.create_command_list(cmd)
     if not options:
         options = commandbase.create_command_options()
@@ -165,7 +148,5 @@ def prepare_command(
         cmd, options = preprocess_command(
             cmd = cmd,
             options = options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return (cmd, options)

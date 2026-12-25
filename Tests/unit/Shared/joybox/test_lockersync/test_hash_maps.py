@@ -7,6 +7,7 @@ import time
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, lockersync
 from lockersync_helpers import FakeLocalLocker, FakeRemoteLocker, entry
 
@@ -46,10 +47,10 @@ def test_the_excludes_reach_the_listing(cache_dir, tmp_path):
 
 def test_run_flags_reach_the_listing(cache_dir, tmp_path):
     locker = FakeLocalLocker(str(tmp_path))
-    build(locker, pretend_run = True, exit_on_failure = True)
+    build(locker, flags = runoptions.CallFlags(pretend_run = True, exit_on_failure = True))
 
-    assert locker.listed[0]["pretend_run"] is True
-    assert locker.listed[0]["exit_on_failure"] is True
+    assert locker.listed[0]["flags"].pretend_run is True
+    assert locker.listed[0]["flags"].exit_on_failure is True
 
 
 def test_a_failed_listing_is_a_failure(cache_dir, tmp_path, messages):
@@ -87,7 +88,7 @@ def test_a_map_built_with_excludes_is_cached_apart(cache_dir, tmp_path):
 
 
 def test_a_verbose_build_reports_its_size(cache_dir, tmp_path, messages):
-    build(FakeLocalLocker(str(tmp_path), listing = {"Game.zip": entry()}), verbose = True)
+    build(FakeLocalLocker(str(tmp_path), listing = {"Game.zip": entry()}), flags = runoptions.CallFlags(verbose = True))
 
     assert "Hash map for Locker: 1 files" in messages["info"]
 
@@ -100,7 +101,7 @@ def test_a_recent_cache_is_used_instead_of_listing(cache_dir, tmp_path, messages
     write_cache(cache_dir / "Locker_hashmap.json", {"Cached.zip": entry()}, age_hours = 1)
     locker = FakeLocalLocker(str(tmp_path), listing = {"Game.zip": entry()})
 
-    assert build(locker, verbose = True) == {"Cached.zip": entry()}
+    assert build(locker, flags = runoptions.CallFlags(verbose = True)) == {"Cached.zip": entry()}
     assert locker.listed == []
     assert any("Using cached hash map" in message for message in messages["info"])
 
@@ -171,7 +172,7 @@ def test_a_remote_that_cannot_hash_reads_only_its_sidecar(cache_dir, messages):
         remote_type = config.RemoteType.SFTP,
         listing = {"Game.zip": entry("")}, sidecar = {"Game.zip": entry()})
 
-    assert build(remote, verbose = True) == {"Game.zip": entry()}
+    assert build(remote, flags = runoptions.CallFlags(verbose = True)) == {"Game.zip": entry()}
     assert remote.listed == []
 
 
@@ -185,7 +186,7 @@ def test_a_failed_sidecar_read_is_a_failure(cache_dir, messages):
 def test_a_listing_without_hashes_falls_back_to_the_sidecar(cache_dir, messages):
     remote = FakeRemoteLocker(listing = {"Game.zip": entry("")}, sidecar = {"Game.zip": entry("bbbb")})
 
-    assert build(remote, verbose = True) == {"Game.zip": entry("bbbb")}
+    assert build(remote, flags = runoptions.CallFlags(verbose = True)) == {"Game.zip": entry("bbbb")}
     assert any("Using sidecar hashes" in message for message in messages["info"])
 
 

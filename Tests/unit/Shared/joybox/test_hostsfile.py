@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import hostsfile, textblock
 
 
@@ -132,7 +133,7 @@ def test_a_new_address_replaces_the_old_one(hosts):
 
 def test_pretending_writes_nothing(hosts):
     hostsfile.set_entries(
-        ADDRESS, DOMAIN, SUBDOMAINS, hosts_file = str(hosts), pretend_run = True)
+        ADDRESS, DOMAIN, SUBDOMAINS, hosts_file = str(hosts), flags = runoptions.CallFlags(pretend_run = True))
 
     assert hosts.read_text() == EXISTING
 
@@ -262,9 +263,9 @@ def test_entries_default_to_the_configured_subdomains(isolated_settings):
 def test_verbose_changes_name_every_entry(hosts, monkeypatch):
     logged = []
     monkeypatch.setattr(hostsfile.logger, "log_info", logged.append)
-    hostsfile.set_entries(ADDRESS, DOMAIN, ["www"], hosts_file = str(hosts), verbose = True)
-    hostsfile.remove_entries(hosts_file = str(hosts), verbose = True)
-    hostsfile.remove_entries(hosts_file = str(hosts), verbose = True)
+    hostsfile.set_entries(ADDRESS, DOMAIN, ["www"], hosts_file = str(hosts), flags = runoptions.CallFlags(verbose = True))
+    hostsfile.remove_entries(hosts_file = str(hosts), flags = runoptions.CallFlags(verbose = True))
+    hostsfile.remove_entries(hosts_file = str(hosts), flags = runoptions.CallFlags(verbose = True))
 
     text = "\n".join(logged)
     assert "%s www.%s" % (ADDRESS, DOMAIN) in text

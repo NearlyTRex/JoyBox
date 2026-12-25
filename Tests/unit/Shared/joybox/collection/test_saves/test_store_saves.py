@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import storebase
 from joybox.collection import saves
 from joybox import filebulk
@@ -184,9 +185,9 @@ def test_flags_reach_the_lister_and_the_json_write(archived, fake_archive, monke
         return listings[os.path.basename(archive_file)]
     fake_archive.list_archive = list_archive
 
-    saves.import_store_game_save_paths(archived, verbose = True, pretend_run = True, exit_on_failure = True)
+    saves.import_store_game_save_paths(archived, flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
-    expected = {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+    expected = {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
     assert seen == [expected, expected]
     assert archived.updates == [expected]
 
@@ -254,7 +255,7 @@ def test_existing_store_saves_are_gathered_and_packed(store_game, store, install
 def test_nothing_installed_exports_nothing(store_game, store, copying, packing, temp_dirs, verbose):
     packs, _ = packing
 
-    assert saves.export_store_game_save(store_game, verbose = verbose) is True
+    assert saves.export_store_game_save(store_game, flags = runoptions.CallFlags(verbose = verbose)) is True
     assert packs == []
     assert not os.path.exists(temp_dirs[0])
 
@@ -289,12 +290,12 @@ def test_a_pretend_run_creates_no_temporary_directory(store_game, store, install
     monkeypatch.setattr(
         filebulk, "smart_copy", lambda **kwargs: copies.append(kwargs) or True)
 
-    saves.export_store_game_save(store_game, pretend_run = True)
+    saves.export_store_game_save(store_game, flags = runoptions.CallFlags(pretend_run = True))
 
     assert temp_dirs == [os.path.join(os.path.dirname(temp_dirs[0]), "pretend")]
     assert not os.path.exists(temp_dirs[0])
-    assert copies[0]["pretend_run"] is True
-    assert packing[0][0]["pretend_run"] is True
+    assert copies[0]["flags"].pretend_run is True
+    assert packing[0][0]["flags"].pretend_run is True
 
 
 def test_an_exported_store_save_is_archived_and_backed_up(store_game, store, installed, copying, fake_archive, fake_locker, temp_dirs):
@@ -307,12 +308,12 @@ def test_an_exported_store_save_is_archived_and_backed_up(store_game, store, ins
 
 def test_a_pretend_export_with_saves_to_copy_reports_success(store_game, store, installed, fake_archive, fake_locker, temp_dirs):
     # The pretend copy never fills the temporary tree, yet every step would run.
-    assert saves.export_store_game_save(store_game, pretend_run = True) is True
+    assert saves.export_store_game_save(store_game, flags = runoptions.CallFlags(pretend_run = True)) is True
 
-    assert fake_archive.created[0]["pretend_run"] is True
-    assert fake_locker.backups[0]["pretend_run"] is True
+    assert fake_archive.created[0]["flags"].pretend_run is True
+    assert fake_locker.backups[0]["flags"].pretend_run is True
 
 
 def test_a_pretend_export_with_nothing_installed_packs_nothing(store_game, store, fake_archive, temp_dirs):
-    assert saves.export_store_game_save(store_game, pretend_run = True) is True
+    assert saves.export_store_game_save(store_game, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert fake_archive.created == []

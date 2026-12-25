@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import sync
 from joybox import synclisting
 from sync_helpers import (
@@ -62,7 +63,7 @@ def test_a_mirror_passes_its_excludes(rclone, monkeypatch, call):
 def test_a_pretend_mirror_is_a_dry_run(rclone, monkeypatch, call):
     recorder = record(monkeypatch)
     getattr(sync, call)(
-        REMOTE, REMOTE_TYPE, REMOTE_PATH, LOCAL, pretend_run = True)
+        REMOTE, REMOTE_TYPE, REMOTE_PATH, LOCAL, flags = runoptions.CallFlags(pretend_run = True))
 
     assert "--dry-run" in recorder.only()
 

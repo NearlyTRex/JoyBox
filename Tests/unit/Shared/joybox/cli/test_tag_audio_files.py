@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox import config
+from joybox import runoptions
 from joybox.cli import tag_audio_files
 
 
@@ -41,9 +42,7 @@ def test_a_named_genre_is_tagged_alone(tool):
         "extra_force_tags": {"album_artist": "Various"},
         "apply_tags": False,
         "clear_existing": True,
-        "verbose": False,
-        "pretend_run": False,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
 
 
 def test_without_a_genre_every_genre_is_processed(tool):

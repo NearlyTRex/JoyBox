@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, lockerbackend
 from lockerbackend_helpers import REMOTE_PATH, FakeLockerInfo, backend, called, make_locker, only
 
@@ -18,10 +19,9 @@ def test_a_sidecar_listing_is_passed_through(remote, listing):
     # None is a failed read and must stay distinct from a remote without hashes.
     remote["listing"] = listing
 
-    assert backend().list_files_with_hashes_from_sidecar(pretend_run = True) == listing
+    assert backend().list_files_with_hashes_from_sidecar(flags = runoptions.CallFlags(pretend_run = True)) == listing
     passed = only(remote, "list_files_with_hashes_from_sidecar")
     assert passed["remote_path"] == REMOTE_PATH
-    assert "pretend_run" not in passed
 
 
 def test_a_failed_listing_is_passed_through(remote):
@@ -73,7 +73,7 @@ def test_a_failed_batch_upload_fails_every_file(remote, tmp_path):
 
 
 def test_a_pretend_batch_uploads_nothing(remote, tmp_path):
-    result = backend().sync_batch_from(make_locker(tmp_path, {}), plain("One.zip"), pretend_run = True)
+    result = backend().sync_batch_from(make_locker(tmp_path, {}), plain("One.zip"), flags = runoptions.CallFlags(pretend_run = True))
 
     assert result == (["One.zip"], [])
     assert remote["calls"] == []
@@ -211,7 +211,7 @@ def test_a_large_delta_is_staged_in_bounded_batches(remote, cryption, staging, t
 
 
 def test_a_pretend_encrypted_batch_encrypts_nothing(remote, cryption, staging, tmp_path):
-    result = encrypted_batch(make_locker(tmp_path, {}), plain("One.zip"), pretend_run = True)
+    result = encrypted_batch(make_locker(tmp_path, {}), plain("One.zip"), flags = runoptions.CallFlags(pretend_run = True))
 
     assert result == (["One.zip"], [])
     assert cryption["encrypted"] == []
@@ -277,10 +277,10 @@ def test_a_decrypted_upload_is_named_for_its_destination(remote, cryption, tmp_p
 
 def test_run_flags_reach_a_single_upload(remote, tmp_path):
     source = make_locker(tmp_path, {"Game.zip": "data"})
-    backend().sync_from(source, "Game.zip", "Game.zip", verbose = True, pretend_run = True, exit_on_failure = True)
+    backend().sync_from(source, "Game.zip", "Game.zip", flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     passed = only(remote, "upload_files_to_remote")
-    assert (passed["verbose"], passed["pretend_run"], passed["exit_on_failure"]) == (True, True, True)
+    assert (passed["flags"].verbose, passed["flags"].pretend_run, passed["flags"].exit_on_failure) == (True, True, True)
 
 
 def test_a_remote_to_remote_encryption_uses_the_destination_name(remote, cryption):

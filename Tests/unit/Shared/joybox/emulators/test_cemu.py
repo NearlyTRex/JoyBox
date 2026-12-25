@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from joybox import release
 from joybox import config
+from joybox import runoptions
 from joybox.emulators import cemu
 from joybox import emulatorcommon
 from emulator_helpers import Release
@@ -82,11 +83,11 @@ def test_setup_downloads_a_release_for_each_platform(download):
 
 
 def test_setup_passes_the_setup_params_through(download):
-    params = config.SetupParams(locker_type = "local", verbose = True, pretend_run = True, exit_on_failure = True)
+    params = config.SetupParams(locker_type = "local", flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     cemu.Cemu().setup(params)
 
-    assert [(call["locker_type"], call["verbose"], call["pretend_run"], call["exit_on_failure"])
+    assert [(call["locker_type"], call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure)
             for call in download.calls] == [("local", True, True, True)] * len(PLATFORMS)
 
 
@@ -116,9 +117,9 @@ def test_setup_offline_restores_each_platform(stored):
 
 
 def test_setup_offline_passes_the_setup_params_through(stored):
-    cemu.Cemu().setup_offline(config.SetupParams(verbose = True, pretend_run = True, exit_on_failure = True))
+    cemu.Cemu().setup_offline(config.SetupParams(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)))
 
-    assert [(call["verbose"], call["pretend_run"], call["exit_on_failure"])
+    assert [(call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure)
             for call in stored.calls] == [(True, True, True)] * len(PLATFORMS)
 
 
@@ -149,10 +150,10 @@ def test_configure_writes_every_config_file(touched):
 
 
 def test_configure_passes_the_setup_params_through(touched):
-    cemu.Cemu().configure(config.SetupParams(verbose = True, pretend_run = True, exit_on_failure = True))
+    cemu.Cemu().configure(config.SetupParams(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)))
 
     assert [kwargs for _, _, kwargs in touched["calls"]] == [
-        {"verbose": True, "pretend_run": True, "exit_on_failure": True}] * len(cemu.Cemu().get_config_files())
+        {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}] * len(cemu.Cemu().get_config_files())
 
 
 def test_configure_stops_when_a_config_file_cannot_be_written(touched):
@@ -194,13 +195,13 @@ def test_install_addons_installs_each_ticketed_package_into_the_nand(nus):
 
     assert cemu.Cemu().install_addons(
         dlc_dirs = [str(nus["root"] / "dlc")], update_dirs = [str(nus["root"] / "update")],
-        verbose = True, pretend_run = True, exit_on_failure = True) is True
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)) is True
 
     assert [(d, n) for d, n, _ in nus["installed"]] == [
         (str(dlc), "/emu/Cemu/setup_dir/mlc01"),
         (str(update), "/emu/Cemu/setup_dir/mlc01"),
     ]
-    assert nus["installed"][0][2] == {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+    assert nus["installed"][0][2] == {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
 
 
 def test_install_addons_ignores_tickets_that_are_not_title_tickets(nus):
@@ -262,12 +263,12 @@ def launcher(monkeypatch, tmp_path):
 def test_launch_runs_the_game_file(launcher):
     game = Game(str(launcher["cache"]))
 
-    assert cemu.Cemu().launch(game, capture_type = "video", capture_file = "/cap.mp4", verbose = True) is True
+    assert cemu.Cemu().launch(game, capture_type = "video", capture_file = "/cap.mp4", flags = runoptions.CallFlags(verbose = True)) is True
 
     launched = launcher["launched"]
     assert launched["launch_cmd"] == ["/bin/cemu", "-g", config.TOKEN_GAME_FILE]
     assert launched["game_info"] is game
-    assert (launched["capture_type"], launched["capture_file"], launched["verbose"]) == ("video", "/cap.mp4", True)
+    assert (launched["capture_type"], launched["capture_file"], launched["flags"].verbose) == ("video", "/cap.mp4", True)
     assert launcher["keys"] == []
 
 
@@ -282,13 +283,13 @@ def test_launch_merges_bundled_keys_into_both_platforms(launcher):
     key_file.write_text("")
     (launcher["cache"] / "readme.txt").write_text("")
 
-    cemu.Cemu().launch(Game(str(launcher["cache"])), pretend_run = True)
+    cemu.Cemu().launch(Game(str(launcher["cache"])), flags = runoptions.CallFlags(pretend_run = True))
 
     assert [(src, dest) for src, dest, _ in launcher["keys"]] == [
         (str(key_file), "/emu/keys_file/windows"),
         (str(key_file), "/emu/keys_file/linux"),
     ]
-    assert launcher["keys"][0][2]["pretend_run"] is True
+    assert launcher["keys"][0][2]["flags"].pretend_run is True
 
 
 def test_launch_stops_when_the_keys_cannot_be_updated(launcher, monkeypatch):

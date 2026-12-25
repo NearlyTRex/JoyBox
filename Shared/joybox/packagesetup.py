@@ -64,9 +64,7 @@ def _install_selected_packages(package_list, package_type, root_dir, offline, co
 def _remove_install_directory(install_dir, setup_params):
     fileops.remove_directory(
         src = install_dir,
-        verbose = setup_params.verbose,
-        pretend_run = setup_params.pretend_run,
-        exit_on_failure = setup_params.exit_on_failure)
+        flags = setup_params.flags)
 
 # Remove each existing install directory of the package's programs, or its own name's when it has none
 def _remove_package_install_dirs(package, root_dir, setup_params):

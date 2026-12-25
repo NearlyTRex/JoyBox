@@ -5,6 +5,7 @@ import json
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import syncremotes
 from joybox import config, lockersync
 from lockersync_helpers import FakeBackend, FakeLocalLocker, FakeLockerInfo, FakeRemoteLocker, entry
@@ -159,7 +160,7 @@ def test_a_failed_secondary_listing_stops_at_once_when_asked(lockers):
     lockers.remote("Gdrive").listing = None
     second = lockers.local("External")
 
-    assert run("Local", ["Gdrive", "External"], exit_on_failure = True) is False
+    assert run("Local", ["Gdrive", "External"], flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert second.listed == []
 
 
@@ -209,17 +210,17 @@ def test_a_failed_transfer_stops_at_once_when_asked(lockers):
     lockers.remote("Gdrive").result = False
     second = lockers.local("External")
 
-    assert run("Local", ["Gdrive", "External"], exit_on_failure = True) is False
+    assert run("Local", ["Gdrive", "External"], flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert second.listed == []
 
 
 def test_run_flags_reach_the_transfer(lockers):
     lockers.local("Local", {"Game.zip": entry()})
     secondary = lockers.remote("Gdrive")
-    run("Local", ["Gdrive"], verbose = True, pretend_run = True)
+    run("Local", ["Gdrive"], flags = runoptions.CallFlags(verbose = True, pretend_run = True))
 
-    assert secondary.batched[0]["kwargs"]["pretend_run"] is True
-    assert secondary.batched[0]["kwargs"]["verbose"] is True
+    assert secondary.batched[0]["kwargs"]["flags"].pretend_run is True
+    assert secondary.batched[0]["kwargs"]["flags"].verbose is True
 
 
 PRIMARY_PHRASE = "primary phrase"
@@ -279,7 +280,7 @@ def test_a_rerun_within_the_cache_window_does_nothing(lockers):
 def test_a_pretend_run_leaves_the_secondary_cache_as_listed(lockers):
     lockers.local("Local", {"Game.zip": entry("new")})
     lockers.remote("Gdrive", {"Game.zip": entry("old")})
-    run("Local", ["Gdrive"], pretend_run = True)
+    run("Local", ["Gdrive"], flags = runoptions.CallFlags(pretend_run = True))
 
     assert cached("Gdrive", SECONDARY_EXCLUDES)["Game.zip"] == entry("old")
 
@@ -388,7 +389,7 @@ def test_a_failed_sidecar_refresh_stops_at_once_when_asked(lockers):
     lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP).sidecar_result = False
     second = lockers.local("External")
 
-    assert run("Local", ["Hetzner", "External"], exit_on_failure = True) is False
+    assert run("Local", ["Hetzner", "External"], flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert second.listed == []
 
 

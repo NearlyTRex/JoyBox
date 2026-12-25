@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import discdump
 from joybox import arguments
@@ -49,9 +50,7 @@ def main():
         dump_type = dump_type,
         dump_files = dump_files,
         retry_passes = args.retry_passes,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
     if not success:
         logger.log_error("Dumping the disc in '%s' failed" % args.device, quit_program = True)
 

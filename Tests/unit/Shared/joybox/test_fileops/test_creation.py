@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import fileops
+from joybox import runoptions
 from file_helpers import write
 from fileops_helpers import read, mode
 
@@ -17,7 +18,7 @@ from fileops_helpers import read, mode
 
 def test_touch_creates_parents_and_an_empty_file(tmp_path):
     path = str(tmp_path / "a" / "b" / "file.txt")
-    assert fileops.touch_file(path, verbose = True)
+    assert fileops.touch_file(path, flags = runoptions.CallFlags(verbose = True))
     assert read(path) == ""
 
 
@@ -97,7 +98,7 @@ def test_touch_writes_bytes_in_binary_mode(tmp_path):
 
 def test_touch_in_a_pretend_run(tmp_path):
     path = tmp_path / "file.txt"
-    assert fileops.touch_file(str(path), pretend_run = True)
+    assert fileops.touch_file(str(path), flags = runoptions.CallFlags(pretend_run = True))
     assert not path.exists()
 
 
@@ -106,12 +107,12 @@ def test_touch_reports_a_blocked_parent(tmp_path):
     path = os.path.join(blocker, "file.txt")
     assert not fileops.touch_file(path)
     with pytest.raises(SystemExit):
-        fileops.touch_file(path, exit_on_failure = True)
+        fileops.touch_file(path, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_chmod_a_file(tmp_path):
     path = write(tmp_path / "file.txt")
-    assert fileops.chmod_file_or_directory(path, 600, verbose = True)
+    assert fileops.chmod_file_or_directory(path, 600, flags = runoptions.CallFlags(verbose = True))
     assert mode(path) == 0o600
 
 
@@ -144,7 +145,7 @@ def test_chmod_leaves_a_special_file_alone(tmp_path):
 def test_chmod_in_a_pretend_run(tmp_path):
     path = write(tmp_path / "file.txt")
     before = mode(path)
-    assert fileops.chmod_file_or_directory(path, 600, pretend_run = True)
+    assert fileops.chmod_file_or_directory(path, 600, flags = runoptions.CallFlags(pretend_run = True))
     assert mode(path) == before
 
 
@@ -152,33 +153,33 @@ def test_chmod_needs_an_existing_path(tmp_path):
     path = str(tmp_path / "missing")
     assert not fileops.chmod_file_or_directory(path, 600)
     with pytest.raises(SystemExit):
-        fileops.chmod_file_or_directory(path, 600, exit_on_failure = True)
+        fileops.chmod_file_or_directory(path, 600, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_chmod_reports_invalid_permissions(tmp_path):
     path = write(tmp_path / "file.txt")
     assert not fileops.chmod_file_or_directory(path, "rw")
     with pytest.raises(SystemExit):
-        fileops.chmod_file_or_directory(path, "rw", exit_on_failure = True)
+        fileops.chmod_file_or_directory(path, "rw", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_mark_as_executable(tmp_path):
     path = write(tmp_path / "run.sh")
     os.chmod(path, 0o644)
-    assert fileops.mark_as_executable(path, verbose = True)
+    assert fileops.mark_as_executable(path, flags = runoptions.CallFlags(verbose = True))
     assert mode(path) & stat.S_IXUSR
-    assert fileops.mark_as_executable(str(tmp_path / "missing"), pretend_run = True)
+    assert fileops.mark_as_executable(str(tmp_path / "missing"), flags = runoptions.CallFlags(pretend_run = True))
 
 
 def test_mark_as_executable_needs_an_existing_path(tmp_path):
     path = str(tmp_path / "missing")
     assert not fileops.mark_as_executable(path)
     with pytest.raises(SystemExit):
-        fileops.mark_as_executable(path, exit_on_failure = True)
+        fileops.mark_as_executable(path, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_temporary_directory(tmp_path):
-    ok, path = fileops.create_temporary_directory(verbose = True)
+    ok, path = fileops.create_temporary_directory(flags = runoptions.CallFlags(verbose = True))
     try:
         assert ok and os.path.isdir(path)
     finally:
@@ -189,7 +190,7 @@ def test_temporary_directory(tmp_path):
 
 def test_temporary_directory_in_a_pretend_run(tmp_path):
     # Pretend runs of the trim and batch tools carry on with the planned path
-    ok, path = fileops.create_temporary_directory(directory = str(tmp_path), pretend_run = True)
+    ok, path = fileops.create_temporary_directory(directory = str(tmp_path), flags = runoptions.CallFlags(pretend_run = True))
     assert ok
     assert os.path.dirname(path) == str(tmp_path)
     assert os.listdir(tmp_path) == []
@@ -221,7 +222,7 @@ def test_temporary_directory_block_yields_none_when_it_cannot_be_made(monkeypatc
 
 
 def test_temporary_directory_block_in_a_pretend_run(tmp_path):
-    with fileops.temporary_directory(directory = str(tmp_path), pretend_run = True) as path:
+    with fileops.temporary_directory(directory = str(tmp_path), flags = runoptions.CallFlags(pretend_run = True)) as path:
         assert os.path.dirname(path) == str(tmp_path)
     assert os.listdir(tmp_path) == []
 
@@ -245,7 +246,7 @@ def test_without_an_existing_directory_a_temporary_one_is_used(tmp_path, monkeyp
 
 
 def test_temporary_file():
-    ok, path = fileops.create_temporary_file(suffix = ".txt", prefix = "joybox", verbose = True)
+    ok, path = fileops.create_temporary_file(suffix = ".txt", prefix = "joybox", flags = runoptions.CallFlags(verbose = True))
     try:
         assert ok and os.path.isfile(path)
         assert os.path.basename(path).startswith("joybox")
@@ -255,7 +256,7 @@ def test_temporary_file():
 
 
 def test_temporary_file_in_a_pretend_run():
-    ok, path = fileops.create_temporary_file(suffix = ".txt", pretend_run = True)
+    ok, path = fileops.create_temporary_file(suffix = ".txt", flags = runoptions.CallFlags(pretend_run = True))
     assert ok and path.endswith(".txt")
     assert not os.path.exists(path)
 
@@ -279,7 +280,7 @@ def test_set_modified_time_moves_the_file_date(tmp_path):
     path = str(tmp_path / "dated.txt")
     write(path, "x")
 
-    assert fileops.set_file_modified_time(path, 1104537600, verbose = True) is True
+    assert fileops.set_file_modified_time(path, 1104537600, flags = runoptions.CallFlags(verbose = True)) is True
     assert os.path.getmtime(path) == 1104537600
 
 
@@ -288,7 +289,7 @@ def test_set_modified_time_leaves_the_file_date_in_a_pretend_run(tmp_path):
     write(path, "x")
     before = os.path.getmtime(path)
 
-    assert fileops.set_file_modified_time(path, 1104537600, pretend_run = True) is True
+    assert fileops.set_file_modified_time(path, 1104537600, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert os.path.getmtime(path) == before
 
 

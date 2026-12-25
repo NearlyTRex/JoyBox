@@ -8,6 +8,7 @@ from joybox import gamecollection
 from joybox import gamenaming
 from joybox import logger
 from joybox import prompts
+from joybox import runoptions
 
 ###########################################################
 
@@ -16,9 +17,7 @@ def build_hash_files(
     game_info,
     game_root = None,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get game root
     game_root = gamecollection.resolve_game_root(
@@ -42,9 +41,7 @@ def build_hash_files(
         passphrase = locker_info.get_passphrase(),
         hash_format = config.HashFormatType.JSON,
         include_enc_fields = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Drop entries from a category's hash file whose files are gone from the locker root; True when there is no hash file
@@ -53,9 +50,7 @@ def clean_missing_hash_entries(
     game_category,
     game_subcategory,
     locker_root,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get hash file
     hash_file = environment.get_game_hashes_metadata_file(game_supercategory, game_category, game_subcategory)
@@ -67,31 +62,23 @@ def clean_missing_hash_entries(
         hash_file = hash_file,
         locker_root = locker_root,
         hash_format = config.HashFormatType.JSON,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Hash the files of every ROM game in the collection; stops at the first failure
 def build_all_hash_files(
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return gamecollection.run_on_all_rom_games(
         build_hash_files,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
 # Sort the hash file of the game's category; False when that file is missing
 def sort_hash_file(
     game_info,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get hash file
     hash_file = environment.get_game_hashes_metadata_file(
@@ -104,9 +91,7 @@ def sort_hash_file(
     # Sort hash file
     success = hashing.sort_hash_file(
         src = hash_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Yield each existing hash file across all supercategories, categories and subcategories
@@ -121,17 +106,13 @@ def iterate_existing_hash_files():
 
 # Sort every existing hash file across all supercategories, categories and subcategories
 def sort_all_hash_files(
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Sort hash files
     for hash_file in iterate_existing_hash_files():
         success = hashing.sort_hash_file(
             src = hash_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
 
@@ -164,21 +145,19 @@ def get_hash_game_roots(game_infos, input_path = None, locker_type = None, locke
     return [(game_info, get_hash_game_root(game_info, input_path, locker_type, locker_base_dir)) for game_info in game_infos]
 
 # Hash each (game_info, game_root) pair into its subcategory hash file; quits at the first failure
-def build_hash_files_for_games(games, locker_type = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def build_hash_files_for_games(games, locker_type = None, flags = runoptions.CallFlags()):
     for game_info, game_root in games:
         success = build_hash_files(
             game_info = game_info,
             game_root = game_root,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             gamecollection.log_game_error_and_quit(game_info, "Build of hash files failed!")
 
 # Drop the missing-file entries from the hash file of each subcategory the games cover, once
 # per subcategory, against the locker base's or the locker's Gaming root; quits on a failure
-def clean_missing_hash_entries_for_games(game_infos, locker_type = None, locker_base_dir = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def clean_missing_hash_entries_for_games(game_infos, locker_type = None, locker_base_dir = None, flags = runoptions.CallFlags()):
     locker_root = paths.join_paths(locker_base_dir, config.LockerFolderType.GAMING) if locker_base_dir else environment.get_locker_gaming_root_dir(locker_type)
     subcategories_cleaned = set()
     for game_info in game_infos:
@@ -191,9 +170,7 @@ def clean_missing_hash_entries_for_games(game_infos, locker_type = None, locker_
             game_category = game_info.get_category(),
             game_subcategory = game_info.get_subcategory(),
             locker_root = locker_root,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error(
                 message = "Clean of missing hash entries failed!",
@@ -212,9 +189,7 @@ def build_selected_hash_files(
     locker_base_dir = None,
     delete_missing = False,
     show_preview = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Collect games to process
     games_to_process = get_hash_game_roots(game_infos, input_path, locker_type, locker_base_dir)
@@ -227,7 +202,7 @@ def build_selected_hash_files(
             return
 
     # Build hash files, then clean missing hash entries
-    build_hash_files_for_games(games_to_process, locker_type, verbose, pretend_run, exit_on_failure)
+    build_hash_files_for_games(games_to_process, locker_type, flags)
     if delete_missing:
         selected_game_infos = [game_info for game_info, _ in games_to_process]
-        clean_missing_hash_entries_for_games(selected_game_infos, locker_type, locker_base_dir, verbose, pretend_run, exit_on_failure)
+        clean_missing_hash_entries_for_games(selected_game_infos, locker_type, locker_base_dir, flags)

@@ -11,6 +11,7 @@ from joybox import environment
 from joybox import paths
 from joybox import hashutil
 from joybox import logger
+from joybox import runoptions
 from joybox.emulatorbase.data import EmulatorData
 
 # Installs an emulator, its config and system files, and its games' packages
@@ -21,19 +22,17 @@ class EmulatorInstall(EmulatorData):
     SYSTEM_ARCHIVES = ()
 
     # Install the packages in one DLC or update dir; the base has none to install
-    def install_package_dir(self, package_dir, verbose = False, pretend_run = False, exit_on_failure = False) -> bool:
-        del package_dir, verbose, pretend_run, exit_on_failure
+    def install_package_dir(self, package_dir, flags = runoptions.CallFlags()) -> bool:
+        del package_dir, flags
         return True
 
     # Install each DLC dir, then each update dir, by install_package_dir; False at the first failure
-    def install_addons(self, dlc_dirs = None, update_dirs = None, verbose = False, pretend_run = False, exit_on_failure = False):
+    def install_addons(self, dlc_dirs = None, update_dirs = None, flags = runoptions.CallFlags()):
         return emulatorcommon.install_package_dirs(
             self.install_package_dir,
             dlc_dirs = dlc_dirs,
             update_dirs = update_dirs,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Download the emulator's releases for each platform it installs on, keeping backups,
     # by the [[setup]] steps in its program data
@@ -70,9 +69,7 @@ class EmulatorInstall(EmulatorData):
                 success = filebulk.smart_copy(
                     src = paths.join_paths(environment.get_locker_gaming_emulator_setup_dir(self.get_name()), filename),
                     dest = paths.join_paths(programs.get_emulator_path_config_value(self.get_name(), "setup_dir", platform), filename),
-                    verbose = setup_params.verbose,
-                    pretend_run = setup_params.pretend_run,
-                    exit_on_failure = setup_params.exit_on_failure)
+                    flags = setup_params.flags)
                 if not success:
                     logger.log_error("Could not setup %s system files" % self.get_name())
                     return False
@@ -95,9 +92,7 @@ class EmulatorInstall(EmulatorData):
             success = fileops.touch_file(
                 src = paths.join_paths(environment.get_emulators_root_dir(), config_filename),
                 contents = config_contents.strip(),
-                verbose = setup_params.verbose,
-                pretend_run = setup_params.pretend_run,
-                exit_on_failure = setup_params.exit_on_failure)
+                flags = setup_params.flags)
             if not success:
                 logger.log_error("Could not setup %s config files" % (label or self.get_name()))
                 return False
@@ -115,9 +110,7 @@ class EmulatorInstall(EmulatorData):
             archive_file = archive_file,
             extract_dir = paths.join_paths(programs.get_emulator_path_config_value(self.get_name(), "setup_dir", platform), obj),
             skip_existing = True,
-            verbose = setup_params.verbose,
-            pretend_run = setup_params.pretend_run,
-            exit_on_failure = setup_params.exit_on_failure)
+            flags = setup_params.flags)
         if not success:
             logger.log_error("Could not extract %s system files" % self.get_name())
             return False
@@ -129,12 +122,10 @@ class EmulatorInstall(EmulatorData):
         for filename, expected_md5 in system_files.items():
             actual_md5 = hashutil.calculate_file_md5(
                 src = paths.join_paths(setup_dir, filename),
-                verbose = setup_params.verbose,
-                pretend_run = setup_params.pretend_run,
-                exit_on_failure = setup_params.exit_on_failure)
+                flags = setup_params.flags)
 
             # Pretend runs read nothing, so there is no hash to compare
-            if not setup_params.pretend_run and expected_md5 != actual_md5:
+            if not setup_params.flags.pretend_run and expected_md5 != actual_md5:
                 logger.log_error("Could not verify %s system file %s" % (self.get_name(), filename))
                 return False
         return True

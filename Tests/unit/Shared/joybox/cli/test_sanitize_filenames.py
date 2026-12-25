@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import sanitize_filenames
 
 
@@ -21,7 +22,7 @@ def tool(monkeypatch, isolated_settings):
 def test_the_input_directory_is_sanitized(tool, tmp_path):
     tool.main("-i", str(tmp_path), "--no-preview", "-p")
 
-    assert tool.sanitize.calls == [{"path": str(tmp_path), "verbose": False, "pretend_run": True, "exit_on_failure": False}]
+    assert tool.sanitize.calls == [{"path": str(tmp_path), "flags": runoptions.CallFlags(pretend_run = True)}]
 
 
 def test_the_preview_names_the_path(tool, tmp_path):

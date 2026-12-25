@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import playstation
+from joybox import runoptions
 
 
 ###########################################################
@@ -51,7 +52,7 @@ def test_a_failed_package_extract_can_quit_the_program(installed, monkeypatch):
     RecordingCommand(monkeypatch, returncode = 1)
 
     with pytest.raises(SystemExit):
-        playstation.extract_psn_pkg("/in/Game.pkg", "/out", exit_on_failure = True)
+        playstation.extract_psn_pkg("/in/Game.pkg", "/out", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_extracting_a_package_can_remove_it(installed, recording_command, existing_output, monkeypatch):

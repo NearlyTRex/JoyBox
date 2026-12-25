@@ -2,17 +2,28 @@
 
 # Imports
 import copy
-import typing
+import dataclasses
 
 ###########################################################
 # Run flags
 ###########################################################
 
-# The run flags most helpers take, as the keyword arguments to pass on
-class FlagArguments(typing.TypedDict):
-    verbose: bool
-    pretend_run: bool
-    exit_on_failure: bool
+# What a helper logs, whether it changes anything and whether it quits when it fails.
+# It cannot be changed, so one passes safely from call to call
+@dataclasses.dataclass(frozen = True)
+class CallFlags:
+    verbose: bool = False
+    pretend_run: bool = False
+    exit_on_failure: bool = False
+
+    # The flags of parsed arguments, or of anything else that has all three
+    @classmethod
+    def of(cls, source):
+        return cls(verbose = source.verbose, pretend_run = source.pretend_run, exit_on_failure = source.exit_on_failure)
+
+    # These flags with some of them changed
+    def having(self, **changes):
+        return dataclasses.replace(self, **changes)
 
 # How a run behaves: what it logs, whether it changes anything and how it treats failures
 class RunFlags:

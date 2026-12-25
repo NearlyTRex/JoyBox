@@ -5,6 +5,7 @@
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import validation
 from joybox import fileops
 from joybox import paths
@@ -59,9 +60,7 @@ def mount_disc_image(
     src,
     mount_dir,
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check params
     validation.assert_path_exists(src, "src")
@@ -70,9 +69,7 @@ def mount_disc_image(
     success = chd.mount_disc_chd(
         chd_file = src,
         mount_dir = mount_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -80,16 +77,12 @@ def mount_disc_image(
     success = mount_directory(
         src = mount_dir,
         options = options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         chd.unmount_disc_chd(
             chd_file = src,
             mount_dir = mount_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         return False
     return True
 
@@ -98,9 +91,7 @@ def unmount_disc_image(
     src,
     mount_dir,
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check params
     validation.assert_path_exists(src, "src")
@@ -109,26 +100,20 @@ def unmount_disc_image(
     unmounted_directory = unmount_directory(
         src = mount_dir,
         options = options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Unmount disc, even when no drive pointed at it
     unmounted_disc = chd.unmount_disc_chd(
         chd_file = src,
         mount_dir = mount_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return unmounted_directory and unmounted_disc
 
 # Symlink src onto the first free drive letter in the prefix; False when none is free
 def mount_directory(
     src,
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check params
     validation.assert_path_exists(src, "src")
@@ -143,17 +128,13 @@ def mount_directory(
     return symlinks.create_symlink(
         src = src,
         dest = drive_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Remove the prefix drive symlink that points at src; False when no drive points there
 def unmount_directory(
     src,
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check params
     validation.assert_path_exists(src, "src")
@@ -167,16 +148,12 @@ def unmount_directory(
     # Remove the drive symlink, not what it points at
     return fileops.remove_symlink(
         src = drive_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Remove the symlink on every regular drive letter of the prefix; False if any removal fails
 def unmount_all_mounted_drives(
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check params
     validation.assert_path_exists(options.get_prefix_dir(), "prefix_dir")
@@ -193,8 +170,6 @@ def unmount_all_mounted_drives(
         # Remove symlink
         if not fileops.remove_symlink(
             src = drive_path,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure):
+            flags = flags):
             success = False
     return success

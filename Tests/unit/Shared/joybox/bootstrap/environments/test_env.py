@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 import joybox.bootstrap.constants as constants
+from joybox import runoptions
 from joybox.bootstrap.environments import env
 from fakes import RecordingInstaller
 
@@ -298,12 +299,11 @@ def test_an_environment_disconnects_on_request():
 # so one failure must not leave the rest of a fresh machine uninstalled.
 ###########################################################
 
-def build_local_environment(components, exit_on_failure = False):
+def build_local_environment(components, flags = runoptions.CallFlags()):
     from joybox.bootstrap.environments import env_local_ubuntu
-    from joybox import runoptions
 
     environment = env_local_ubuntu.LocalUbuntu(
-        flags = runoptions.RunFlags(verbose = False, exit_on_failure = exit_on_failure))
+        flags = runoptions.RunFlags(verbose = False, exit_on_failure = flags.exit_on_failure))
     environment.connection = CountingConnection()
     environment.available_components = components
 
@@ -333,7 +333,7 @@ def test_local_teardown_uninstalls_past_a_failed_component(three_components):
 
 def test_local_setup_stops_at_the_first_failure_with_exit_on_failure(three_components):
     three_components["first"].results = {"install": False}
-    environment = build_local_environment(three_components, exit_on_failure = True)
+    environment = build_local_environment(three_components, flags = runoptions.CallFlags(exit_on_failure = True))
 
     assert environment.setup() is False
     assert three_components["second"].calls == []

@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, lockerbackend
 from lockerbackend_helpers import REMOTE_PATH, backend, called, make_locker, only
 
@@ -54,7 +55,7 @@ def test_a_verbose_listing_reports_progress(tmp_path, monkeypatch):
     locker = make_locker(tmp_path, {"file%03d.bin" % index: str(index) for index in range(100)})
     messages = []
     monkeypatch.setattr(lockerbackend.logger, "log_info", messages.append)
-    locker.list_files_with_hashes(verbose = True)
+    locker.list_files_with_hashes(flags = runoptions.CallFlags(verbose = True))
 
     assert "Processed 100/100 files" in messages
 
@@ -116,10 +117,10 @@ def test_a_failed_download_reports_failure(remote, dest):
 
 
 def test_run_flags_reach_the_download(remote, dest):
-    dest.sync_from(backend(), "Game.zip", "Game.zip", verbose = True, pretend_run = True, exit_on_failure = True)
+    dest.sync_from(backend(), "Game.zip", "Game.zip", flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     passed = only(remote, "download_files_from_remote")
-    assert (passed["verbose"], passed["pretend_run"], passed["exit_on_failure"]) == (True, True, True)
+    assert (passed["flags"].verbose, passed["flags"].pretend_run, passed["flags"].exit_on_failure) == (True, True, True)
 
 
 @pytest.mark.parametrize("cryption_type", [config.CryptionType.NONE, config.CryptionType.ENCRYPT])

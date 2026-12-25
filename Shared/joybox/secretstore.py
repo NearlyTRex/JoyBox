@@ -19,6 +19,7 @@ import uuid
 
 # Local imports
 from joybox import logger
+from joybox import runoptions
 from joybox import serialization
 
 # What a reference looks like. 1Password's own syntax, so the same string
@@ -138,27 +139,27 @@ def log_resolve_failure(reference, result):
 # Resolve one reference through a bare subprocess, not the logging command module, so
 # the secret passes through as little as possible; with no stdin the tool says how to
 # sign in instead of prompting into captured output
-def resolve_secret_reference(reference, verbose = False):
+def resolve_secret_reference(reference, flags = runoptions.CallFlags()):
     reference = reference.strip()
     if reference in _resolved:
         return _resolved[reference]
     if _no_account["seen"]:
         return None
-    value = fetch_secret_reference(reference, verbose = verbose)
+    value = fetch_secret_reference(reference, flags = flags)
     if value:
         _resolved[reference] = value
     return value
 
 # Ask the tool for one stripped reference, uncached; None, logged, when the tool is
 # missing, fails or gives back nothing
-def fetch_secret_reference(reference, verbose = False):
+def fetch_secret_reference(reference, flags = runoptions.CallFlags()):
     tool = get_secret_tool()
     if not tool:
         logger.log_error(
             "%s holds a secret reference but %s was not found; install the "
             "1Password command line tool" % (reference, SECRET_TOOL))
         return None
-    if verbose:
+    if flags.verbose:
         logger.log_info("Resolving %s" % reference)
     result = run_secret_tool(get_secret_command(tool, reference), "resolving", reference)
     if not result:
@@ -174,10 +175,10 @@ def fetch_secret_reference(reference, verbose = False):
 
 # Resolve a configured value when it is a reference, and leave it alone
 # otherwise
-def resolve_value(value, verbose = False):
+def resolve_value(value, flags = runoptions.CallFlags()):
     if not is_secret_reference(value):
         return value
-    return resolve_secret_reference(value, verbose = verbose)
+    return resolve_secret_reference(value, flags = flags)
 
 ###########################################################
 # Storing
@@ -244,7 +245,7 @@ def write_secret_item(tool, vault_name, item, reference):
 
 # Store a value in the field a reference names. The whole item is read and
 # written back, so it must not hold a passkey, which a JSON template drops.
-def store_secret_reference(reference, value, verbose = False):
+def store_secret_reference(reference, value, flags = runoptions.CallFlags()):
     parsed = parse_secret_reference(reference)
     if not parsed:
         logger.log_error("%s is not a reference to one field" % reference)
@@ -254,7 +255,7 @@ def store_secret_reference(reference, value, verbose = False):
     if not tool:
         logger.log_error("Unable to store %s; install the 1Password command line tool" % reference)
         return False
-    if verbose:
+    if flags.verbose:
         logger.log_info("Storing %s" % reference)
     item = read_secret_item(tool, vault_name, item_name, reference)
     if not item:

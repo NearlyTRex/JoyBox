@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
+from joybox import runoptions
 from joybox import syncremotes
 from joybox import lockerauth, settings
 from joybox.cli import locker_auth_tool
@@ -45,7 +46,7 @@ def tool(monkeypatch, tmp_path, isolated_settings):
     harness.entries = 3
     harness.store_result = True
 
-    def resolve(reference, verbose = False):
+    def resolve(reference, flags = runoptions.CallFlags()):
         harness.resolved.append(reference)
         return harness.stored_value
 
@@ -57,7 +58,7 @@ def tool(monkeypatch, tmp_path, isolated_settings):
         harness.listed_with.append(json.loads(settings.get_value(SHARE, "locker_gdrive_config")))
         return harness.entries
 
-    def store(reference, value, verbose = False):
+    def store(reference, value, flags = runoptions.CallFlags()):
         harness.saved.append((reference, json.loads(value)))
         return harness.store_result
 
@@ -157,7 +158,7 @@ def test_a_pretend_run_signs_nothing_in(tool, monkeypatch):
                         lambda *args, **kwargs: pretended.append(kwargs))
     tool.run(*new_client_args(tool, "-p"))
 
-    assert pretended == [{"open_browser": True, "pretend_run": True}]
+    assert pretended == [{"open_browser": True, "flags": runoptions.CallFlags(pretend_run = True)}]
     assert tool.saved == []
 
 

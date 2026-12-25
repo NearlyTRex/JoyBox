@@ -8,6 +8,7 @@ import unicodedata
 from joybox import fileops
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import symlinks
 
@@ -220,26 +221,20 @@ def write_mac_metadata(
     finder_info,
     dates,
     resource_fork,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if does_finder_info_need_appledouble(finder_info, len(resource_fork)):
         success = fileops.touch_file(
             src = paths.join_paths(paths.get_filename_directory(local_path), "._" + paths.get_filename_file(local_path)),
             contents = build_appledouble(finder_info, dates, resource_fork),
             contents_mode = "wb",
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     if dates[1]:
         fileops.set_file_modified_time(
             src = local_path,
             timestamp = dates[1] - HFS_TO_UNIX_SECONDS,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return True
 
 ###########################################################
@@ -248,16 +243,14 @@ def write_mac_metadata(
 
 # Write a machfs file's data fork to local_path, with its finder info, dates and resource
 # fork as Mac metadata
-def _extract_hfs_file(hfs_file, local_path, verbose, pretend_run, exit_on_failure):
+def _extract_hfs_file(hfs_file, local_path, flags):
 
     # Extract data fork
     success = fileops.touch_file(
         src = local_path,
         contents = bytes(hfs_file.data),
         contents_mode = "wb",
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -267,25 +260,19 @@ def _extract_hfs_file(hfs_file, local_path, verbose, pretend_run, exit_on_failur
         finder_info = struct.pack(">4s4sHHH", hfs_file.type, hfs_file.creator, hfs_file.flags, hfs_file.x, hfs_file.y),
         dates = (hfs_file.crdate, hfs_file.mddate, hfs_file.bkdate),
         resource_fork = hfs_file.rsrc,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Write a machfs folder tree to disk: data forks as files, finder info and resource forks as ._ AppleDouble files
 def extract_hfs_folder(
     hfs_folder,
     extract_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     machfs = _get_machfs()
 
     # Make folder
     success = fileops.make_directory(
         src = extract_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -296,30 +283,26 @@ def extract_hfs_folder(
             logger.log_warning("Skipping HFS item with unusable name '%s'" % hfs_name)
             continue
         local_path = paths.join_paths(extract_dir, local_name)
-        success = _extract_hfs_item(machfs, hfs_item, local_path, verbose, pretend_run, exit_on_failure)
+        success = _extract_hfs_item(machfs, hfs_item, local_path, flags)
         if not success:
             return False
     return True
 
 # Extract one machfs item to local_path, recursing into a folder
-def _extract_hfs_item(machfs, hfs_item, local_path, verbose, pretend_run, exit_on_failure):
+def _extract_hfs_item(machfs, hfs_item, local_path, flags):
 
     # Extract subfolder
     if isinstance(hfs_item, machfs.Folder):
         return extract_hfs_folder(
             hfs_folder = hfs_item,
             extract_dir = local_path,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Extract file
     return _extract_hfs_file(
         hfs_file = hfs_item,
         local_path = local_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Read an HFS volume from the image with machfs and extract it to the folder; False when machfs is missing or the volume is unreadable
 def extract_hfs_volume(
@@ -327,9 +310,7 @@ def extract_hfs_volume(
     volume_offset,
     volume_length,
     extract_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     try:
@@ -343,7 +324,7 @@ def extract_hfs_volume(
         image_file,
         offset = volume_offset,
         length = volume_length,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(verbose = False))
     if not volume_data:
         return False
     volume = machfs.Volume()
@@ -358,9 +339,7 @@ def extract_hfs_volume(
     return extract_hfs_folder(
         hfs_folder = volume,
         extract_dir = extract_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ###########################################################
 # HFS+
@@ -514,36 +493,30 @@ def _get_hfsplus_file_source(entry, local_path, hard_link_targets):
     return source
 
 # Create local_path as a symlink to the target stored in a link's data fork
-def _create_hfsplus_symlink(volume, source, local_path, verbose, pretend_run, exit_on_failure):
+def _create_hfsplus_symlink(volume, source, local_path, flags):
     link_target = read_hfsplus_fork(volume, source["id"], HFSPLUS_DATA_FORK, source["data_fork"])
     return symlinks.create_symlink(
         src = link_target.decode("utf-8", errors = "replace"),
         dest = local_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Write a file's data fork to local_path chunk by chunk, touching an empty file for an empty
 # fork; False when a write fails
-def _write_hfsplus_data_fork(volume, source, local_path, verbose, pretend_run, exit_on_failure):
+def _write_hfsplus_data_fork(volume, source, local_path, flags):
     contents_mode = "wb"
     for chunk in iterate_hfsplus_fork(volume, source["id"], HFSPLUS_DATA_FORK, source["data_fork"]):
         success = fileops.touch_file(
             src = local_path,
             contents = chunk,
             contents_mode = contents_mode,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
         contents_mode = "ab"
     if contents_mode == "wb":
         success = fileops.touch_file(
             src = local_path,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
@@ -554,9 +527,7 @@ def extract_hfsplus_file(
     entry,
     local_path,
     hard_link_targets,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Follow hard link, skipping a missing target or a compressed file
     source = _get_hfsplus_file_source(entry, local_path, hard_link_targets)
@@ -565,19 +536,17 @@ def extract_hfsplus_file(
 
     # Make symlink
     if stat.S_ISLNK(source["mode"]):
-        return _create_hfsplus_symlink(volume, source, local_path, verbose, pretend_run, exit_on_failure)
+        return _create_hfsplus_symlink(volume, source, local_path, flags)
 
     # Extract data fork
-    if not _write_hfsplus_data_fork(volume, source, local_path, verbose, pretend_run, exit_on_failure):
+    if not _write_hfsplus_data_fork(volume, source, local_path, flags):
         return False
 
     # Keep executable bit
     if source["mode"] & 0o111:
         fileops.mark_as_executable(
             src = local_path,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Extract finder info, dates and resource fork
     return write_mac_metadata(
@@ -585,9 +554,7 @@ def extract_hfsplus_file(
         finder_info = source["finder_info"],
         dates = source["dates"],
         resource_fork = read_hfsplus_fork(volume, source["id"], HFSPLUS_RESOURCE_FORK, source["resource_fork"]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Extract an HFS+ folder recursively, leaving out the filesystem's private items at the root
 def extract_hfsplus_folder(
@@ -595,16 +562,12 @@ def extract_hfsplus_folder(
     folder_id,
     extract_dir,
     hard_link_targets,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Make folder
     success = fileops.make_directory(
         src = extract_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -617,39 +580,33 @@ def extract_hfsplus_folder(
             logger.log_warning("Skipping HFS+ item with unusable name '%s'" % entry["name"])
             continue
         local_path = paths.join_paths(extract_dir, local_name)
-        success = _extract_hfsplus_entry(volume, entry, local_path, hard_link_targets, verbose, pretend_run, exit_on_failure)
+        success = _extract_hfsplus_entry(volume, entry, local_path, hard_link_targets, flags)
         if not success:
             return False
     return True
 
 # Extract one catalog entry to local_path, recursing into a folder
-def _extract_hfsplus_entry(volume, entry, local_path, hard_link_targets, verbose, pretend_run, exit_on_failure):
+def _extract_hfsplus_entry(volume, entry, local_path, hard_link_targets, flags):
     if entry["folder"]:
         return extract_hfsplus_folder(
             volume = volume,
             folder_id = entry["id"],
             extract_dir = local_path,
             hard_link_targets = hard_link_targets,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return extract_hfsplus_file(
         volume = volume,
         entry = entry,
         local_path = local_path,
         hard_link_targets = hard_link_targets,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Read an HFS+ volume and extract its root folder; False when the volume structures are unreadable
 def extract_hfsplus_volume(
     image_file,
     volume_offset,
     extract_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
         volume = read_hfsplus_volume(image_file, volume_offset)
         return extract_hfsplus_folder(
@@ -657,9 +614,7 @@ def extract_hfsplus_volume(
             folder_id = HFSPLUS_ROOT_FOLDER_ID,
             extract_dir = extract_dir,
             hard_link_targets = get_hfsplus_hard_link_targets(volume),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     except (ValueError, struct.error) as e:
         logger.log_error("Unable to read the HFS+ volume in '%s'" % image_file)
         logger.log_error(e)
@@ -668,33 +623,27 @@ def extract_hfsplus_volume(
 ###########################################################
 
 # Extract a found (offset, length, signature) volume as HFS+ or HFS by its signature
-def _extract_found_volume(image_file, volume_info, extract_dir, verbose, pretend_run, exit_on_failure):
+def _extract_found_volume(image_file, volume_info, extract_dir, flags):
     volume_offset, volume_length, volume_signature = volume_info
     if volume_signature in hfsplus_signatures:
         return extract_hfsplus_volume(
             image_file = image_file,
             volume_offset = volume_offset,
             extract_dir = extract_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return extract_hfs_volume(
         image_file = image_file,
         volume_offset = volume_offset,
         volume_length = volume_length,
         extract_dir = extract_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Extract the HFS or HFS+ volume of a disc image to a folder, optionally deleting the image; True when the folder ends up with files
 def extract_hfs(
     image_file,
     extract_dir,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check source
     if not paths.is_path_file(image_file):
@@ -707,22 +656,20 @@ def extract_hfs(
         logger.log_error("No HFS volume was found in '%s'" % image_file)
         return False
     volume_offset, _, volume_signature = volume_info
-    if verbose:
+    if flags.verbose:
         logger.log_info("Reading %s volume at offset %d of '%s'" % (volume_signature.decode(), volume_offset, image_file))
 
     # Extract volume
-    if not _extract_found_volume(image_file, volume_info, extract_dir, verbose, pretend_run, exit_on_failure):
+    if not _extract_found_volume(image_file, volume_info, extract_dir, flags):
         return False
 
     # Clean up
     if delete_original:
         fileops.remove_file(
             src = image_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Check result
-    if pretend_run:
+    if flags.pretend_run:
         return True
     return paths.does_directory_contain_files(extract_dir)

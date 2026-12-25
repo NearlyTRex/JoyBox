@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import xbox
 
 
@@ -174,11 +175,11 @@ def test_a_failed_rewrite_reports_failure(installed, monkeypatch):
 ###########################################################
 
 @pytest.mark.parametrize("call", [
-    lambda: xbox.extract_xbox_iso("/in/Game.iso", "/out", pretend_run = True),
-    lambda: xbox.rewrite_xbox_iso("/games/Game.iso", pretend_run = True),
+    lambda: xbox.extract_xbox_iso("/in/Game.iso", "/out", flags = runoptions.CallFlags(pretend_run = True)),
+    lambda: xbox.rewrite_xbox_iso("/games/Game.iso", flags = runoptions.CallFlags(pretend_run = True)),
 ])
 def test_pretending_still_builds_the_command(installed, recording_command,
                                              existing_output, call):
     call()
 
-    assert recording_command.calls[0]["kwargs"].get("pretend_run") is True
+    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True

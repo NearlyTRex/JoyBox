@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, storebase
 from joybox.stores import gog
 
@@ -127,7 +128,7 @@ def test_a_successful_read_disconnects_its_browser_once(gog_store, page):
 def test_a_page_that_will_not_load_is_retried_then_given_up(gog_store, page):
     page.load_ok = False
 
-    assert gog_store.get_latest_metadata(URL, verbose = True) is None
+    assert gog_store.get_latest_metadata(URL, flags = runoptions.CallFlags(verbose = True)) is None
     assert len(page.loaded) == 3
     assert page.disconnected == ["driver-1", "driver-2", "driver-3"]
 
@@ -153,7 +154,7 @@ def test_no_browser_in_a_pretend_run_gives_no_metadata_without_retrying(gog_stor
     connects = []
     monkeypatch.setattr(gog_store, "web_connect", lambda **kwargs: connects.append(kwargs) and None)
 
-    assert gog_store.get_latest_metadata(URL, pretend_run = True) is None
+    assert gog_store.get_latest_metadata(URL, flags = runoptions.CallFlags(pretend_run = True)) is None
     assert len(connects) == 1
 
 

@@ -6,6 +6,7 @@ from xml.parsers.expat import ExpatError
 from joybox import config
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import fileops
 from joybox import hashutil
@@ -52,11 +53,11 @@ class Dat:
 
     # Load entries from a " || "-separated cache file of game, file, size, crc and md5;
     # False when the file can't be read
-    def import_cache_dat_file(self, dat_file, verbose = False, pretend_run = False, exit_on_failure = False):
-        if verbose:
+    def import_cache_dat_file(self, dat_file, flags = runoptions.CallFlags()):
+        if flags.verbose:
             logger.log_info("Importing cache dat file '%s'" % dat_file)
-        if not pretend_run:
-            lines = serialization.read_text_lines(dat_file, exit_on_failure = exit_on_failure)
+        if not flags.pretend_run:
+            lines = serialization.read_text_lines(dat_file, flags = flags.having(verbose = False))
             if lines is None:
                 return False
             for line in lines:
@@ -72,14 +73,14 @@ class Dat:
         return True
 
     # Write every entry as a " || "-separated cache line of game, file, size, crc and md5
-    def export_cache_dat_file(self, dat_file, verbose = False, pretend_run = False, exit_on_failure = False):
-        if verbose:
+    def export_cache_dat_file(self, dat_file, flags = runoptions.CallFlags()):
+        if flags.verbose:
             logger.log_info("Exporting cache dat file '%s'" % dat_file)
-        if not pretend_run:
+        if not flags.pretend_run:
             fields = (config.DAT_KEY_GAME, config.DAT_KEY_FILE, config.DAT_KEY_SIZE, config.DAT_KEY_CRC, config.DAT_KEY_MD5)
             contents = "".join(
                 " || ".join(game_entry[field] for field in fields) + "\n" for game_entry in self.game_database.values())
-            return serialization.write_text_file(dat_file, contents, exit_on_failure = exit_on_failure)
+            return serialization.write_text_file(dat_file, contents, flags = runoptions.CallFlags(exit_on_failure = flags.exit_on_failure))
         return True
 
     # Add an entry for each complete ROM of each game in a parsed clrmamepro dat
@@ -94,34 +95,34 @@ class Dat:
 
     # Load each ROM of a clrmamepro XML dat, skipping ROMs missing a name, size, crc or md5;
     # False when the file can't be parsed
-    def import_clrmamepro_dat_file(self, dat_file, verbose = False, pretend_run = False, exit_on_failure = False):
+    def import_clrmamepro_dat_file(self, dat_file, flags = runoptions.CallFlags()):
         try:
-            if verbose:
+            if flags.verbose:
                 logger.log_info("Importing clrmamepro dat file '%s'" % dat_file)
-            if not pretend_run:
+            if not flags.pretend_run:
                 dom = minidom.parse(dat_file)
                 self._add_dat_games(dom)
             return True
         except (OSError, KeyError, ExpatError) as e:
-            if exit_on_failure:
+            if flags.exit_on_failure:
                 logger.log_error("Unable to import clrmamepro dat file '%s'" % dat_file)
                 logger.log_error(e, quit_program = True)
             return False
 
     # Load every .dat under the directory as a clrmamepro dat
-    def import_clrmamepro_dat_files(self, dat_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+    def import_clrmamepro_dat_files(self, dat_dir, flags = runoptions.CallFlags()):
         for dat_file in paths.build_file_list_by_extensions(dat_dir, extensions = [".dat"]):
-            self.import_clrmamepro_dat_file(dat_file, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            self.import_clrmamepro_dat_file(dat_file, flags = flags)
 
     # Rename each file under the directory to the file name its MD5 maps to in the imported dats
-    def rename_files(self, input_dir, verbose = False, pretend_run = False, exit_on_failure = False):
-        if verbose:
+    def rename_files(self, input_dir, flags = runoptions.CallFlags()):
+        if flags.verbose:
             logger.log_info("Renaming files in '%s' according to imported dats ..." % input_dir)
         for file in paths.build_file_list(input_dir):
-            if verbose:
+            if flags.verbose:
                 logger.log_info("Examining '%s'" % file)
             file_dir = paths.get_filename_directory(file)
-            file_md5 = hashutil.calculate_file_md5(file, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            file_md5 = hashutil.calculate_file_md5(file, flags = flags)
             game_entry = self.get_by_md5(file_md5)
             if game_entry:
                 file_path_new = paths.join_paths(file_dir, game_entry[config.DAT_KEY_FILE])
@@ -129,34 +130,24 @@ class Dat:
                     fileops.move_file_or_directory(
                         src = file,
                         dest = file_path_new,
-                        verbose = verbose,
-                        pretend_run = pretend_run,
-                        exit_on_failure = exit_on_failure)
+                        flags = flags)
 
 # Load records from the dat directory (writing them to the cache file when asked), or else from the
 # cache file, then rename the files under the input directory by those records
-def rename_files_using_dat(input_dir, dat_directory, dat_cachefile, generate_cachefile = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def rename_files_using_dat(input_dir, dat_directory, dat_cachefile, generate_cachefile = False, flags = runoptions.CallFlags()):
     game_dat = Dat()
     if paths.is_path_directory(dat_directory):
         game_dat.import_clrmamepro_dat_files(
             dat_dir = dat_directory,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if generate_cachefile:
             game_dat.export_cache_dat_file(
                 dat_file = dat_cachefile,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
     elif paths.is_path_file(dat_cachefile):
         game_dat.import_cache_dat_file(
             dat_file = dat_cachefile,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     game_dat.rename_files(
         input_dir = input_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

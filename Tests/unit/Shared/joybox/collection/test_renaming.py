@@ -10,6 +10,7 @@ from joybox import hashing
 from joybox import locker
 from joybox import lockerrename
 from joybox import metadata
+from joybox import runoptions
 from joybox.collection import metadata as collection_metadata
 from joybox.collection import renaming
 
@@ -182,7 +183,7 @@ def test_a_pretend_rename_changes_nothing(arcade_game):
     hashes_before = tree.hash_file().read_text()
     pegasus_before = tree.pegasus_file().read_text()
 
-    assert rename(pretend_run = True) is True
+    assert rename(flags = runoptions.CallFlags(pretend_run = True)) is True
     assert tree.game_files(OLD).is_dir()
     assert tree.json_file(OLD).is_file()
     assert tree.hash_file().read_text() == hashes_before

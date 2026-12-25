@@ -1,6 +1,7 @@
 # Imports
 from joybox import autoinstall
 from joybox import arguments
+from joybox import runoptions
 from joybox import setup
 from joybox import system
 
@@ -64,8 +65,7 @@ def main():
         return autoinstall.show_install_seed(
             profile = profile,
             overlay_file = args.overlay,
-            verbose = args.verbose,
-            exit_on_failure = args.exit_on_failure)
+            flags = runoptions.CallFlags.of(args))
 
     # Build the image, by default where the command was run
     return autoinstall.build_autoinstall_image_in_directory(
@@ -77,9 +77,7 @@ def main():
         user_data_file = args.user_data,
         verify = not args.skip_verify,
         verify_signature = not args.skip_signature,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

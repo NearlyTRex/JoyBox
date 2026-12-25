@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import sourcebuild
 from joybox import release
 from joybox import config
@@ -56,7 +57,7 @@ def test_identity():
 ###########################################################
 
 def test_setup_downloads_windows_and_builds_linux(online):
-    params = config.SetupParams(locker_type = "local", verbose = True)
+    params = config.SetupParams(locker_type = "local", flags = runoptions.CallFlags(verbose = True))
 
     assert mame.Mame().setup(params) is True
 
@@ -150,7 +151,7 @@ def test_configure_fails_when_a_system_file_cannot_be_copied(configure):
 
 
 def test_a_pretend_configure_succeeds_without_real_hashes(configure):
-    assert mame.Mame().configure(config.SetupParams(pretend_run = True)) is True
+    assert mame.Mame().configure(config.SetupParams(flags = runoptions.CallFlags(pretend_run = True))) is True
     assert len(configure.copied) == 2 * len(mame.Mame().get_system_files())
 
 

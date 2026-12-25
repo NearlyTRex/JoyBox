@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import fileops
+from joybox import runoptions
 from joybox import symlinks
 from joybox import platform_info
 from file_helpers import write
@@ -66,7 +67,7 @@ def test_windows_without_link_rights_is_unsupported(windows_home, monkeypatch):
 def test_symlink_creates_its_parent(tmp_path):
     target = write(tmp_path / "target.txt")
     link = str(tmp_path / "a" / "link.txt")
-    assert symlinks.create_symlink(target, link, verbose = True)
+    assert symlinks.create_symlink(target, link, flags = runoptions.CallFlags(verbose = True))
     assert os.readlink(link) == target
 
 
@@ -89,7 +90,7 @@ def test_symlink_without_overwrite_refuses_an_existing_path(tmp_path):
     link = write(tmp_path / "link")
     assert not symlinks.create_symlink(target, link, overwrite = False)
     with pytest.raises(SystemExit):
-        symlinks.create_symlink(target, link, overwrite = False, exit_on_failure = True)
+        symlinks.create_symlink(target, link, overwrite = False, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_symlink_relative_to_a_working_directory(tmp_path):
@@ -117,7 +118,7 @@ def test_a_symlink_is_made_when_the_working_directory_is_unreadable(tmp_path, mo
 
 def test_symlink_in_a_pretend_run(tmp_path):
     link = tmp_path / "link"
-    assert symlinks.create_symlink(str(tmp_path), str(link), pretend_run = True)
+    assert symlinks.create_symlink(str(tmp_path), str(link), flags = runoptions.CallFlags(pretend_run = True))
     assert not os.path.lexists(link)
 
 
@@ -125,9 +126,9 @@ def test_resolve_symlink(tmp_path):
     target = write(tmp_path / "target.txt")
     link = tmp_path / "link"
     os.symlink(target, link)
-    assert symlinks.resolve_symlink(str(link), verbose = True) == os.path.realpath(target)
+    assert symlinks.resolve_symlink(str(link), flags = runoptions.CallFlags(verbose = True)) == os.path.realpath(target)
     assert symlinks.resolve_symlink(target) is None
-    assert symlinks.resolve_symlink(str(link), pretend_run = True) is None
+    assert symlinks.resolve_symlink(str(link), flags = runoptions.CallFlags(pretend_run = True)) is None
 
 
 def test_resolve_symlink_reports_a_failure(tmp_path, monkeypatch):
@@ -136,7 +137,7 @@ def test_resolve_symlink_reports_a_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(os.path, "realpath", fail)
     assert symlinks.resolve_symlink(str(link)) is None
     with pytest.raises(SystemExit):
-        symlinks.resolve_symlink(str(link), exit_on_failure = True)
+        symlinks.resolve_symlink(str(link), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_symlinked_directories_become_real_directories(tmp_path):
@@ -167,14 +168,14 @@ def test_a_symlink_that_cannot_be_made_reports_failure(unwritable, source_file):
 def test_a_symlink_that_cannot_be_made_can_quit_the_program(unwritable, source_file):
     with pytest.raises(SystemExit):
         symlinks.create_symlink(
-            source_file, str(unwritable / "link.txt"), exit_on_failure = True)
+            source_file, str(unwritable / "link.txt"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_verbose_symlink_resolves_the_same_way(tmp_path, source_file):
     link = str(tmp_path / "link.txt")
 
-    assert symlinks.create_symlink(source_file, link, verbose = True) is True
-    assert symlinks.resolve_symlink(link, verbose = True) == os.path.realpath(source_file)
+    assert symlinks.create_symlink(source_file, link, flags = runoptions.CallFlags(verbose = True)) is True
+    assert symlinks.resolve_symlink(link, flags = runoptions.CallFlags(verbose = True)) == os.path.realpath(source_file)
 
 
 ###########################################################

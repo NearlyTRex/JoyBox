@@ -1,6 +1,7 @@
 # Local imports
 from joybox import logger
 from joybox import rcloneremotes
+from joybox import runoptions
 from joybox import sync
 from joybox import syncremotes
 from fakes import RecordingCommand
@@ -106,9 +107,9 @@ def test_blank_lines_are_not_remotes(rclone, monkeypatch):
 def test_the_remote_check_lists_the_remote_it_names_with_its_flags(rclone, quiet, monkeypatch):
     seen = []
     monkeypatch.setattr(syncremotes, "get_configured_remotes", lambda **kwargs: seen.append(kwargs) or {})
-    syncremotes.is_remote_configured(REMOTE, REMOTE_TYPE, verbose = True, pretend_run = True, exit_on_failure = True)
+    syncremotes.is_remote_configured(REMOTE, REMOTE_TYPE, flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
-    assert seen == [{"remote_names": [REMOTE], "verbose": True, "pretend_run": True, "exit_on_failure": True}]
+    assert seen == [{"remote_names": [REMOTE], "flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}]
 
 
 def test_a_remote_whose_name_only_starts_the_same_is_not_configured(rclone, quiet, monkeypatch):
@@ -135,9 +136,9 @@ def test_a_remote_the_settings_define_is_set_up(rclone, quiet, monkeypatch, reco
     checked = []
     monkeypatch.setattr(syncremotes, "is_remote_configured", lambda **kwargs: checked.append(kwargs) or True)
 
-    assert syncremotes.setup_remote(REMOTE, REMOTE_TYPE, verbose = True) is True
+    assert syncremotes.setup_remote(REMOTE, REMOTE_TYPE, flags = runoptions.CallFlags(verbose = True)) is True
     assert checked == [{"remote_name": REMOTE, "remote_type": REMOTE_TYPE,
-                        "verbose": True, "pretend_run": False, "exit_on_failure": False}]
+                        "flags": runoptions.CallFlags(verbose = True)}]
     assert recording_command.ran() is False
 
 

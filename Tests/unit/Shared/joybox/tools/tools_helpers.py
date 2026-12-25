@@ -9,6 +9,7 @@ from joybox import platform_info
 from joybox import programs
 from joybox import release
 from joybox import requirements
+from joybox import runoptions
 from joybox import sourcebuild
 from joybox import toolbase
 
@@ -30,7 +31,7 @@ SEAMS = {
 # Choices a download makes that a stored install has to repeat
 KEYS = ["search_file", "install_files", "release_type", "chmod_files", "rename_files"]
 
-PARAMS = {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+PARAMS = {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
 LOCKER = "test-locker"
 
 

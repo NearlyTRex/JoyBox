@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox import setup
@@ -34,15 +35,11 @@ def main():
                 new_file = paths.join_paths(input_path, selected_file_basename, obj)
                 fileops.make_directory(
                     src = new_folder,
-                    verbose = args.verbose,
-                    pretend_run = args.pretend_run,
-                    exit_on_failure = args.exit_on_failure)
+                    flags = runoptions.CallFlags.of(args))
                 fileops.move_file_or_directory(
                     src = selected_file,
                     dest = new_file,
-                    verbose = args.verbose,
-                    pretend_run = args.pretend_run,
-                    exit_on_failure = args.exit_on_failure)
+                    flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

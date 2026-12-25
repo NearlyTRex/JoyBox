@@ -6,6 +6,7 @@ import sys
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox.collection import saves
 
 sys.path.append(os.path.dirname(__file__))
@@ -42,8 +43,8 @@ def temp_dirs(tmp_path, monkeypatch):
     root = tmp_path / "tmp"
     root.mkdir()
 
-    def create_temporary_directory(directory = None, verbose = False, pretend_run = False):
-        if pretend_run:
+    def create_temporary_directory(directory = None, flags = runoptions.CallFlags()):
+        if flags.pretend_run:
             path = str(root / "pretend")
         else:
             path = str(root / ("dir%d" % len(created)))

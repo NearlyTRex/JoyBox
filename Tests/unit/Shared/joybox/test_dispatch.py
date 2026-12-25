@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import dispatch
+from joybox import runoptions
 
 
 ###########################################################
@@ -24,10 +25,10 @@ def test_a_handler_that_names_no_options_is_called_without_any():
 
 
 def test_positional_arguments_are_passed_through():
-    def handler(game_info, verbose = False):
-        return (game_info, verbose)
+    def handler(game_info, flags = runoptions.CallFlags()):
+        return (game_info, flags.verbose)
 
-    assert dispatch.call_with_options(handler, "game", verbose = True, pretend_run = True) == ("game", True)
+    assert dispatch.call_with_options(handler, "game", flags = runoptions.CallFlags(verbose = True, pretend_run = True)) == ("game", True)
 
 
 def test_a_handler_taking_any_keyword_is_given_every_option():

@@ -15,9 +15,9 @@ from fakes import RecordingConnection
 GET_COMMAND = "config --local --get core.hooksPath"
 
 
-def make(hooks_path = "", pretend_run = False, **kwargs):
+def make(hooks_path = "", flags = runoptions.CallFlags(), **kwargs):
     connection = RecordingConnection(command_output = {GET_COMMAND: hooks_path}, **kwargs)
-    flags = runoptions.RunFlags(verbose = False, pretend_run = pretend_run)
+    flags = runoptions.RunFlags(verbose = False, pretend_run = flags.pretend_run)
     hooks = installers.GitHooks(connection, flags)
     return hooks, connection
 
@@ -65,7 +65,7 @@ def test_install_fails_when_the_setting_does_not_stick(isolated_settings):
 
 
 def test_a_pretend_run_skips_the_verification(isolated_settings):
-    hooks, connection = make(pretend_run = True)
+    hooks, connection = make(flags = runoptions.CallFlags(pretend_run = True))
     connection.existing_paths.add(hooks.hooks_dir)
 
     assert hooks.install()

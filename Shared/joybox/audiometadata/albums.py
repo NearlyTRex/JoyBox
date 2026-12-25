@@ -3,6 +3,7 @@ from joybox.audiometadata.anyformat import AnyFormatTagsMixin
 from joybox import logger
 from joybox import hashutil
 from joybox import paths
+from joybox import runoptions
 
 # The track's own artwork (kept only when individual artwork is stored and it differs
 # from the album's), plus the album artwork and its hash, taken from the first track that has any
@@ -155,8 +156,7 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
         exclude_comments = False,
         use_index_for_track_number = False,
         force_tags = None,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check album exists
         if not paths.is_path_directory(album_dir):
@@ -180,8 +180,7 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
             exclude_comments = exclude_comments,
             use_index_for_track_number = use_index_for_track_number,
             force_tags = force_tags,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
         # Build result
         return build_album_result(album_dir, album_info, tracks, album_artwork)
@@ -197,13 +196,11 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
         exclude_comments = False,
         use_index_for_track_number = False,
         force_tags = None,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         tagged_tracks = self.read_track_tags(
             audio_files,
             exclude_comments = exclude_comments,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         return assemble_album_tracks(
             tagged_tracks,
             default_album,
@@ -213,15 +210,14 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
             force_tags = force_tags)
 
     # (track number by position, file, tags with artwork) for each file whose tags can be read
-    def read_track_tags(self, audio_files, exclude_comments = False, verbose = False, exit_on_failure = False):
+    def read_track_tags(self, audio_files, exclude_comments = False, flags = runoptions.CallFlags()):
         tagged_tracks = []
         for track_index, audio_file in enumerate(audio_files, 1):
             tags = self.get_tags(
                 audio_file,
                 include_artwork = True,
                 exclude_comments = exclude_comments,
-                verbose = verbose,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if tags is not None:
                 tagged_tracks.append((track_index, audio_file, tags))
         return tagged_tracks
@@ -232,9 +228,7 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
         album_dir,
         album_metadata,
         clear_existing = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check album exists
         if not paths.is_path_directory(album_dir):
@@ -261,9 +255,7 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
                 audio_file,
                 build_track_write_tags(track, album_artwork),
                 clear_existing = clear_existing,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure):
+                flags = flags):
                 return False
         return True
 
@@ -272,9 +264,7 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
         self,
         album_dir,
         preserve_artwork = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check album exists
         if not paths.is_path_directory(album_dir):
@@ -289,8 +279,6 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
             if not self.remove_tags(
                 audio_file,
                 preserve_artwork = preserve_artwork,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure):
+                flags = flags):
                 return False
         return True

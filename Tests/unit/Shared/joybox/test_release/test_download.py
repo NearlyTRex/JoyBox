@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import release
+from joybox import runoptions
 
 
 ###########################################################
@@ -96,9 +97,7 @@ def test_a_release_without_a_download_directory_is_not_installed(remote, monkeyp
     ("release_type", "Archive"),
     ("locker_type", "Remote"),
     ("skip_autobackup", True),
-    ("verbose", True),
-    ("pretend_run", True),
-    ("exit_on_failure", True),
+    ("flags", runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)),
 ])
 def test_every_download_option_reaches_the_install(remote, option, value):
     release.download_general_release(
@@ -116,6 +115,6 @@ def test_run_flags_reach_the_download(remote, flag):
         archive_url = "https://dl.example/Tool-1.0.zip",
         install_name = "Tool",
         install_dir = "/tools/Tool",
-        **{flag: True})
+        flags = runoptions.CallFlags(**{flag: True}))
 
-    assert remote["downloaded"][0][1][flag] is True
+    assert getattr(remote["downloaded"][0][1]["flags"], flag) is True

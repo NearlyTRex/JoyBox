@@ -5,6 +5,7 @@ import pytest
 
 # Local imports
 from joybox import release
+from joybox import runoptions
 from release_helpers import fetch, fetch_webpage, release_with
 
 
@@ -186,21 +187,21 @@ def test_run_flags_reach_the_api_call_and_the_download(github, downloads, monkey
     monkeypatch.setattr(
         release.network, "get_remote_json",
         lambda url, **kwargs: asked.append(kwargs) or [release_with("tool.AppImage")])
-    fetch(ends_with = ".AppImage", **{flag: True})
+    fetch(ends_with = ".AppImage", flags = runoptions.CallFlags(**{flag: True}))
 
-    assert asked[0][flag] is True
-    assert downloads[0][flag] is True
+    assert getattr(asked[0]["flags"], flag) is True
+    assert getattr(downloads[0]["flags"], flag) is True
 
 
-def test_a_pretend_run_reaches_the_download_but_not_the_release_lookup(github, downloads, monkeypatch):
+def test_a_pretend_run_still_looks_up_the_release_and_reaches_the_download(github, downloads, monkeypatch):
     asked = []
     monkeypatch.setattr(
         release.network, "get_remote_json",
         lambda url, **kwargs: asked.append(kwargs) or [release_with("tool.AppImage")])
-    fetch(ends_with = ".AppImage", pretend_run = True)
+    fetch(ends_with = ".AppImage", flags = runoptions.CallFlags(pretend_run = True))
 
-    assert "pretend_run" not in asked[0]
-    assert downloads[0]["pretend_run"] is True
+    assert len(asked) == 1
+    assert downloads[0]["flags"].pretend_run is True
 
 
 ###########################################################
@@ -294,10 +295,10 @@ def test_every_webpage_install_option_is_passed_through(webpage_url, downloads, 
 @pytest.mark.parametrize("flag", ["verbose", "pretend_run", "exit_on_failure"])
 def test_run_flags_reach_the_scraper_and_the_download(webpage_url, downloads, flag):
     webpage_url["url"] = "https://acme.example/tool.AppImage"
-    fetch_webpage(ends_with = ".AppImage", **{flag: True})
+    fetch_webpage(ends_with = ".AppImage", flags = runoptions.CallFlags(**{flag: True}))
 
-    assert webpage_url["asked"][0][flag] is True
-    assert downloads[0][flag] is True
+    assert getattr(webpage_url["asked"][0]["flags"], flag) is True
+    assert getattr(downloads[0]["flags"], flag) is True
 
 
 def test_release_assets_are_listed_in_order_without_malformed_ones():

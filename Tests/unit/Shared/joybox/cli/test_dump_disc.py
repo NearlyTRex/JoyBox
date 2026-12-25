@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox import config
+from joybox import runoptions
 from joybox.cli import dump_disc
 
 
@@ -35,7 +36,7 @@ def test_the_first_drive_dumps_into_the_current_folder_by_default(tool, tmp_path
     assert tool.plan.calls == [{"device": "/dev/sr0", "output_dir": str(tmp_path), "disc_name": "", "dump_type": config.DiscDumpType.AUTO}]
     assert tool.previews == [("Dump disc in /dev/sr0 as ISO", ["/dumps/Game.iso"])]
     assert tool.dump.calls == [{"device": "/dev/sr0", "dump_type": config.DiscDumpType.ISO, "dump_files": ["/dumps/Game.iso"],
-        "retry_passes": 3, "verbose": False, "pretend_run": False, "exit_on_failure": False}]
+        "retry_passes": 3, "flags": runoptions.CallFlags()}]
 
 
 def test_the_options_reach_the_plan_and_the_dump(tool, tmp_path):
@@ -44,7 +45,7 @@ def test_the_options_reach_the_plan_and_the_dump(tool, tmp_path):
     assert tool.plan.calls == [{"device": "/dev/sr1", "output_dir": str(tmp_path / "new"), "disc_name": "Game (USA)",
         "dump_type": config.DiscDumpType.BINCUE}]
     assert tool.previews == []
-    assert [(call["device"], call["retry_passes"], call["pretend_run"]) for call in tool.dump.calls] == [("/dev/sr1", 7, True)]
+    assert [(call["device"], call["retry_passes"], call["flags"].pretend_run) for call in tool.dump.calls] == [("/dev/sr1", 7, True)]
 
 
 def test_declining_the_preview_reads_nothing(tool):

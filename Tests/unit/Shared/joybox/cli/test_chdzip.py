@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import chdzip
 
 
@@ -34,9 +35,7 @@ def test_each_chd_without_a_zip_is_archived(tool, discs):
         "chd_file": str(discs / "new.chd"),
         "zip_file": str(discs / "new.zip"),
         "delete_original": True,
-        "verbose": False,
-        "pretend_run": True,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags(pretend_run = True)}]
 
 
 def test_the_preview_shows_whether_originals_are_deleted(tool, discs):

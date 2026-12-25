@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import generate_playlist
 
 
@@ -31,9 +32,7 @@ def test_tree_is_the_default_and_writes_to_the_output(tool, tmp_path):
         "extensions": [".mp3", ".flac"],
         "allow_empty_lists": False,
         "allow_single_lists": True,
-        "verbose": False,
-        "pretend_run": False,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
     assert tool.local.calls == []
 
 
@@ -45,9 +44,7 @@ def test_local_writes_a_playlist_per_directory(tool, tmp_path):
         "extensions": [".mp3"],
         "allow_empty_lists": True,
         "allow_single_lists": False,
-        "verbose": False,
-        "pretend_run": True,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags(pretend_run = True)}]
     assert tool.tree.calls == []
 
 

@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import make_iso
 
 
@@ -40,9 +41,7 @@ def test_folders_without_an_image_become_images(tool, sources):
         "source_dir": str(sources / "Disc A"),
         "volume_name": "VOLUME",
         "delete_original": True,
-        "verbose": False,
-        "pretend_run": False,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
     assert tool.extract.calls == []
 
 

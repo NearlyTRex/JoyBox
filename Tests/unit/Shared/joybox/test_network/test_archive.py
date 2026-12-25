@@ -4,6 +4,7 @@ import pytest
 
 # Local imports
 from joybox import network
+from joybox import runoptions
 
 
 ###########################################################
@@ -128,5 +129,5 @@ def test_a_pretend_archive_walks_every_step(pipeline):
     # A pretend run writes no archive, so its absence is not a failure.
     pipeline["write_archive"] = False
 
-    assert archive(pretend_run = True) is True
+    assert archive(flags = runoptions.CallFlags(pretend_run = True)) is True
     assert len(pipeline["backups"]) == 1

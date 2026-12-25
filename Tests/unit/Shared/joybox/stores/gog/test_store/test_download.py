@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox.stores import gog
 from joybox import filebulk
+from joybox import runoptions
 
 
 ###########################################################
@@ -185,6 +186,6 @@ def test_an_invalid_download_identifier_runs_nothing(gog_store, lgog, tmp_path):
 
 
 def test_a_pretend_download_makes_no_real_temp_directory(gog_store, lgog, temp_dir, tmp_path):
-    gog_store.download("the_witcher", str(tmp_path / "out"), pretend_run = True)
+    gog_store.download("the_witcher", str(tmp_path / "out"), flags = runoptions.CallFlags(pretend_run = True))
 
-    assert temp_dir["kwargs"][0]["pretend_run"] is True
+    assert temp_dir["kwargs"][0]["flags"].pretend_run is True

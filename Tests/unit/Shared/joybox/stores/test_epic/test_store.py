@@ -8,6 +8,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.stores import epic
 from epic_helpers import LEGENDARY, legendary_list, listed_game
 
@@ -119,10 +120,10 @@ def test_null_listing_fields_are_tolerated(epic_store, owned, recording_command)
 
 
 def test_purchases_are_cached_for_a_day(epic_store, owned, recording_command):
-    epic_store.get_latest_purchases(verbose = True)
+    epic_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
     recording_command.output = legendary_list()
 
-    again = epic_store.get_latest_purchases(verbose = True)
+    again = epic_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
 
     assert len(recording_command.calls) == 1
     assert [p.get_value(config.JSON_KEY_STORE_APPNAME) for p in again] == ["Fortnite", "Sugar"]
@@ -153,7 +154,7 @@ def test_an_unreadable_cache_is_refetched(epic_store, owned, recording_command, 
     owned.parent.mkdir(parents = True)
     owned.write_text(json.dumps(cached))
 
-    assert len(epic_store.get_latest_purchases(verbose = verbose)) == 2
+    assert len(epic_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))) == 2
     assert len(recording_command.calls) == 1
 
 
@@ -177,7 +178,7 @@ def test_purchases_need_python_and_legendary(epic_store, owned, tools, recording
 def test_a_failed_cache_write_still_returns_purchases(epic_store, owned, monkeypatch, verbose):
     monkeypatch.setattr(epic.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert len(epic_store.get_latest_purchases(verbose = verbose)) == 2
+    assert len(epic_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))) == 2
 
 
 ###########################################################

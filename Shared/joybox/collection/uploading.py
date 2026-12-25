@@ -6,6 +6,7 @@ from joybox import cryption
 from joybox import locker
 from joybox import lockerinfo
 from joybox import gamecollection
+from joybox import runoptions
 from .hashing import build_hash_files
 
 ############################################################
@@ -16,18 +17,14 @@ def _encrypt_and_hash_files(
     game_root,
     passphrase,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Encrypt all files
     success = cryption.encrypt_files(
         src = game_root,
         passphrase = passphrase,
         delete_original = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -36,9 +33,7 @@ def _encrypt_and_hash_files(
         game_info = game_info,
         game_root = game_root,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Encrypt the game's files in place, rebuild their hashes and sync them to the remote locker; False without a valid locker passphrase
@@ -46,9 +41,7 @@ def upload_game_files(
     game_info,
     game_root = None,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get game root
     game_root = gamecollection.resolve_game_root(
@@ -68,33 +61,25 @@ def upload_game_files(
         game_root = game_root,
         passphrase = passphrase,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
     # Upload all files
     success = locker.sync_to_remote(
         src = game_root,
-        verbose = verbose,
-        locker_type = locker_type,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags,
+        locker_type = locker_type)
     return success
 
 # Upload every ROM game in the collection; stops at the first failure
 def upload_all_game_files(
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return gamecollection.run_on_all_rom_games(
         upload_game_files,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -105,15 +90,13 @@ def get_upload_game_roots(
     generation_mode = None,
     source_locker = None,
     input_path = None,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     games_to_process = []
     for game_info in gamecollection.iterate_selected_game_infos(
         parser = parser,
         generation_mode = generation_mode,
         locker_type = source_locker,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
         game_root = input_path or environment.get_locker_gaming_files_dir(
             game_info.get_supercategory(),
             game_info.get_category(),
@@ -127,16 +110,12 @@ def get_upload_game_roots(
 def upload_game_roots(
     games_to_process,
     locker_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for game_info, game_root in games_to_process:
         success = upload_game_files(
             game_info = game_info,
             game_root = game_root,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             gamecollection.log_game_error_and_quit(game_info, "Upload of game files failed!")

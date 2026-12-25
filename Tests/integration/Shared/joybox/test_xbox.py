@@ -6,6 +6,7 @@ import subprocess
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import programs, xbox
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_tool("ExtractXIso"), pytest.mark.slow]
@@ -91,7 +92,7 @@ def test_a_successful_extract_deletes_the_image_when_asked(tmp_path, built_iso):
 
 def test_pretending_extracts_nothing(tmp_path, built_iso):
     out = tmp_path / "out"
-    xbox.extract_xbox_iso(str(built_iso), str(out), pretend_run = True)
+    xbox.extract_xbox_iso(str(built_iso), str(out), flags = runoptions.CallFlags(pretend_run = True))
 
     assert not out.exists()
 

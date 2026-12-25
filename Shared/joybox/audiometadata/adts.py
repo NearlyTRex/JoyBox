@@ -3,6 +3,7 @@ from joybox.audiometadata.audiofile import MutagenLibrary, build_audio_file_info
 from joybox import modules
 from joybox import paths
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 
 # Extensions read through the MP4 container; .aac only when the file holds one
@@ -74,10 +75,10 @@ class AdtsTagsMixin(MutagenLibrary):
         return AdtsId3File(audio_file, self.id3_class, info, tags)
 
     # Path, size, bitrate, length, sample rate, channels and ID3 tag presence of an ADTS stream; None when unreadable
-    def get_adts_file_info(self, audio_file, verbose = False, exit_on_failure = False):
+    def get_adts_file_info(self, audio_file, flags = runoptions.CallFlags()):
         audio = load_audio_file(
             audio_file, self.open_adts_id3_file, self.mutagen.MutagenError, "Failed to get ADTS file info",
-            "Reading ADTS file info from %s" % audio_file, verbose = verbose, exit_on_failure = exit_on_failure)
+            "Reading ADTS file info from %s" % audio_file, flags = flags)
         if audio is None:
             return None
         return build_audio_file_info(audio_file, audio)

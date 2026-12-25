@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import masterbackup
 from joybox import arguments
@@ -56,9 +57,7 @@ def main():
         rebuild_sidecars = not args.no_rebuild_sidecars,
         recycle_orphans = args.recycle_orphans,
         skip_cache = args.skip_cache,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

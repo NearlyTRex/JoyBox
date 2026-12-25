@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import backup
 from joybox import arguments
@@ -65,8 +66,7 @@ def main():
         game_category = args.game_category,
         game_subcategory = args.game_subcategory,
         game_offset = args.game_offset,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run)
+        flags = runoptions.CallFlags.of(args))
 
     # Back up the source tree into the destination, after a preview
     backup.backup_tree(
@@ -81,9 +81,7 @@ def main():
         skip_existing = args.skip_existing,
         skip_identical = args.skip_identical,
         show_preview = not args.no_preview,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

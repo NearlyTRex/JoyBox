@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import backup, config
 from joybox import filebulk
+from joybox import runoptions
 from file_helpers import tree, write
 
 
@@ -244,7 +245,7 @@ def test_an_empty_source_copies_nothing(tmp_path):
 def test_pretending_copies_nothing(source, tmp_path):
     dest = tmp_path / "dest"
 
-    assert backup.copy_files_normally(str(source), str(dest), pretend_run = True) is True
+    assert backup.copy_files_normally(str(source), str(dest), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(dest)
 
 
@@ -261,7 +262,7 @@ def test_a_failed_copy_can_be_skipped(source, tmp_path, monkeypatch):
     reported = []
     monkeypatch.setattr(
         backup.fileops, "report_fileio_error",
-        lambda src, dest, log, verbose, pretend: reported.append(src))
+        lambda src, dest, log, flags: reported.append(src))
 
     assert backup.copy_files_normally(
         str(source), str(tmp_path / "dest"), skip_on_error = True) is True
@@ -444,7 +445,7 @@ def test_an_identical_check_without_scratch_space_encrypts_anyway(source, crypti
 
 
 def test_a_pretend_encrypted_copy_still_asks_to_encrypt(source, cryption, tmp_path):
-    assert backup.copy_and_encrypt_files(str(source), str(tmp_path / "dest"), "phrase", pretend_run = True) is True
+    assert backup.copy_and_encrypt_files(str(source), str(tmp_path / "dest"), "phrase", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert len(cryption["encrypted"]) == 2
 
 
@@ -500,7 +501,7 @@ def test_an_identical_check_without_scratch_space_decrypts_in_place(encrypted_so
 
 
 def test_a_pretend_decrypted_copy_still_asks_to_decrypt(encrypted_source, cryption, tmp_path):
-    assert backup.copy_and_decrypt_files(str(encrypted_source), str(tmp_path / "dest"), "phrase", pretend_run = True) is True
+    assert backup.copy_and_decrypt_files(str(encrypted_source), str(tmp_path / "dest"), "phrase", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert len(cryption["decrypted"]) == 1
 
 

@@ -8,6 +8,7 @@ from joybox import environment
 from joybox import programs
 from joybox import command
 from joybox import commandbase
+from joybox import runoptions
 
 ###########################################################
 
@@ -114,7 +115,7 @@ def _find_pyghidra_tools():
 
 # Open the Ghidra GUI through pyghidra -g in the venv Python; False when Python or Ghidra
 # is missing or it exits nonzero
-def launch_program(verbose = False, pretend_run = False, exit_on_failure = False):
+def launch_program(flags = runoptions.CallFlags()):
 
     # Get the venv Python and the Ghidra install directory for pyghidra
     python_tool, ghidra_install_dir = _find_pyghidra_tools()
@@ -130,7 +131,7 @@ def launch_program(verbose = False, pretend_run = False, exit_on_failure = False
     ]
 
     # Log what we're doing
-    if verbose:
+    if flags.verbose:
         logger.log_info("Launching Ghidra with PyGhidra:")
         logger.log_info("  Python: %s" % python_tool)
         logger.log_info("  Ghidra: %s" % ghidra_install_dir)
@@ -143,9 +144,7 @@ def launch_program(verbose = False, pretend_run = False, exit_on_failure = False
     code = command.run_returncode_command(
         cmd = launch_cmd,
         options = cmd_options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Command options carrying GHIDRA_INSTALL_DIR and a headless-AWT JAVA_TOOL_OPTIONS
@@ -222,9 +221,7 @@ def run_script(
     script_path,
     script_name,
     script_args = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get the venv Python and the Ghidra install directory for pyghidra
     python_tool, ghidra_install_dir = _find_pyghidra_tools()
@@ -242,7 +239,7 @@ def run_script(
     cmd = _build_script_command(python_tool, script_file, project_dir, project_name, program_name, script_args)
 
     # Log what we're doing
-    if verbose:
+    if flags.verbose:
         _log_script_run(project_dir, project_name, program_name, script_file, ghidra_install_dir, script_args)
 
     # Run command
@@ -250,9 +247,7 @@ def run_script(
     code = command.run_returncode_command(
         cmd = cmd,
         options = cmd_options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Run one of a preset's scripts with its resolved paths, falling back to its default arguments
@@ -261,9 +256,7 @@ def run_script_from_preset(
     preset_name,
     script_name,
     script_args = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get resolved preset
     preset = resolve_preset_paths(preset_name)
@@ -292,9 +285,7 @@ def run_script_from_preset(
         script_path = script_config["script_path_abs"],
         script_name = script_config["script_name"],
         script_args = script_args,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ###########################################################
 
@@ -324,7 +315,7 @@ def log_preset_scripts(preset_name = None):
     return True
 
 # Run a named script of a preset; False, with a hint, when no script is named
-def run_named_preset_script(preset_name, script_name, script_args = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_named_preset_script(preset_name, script_name, script_args = None, flags = runoptions.CallFlags()):
     if not script_name:
         logger.log_error("--script is required when using --preset")
         logger.log_info("Use --list_scripts --preset %s to see available scripts" % preset_name)
@@ -333,13 +324,11 @@ def run_named_preset_script(preset_name, script_name, script_args = None, verbos
         preset_name = preset_name,
         script_name = script_name,
         script_args = script_args,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Run a script from explicitly given paths; False, with usage hints, when any of them is missing.
 # run_script checks that the paths exist
-def run_manual_script(project_dir, project_name, program_name, script_path, script_name, script_args = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_manual_script(project_dir, project_name, program_name, script_path, script_name, script_args = None, flags = runoptions.CallFlags()):
     if not all([project_dir, project_name, program_name, script_path, script_name]):
         logger.log_error("Manual mode requires: --project_dir, --project_name, --program_name, --script_path, --script_name")
         logger.log_info("Or use preset mode with: --preset <name> --script <script>")
@@ -352,9 +341,7 @@ def run_manual_script(project_dir, project_name, program_name, script_path, scri
         script_path = script_path,
         script_name = script_name,
         script_args = script_args,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # List presets or scripts, open the Ghidra GUI, or run a script from a preset when one is named
 # and from the given paths otherwise
@@ -370,23 +357,19 @@ def run_decompiler_action(
     script_args = None,
     list_presets_only = False,
     list_scripts_only = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if list_presets_only:
         return log_presets()
     if list_scripts_only:
         return log_preset_scripts(preset_name)
     if action == config.DecompilerActionType.LAUNCH_PROGRAM:
-        return launch_program(verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        return launch_program(flags = flags)
     if preset_name:
         return run_named_preset_script(
             preset_name = preset_name,
             script_name = preset_script_name,
             script_args = script_args,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return run_manual_script(
         project_dir = project_dir,
         project_name = project_name,
@@ -394,6 +377,4 @@ def run_decompiler_action(
         script_path = script_path,
         script_name = script_name,
         script_args = script_args,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

@@ -5,6 +5,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import jsondata
 
 
@@ -253,7 +254,7 @@ def test_a_missing_game_json_obj_is_none_unless_pretending(tmp_path):
     target = str(tmp_path / "Game.json")
 
     assert jsondata.read_game_json_obj(target, SUBCATEGORY) is None
-    assert jsondata.read_game_json_obj(target, SUBCATEGORY, pretend_run = True).get_data() == {}
+    assert jsondata.read_game_json_obj(target, SUBCATEGORY, flags = runoptions.CallFlags(pretend_run = True)).get_data() == {}
 
 
 class PlainLocker:

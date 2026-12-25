@@ -6,6 +6,7 @@ from joybox import config
 from joybox import lockerinfo
 from joybox import lockersync
 from joybox import masterbackup
+from joybox import runoptions
 
 
 ###########################################################
@@ -57,10 +58,10 @@ def test_explicit_destinations_and_mirror_mode_pass_through(sync_calls):
         remote_locker_types = (config.LockerType.GDRIVE,),
         recycle_orphans = True,
         skip_cache = True,
-        pretend_run = True)
+        flags = runoptions.CallFlags(pretend_run = True))
 
     call = sync_calls[0]
     assert call["secondary_locker_types"] == [config.LockerType.GDRIVE]
     assert call["recycle_orphans"] is True
     assert call["skip_cache"] is True
-    assert call["pretend_run"] is True
+    assert call["flags"].pretend_run is True

@@ -6,6 +6,7 @@ from joybox import emulators
 from joybox import config
 from joybox import fileops
 from joybox import fileedits
+from joybox import runoptions
 from joybox import stores
 from joybox import gui
 from joybox import logger
@@ -28,25 +29,19 @@ from .saves import export_local_game_save
 # Launch the game through its store client by its install identifier; False when the store does not handle launching
 def _launch_through_store(
     game_info,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     store_obj, store_identifier = stores.get_store_for_game(game_info)
     if not store_obj or not store_obj.can_handle_launching():
         return False
     return store_obj.launch(
         identifier = store_identifier,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Install the game through its store client, launch it there, then export its save to the locker
 def launch_store_game(
     game_info,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check game info
     if not game_info or not game_info.is_valid() or not game_info.is_playable():
@@ -55,18 +50,14 @@ def launch_store_game(
     # Install store game
     success = install_store_game(
         game_info = game_info,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
     # Launch game
     success = _launch_through_store(
         game_info = game_info,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -74,9 +65,7 @@ def launch_store_game(
     success = export_store_game_save(
         game_info = game_info,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 ###########################################################
@@ -85,9 +74,7 @@ def launch_store_game(
 def revert_launcher_setup(
     game_info,
     game_launcher,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     game_launcher_config_file = game_launcher.get_config_file()
     game_launcher_save_dir = game_launcher.get_save_dir(game_info.get_platform())
     if paths.is_path_file(game_launcher_config_file):
@@ -97,23 +84,17 @@ def revert_launcher_setup(
                 {"from": game_launcher.get_setup_dir(), "to": config.TOKEN_EMULATOR_SETUP_ROOT},
                 {"from": game_info.get_save_dir(), "to": config.TOKEN_GAME_SAVE_DIR}
             ],
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if not paths.is_path_valid(game_launcher_save_dir):
         return True
     success = fileops.remove_object(
         obj = game_launcher_save_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     return fileops.make_directory(
         src = game_launcher_save_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # The platform's emulator for the game, or None after a popup saying none was found
 def _find_game_launcher(game_info):
@@ -128,9 +109,7 @@ def _find_game_launcher(game_info):
 def apply_launcher_setup(
     game_info,
     game_launcher,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get game launcher info
     game_launcher_config_file = game_launcher.get_config_file()
@@ -142,9 +121,7 @@ def apply_launcher_setup(
         success = symlinks.create_symlink(
             src = game_info.get_save_dir(),
             dest = game_launcher_save_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
 
@@ -156,9 +133,7 @@ def apply_launcher_setup(
                 {"from": config.TOKEN_EMULATOR_SETUP_ROOT, "to": game_launcher_setup_dir},
                 {"from": config.TOKEN_GAME_SAVE_DIR, "to": game_info.get_save_dir()}
             ],
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return True
 
 # Launch the game in the emulator, revert the launcher even when the launch failed, then export the save
@@ -168,24 +143,18 @@ def _run_launcher(
     locker_type = None,
     capture_type = None,
     fullscreen = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Launch game, then revert the launcher even when the launch failed
     launched = game_launcher.launch(
         game_info = game_info,
         capture_type = capture_type,
         fullscreen = fullscreen,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     reverted = revert_launcher_setup(
         game_info = game_info,
         game_launcher = game_launcher,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not launched or not reverted:
         return False
 
@@ -193,9 +162,7 @@ def _run_launcher(
     success = export_local_game_save(
         game_info = game_info,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Point the emulator's save dir and config at the game, then run it and export the save
@@ -205,17 +172,13 @@ def _run_with_launcher_setup(
     locker_type = None,
     capture_type = None,
     fullscreen = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Setup launcher
     success = apply_launcher_setup(
         game_info = game_info,
         game_launcher = game_launcher,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -226,9 +189,7 @@ def _run_with_launcher_setup(
         locker_type = locker_type,
         capture_type = capture_type,
         fullscreen = fullscreen,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Find the platform's emulator, import the game's save, then run the game there and export the save
 def _play_with_launcher(
@@ -236,9 +197,7 @@ def _play_with_launcher(
     locker_type = None,
     capture_type = None,
     fullscreen = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get launcher
     game_launcher = _find_game_launcher(game_info)
@@ -248,9 +207,7 @@ def _play_with_launcher(
     # Import save
     success = import_local_game_save(
         game_info = game_info,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -261,9 +218,7 @@ def _play_with_launcher(
         locker_type = locker_type,
         capture_type = capture_type,
         fullscreen = fullscreen,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Cache the game, import its save, point the emulator's save dir and config at it, launch, then revert them and export the save
 def launch_local_game(
@@ -271,9 +226,7 @@ def launch_local_game(
     locker_type = None,
     capture_type = None,
     fullscreen = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check game info
     if not game_info or not game_info.is_valid() or not game_info.is_playable():
@@ -283,9 +236,7 @@ def launch_local_game(
     success = install_local_game(
         game_info = game_info,
         locker_type = locker_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -295,9 +246,7 @@ def launch_local_game(
         locker_type = locker_type,
         capture_type = capture_type,
         fullscreen = fullscreen,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ###########################################################
 
@@ -307,24 +256,18 @@ def launch_game(
     locker_type = None,
     capture_type = None,
     fullscreen = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if stores.is_store_platform(game_info.get_platform()):
         return launch_store_game(
             game_info = game_info,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return launch_local_game(
         game_info = game_info,
         locker_type = locker_type,
         capture_type = capture_type,
         fullscreen = fullscreen,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ###########################################################
 
@@ -385,15 +328,12 @@ def launch_game_from_json(
     locker_type = None,
     capture_type = None,
     fullscreen = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     json_file = select_game_json_file(json_file, game_category, game_subcategory, game_name, fill_with_random)
     installing.check_game_json_file(json_file)
     game_info = gameinfo.GameInfo(
         json_file = json_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(pretend_run = False))
     if not game_info.is_playable():
         gui.display_error_popup(
             title_text = "Json file not launchable",
@@ -403,9 +343,7 @@ def launch_game_from_json(
         locker_type = locker_type,
         capture_type = capture_type,
         fullscreen = fullscreen,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         gui.display_error_popup(
             title_text = "Json file failed to launch",

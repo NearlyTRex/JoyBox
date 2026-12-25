@@ -4,6 +4,7 @@ import os.path
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import validation
 from joybox import paths
 from joybox import fileops
@@ -37,15 +38,13 @@ def read_registry_file(
     registry_file,
     ignore_keys = (),
     keep_keys = (),
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get registry text
     registry_text = ""
-    if not pretend_run:
+    if not flags.pretend_run:
         registry_text = serialization.read_text_file(
-            registry_file, encoding = "utf-16", verbose = verbose, exit_on_failure = exit_on_failure)
+            registry_file, encoding = "utf-16", flags = flags)
         if registry_text is None:
             return {}
 
@@ -78,9 +77,7 @@ def read_registry_file(
 def write_registry_file(
     registry_file,
     registry_data,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create registry text
     registry_text = ""
@@ -95,16 +92,14 @@ def write_registry_file(
     # Write registry file, in the platform's line endings as regedit writes them
     return serialization.write_text_file(
         registry_file, registry_text, encoding = "utf-16", newline = None,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Export one key with reg export through the options' prefix; True when the .reg file appears
 def export_registry_file(
     registry_file,
     registry_key,
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check params
     validation.assert_is_valid_path(registry_file, "registry_file")
@@ -129,9 +124,7 @@ def export_registry_file(
     code = command.run_returncode_command(
         cmd = registry_cmd,
         options = registry_options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         return False
 
@@ -142,9 +135,7 @@ def export_registry_file(
 def import_registry_file(
     registry_file,
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check params
     validation.assert_path_exists(registry_file, "registry_file")
@@ -164,9 +155,7 @@ def import_registry_file(
     code = command.run_returncode_command(
         cmd = registry_cmd,
         options = registry_options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         return False
 
@@ -180,25 +169,19 @@ def export_registry_key_data(
     options,
     ignore_keys,
     keep_keys,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     success = export_registry_file(
         registry_file = temp_reg_file,
         registry_key = registry_key,
         options = options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return None
     return read_registry_file(
         registry_file = temp_reg_file,
         ignore_keys = ignore_keys,
         keep_keys = keep_keys,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Header and filtered entries of every export key, each exported to its own .reg in tmp_dir; None when an export fails
 def collect_registry_data(
@@ -207,9 +190,7 @@ def collect_registry_data(
     options,
     ignore_keys,
     keep_keys,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     registry_data = {}
     registry_data["header"] = ""
     registry_data["entries"] = []
@@ -222,9 +203,7 @@ def collect_registry_data(
             options = options,
             ignore_keys = ignore_keys,
             keep_keys = keep_keys,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if key_data is None:
             return None
 
@@ -241,9 +220,7 @@ def backup_user_registry(
     export_keys = (),
     ignore_keys = None,
     keep_keys = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get keys
     ignore_keys = [] if ignore_keys is None else ignore_keys
@@ -253,7 +230,7 @@ def backup_user_registry(
     validation.assert_is_valid_path(registry_file, "registry_file")
 
     # Export each key to its own file in a temporary directory, collect the entries, and drop the exports
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+    with fileops.temporary_directory(flags = flags) as tmp_dir_result:
         if not tmp_dir_result:
             return False
         registry_data = collect_registry_data(
@@ -262,9 +239,7 @@ def backup_user_registry(
             options = options,
             ignore_keys = ignore_keys,
             keep_keys = keep_keys,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if registry_data is None:
             return False
 
@@ -272,16 +247,12 @@ def backup_user_registry(
         return write_registry_file(
             registry_file = registry_file,
             registry_data = registry_data,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Import the setup or game prefix's saved .reg file; True with nothing to do when none is saved
 def restore_registry(
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get registry dir
     registry_dir = options.get_prefix_user_profile_registry_dir()
@@ -301,9 +272,7 @@ def restore_registry(
     return import_registry_file(
         registry_file = registry_file,
         options = options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Registry file, export keys and ignore keys for the setup or game prefix; None for any other prefix
 def get_registry_backup_targets(options, registry_dir):
@@ -323,9 +292,7 @@ def get_registry_backup_targets(options, registry_dir):
 def backup_registry(
     options,
     registry_keys = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get registry keys
     registry_keys = [] if registry_keys is None else registry_keys
@@ -352,6 +319,4 @@ def backup_registry(
         export_keys = registry_export_keys,
         ignore_keys = registry_ignore_keys,
         keep_keys = registry_keys,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

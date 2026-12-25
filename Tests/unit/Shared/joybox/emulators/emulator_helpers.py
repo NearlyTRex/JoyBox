@@ -3,6 +3,7 @@ import os
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import programs as program_paths
 from joybox import release
 from joybox import sourcebuild
@@ -145,8 +146,8 @@ class Seams:
     def emulator(self):
         return self.emulator_class()
 
-    def md5(self, src, pretend_run = False, **kwargs):
-        if pretend_run:
+    def md5(self, src, flags = runoptions.CallFlags(), **kwargs):
+        if flags.pretend_run:
             return ""
         relative = os.path.relpath(src, self.locker(self.name))
         return self.hashes[relative]
@@ -190,14 +191,14 @@ def make_packages(root, *names):
 
 
 def all_params():
-    return config.SetupParams(locker_type = "local", verbose = True, pretend_run = True, exit_on_failure = True)
+    return config.SetupParams(locker_type = "local", flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
 
 def assert_params_passed(calls, with_locker = False):
     # Every call carries the flags of all_params()
     assert calls
     for call in calls:
-        assert (call["verbose"], call["pretend_run"], call["exit_on_failure"]) == (True, True, True)
+        assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
         if with_locker and call["release"] != "setup_stored_release":
             assert call["locker_type"] == "local"
 
@@ -284,8 +285,8 @@ class ConfigureSeams:
         self.copied.append((src, dest))
         return self.copy_ok
 
-    def md5(self, src, pretend_run = False, **kwargs):
-        if pretend_run:
+    def md5(self, src, flags = runoptions.CallFlags(), **kwargs):
+        if flags.pretend_run:
             return ""
         return self.hashes[src.split("/", 3)[3]]
 
@@ -309,7 +310,7 @@ def check_configure_passes_the_setup_params_through(seams):
     assert seams.emulator().configure(all_params()) is True
     for recorder in (seams.touched, seams.copied, seams.extracted):
         for call in recorder.calls:
-            assert (call["verbose"], call["pretend_run"], call["exit_on_failure"]) == (True, True, True)
+            assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
 
 
 def check_copies_system_files_to_each_platform(seams):
@@ -378,8 +379,8 @@ def launch_cmd(seams, game = None, **kwargs):
 def check_launch_passes_the_game_and_options_through(seams, game = None):
     game = game or Game(str(seams.cache_dir))
     launched = launch(seams, game, capture_type = "video", capture_file = "/cap.mp4",
-        verbose = True, pretend_run = True, exit_on_failure = True)
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     assert launched["game_info"] is game
     assert (launched["capture_type"], launched["capture_file"]) == ("video", "/cap.mp4")
-    assert (launched["verbose"], launched["pretend_run"], launched["exit_on_failure"]) == (True, True, True)
+    assert (launched["flags"].verbose, launched["flags"].pretend_run, launched["flags"].exit_on_failure) == (True, True, True)

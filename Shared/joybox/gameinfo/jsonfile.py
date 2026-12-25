@@ -1,6 +1,7 @@
 # Imports
 
 # Local imports
+from joybox import runoptions
 from joybox import serialization
 from joybox import jsondata
 
@@ -23,27 +24,21 @@ class GameInfoJson:
     # The game's JSON file as it is on disk, as a plain dict, without the derived values
     def read_raw_json_data(
         self,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         return serialization.read_json_file(
             src = self.get_json_file(),
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Overwrite the game's JSON file with the dict given, keys sorted
     def write_raw_json_data(
         self,
         json_data,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         return serialization.write_json_file(
             src = self.get_json_file(),
             json_data = json_data,
             sort_keys = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Check if key exists
     def has_key(self, key):

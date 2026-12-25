@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from joybox import computer, config
 from joybox import filebulk
+from joybox import runoptions
 from computer_helpers import PLAIN_ACCESSORS, TOKEN_MAP, step
 
 
@@ -126,7 +127,7 @@ def full_step(kind):
     ("move", "smart_move"),
 ])
 def test_a_transfer_step_resolves_both_ends(actions, kind, action):
-    assert full_step(kind).run(TOKEN_MAP, verbose = True) == "result"
+    assert full_step(kind).run(TOKEN_MAP, flags = runoptions.CallFlags(verbose = True)) == "result"
     name, kwargs = actions[0]
 
     assert name == action
@@ -135,26 +136,25 @@ def test_a_transfer_step_resolves_both_ends(actions, kind, action):
     assert kwargs["skip_existing"] is True
     assert kwargs["skip_identical"] is True
     assert kwargs["case_sensitive_paths"] is False
-    assert kwargs["verbose"] is True
+    assert kwargs["flags"].verbose is True
 
 
 def test_an_extract_step_unpacks_into_the_target(actions):
-    assert full_step("extract").run(TOKEN_MAP, pretend_run = True) == "result"
+    assert full_step("extract").run(TOKEN_MAP, flags = runoptions.CallFlags(pretend_run = True)) == "result"
     name, kwargs = actions[0]
 
     assert name == "extract_archive"
     assert kwargs["archive_file"] == "/prefix/drive_c/Game/a"
     assert kwargs["extract_dir"] == "/prefix/saves/b"
     assert kwargs["skip_existing"] is True
-    assert kwargs["pretend_run"] is True
+    assert kwargs["flags"].pretend_run is True
 
 
 def test_a_lowercase_step_works_on_its_directory(actions):
-    assert full_step("lowercase").run(TOKEN_MAP, exit_on_failure = True) == "result"
+    assert full_step("lowercase").run(TOKEN_MAP, flags = runoptions.CallFlags(exit_on_failure = True)) == "result"
 
     assert actions == [("lowercase_all_paths", {
-        "src": "/prefix/drive_c/Game", "verbose": False,
-        "pretend_run": False, "exit_on_failure": True})]
+        "src": "/prefix/drive_c/Game", "flags": runoptions.CallFlags(exit_on_failure = True)})]
 
 
 @pytest.mark.parametrize("kind", [None, "unknown"])

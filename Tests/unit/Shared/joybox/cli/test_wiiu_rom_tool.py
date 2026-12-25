@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
+from joybox import runoptions
 from joybox.cli import wiiu_rom_tool
 
 
@@ -32,7 +33,7 @@ def test_decrypt_handles_each_package_directory(tool, tmp_path):
 
     assert tool.decrypted == [{
         "nus_package_dir": tool.package, "delete_original": True,
-        "verbose": False, "pretend_run": False, "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
     assert tool.verified == []
 
 

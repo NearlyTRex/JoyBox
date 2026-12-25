@@ -8,6 +8,7 @@ import pytest
 from joybox import commandbase
 from joybox import config
 from joybox import registry
+from joybox import runoptions
 import sandbox_helpers
 
 
@@ -113,7 +114,7 @@ def test_an_empty_file_parses_to_an_empty_registry(tmp_path):
 
 def test_pretending_does_not_read_a_registry_file(tmp_path):
     source = write_reg(tmp_path / "user.reg", sample(ACME))
-    data = registry.read_registry_file(source, pretend_run = True)
+    data = registry.read_registry_file(source, flags = runoptions.CallFlags(pretend_run = True))
 
     assert data["entries"] == []
 
@@ -237,7 +238,7 @@ def test_pretending_does_not_write_a_registry_file(tmp_path):
     data = {"header": HEADER, "entries": []}
     target = tmp_path / "out.reg"
 
-    assert registry.write_registry_file(str(target), data, pretend_run = True) is True
+    assert registry.write_registry_file(str(target), data, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 
@@ -418,7 +419,7 @@ def test_no_temporary_directory_abandons_the_backup(tmp_path, monkeypatch):
 
 def test_an_unreadable_registry_file_quits_when_asked(tmp_path):
     with pytest.raises(SystemExit):
-        registry.read_registry_file(str(tmp_path / "missing.reg"), verbose = True, exit_on_failure = True)
+        registry.read_registry_file(str(tmp_path / "missing.reg"), flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))
 
 
 def test_an_unwritable_registry_file_quits_when_asked(tmp_path):
@@ -426,7 +427,7 @@ def test_an_unwritable_registry_file_quits_when_asked(tmp_path):
     (tmp_path / "file").write_text("")
     with pytest.raises(SystemExit):
         registry.write_registry_file(
-            str(tmp_path / "file" / "user.reg"), data, verbose = True, exit_on_failure = True)
+            str(tmp_path / "file" / "user.reg"), data, flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))
 
 
 def test_a_key_with_no_values_is_written_bare(tmp_path):
@@ -548,10 +549,10 @@ def test_each_prefix_restores_its_own_registry_file(registry_dir, imported, pref
     registry_file = registry_dir / config.COMPUTER_FOLDER_REGISTRY / filename
     registry_file.write_text("REGEDIT4")
 
-    assert registry.restore_registry(prefix_options(registry_dir, prefix_name), verbose = True, pretend_run = True) is True
+    assert registry.restore_registry(prefix_options(registry_dir, prefix_name), flags = runoptions.CallFlags(verbose = True, pretend_run = True)) is True
     assert imported[0]["registry_file"] == str(registry_file)
-    assert imported[0]["verbose"] is True
-    assert imported[0]["pretend_run"] is True
+    assert imported[0]["flags"].verbose is True
+    assert imported[0]["flags"].pretend_run is True
 
 
 def test_a_missing_registry_file_is_nothing_to_restore(registry_dir, imported):
@@ -600,13 +601,13 @@ def test_a_setup_prefix_backs_up_with_the_setup_rules(registry_dir, backed_up):
 
 def test_a_game_prefix_backs_up_with_the_game_rules(registry_dir, backed_up):
     assert registry.backup_registry(
-        prefix_options(registry_dir, config.PrefixType.GAME), registry_keys = ["HKCU"], exit_on_failure = True) is True
+        prefix_options(registry_dir, config.PrefixType.GAME), registry_keys = ["HKCU"], flags = runoptions.CallFlags(exit_on_failure = True)) is True
 
     call = backed_up[0]
     assert call["registry_file"].endswith(config.REGISTRY_FILENAME_GAME)
     assert call["export_keys"] == config.registry_export_keys_game
     assert call["ignore_keys"] == config.ignored_registry_keys_game
-    assert call["exit_on_failure"] is True
+    assert call["flags"].exit_on_failure is True
 
 
 def test_a_prefix_without_its_own_registry_cannot_be_backed_up(registry_dir, backed_up):

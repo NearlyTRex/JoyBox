@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox.tools import pegasus
 from joybox import arguments
@@ -18,7 +19,7 @@ def main():
     args = setup.start_command(parser)
 
     # Launch Pegasus
-    pegasus.Pegasus().launch(verbose = args.verbose, pretend_run = args.pretend_run, exit_on_failure = args.exit_on_failure)
+    pegasus.Pegasus().launch(flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

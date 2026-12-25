@@ -4,6 +4,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import webpage
 from webpage_helpers import FakeDriver, FakeElement, FakeParent
 
@@ -73,7 +74,7 @@ def test_an_invalid_url_is_refused(url):
 def test_pretending_navigates_nowhere():
     driver = FakeDriver()
 
-    assert webpage.load_url(driver, "https://x", pretend_run = True) is True
+    assert webpage.load_url(driver, "https://x", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert driver.visited == []
 
 
@@ -112,7 +113,7 @@ def test_an_invalid_url_is_never_loaded(url):
 def test_a_challenge_page_is_recognised_by_its_error_text(found, expected, verbose):
     driver = FakeParent(found = found)
 
-    assert webpage.is_challenge_page(driver, verbose = verbose) is expected
+    assert webpage.is_challenge_page(driver, flags = runoptions.CallFlags(verbose = verbose)) is expected
     assert driver.lookups == [("id", "challenge-error-text")]
 
 
@@ -122,7 +123,7 @@ def test_a_dead_session_is_not_a_challenge_page():
 
 @pytest.mark.parametrize("verbose", [True, False])
 def test_a_failed_challenge_lookup_is_not_a_challenge_page(verbose):
-    assert webpage.is_challenge_page(FakeParent(error = exceptions.WebDriverException("crashed")), verbose = verbose) is False
+    assert webpage.is_challenge_page(FakeParent(error = exceptions.WebDriverException("crashed")), flags = runoptions.CallFlags(verbose = verbose)) is False
 
 
 ###########################################################
@@ -145,7 +146,7 @@ def test_a_dead_session_does_not_scroll():
 
 def test_pretending_does_not_scroll():
     driver = FakeDriver()
-    webpage.scroll_to_end_of_page(driver, pretend_run = True)
+    webpage.scroll_to_end_of_page(driver, flags = runoptions.CallFlags(pretend_run = True))
 
     assert driver.scripts == []
 

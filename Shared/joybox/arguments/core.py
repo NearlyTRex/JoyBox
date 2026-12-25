@@ -8,6 +8,7 @@ import functools
 # Local imports
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 
 # Enum parser
@@ -48,7 +49,7 @@ def get_command_help_dir():
 # [summary, command line] pairs, notes, see_also and section; read once per command
 @functools.cache
 def load_command_help(command):
-    data = serialization.read_toml_file(paths.join_paths(get_command_help_dir(), command + ".toml"), exit_on_failure = True)
+    data = serialization.read_toml_file(paths.join_paths(get_command_help_dir(), command + ".toml"), flags = runoptions.CallFlags(exit_on_failure = True))
     return {
         "description": data.get("description"),
         "details": data.get("details"),

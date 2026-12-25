@@ -8,6 +8,7 @@ import pytest
 from joybox import fileops
 from joybox import hashutil
 from joybox import logger
+from joybox import runoptions
 from joybox import synctransfers
 from sync_helpers import REMOTE, REMOTE_TYPE, make_database, read_database
 
@@ -134,17 +135,17 @@ def test_a_download_that_leaves_no_database_is_a_failure(tree, remote, temp_dirs
 
 def test_the_download_hands_on_its_run_flags(tree, remote, temp_dirs):
     make_database(remote.store, [{"file_path": "Other/kept.zip", "hash": "kkkk"}])
-    upload(tree, exit_on_failure = True, verbose = True)
+    upload(tree, flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))
 
-    assert remote.downloads[0]["exit_on_failure"] is True
-    assert remote.downloads[0]["verbose"] is True
+    assert remote.downloads[0]["flags"].exit_on_failure is True
+    assert remote.downloads[0]["flags"].verbose is True
 
 
 def test_a_pretend_run_changes_nothing_and_cleans_up(tree, remote, temp_dirs):
     make_database(remote.store, [{"file_path": "Other/kept.zip", "hash": "kkkk"}])
 
-    assert upload(tree, pretend_run = True) is True
-    assert remote.uploads[0]["pretend_run"] is True
+    assert upload(tree, flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert remote.uploads[0]["flags"].pretend_run is True
     assert list(read_database(remote.store)) == ["Other/kept.zip"]
     assert not os.path.exists(temp_dirs[0])
 
@@ -235,7 +236,7 @@ def test_an_unhashable_file_fails_the_update_but_keeps_the_rest(tree, remote, te
 
 
 def test_an_unhashable_file_stops_the_update_when_asked(tree, remote, temp_dirs, unreadable):
-    assert upload(tree, exit_on_failure = True, parallel_dirs = 1) is False
+    assert upload(tree, flags = runoptions.CallFlags(exit_on_failure = True), parallel_dirs = 1) is False
     assert remote.uploads == []
 
 
@@ -252,7 +253,7 @@ def test_an_unhashable_file_in_a_large_directory_fails_the_update(tree, remote, 
 
 
 def test_an_unhashable_file_in_a_large_directory_stops_the_update_when_asked(tree, remote, temp_dirs, all_large, unreadable):
-    assert upload(tree, exit_on_failure = True) is False
+    assert upload(tree, flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert remote.uploads == []
     assert not os.path.exists(temp_dirs[0])
 

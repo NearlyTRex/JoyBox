@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import synctransfers
 from sync_helpers import (
     REMOTE, REMOTE_TYPE, LOCAL, REMOTE_PATH, positional_arguments, record)
@@ -96,7 +97,7 @@ def test_a_download_with_an_unreadable_file_list_is_refused(rclone, monkeypatch,
 def test_a_pretend_download_is_a_dry_run(rclone, monkeypatch, tmp_path):
     recorder = record(monkeypatch)
     synctransfers.download_files_from_remote(
-        REMOTE, REMOTE_TYPE, REMOTE_PATH, str(tmp_path), pretend_run = True)
+        REMOTE, REMOTE_TYPE, REMOTE_PATH, str(tmp_path), flags = runoptions.CallFlags(pretend_run = True))
 
     assert "--dry-run" in recorder.only()
 
@@ -240,7 +241,7 @@ TRANSFERS = [download_into_directory, download_onto_file, upload]
 @pytest.mark.parametrize("transfer", TRANSFERS)
 def test_a_verbose_transfer_shows_progress_by_default(rclone, monkeypatch, tmp_path, transfer):
     recorder = record(monkeypatch)
-    transfer(tmp_path, verbose = True)
+    transfer(tmp_path, flags = runoptions.CallFlags(verbose = True))
 
     assert "--progress" in recorder.only()
 
@@ -248,7 +249,7 @@ def test_a_verbose_transfer_shows_progress_by_default(rclone, monkeypatch, tmp_p
 @pytest.mark.parametrize("transfer", TRANSFERS)
 def test_a_transfer_can_hide_progress(rclone, monkeypatch, tmp_path, transfer):
     recorder = record(monkeypatch)
-    transfer(tmp_path, show_progress = False, verbose = True)
+    transfer(tmp_path, show_progress = False, flags = runoptions.CallFlags(verbose = True))
 
     cmd = recorder.only()
     assert "--progress" not in cmd

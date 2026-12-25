@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import environment
 from joybox import arguments
@@ -55,9 +56,7 @@ def main():
         load_manifest = args.load_manifest,
         create_playlists = args.create_playlists,
         download_assets = args.download_assets,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

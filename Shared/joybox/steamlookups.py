@@ -10,6 +10,7 @@ from joybox import logger
 from joybox import modules
 from joybox import network
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 from joybox import settings
 from joybox import strings
@@ -34,18 +35,14 @@ def get_steam_cover(appid):
 # The first .mp4 store trailer linked from the app's store page, trying each Steam CDN; None when none is found
 def get_steam_trailer(
     appid,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for cdn_type in config.ContentDeliveryNetworkType.members():
         asset_url = webfetch.get_matching_url(
             url = get_steam_page(appid),
             base_url = "https://video.%s.steamstatic.com/store_trailers" % cdn_type.lower(),
             starts_with = "https://video.%s.steamstatic.com/store_trailers" % cdn_type.lower(),
             ends_with = ".mp4",
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if asset_url:
             return asset_url
     return None
@@ -53,15 +50,13 @@ def get_steam_trailer(
 # Entries of the SteamAppIDList CSV whose titles are highly similar to the name, each scored by similarity
 def find_steam_appid_matches(
     search_name,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Load appid list
     appid_list = serialization.read_csv_file(
         src = programs.get_tool_path_config_value("SteamAppIDList", "csv"),
         headers = [config.SEARCH_RESULT_KEY_ID, config.SEARCH_RESULT_KEY_TITLE],
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Build list of matches
     search_results = []
@@ -76,14 +71,12 @@ def find_steam_appid_matches(
 def find_steam_appid_match(
     search_name,
     only_active_pages = True,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get relevant matches
     search_results = find_steam_appid_matches(
         search_name = search_name,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if len(search_results) == 0:
         return None
 
@@ -100,15 +93,12 @@ def find_steam_appid_match(
 def find_steam_assets(
     search_name,
     asset_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get search result
     search_result = find_steam_appid_match(
         search_name = search_name,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not search_result:
         return []
 
@@ -119,9 +109,7 @@ def find_steam_assets(
     elif asset_type == config.AssetType.VIDEO:
         asset_url = get_steam_trailer(
             appid = search_result.get_id(),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if not asset_url:
         return []
 
@@ -134,11 +122,10 @@ def find_steam_griddb_covers(
     search_name,
     image_dimensions = None,
     image_types = None,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get client
-    sgdb = _get_steamgriddb_client(search_name, verbose, exit_on_failure)
+    sgdb = _get_steamgriddb_client(search_name, flags)
     if not sgdb:
         return []
 
@@ -153,12 +140,12 @@ def find_steam_griddb_covers(
     return sorted(search_results, key=lambda x: x.get_relevance(), reverse = True)
 
 # A SteamGridDB client for the configured api key, or None after logging why none could be made
-def _get_steamgriddb_client(search_name, verbose, exit_on_failure):
+def _get_steamgriddb_client(search_name, flags):
 
     # Get authorization info
     steamgriddb_api_key = settings.get_value("UserData.Scraping", "steamgriddb_api_key")
     if not steamgriddb_api_key:
-        logger.log_error("No steamgriddb_api_key in UserData.Scraping", quit_program = exit_on_failure)
+        logger.log_error("No steamgriddb_api_key in UserData.Scraping", quit_program = flags.exit_on_failure)
         return None
 
     # Import steamgrid
@@ -166,11 +153,11 @@ def _get_steamgriddb_client(search_name, verbose, exit_on_failure):
         module_path = programs.get_tool_path_config_value("PySteamGridDB", "package_dir"),
         module_name = programs.get_tool_config_value("PySteamGridDB", "package_name"))
     if not steamgrid:
-        logger.log_error("PySteamGridDB is not installed", quit_program = exit_on_failure)
+        logger.log_error("PySteamGridDB is not installed", quit_program = flags.exit_on_failure)
         return None
 
     # Initialize client
-    if verbose:
+    if flags.verbose:
         logger.log_info("Searching SteamGridDB for '%s'" % search_name)
     return steamgrid.SteamGridDB(steamgriddb_api_key)
 
@@ -225,13 +212,12 @@ def _is_requested_grid(search_name, grid_name, grid_url, grid_width, grid_height
     return True
 
 # Answer the store page's age gate, when it shows one
-def answer_steam_age_gate(web_driver, verbose = False):
+def answer_steam_age_gate(web_driver, flags = runoptions.CallFlags()):
     element_age_gate = webpage.wait_for_element(
         driver = web_driver,
         locator = webpage.ElementLocator({"id": "app_agegate"}),
         wait_time = 5,
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if not element_age_gate:
         return
 
@@ -240,8 +226,7 @@ def answer_steam_age_gate(web_driver, verbose = False):
         webpage.get_element(
             parent = element_age_gate,
             locator = webpage.ElementLocator({"id": selector_id}),
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         for selector_id in ("ageDay", "ageMonth", "ageYear")]
     if not all(selectors):
         return
@@ -250,8 +235,7 @@ def answer_steam_age_gate(web_driver, verbose = False):
     confirm_button = webpage.get_element(
         parent = element_age_gate,
         locator = webpage.ElementLocator({"id": "view_product_page_btn"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if confirm_button:
         webpage.click_element(confirm_button)
 

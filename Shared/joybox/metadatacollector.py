@@ -5,6 +5,7 @@ import functools
 # Local imports
 from joybox import config
 from joybox import logger
+from joybox import runoptions
 from joybox import strings
 from joybox import gamenaming
 from joybox import webpage
@@ -97,28 +98,23 @@ def finish_source_fetch(stats, source_name, result):
 ############################################################
 
 # Fresh headless browser for one fetch attempt, without exiting on failure; falsy when none was made
-def open_fetch_web_driver(verbose = False, pretend_run = False):
+def open_fetch_web_driver(flags = runoptions.CallFlags()):
     return webpage.create_web_driver(
         make_headless = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
 
 # Close a fetch browser, if one was opened
-def close_fetch_web_driver(web_driver, verbose = False, pretend_run = False):
+def close_fetch_web_driver(web_driver, flags = runoptions.CallFlags()):
     if web_driver:
         webpage.destroy_web_driver(
             driver = web_driver,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
 
 # Run a page fetch in a fresh headless browser, retrying with backoff
 def fetch_with_web_driver(
     fetch_func,
     operation_name,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
 
     # Store web driver for cleanup
     web_driver = None
@@ -126,15 +122,15 @@ def fetch_with_web_driver(
     # Cleanup function
     def cleanup_driver():
         nonlocal web_driver
-        close_fetch_web_driver(web_driver, verbose = verbose, pretend_run = pretend_run)
+        close_fetch_web_driver(web_driver, flags = flags)
         web_driver = None
 
     # Fetch function
     def attempt_fetch():
         nonlocal web_driver
-        web_driver = open_fetch_web_driver(verbose = verbose, pretend_run = pretend_run)
+        web_driver = open_fetch_web_driver(flags = flags)
         if not web_driver:
-            if pretend_run:
+            if flags.pretend_run:
                 return None
             raise webpage.ScrapeFailed("Failed to create web driver")
         return fetch_func(web_driver)
@@ -144,7 +140,7 @@ def fetch_with_web_driver(
         return webpage.retry_scrape(
             func = attempt_fetch,
             cleanup_func = cleanup_driver,
-            verbose = verbose,
+            flags = flags,
             operation_name = operation_name)
     finally:
 
@@ -187,14 +183,13 @@ TGDB_DETAIL_FIELDS = [
     ("ReleaseDate:", [metadataentry.MetadataEntry.set_release], convert_release_date)]
 
 # TheGamesDB result cards whose title is at least the minimum match score, each with its similarity ratio
-def score_tgdb_search_results(element_search_result, natural_name, verbose = False):
+def score_tgdb_search_results(element_search_result, natural_name, flags = runoptions.CallFlags()):
     scores_list = []
     game_cells = webpage.get_element(
         parent = element_search_result,
         locator = webpage.ElementLocator({"class": "card-footer"}),
         all_elements = True,
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     for game_cell in game_cells or []:
 
         # Get possible title
@@ -213,14 +208,13 @@ def score_tgdb_search_results(element_search_result, natural_name, verbose = Fal
     return [score_entry for score_entry in scores_list if score_entry["ratio"] >= min_match_score]
 
 # Fill description and detail fields from an open TheGamesDB game page
-def read_tgdb_game_page(web_driver, metadata_result, verbose = False):
+def read_tgdb_game_page(web_driver, metadata_result, flags = runoptions.CallFlags()):
 
     # Look for game description
     element_game_description = webpage.wait_for_element(
         driver = web_driver,
         locator = webpage.ElementLocator({"class": "game-overview"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if element_game_description:
         raw_game_description = webpage.get_element_text(element_game_description)
         if raw_game_description and raw_game_description.strip():
@@ -231,15 +225,13 @@ def read_tgdb_game_page(web_driver, metadata_result, verbose = False):
         parent = web_driver,
         locator = webpage.ElementLocator({"class": "card-body"}),
         all_elements = True,
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     for element_game_details in element_game_details_list or []:
         element_paragraphs = webpage.get_element(
             parent = element_game_details,
             locator = webpage.ElementLocator({"tag": "p"}),
             all_elements = True,
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if element_paragraphs:
             apply_detail_lines(
                 metadata_result = metadata_result,
@@ -247,7 +239,7 @@ def read_tgdb_game_page(web_driver, metadata_result, verbose = False):
                 detail_fields = TGDB_DETAIL_FIELDS)
 
 # Search TheGamesDB with the platform filter and read the best-matching game; None when nothing matches
-def fetch_tgdb_metadata(web_driver, game_name, platform_filter, verbose = False):
+def fetch_tgdb_metadata(web_driver, game_name, platform_filter, flags = runoptions.CallFlags()):
 
     # Get search terms
     search_terms = gamenaming.derive_game_search_terms_from_name(game_name)
@@ -267,13 +259,12 @@ def fetch_tgdb_metadata(web_driver, game_name, platform_filter, verbose = False)
     element_search_result = webpage.wait_for_element(
         driver = web_driver,
         locator = webpage.ElementLocator({"class": "container-fluid"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if not element_search_result:
         return None  # No search results found, not an error
 
     # Score each potential title compared to the original title
-    scores_list = score_tgdb_search_results(element_search_result, natural_name, verbose = verbose)
+    scores_list = score_tgdb_search_results(element_search_result, natural_name, flags = flags)
     if not scores_list:
         return None  # No titled result close enough, not an error
 
@@ -284,7 +275,7 @@ def fetch_tgdb_metadata(web_driver, game_name, platform_filter, verbose = False)
     # Check if the url has changed
     if webpage.is_url_loaded(web_driver, "https://thegamesdb.net/search.php?name="):
         return None  # Still on search page, no valid result found
-    read_tgdb_game_page(web_driver, metadata_result, verbose = verbose)
+    read_tgdb_game_page(web_driver, metadata_result, flags = flags)
     return metadata_result
 
 # Collect metadata from TheGamesDB
@@ -292,8 +283,7 @@ def collect_metadata_from_tgdb(
     game_platform,
     game_name,
     stats = None,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
 
     # Get TheGamesDB platform ids
     tgdb_platform_ids = config.tgdb_platforms.get(game_platform)
@@ -304,10 +294,9 @@ def collect_metadata_from_tgdb(
 
     # Fetch with retries
     result = fetch_with_web_driver(
-        fetch_func = functools.partial(fetch_tgdb_metadata, game_name = game_name, platform_filter = platform_filter, verbose = verbose),
+        fetch_func = functools.partial(fetch_tgdb_metadata, game_name = game_name, platform_filter = platform_filter, flags = flags),
         operation_name = "TheGamesDB metadata fetch for '%s' (%s)" % (game_name, game_platform),
-        verbose = verbose,
-        pretend_run = pretend_run)
+        flags = flags)
     return finish_source_fetch(stats, "TheGamesDB", result)
 
 ############################################################
@@ -322,48 +311,44 @@ GAMEFAQS_DETAIL_FIELDS = [
     ("First Released:", [metadataentry.MetadataEntry.set_release], convert_release_date)]
 
 # Load a GameFAQs page, raising ScrapeFailed with the message when it fails; True when it is a bot challenge
-def open_gamefaqs_page(web_driver, url, failure_message, verbose = False):
+def open_gamefaqs_page(web_driver, url, failure_message, flags = runoptions.CallFlags()):
     if not webpage.load_url(web_driver, url):
         raise webpage.ScrapeFailed(failure_message)
-    return webpage.is_challenge_page(web_driver, verbose = verbose)
+    return webpage.is_challenge_page(web_driver, flags = flags)
 
 # Load the GameFAQs homepage and check its marker, raising ScrapeFailed when either fails; True on a bot challenge
-def open_gamefaqs_homepage(web_driver, verbose = False):
-    if open_gamefaqs_page(web_driver, "https://gamefaqs.gamespot.com", "Failed to load GameFAQs homepage", verbose = verbose):
+def open_gamefaqs_homepage(web_driver, flags = runoptions.CallFlags()):
+    if open_gamefaqs_page(web_driver, "https://gamefaqs.gamespot.com", "Failed to load GameFAQs homepage", flags = flags):
         return True
     element_homepage_marker = webpage.wait_for_element(
         driver = web_driver,
         locator = webpage.ElementLocator({"class": "home_jbi_ft"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if not element_homepage_marker:
         raise webpage.ScrapeFailed("GameFAQs homepage marker not found")
     return False
 
 # Rows of the GameFAQs search results table; None when there is no table
-def get_gamefaqs_search_rows(element_search_result, verbose = False):
+def get_gamefaqs_search_rows(element_search_result, flags = runoptions.CallFlags()):
     elements_search_table = webpage.get_element(
         parent = element_search_result,
         locator = webpage.ElementLocator({"tag": "tbody"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if not elements_search_table:
         return None
     return webpage.get_element(
         parent = elements_search_table,
         locator = webpage.ElementLocator({"tag": "tr"}),
         all_elements = True,
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
 
 # Platform text and game link of a GameFAQs search row; None when the row lacks either or the game name
-def read_gamefaqs_search_row(elements_search_row, verbose = False):
+def read_gamefaqs_search_row(elements_search_row, flags = runoptions.CallFlags()):
     elements_search_cols = webpage.get_element(
         parent = elements_search_row,
         locator = webpage.ElementLocator({"tag": "td"}),
         all_elements = True,
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if not elements_search_cols or len(elements_search_cols) < 4:
         return None
     search_platform = elements_search_cols[0]
@@ -376,9 +361,9 @@ def read_gamefaqs_search_row(elements_search_row, verbose = False):
     return search_game_platform, search_game_link
 
 # Load the first search row on the platform whose page opens; False when none does
-def open_gamefaqs_platform_result(web_driver, elements_search_rows, gamefaqs_platform, verbose = False):
+def open_gamefaqs_platform_result(web_driver, elements_search_rows, gamefaqs_platform, flags = runoptions.CallFlags()):
     for elements_search_row in elements_search_rows or []:
-        search_row = read_gamefaqs_search_row(elements_search_row, verbose = verbose)
+        search_row = read_gamefaqs_search_row(elements_search_row, flags = flags)
         if not search_row:
             continue
         search_game_platform, search_game_link = search_row
@@ -387,12 +372,11 @@ def open_gamefaqs_platform_result(web_driver, elements_search_rows, gamefaqs_pla
     return False
 
 # Fill the description from an open GameFAQs game page, expanding it through "more »" first
-def read_gamefaqs_description(web_driver, metadata_result, verbose = False):
+def read_gamefaqs_description(web_driver, metadata_result, flags = runoptions.CallFlags()):
     element_game_description = webpage.wait_for_element(
         driver = web_driver,
         locator = webpage.ElementLocator({"class": "game_desc"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if not element_game_description:
         return
 
@@ -404,8 +388,7 @@ def read_gamefaqs_description(web_driver, metadata_result, verbose = False):
         element_game_description_more = webpage.get_element(
             parent = web_driver,
             locator = webpage.ElementLocator({"link_text": "more »"}),
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if element_game_description_more:
             webpage.click_element(element_game_description_more)
             raw_game_description = webpage.get_element_text(element_game_description)
@@ -415,13 +398,12 @@ def read_gamefaqs_description(web_driver, metadata_result, verbose = False):
         metadata_result.set_description(raw_game_description)
 
 # Fill the detail fields from an open GameFAQs game page
-def read_gamefaqs_details(web_driver, metadata_result, verbose = False):
+def read_gamefaqs_details(web_driver, metadata_result, flags = runoptions.CallFlags()):
     element_game_details_list = webpage.get_element(
         parent = web_driver,
         locator = webpage.ElementLocator({"class": "content"}),
         all_elements = True,
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if element_game_details_list:
         apply_detail_lines(
             metadata_result = metadata_result,
@@ -429,7 +411,7 @@ def read_gamefaqs_details(web_driver, metadata_result, verbose = False):
             detail_fields = GAMEFAQS_DETAIL_FIELDS)
 
 # Search GameFAQs through its homepage and read the first game on the platform; BLOCKED on a bot challenge
-def fetch_gamefaqs_metadata(web_driver, game_name, gamefaqs_platform, verbose = False):
+def fetch_gamefaqs_metadata(web_driver, game_name, gamefaqs_platform, flags = runoptions.CallFlags()):
 
     # Get search terms
     search_terms = gamenaming.derive_game_search_terms_from_name(game_name)
@@ -438,28 +420,27 @@ def fetch_gamefaqs_metadata(web_driver, game_name, gamefaqs_platform, verbose = 
     metadata_result = metadataentry.MetadataEntry()
 
     # Load homepage
-    if open_gamefaqs_homepage(web_driver, verbose = verbose):
+    if open_gamefaqs_homepage(web_driver, flags = flags):
         return BLOCKED
 
     # Load search URL
-    if open_gamefaqs_page(web_driver, "https://gamefaqs.gamespot.com/search?game=" + search_terms, "Failed to load GameFAQs search page", verbose = verbose):
+    if open_gamefaqs_page(web_driver, "https://gamefaqs.gamespot.com/search?game=" + search_terms, "Failed to load GameFAQs search page", flags = flags):
         return BLOCKED
 
     # Look for search results
     element_search_result = webpage.wait_for_element(
         driver = web_driver,
         locator = webpage.ElementLocator({"class": "span12"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if not element_search_result:
         return None  # No search results found, not an error
 
     # Navigate to the first result on this platform
-    elements_search_rows = get_gamefaqs_search_rows(element_search_result, verbose = verbose)
-    if not open_gamefaqs_platform_result(web_driver, elements_search_rows, gamefaqs_platform, verbose = verbose):
+    elements_search_rows = get_gamefaqs_search_rows(element_search_result, flags = flags)
+    if not open_gamefaqs_platform_result(web_driver, elements_search_rows, gamefaqs_platform, flags = flags):
         return None  # No result on this platform, not an error
-    read_gamefaqs_description(web_driver, metadata_result, verbose = verbose)
-    read_gamefaqs_details(web_driver, metadata_result, verbose = verbose)
+    read_gamefaqs_description(web_driver, metadata_result, flags = flags)
+    read_gamefaqs_details(web_driver, metadata_result, flags = flags)
     return metadata_result
 
 # Scrape description, genre, developer, publisher and release from the first GameFAQs hit on the platform; None when blocked or unsupported
@@ -467,8 +448,7 @@ def collect_metadata_from_gamefaqs(
     game_platform,
     game_name,
     stats = None,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
 
     # Get GameFAQs platform name
     gamefaqs_platform_info = config.gamefaqs_platforms.get(game_platform)
@@ -479,10 +459,9 @@ def collect_metadata_from_gamefaqs(
 
     # Fetch with retries
     result = fetch_with_web_driver(
-        fetch_func = functools.partial(fetch_gamefaqs_metadata, game_name = game_name, gamefaqs_platform = gamefaqs_platform, verbose = verbose),
+        fetch_func = functools.partial(fetch_gamefaqs_metadata, game_name = game_name, gamefaqs_platform = gamefaqs_platform, flags = flags),
         operation_name = "GameFAQs metadata fetch for '%s' (%s)" % (game_name, game_platform),
-        verbose = verbose,
-        pretend_run = pretend_run)
+        flags = flags)
     return finish_source_fetch(stats, "GameFAQs", result)
 
 ############################################################
@@ -497,7 +476,7 @@ def join_bigfishgames_description(raw_game_description, raw_game_bullets):
     return "\n".join(description_parts)
 
 # Read the description and feature bullets from the BigFishGames search page; None when there is no description
-def fetch_bigfishgames_metadata(web_driver, game_name, verbose = False):
+def fetch_bigfishgames_metadata(web_driver, game_name, flags = runoptions.CallFlags()):
 
     # Get search terms
     search_terms = gamenaming.derive_game_search_terms_from_name(game_name)
@@ -514,8 +493,7 @@ def fetch_bigfishgames_metadata(web_driver, game_name, verbose = False):
     element_game_description = webpage.wait_for_element(
         driver = web_driver,
         locator = webpage.ElementLocator({"class": "productFullDetail__descriptionContent"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
     if not element_game_description:
         return None  # No description found, might be no results
 
@@ -523,8 +501,7 @@ def fetch_bigfishgames_metadata(web_driver, game_name, verbose = False):
     element_game_bullets = webpage.wait_for_element(
         driver = web_driver,
         locator = webpage.ElementLocator({"class": "productFullDetail__bullets"}),
-        verbose = verbose,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
 
     # Grab the description and bullets text
     raw_game_description = webpage.get_element_text(element_game_description)
@@ -543,15 +520,13 @@ def collect_metadata_from_bigfishgames(
     game_platform,
     game_name,
     stats = None,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
 
     # Fetch with retries
     result = fetch_with_web_driver(
-        fetch_func = functools.partial(fetch_bigfishgames_metadata, game_name = game_name, verbose = verbose),
+        fetch_func = functools.partial(fetch_bigfishgames_metadata, game_name = game_name, flags = flags),
         operation_name = "BigFishGames metadata fetch for '%s' (%s)" % (game_name, game_platform),
-        verbose = verbose,
-        pretend_run = pretend_run)
+        flags = flags)
     return finish_source_fetch(stats, "BigFishGames", result)
 
 ############################################################
@@ -570,8 +545,7 @@ def collect_metadata_from_all(
     game_name,
     keys_to_check,
     stats = None,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
 
     # Metadata result
     metadata_result = metadataentry.MetadataEntry()
@@ -587,8 +561,7 @@ def collect_metadata_from_all(
             game_platform = game_platform,
             game_name = game_name,
             stats = stats,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags.having(exit_on_failure = False))
         if isinstance(source_result, metadataentry.MetadataEntry):
             metadata_result.merge(source_result)
 

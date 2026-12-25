@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, metadata as metadata_module, metadataentry
 from joybox.collection import metadata
 
@@ -195,12 +196,12 @@ def test_a_dry_run_adds_no_entry_to_an_existing_file(metadata_root):
     create(metadata_root)
     before = metadata_file(metadata_root).read_text(encoding = "utf8")
 
-    assert create(metadata_root, game_name = "Portal", pretend_run = True) is True
+    assert create(metadata_root, game_name = "Portal", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata_file(metadata_root).read_text(encoding = "utf8") == before
 
 
 def test_a_dry_run_creates_no_metadata_file(metadata_root):
-    assert create(metadata_root, pretend_run = True) is True
+    assert create(metadata_root, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not metadata_file(metadata_root).exists()
 
 

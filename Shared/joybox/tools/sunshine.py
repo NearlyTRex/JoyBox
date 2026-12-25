@@ -11,6 +11,7 @@ from joybox import logger
 from joybox import paths
 from joybox import environment
 from joybox import fileops
+from joybox import runoptions
 from joybox import serialization
 from joybox import toolbase
 from joybox import settings
@@ -60,7 +61,7 @@ def is_login_current(state, username, password):
         and state.get("password") == hash_password(password, state["salt"]))
 
 # Write the web page login into a state file, keeping everything else in it
-def write_login(state_file, username, password, verbose = False, pretend_run = False, exit_on_failure = False):
+def write_login(state_file, username, password, flags = runoptions.CallFlags()):
     state = {}
     if paths.does_path_exist(state_file):
         state = serialization.parse_json_or_none(serialization.read_text_file(state_file) or "")
@@ -75,9 +76,7 @@ def write_login(state_file, username, password, verbose = False, pretend_run = F
         src = state_file,
         contents = json.dumps(state, indent = 4),
         private = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Write the [UserData.Streaming] web login into each platform's state file when both
 # parts are set; False, after logging, at the first failure
@@ -92,9 +91,7 @@ def write_logins(setup_params):
             state_file = paths.join_paths(environment.get_tools_root_dir(), state_file),
             username = username,
             password = password,
-            verbose = setup_params.verbose,
-            pretend_run = setup_params.pretend_run,
-            exit_on_failure = setup_params.exit_on_failure)
+            flags = setup_params.flags)
         if not success:
             logger.log_error("Could not setup the Sunshine login")
             return False

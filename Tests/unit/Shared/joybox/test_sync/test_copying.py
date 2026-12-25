@@ -1,4 +1,5 @@
 # Local imports
+from joybox import runoptions
 from joybox import sync
 from sync_helpers import REMOTE, REMOTE_TYPE, REMOTE_PATH, connection_path, record
 
@@ -26,7 +27,7 @@ def test_a_remote_to_remote_copy_is_a_dry_run_when_pretending(rclone, recording_
     # of rclone itself rather than skipped locally.
     sync.copy_remote_to_remote(
         REMOTE, REMOTE_TYPE, REMOTE_PATH, OTHER, REMOTE_TYPE, "/Backup",
-        pretend_run = True)
+        flags = runoptions.CallFlags(pretend_run = True))
 
     assert "--dry-run" in recording_command.only()
 
@@ -53,7 +54,7 @@ def test_a_remote_to_remote_copy_without_rclone_reports_failure(no_rclone, recor
 
 def test_a_verbose_remote_to_remote_copy_shows_progress_by_default(rclone, recording_command):
     sync.copy_remote_to_remote(
-        REMOTE, REMOTE_TYPE, REMOTE_PATH, OTHER, REMOTE_TYPE, "/Backup", verbose = True)
+        REMOTE, REMOTE_TYPE, REMOTE_PATH, OTHER, REMOTE_TYPE, "/Backup", flags = runoptions.CallFlags(verbose = True))
 
     assert "--progress" in recording_command.only()
 
@@ -61,7 +62,7 @@ def test_a_verbose_remote_to_remote_copy_shows_progress_by_default(rclone, recor
 def test_a_remote_to_remote_copy_can_hide_progress(rclone, recording_command):
     sync.copy_remote_to_remote(
         REMOTE, REMOTE_TYPE, REMOTE_PATH, OTHER, REMOTE_TYPE, "/Backup",
-        show_progress = False, verbose = True)
+        show_progress = False, flags = runoptions.CallFlags(verbose = True))
 
     cmd = recording_command.only()
     assert "--progress" not in cmd

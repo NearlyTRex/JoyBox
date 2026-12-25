@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox import setup
@@ -45,7 +46,7 @@ def main():
     output_path = args.output_path
 
     # Validate the prompt file and API key, and parse the extensions
-    claude.check_process_requirements(args.prompt_file, pretend_run = args.pretend_run)
+    claude.check_process_requirements(args.prompt_file, flags = runoptions.CallFlags(pretend_run = args.pretend_run))
     extensions = claude.parse_extensions(args.extensions)
 
     # Show preview
@@ -62,8 +63,7 @@ def main():
         model = args.model,
         max_tokens = int(args.max_tokens),
         skip_existing = args.skip_existing,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run)
+        flags = runoptions.CallFlags(verbose = args.verbose, pretend_run = args.pretend_run))
 
 # Run through the shared error handling
 def run():

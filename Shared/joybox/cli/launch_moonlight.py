@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox.tools import moonlight
 from joybox import arguments
@@ -28,9 +29,7 @@ def main():
         app = args.app,
         pair = args.pair,
         list_apps = args.list,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

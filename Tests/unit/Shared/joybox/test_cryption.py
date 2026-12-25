@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, cryption, hashutil
 
 
@@ -431,12 +432,12 @@ def removed(monkeypatch):
 
 
 def test_a_pretend_encryption_succeeds_without_output(gpg, recording_command, plain_source, tmp_path):
-    assert encrypt(plain_source, tmp_path, pretend_run = True) is True
+    assert encrypt(plain_source, tmp_path, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not (tmp_path / "out.enc").exists()
 
 
 def test_a_pretend_decryption_succeeds_without_output(gpg, recording_command, stored_source, tmp_path):
-    assert decrypt(stored_source, tmp_path, pretend_run = True) is True
+    assert decrypt(stored_source, tmp_path, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not (tmp_path / "out.dat").exists()
 
 
@@ -580,7 +581,7 @@ def test_a_pretend_run_reports_info_without_a_decrypted_copy(gpg, monkeypatch, s
     RecordingCommand(monkeypatch)
 
     info = cryption.get_embedded_file_info(
-        src = stored_source, passphrase = PASSPHRASE, hasher = None, pretend_run = True)
+        src = stored_source, passphrase = PASSPHRASE, hasher = None, flags = runoptions.CallFlags(pretend_run = True))
 
     assert info["filename"] == "Save.dat"
     assert info["size"] == 0

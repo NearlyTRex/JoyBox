@@ -5,6 +5,7 @@ import pytest
 from joybox import fileops
 from joybox import logger
 from joybox import platform_info
+from joybox import runoptions
 from joybox import synclisting
 from joybox import synctransfers
 from sync_helpers import REMOTE, REMOTE_TYPE, LOCAL, REMOTE_PATH, connection_path, positional_arguments, record, sync_owner
@@ -66,7 +67,7 @@ def run(name, **extra):
 
 @pytest.mark.parametrize("name", sorted(TRANSFERS))
 def test_a_verbose_transfer_asks_rclone_to_be_verbose(rclone, recording_command, name):
-    run(name, verbose = True)
+    run(name, flags = runoptions.CallFlags(verbose = True))
 
     assert "--verbose" in recording_command.calls[0]["cmd"]
 
@@ -80,17 +81,17 @@ def test_a_quiet_transfer_is_not_verbose(rclone, recording_command, name):
 
 @pytest.mark.parametrize("name", sorted(TRANSFERS))
 def test_a_pretend_transfer_is_a_dry_run(rclone, recording_command, name):
-    run(name, pretend_run = True)
+    run(name, flags = runoptions.CallFlags(pretend_run = True))
 
     assert "--dry-run" in recording_command.calls[0]["cmd"]
-    assert recording_command.calls[0]["kwargs"]["pretend_run"] is True
+    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True
 
 
 @pytest.mark.parametrize("name", sorted(TRANSFERS))
 def test_a_transfer_hands_on_exit_on_failure(rclone, recording_command, name):
-    run(name, exit_on_failure = True)
+    run(name, flags = runoptions.CallFlags(exit_on_failure = True))
 
-    assert recording_command.calls[0]["kwargs"]["exit_on_failure"] is True
+    assert recording_command.calls[0]["kwargs"]["flags"].exit_on_failure is True
 
 
 @pytest.mark.parametrize("name", INTERACTIVE)
@@ -180,7 +181,7 @@ def test_a_listing_without_rclone_is_refused_quietly(no_rclone, quiet, recording
 def test_a_verbose_mount_writes_a_log(rclone, recording_command, tmp_path):
     mount_point = tmp_path / "mount"
     mount_point.mkdir()
-    synclisting.mount_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, str(mount_point), verbose = True)
+    synclisting.mount_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, str(mount_point), flags = runoptions.CallFlags(verbose = True))
 
     assert recording_command.value_after("--log-level") == "INFO"
 
@@ -197,7 +198,7 @@ def test_a_pretend_mount_creates_no_mount_point(rclone, recording_command, monke
     target = tmp_path / "new-mount"
     monkeypatch.setattr(platform_info, "is_unix_platform", lambda: True)
 
-    assert synclisting.mount_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, str(target), pretend_run = True) is True
+    assert synclisting.mount_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, str(target), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 

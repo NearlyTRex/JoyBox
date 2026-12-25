@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox import setup
@@ -45,9 +46,7 @@ def main():
         output_file = args.output_file,
         show_source = args.source,
         include_integration = args.integration,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

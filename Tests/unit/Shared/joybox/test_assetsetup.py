@@ -5,6 +5,7 @@ import pytest
 # Local imports
 from joybox import config
 from joybox import assetsetup
+from joybox import runoptions
 from joybox import symlinks
 from joybox import environment
 from joybox import fileops
@@ -89,9 +90,9 @@ def test_assets_stop_at_the_first_failed_link(asset_dirs, monkeypatch):
 
     monkeypatch.setattr(symlinks, "create_symlink", create_symlink)
 
-    assert assetsetup.setup_assets(verbose = True, pretend_run = True, exit_on_failure = True) is False
+    assert assetsetup.setup_assets(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)) is False
     assert len(links) == 1
-    assert (links[0]["verbose"], links[0]["pretend_run"], links[0]["exit_on_failure"]) == (True, True, True)
+    assert (links[0]["flags"].verbose, links[0]["flags"].pretend_run, links[0]["flags"].exit_on_failure) == (True, True, True)
 
 
 def test_one_subcategory_links_each_asset_type(asset_dirs, monkeypatch):

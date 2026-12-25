@@ -52,27 +52,23 @@ def build_entries(address, domain, subdomains = None):
     return entries
 
 # Read the hosts file
-def read_hosts(hosts_file = None, verbose = False, exit_on_failure = False):
+def read_hosts(hosts_file = None, flags = runoptions.CallFlags()):
     return serialization.read_text_file(
         hosts_file or get_hosts_file(),
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Write the hosts file, through sudo when it belongs to root
-def write_hosts(contents, hosts_file = None, sudo = False, verbose = False, pretend_run = False,
-                exit_on_failure = False):
+def write_hosts(contents, hosts_file = None, sudo = False, flags = runoptions.CallFlags()):
     if sudo:
         connection = ConnectionLocal(flags = runoptions.RunFlags(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure))
+            verbose = flags.verbose,
+            pretend_run = flags.pretend_run,
+            exit_on_failure = flags.exit_on_failure))
         return connection.write_file(hosts_file or get_hosts_file(), contents, sudo = True)
     return serialization.write_text_file(
         hosts_file or get_hosts_file(),
         contents,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Check if the managed entries are present
 def has_entries(hosts_file = None):
@@ -88,15 +84,13 @@ def set_entries(
     subdomains = None,
     hosts_file = None,
     sudo = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     hosts_file = hosts_file or get_hosts_file()
-    contents = read_hosts(hosts_file, exit_on_failure = exit_on_failure)
+    contents = read_hosts(hosts_file, flags = flags.having(verbose = False))
     if contents is None:
         return False
     entries = build_entries(address, domain, subdomains)
-    if verbose:
+    if flags.verbose:
         logger.log_info("Pointing %s at %s" % (domain, address))
         for entry in entries:
             logger.log_info("  %s" % entry)
@@ -104,34 +98,28 @@ def set_entries(
         contents = textblock.set_block(contents, entries, MARKER_BEGIN, MARKER_END),
         hosts_file = hosts_file,
         sudo = sudo,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Remove the managed entries
 def remove_entries(
     hosts_file = None,
     sudo = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     hosts_file = hosts_file or get_hosts_file()
-    contents = read_hosts(hosts_file, exit_on_failure = exit_on_failure)
+    contents = read_hosts(hosts_file, flags = flags.having(verbose = False))
     if contents is None:
         return False
     if not textblock.has_block(contents, MARKER_BEGIN, MARKER_END):
-        if verbose:
+        if flags.verbose:
             logger.log_info("No JoyBox entries in %s" % hosts_file)
         return True
-    if verbose:
+    if flags.verbose:
         logger.log_info("Removing the JoyBox entries from %s" % hosts_file)
     return write_hosts(
         contents = textblock.remove_block(contents, MARKER_BEGIN, MARKER_END),
         hosts_file = hosts_file,
         sudo = sudo,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # List the managed entries
 def get_entries(hosts_file = None):

@@ -6,6 +6,7 @@ import struct
 from joybox import config
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 
 # Alcohol 120% media descriptor (.mds) beside its data file (.mdf), read as
@@ -199,8 +200,8 @@ def parse_mds_descriptor(data, mds_file):
     return {"is_dvd": is_dvd, "tracks": tracks}
 
 # Read a descriptor, or None when it cannot be converted
-def read_mds_descriptor(mds_file, verbose = False, exit_on_failure = False):
-    data = serialization.read_binary_file(mds_file, verbose = verbose, exit_on_failure = exit_on_failure)
+def read_mds_descriptor(mds_file, flags = runoptions.CallFlags()):
+    data = serialization.read_binary_file(mds_file, flags = flags)
     if data is None:
         logger.log_error("Unable to read %s" % mds_file)
         return None
@@ -268,9 +269,7 @@ def get_in_place_track_sources(descriptor, cue_dir):
 def write_mds_cue_sheet(
     descriptor,
     cue_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Read in place
     cue_dir = paths.get_filename_directory(cue_file)
@@ -290,9 +289,7 @@ def write_mds_cue_sheet(
                 record_count = track["length"],
                 record_size = track["sector_size"],
                 keep_size = track["main_size"],
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 logger.log_error("Unable to copy track %d out of %s" % (track["number"], track["data_file"]))
                 return False
@@ -302,28 +299,22 @@ def write_mds_cue_sheet(
     return serialization.write_text_file(
         src = cue_file,
         contents = build_cue_sheet(descriptor, track_sources),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Convert an mds image to a cue sheet in an empty directory
 # Returns (cue file, the mds and its data files), or None
 def convert_mds_to_cue(
     source_file,
     output_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    descriptor = read_mds_descriptor(source_file, verbose = verbose, exit_on_failure = exit_on_failure)
+    flags = runoptions.CallFlags()):
+    descriptor = read_mds_descriptor(source_file, flags = flags)
     if not descriptor:
         return None
     cue_file = paths.join_paths(output_dir, paths.get_filename_basename(source_file) + config.DiscImageFileType.CUE.cval())
     success = write_mds_cue_sheet(
         descriptor = descriptor,
         cue_file = cue_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return None
     return (cue_file, [source_file] + get_mds_data_files(descriptor))

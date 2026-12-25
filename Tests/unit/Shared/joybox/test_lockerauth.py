@@ -5,6 +5,7 @@ import json
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import syncremotes
 from joybox import lockerauth
 
@@ -169,7 +170,7 @@ def remote_calls(drive_locker, monkeypatch):
         state["listed"].append((kwargs, json.loads(drive_locker.get_raw_value(SHARE, "locker_gdrive_config"))))
         return state["entries"]
 
-    def store(reference, value, verbose = False):
+    def store(reference, value, flags = runoptions.CallFlags()):
         state["saved"].append((reference, json.loads(value)))
         return state["stored"]
 
@@ -189,9 +190,9 @@ def test_signing_in_checks_the_new_options_then_stores_them(remote_calls):
     expected = {"team_drive": "keep", "client_id": CLIENT[0], "client_secret": CLIENT[1],
         "token": TOKEN, "root_folder_id": FOLDER}
     assert remote_calls["authorized"] == [{"remote_type": "Drive", "client_id": CLIENT[0],
-        "client_secret": CLIENT[1], "open_browser": False, "verbose": False}]
+        "client_secret": CLIENT[1], "open_browser": False, "flags": runoptions.CallFlags()}]
     assert remote_calls["listed"] == [(
-        {"remote_name": "Gdrive", "remote_type": "Drive", "remote_path": "/Games", "verbose": False}, expected)]
+        {"remote_name": "Gdrive", "remote_type": "Drive", "remote_path": "/Games", "flags": runoptions.CallFlags()}, expected)]
     assert remote_calls["saved"] == [(REFERENCE, expected)]
 
 

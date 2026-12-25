@@ -8,6 +8,7 @@ import pytest
 # Local imports
 from joybox import fileops
 from joybox import filebulk
+from joybox import runoptions
 from file_helpers import tree, write
 from fileops_helpers import read
 
@@ -138,7 +139,7 @@ def test_pretending_does_not_transfer(tmp_path):
     source = write(tmp_path / "src.txt", "payload")
     target = str(tmp_path / "dest.txt")
 
-    assert fileops.transfer_file(source, target, pretend_run = True) is True
+    assert fileops.transfer_file(source, target, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(target)
 
 
@@ -146,7 +147,7 @@ def test_pretending_does_not_delete_the_source(tmp_path):
     source = write(tmp_path / "src.txt", "payload")
     target = str(tmp_path / "dest.txt")
 
-    fileops.transfer_file(source, target, delete_afterwards = True, pretend_run = True)
+    fileops.transfer_file(source, target, delete_afterwards = True, flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.isfile(source)
 
@@ -167,7 +168,7 @@ def test_a_failed_transfer_can_quit_the_program(tmp_path):
         fileops.transfer_file(
             str(tmp_path / "absent.txt"),
             str(tmp_path / "dest.txt"),
-            exit_on_failure = True)
+            flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_skipping_on_error_takes_precedence_over_quitting(tmp_path):
@@ -176,7 +177,7 @@ def test_skipping_on_error_takes_precedence_over_quitting(tmp_path):
         str(tmp_path / "absent.txt"),
         str(tmp_path / "dest.txt"),
         skip_on_error = True,
-        exit_on_failure = True) is False
+        flags = runoptions.CallFlags(exit_on_failure = True)) is False
 
 
 def test_a_skipped_transfer_is_written_to_the_error_log(tmp_path):
@@ -208,7 +209,7 @@ def test_a_partial_destination_is_removed(tmp_path):
 def test_pretending_leaves_the_destination_alone(tmp_path):
     partial = write(tmp_path / "dest.txt", "half")
 
-    fileops.report_fileio_error(str(tmp_path / "src.txt"), partial, pretend_run = True)
+    fileops.report_fileio_error(str(tmp_path / "src.txt"), partial, flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.isfile(partial)
 
@@ -263,7 +264,7 @@ def test_removing_a_pattern_that_matches_nothing_is_success(tmp_path):
 def test_pretending_does_not_remove_matches(tmp_path):
     write(tmp_path / "one.txt", "content")
 
-    assert fileops.remove_file_or_directory(str(tmp_path / "*.txt"), pretend_run = True) is True
+    assert fileops.remove_file_or_directory(str(tmp_path / "*.txt"), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert tree(tmp_path) == ["one.txt"]
 
 
@@ -311,4 +312,4 @@ def test_syncing_data_from_a_missing_source_can_quit_the_program(tmp_path):
         filebulk.sync_data(
             str(tmp_path / "absent"),
             str(tmp_path / "dest"),
-            exit_on_failure = True)
+            flags = runoptions.CallFlags(exit_on_failure = True))

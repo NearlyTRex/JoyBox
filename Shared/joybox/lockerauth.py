@@ -4,6 +4,7 @@ import re
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import syncremotes
 from joybox import logger
 from joybox import paths
@@ -137,14 +138,14 @@ def sign_in_locker(
     client,
     folder_id,
     open_browser = True,
-    verbose = False):
+    flags = runoptions.CallFlags()):
     remote_type, remote_name, remote_path = remote
     token = syncremotes.authorize_remote(
         remote_type = remote_type,
         client_id = client[0],
         client_secret = client[1],
         open_browser = open_browser,
-        verbose = verbose)
+        flags = flags.having(pretend_run = False))
     if not token:
         return False
 
@@ -152,12 +153,12 @@ def sign_in_locker(
     # setting them in memory has the check use the new ones
     new_options = build_options(options, client, folder_id, token)
     settings.set_value(SHARE_SECTION, get_locker_key(locker_type) + "_config", json.dumps(new_options))
-    entries = syncremotes.count_remote_entries(remote_name = remote_name, remote_type = remote_type, remote_path = remote_path, verbose = verbose)
+    entries = syncremotes.count_remote_entries(remote_name = remote_name, remote_type = remote_type, remote_path = remote_path, flags = runoptions.CallFlags(verbose = flags.verbose))
     if entries is None:
         logger.log_error("The new token cannot list %s:%s; nothing was stored" % (remote_name, remote_path))
         return False
     logger.log_info("Signed in; %s:%s has %d entries at its top level" % (remote_name, remote_path, entries))
-    if not secretstore.store_secret_reference(reference, json.dumps(new_options), verbose = verbose):
+    if not secretstore.store_secret_reference(reference, json.dumps(new_options), flags = flags):
         return False
     logger.log_info("Stored the options in %s" % reference)
     return True

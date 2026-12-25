@@ -4,6 +4,7 @@ from joybox import logger
 from joybox import network
 from joybox import paths
 from joybox import prompts
+from joybox import runoptions
 from joybox import settings
 
 ###########################################################
@@ -47,9 +48,7 @@ def archive_github_repositories(
     recursive = False,
     clean = False,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for github_repository in github_repositories:
         success = network.archive_github_repository(
             github_user = github_username,
@@ -59,14 +58,12 @@ def archive_github_repositories(
             recursive = recursive,
             clean = clean,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_warning("Unable to archive repository %s" % github_repository.name)
 
 # Merge upstream into each repository that is a fork, warning about each one that fails
-def update_github_forks(github_repositories, github_username, github_access_token, verbose = False, pretend_run = False, exit_on_failure = False):
+def update_github_forks(github_repositories, github_username, github_access_token, flags = runoptions.CallFlags()):
     for github_repository in github_repositories:
         if not github_repository.fork:
             continue
@@ -75,9 +72,7 @@ def update_github_forks(github_repositories, github_username, github_access_toke
             github_repo = github_repository.name,
             github_branch = github_repository.default_branch,
             github_token = github_access_token,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_warning("Unable to update repository %s" % github_repository.name)
 
@@ -94,17 +89,14 @@ def run_github_action(
     clean = False,
     locker_type = None,
     show_preview = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     github_username, github_access_token = resolve_github_credentials(github_username, github_access_token)
     github_repositories = network.get_github_repositories(
         github_user = github_username,
         github_token = github_access_token,
         include_repos = split_repository_names(include_repos),
         exclude_repos = split_repository_names(exclude_repos),
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if show_preview and not _confirm_github_action(action, github_username, github_repositories, archive_base_dir):
         return
     if action == config.GithubActionType.ARCHIVE:
@@ -113,8 +105,6 @@ def run_github_action(
             recursive = recursive,
             clean = clean,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     else:
-        update_github_forks(github_repositories, github_username, github_access_token, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        update_github_forks(github_repositories, github_username, github_access_token, flags = flags)

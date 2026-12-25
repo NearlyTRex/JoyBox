@@ -3,6 +3,7 @@ import os
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import saves
 
 
@@ -84,7 +85,7 @@ class FakeArchive:
         self.created.append({
             "archive_file": archive_file, "source_dir": source_dir,
             "excludes": excludes, **kwargs})
-        if self.create_result and not kwargs.get("pretend_run"):
+        if self.create_result and not kwargs["flags"].pretend_run:
             with open(archive_file, "wb") as handle:
                 handle.write(b"zip")
         return self.create_result
@@ -95,7 +96,7 @@ class FakeArchive:
 
     def extract_archive(self, archive_file, extract_dir, **kwargs):
         self.extracted.append({"archive_file": archive_file, "extract_dir": extract_dir, **kwargs})
-        if self.extract_result and not kwargs.get("pretend_run"):
+        if self.extract_result and not kwargs["flags"].pretend_run:
             for name, data in self.extract_contents.items():
                 with open(os.path.join(extract_dir, name), "wb") as handle:
                     handle.write(data)
@@ -142,8 +143,8 @@ def make_catalog(monkeypatch, games):
     # games maps a game name to its FakeGameInfo; returns the flags each walk was given
     walks = []
 
-    def iterate_rom_game_infos(verbose = False, exit_on_failure = False):
-        walks.append({"verbose": verbose, "exit_on_failure": exit_on_failure})
+    def iterate_rom_game_infos(flags = runoptions.CallFlags()):
+        walks.append({"flags": flags.having(pretend_run = False)})
         yield from games.values()
 
     monkeypatch.setattr(saves.gamecollection, "iterate_rom_game_infos", iterate_rom_game_infos)

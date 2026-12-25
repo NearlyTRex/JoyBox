@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import settings
 
 
@@ -360,7 +361,7 @@ def vault(monkeypatch):
 
     asked = []
 
-    def resolve(reference, verbose = False):
+    def resolve(reference, flags = runoptions.CallFlags()):
         asked.append(reference)
         return SECRET_VALUE
 

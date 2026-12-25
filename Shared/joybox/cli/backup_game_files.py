@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import collection
 from joybox import gamecollection
@@ -35,8 +36,7 @@ def main():
     games_to_process = list(gamecollection.iterate_selected_game_infos(
         parser = parser,
         generation_mode = args.generation_mode,
-        verbose = args.verbose,
-        exit_on_failure = args.exit_on_failure))
+        flags = runoptions.CallFlags.of(args)))
 
     # Show preview
     details = [game_info.get_name() for game_info in games_to_process]
@@ -47,9 +47,7 @@ def main():
     collection.backup.backup_game_infos(
         game_infos = games_to_process,
         locker_type = args.locker_type,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

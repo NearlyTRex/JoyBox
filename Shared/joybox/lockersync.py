@@ -7,6 +7,7 @@ from joybox import paths
 from joybox import fileops
 from joybox import lockerinfo
 from joybox import lockerbackend
+from joybox import runoptions
 from joybox import syncremotes
 from joybox import editorprompt
 from joybox import environment
@@ -76,7 +77,7 @@ SIDECAR_ONLY_REMOTE_TYPES = [
 ]
 
 # A hash map cached less than 24 hours ago; None when absent, stale or malformed
-def load_cached_hash_map(cache_file, locker_name, verbose = False):
+def load_cached_hash_map(cache_file, locker_name, flags = runoptions.CallFlags()):
 
     # Only a recent cache is used
     if not paths.is_path_file(cache_file):
@@ -94,7 +95,7 @@ def load_cached_hash_map(cache_file, locker_name, verbose = False):
     if not isinstance(hash_map, dict) or not all(isinstance(entry, dict) for entry in hash_map.values()):
         logger.log_warning("Ignoring unreadable hash map cache for %s" % locker_name)
         return None
-    if verbose:
+    if flags.verbose:
         logger.log_info("Using cached hash map for %s (%.1f hours old)" % (locker_name, cache_age_hours))
     return hash_map
 
@@ -105,43 +106,37 @@ def is_sidecar_only_backend(backend):
     return config.RemoteType.from_string(backend.remote_type) in SIDECAR_ONLY_REMOTE_TYPES
 
 # List a backend's files with hashes, falling back to a remote's sidecar when its server gives none
-def list_backend_hashes(backend, locker_name, excludes, verbose = False, pretend_run = False, exit_on_failure = False):
-    if verbose:
+def list_backend_hashes(backend, locker_name, excludes, flags = runoptions.CallFlags()):
+    if flags.verbose:
         logger.log_info("Building hash map for %s..." % locker_name)
     hash_map = backend.list_files_with_hashes(
         excludes = excludes,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     lacks_hashes = bool(hash_map) and not any(entry.get("hash") for entry in hash_map.values())
     if not lacks_hashes or not isinstance(backend, lockerbackend.RemoteBackend):
         return hash_map
-    if verbose:
+    if flags.verbose:
         logger.log_info("No hashes from server, trying sidecar files for %s..." % locker_name)
     sidecar_map = backend.list_files_with_hashes_from_sidecar(
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if sidecar_map is None:
         return None
     if not sidecar_map:
         return hash_map
-    if verbose:
+    if flags.verbose:
         logger.log_info("Using sidecar hashes for %s (%d files)" % (locker_name, len(sidecar_map)))
     return sidecar_map
 
 # Get a backend's hash map: from the sidecar for remotes that hash only there, else from its listing
-def get_backend_hash_map(backend, locker_name, excludes, verbose = False, pretend_run = False, exit_on_failure = False):
+def get_backend_hash_map(backend, locker_name, excludes, flags = runoptions.CallFlags()):
     if not is_sidecar_only_backend(backend):
-        return list_backend_hashes(backend, locker_name, excludes, verbose, pretend_run, exit_on_failure)
-    if verbose:
+        return list_backend_hashes(backend, locker_name, excludes, flags)
+    if flags.verbose:
         remote_type = config.RemoteType.from_string(backend.remote_type)
         logger.log_info("Remote type '%s' doesn't support server-side hashing, using sidecar" % remote_type)
         logger.log_info("Building hash map from sidecar for %s..." % locker_name)
     return backend.list_files_with_hashes_from_sidecar(
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Relative path to hash entry for a locker, from a recent cache or built from its backend and cached; None when the build fails
 def build_locker_hash_map(
@@ -149,20 +144,18 @@ def build_locker_hash_map(
     locker_name,
     excludes = None,
     use_cache = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Use a recent cache when there is one
     excludes = [] if excludes is None else excludes
     cache_file = get_cache_file(locker_name, excludes)
     if use_cache:
-        cached_map = load_cached_hash_map(cache_file, locker_name, verbose = verbose)
+        cached_map = load_cached_hash_map(cache_file, locker_name, flags = flags)
         if cached_map is not None:
             return cached_map
 
     # Build hash map from backend
-    hash_map = get_backend_hash_map(backend, locker_name, excludes, verbose, pretend_run, exit_on_failure)
+    hash_map = get_backend_hash_map(backend, locker_name, excludes, flags)
     if hash_map is None:
         logger.log_error("Failed to build hash map for %s" % locker_name)
         return None
@@ -174,8 +167,8 @@ def build_locker_hash_map(
         serialization.write_json_file(
             src = cache_file,
             json_data = hash_map,
-            verbose = verbose)
-    if verbose:
+            flags = runoptions.CallFlags(verbose = flags.verbose))
+    if flags.verbose:
         logger.log_info("Hash map for %s: %d files" % (locker_name, len(hash_map)))
     return hash_map
 
@@ -317,16 +310,12 @@ def match_edited_actions(actions, edited_lines):
 def open_editor_for_sync_actions(
     actions,
     target_name,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     content = generate_action_file_content(actions, target_name)
     edited_lines = editorprompt.open_editor_for_actions(
         content = content,
         prefix = "locker_sync_",
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if edited_lines is None:
         return None
     return match_edited_actions(actions, edited_lines)
@@ -336,15 +325,13 @@ def open_editor_for_sync_actions(
 ###########################################################
 
 # Recycle a recycle action's path on a backend, returning whether it succeeded
-def recycle_action_path(action, backend, verbose = False, pretend_run = False, exit_on_failure = False):
+def recycle_action_path(action, backend, flags = runoptions.CallFlags()):
     path = action.get("path", "")
-    if verbose:
+    if flags.verbose:
         logger.log_info("Recycling: %s" % path)
     return backend.recycle_file(
         rel_path = path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Get the log label for a transfer action type: copying or updating, and any cryption
 def get_transfer_label(action_type):
@@ -358,18 +345,16 @@ def execute_sync_action(
     secondary_backend,
     passphrase = None,
     show_progress = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     action_type = normalize_action_type(action)
     if action_type == config.SyncActionType.RECYCLE:
-        return recycle_action_path(action, secondary_backend, verbose, pretend_run, exit_on_failure)
+        return recycle_action_path(action, secondary_backend, flags)
     if action_type is None or action_type not in ACTION_CRYPTION_TYPES:
-        logger.log_error("Unknown sync action type '%s'" % action.get("type"), quit_program = exit_on_failure)
+        logger.log_error("Unknown sync action type '%s'" % action.get("type"), quit_program = flags.exit_on_failure)
         return False
     src_path = action.get("src", "")
     dest_path = action.get("dest", src_path)
-    if verbose:
+    if flags.verbose:
         logger.log_info("%s: %s -> %s" % (get_transfer_label(action_type), src_path, dest_path))
     return secondary_backend.sync_from(
         src_backend = primary_backend,
@@ -378,9 +363,7 @@ def execute_sync_action(
         cryption_type = ACTION_CRYPTION_TYPES[action_type],
         passphrase = passphrase,
         show_progress = show_progress,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Run transfer and recycle actions one at a time, logging the tally; True when none failed
 def execute_sync_actions(
@@ -389,9 +372,7 @@ def execute_sync_actions(
     secondary_backend,
     passphrase = None,
     show_progress = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Run each transfer and recycle action, passing over any other type
     success_count = 0
@@ -401,7 +382,7 @@ def execute_sync_actions(
         if action_type != config.SyncActionType.RECYCLE and action_type not in ACTION_CRYPTION_TYPES:
             continue
         if execute_sync_action(
-            action, primary_backend, secondary_backend, passphrase, show_progress, verbose, pretend_run, exit_on_failure):
+            action, primary_backend, secondary_backend, passphrase, show_progress, flags):
             success_count += 1
         else:
             fail_count += 1
@@ -427,7 +408,7 @@ def group_actions_by_cryption(actions):
 
 # Run each cryption type's transfer actions as one batched transfer onto the secondary,
 # returning the paths that succeeded and those that failed
-def execute_batched_transfers(actions, primary_backend, secondary_backend, passphrase, show_progress, verbose, pretend_run, exit_on_failure):
+def execute_batched_transfers(actions, primary_backend, secondary_backend, passphrase, show_progress, flags):
     succeeded_paths = []
     failed_paths = []
     for cryption_type, group in group_actions_by_cryption(actions).items():
@@ -439,9 +420,7 @@ def execute_batched_transfers(actions, primary_backend, secondary_backend, passp
             cryption_type = cryption_type,
             passphrase = passphrase,
             show_progress = show_progress,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         succeeded_paths.extend(ok_paths)
         failed_paths.extend(fail_paths)
     return succeeded_paths, failed_paths
@@ -453,16 +432,14 @@ def execute_sync_actions_batched(
     secondary_backend,
     passphrase = None,
     show_progress = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     succeeded_paths, failed_paths = execute_batched_transfers(
-        actions, primary_backend, secondary_backend, passphrase, show_progress, verbose, pretend_run, exit_on_failure)
+        actions, primary_backend, secondary_backend, passphrase, show_progress, flags)
 
     # Handle recycle actions individually (rare; additive backups skip these)
     for action in actions:
         if normalize_action_type(action) == config.SyncActionType.RECYCLE:
-            recycled = recycle_action_path(action, secondary_backend, verbose, pretend_run, exit_on_failure)
+            recycled = recycle_action_path(action, secondary_backend, flags)
             (succeeded_paths if recycled else failed_paths).append(action.get("path", ""))
     logger.log_info("Sync complete: %d succeeded, %d failed" % (len(succeeded_paths), len(failed_paths)))
     return (len(failed_paths) == 0, succeeded_paths)
@@ -494,7 +471,7 @@ def verify_prerequisites(
 
 # Build the primary's hash map, or None. An empty primary would make every secondary
 # file an orphan, so it is refused rather than synced.
-def build_primary_hash_map(primary_info, primary_backend, skip_cache = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def build_primary_hash_map(primary_info, primary_backend, skip_cache = False, flags = runoptions.CallFlags()):
     primary_name = primary_info.get_locker_name()
     logger.log_info("Building primary hash map from %s..." % primary_name)
     primary_hashes = build_locker_hash_map(
@@ -502,9 +479,7 @@ def build_primary_hash_map(primary_info, primary_backend, skip_cache = False, ve
         locker_name = primary_name,
         excludes = [],
         use_cache = not skip_cache,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if primary_hashes is None:
         logger.log_error("Failed to build primary hash map")
         return None
@@ -515,15 +490,13 @@ def build_primary_hash_map(primary_info, primary_backend, skip_cache = False, ve
     return primary_hashes
 
 # Build a secondary's hash map, leaving out its excludes, or None
-def build_secondary_hash_map(sec_name, sec_backend, sec_excludes, skip_cache = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def build_secondary_hash_map(sec_name, sec_backend, sec_excludes, skip_cache = False, flags = runoptions.CallFlags()):
     secondary_hashes = build_locker_hash_map(
         backend = sec_backend,
         locker_name = sec_name,
         excludes = sec_excludes,
         use_cache = not skip_cache,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if secondary_hashes is None:
         logger.log_error("Failed to build secondary hash map for %s" % sec_name)
         return None
@@ -532,14 +505,12 @@ def build_secondary_hash_map(sec_name, sec_backend, sec_excludes, skip_cache = F
 
 # Approve sync actions: through the editor when interactive, else the transfers, and the
 # recycles too when recycling orphans. A cancelled editor approves none.
-def approve_sync_actions(actions, sec_name, interactive = True, recycle_orphans = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def approve_sync_actions(actions, sec_name, interactive = True, recycle_orphans = False, flags = runoptions.CallFlags()):
     if interactive:
         approved_actions = open_editor_for_sync_actions(
             actions = actions,
             target_name = sec_name,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if approved_actions is None:
             logger.log_warning("Editor cancelled for %s" % sec_name)
             return []
@@ -562,7 +533,7 @@ def get_sync_passphrase(primary_info, sec_info):
 # Update a secondary's cached hash map to reflect what was just moved, so a re-run within the
 # cache window does not re-detect the same files: uploaded files now match the primary, and
 # recycled ones and renamed uploads, which match no primary entry of their name, are dropped
-def update_cached_secondary_hashes(secondary_hashes, primary_hashes, succeeded, approved_actions, cache_file, verbose = False):
+def update_cached_secondary_hashes(secondary_hashes, primary_hashes, succeeded, approved_actions, cache_file, flags = runoptions.CallFlags()):
     recycled_paths = set(
         a.get("path", "") for a in approved_actions
         if normalize_action_type(a) == config.SyncActionType.RECYCLE)
@@ -581,28 +552,26 @@ def update_cached_secondary_hashes(secondary_hashes, primary_hashes, succeeded, 
         serialization.write_json_file(
             src = cache_file,
             json_data = secondary_hashes,
-            verbose = verbose)
+            flags = runoptions.CallFlags(verbose = flags.verbose))
 
 # Refresh a secondary's hash sidecar once, from authoritative local content: only when the
 # primary is local (correct plaintext) and the secondary a remote that hashes only in a
 # sidecar (e.g. SFTP). Returns whether the refresh, when there was one, succeeded.
-def refresh_secondary_sidecar(primary_backend, sec_backend, sec_name, excludes, verbose = False, pretend_run = False, exit_on_failure = False):
+def refresh_secondary_sidecar(primary_backend, sec_backend, sec_name, excludes, flags = runoptions.CallFlags()):
     if not isinstance(primary_backend, lockerbackend.LocalBackend) or not is_sidecar_only_backend(sec_backend):
         return True
     logger.log_info("Refreshing hash sidecar for %s..." % sec_name)
     if sec_backend.update_sidecar_from_local(
         local_root_path = primary_backend.get_root_path(),
         excludes = excludes,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
         return True
     logger.log_error("Failed to refresh hash sidecar for %s" % sec_name)
     return False
 
 # Plan a sync onto a secondary: the actions its hash map differs from the primary's by, as approved;
 # primary is the primary's (info, backend, hash map)
-def plan_secondary_sync(primary, sec_info, secondary_hashes, interactive = True, recycle_orphans = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def plan_secondary_sync(primary, sec_info, secondary_hashes, interactive = True, recycle_orphans = False, flags = runoptions.CallFlags()):
     primary_info, _, primary_hashes = primary
     sec_name = sec_info.get_locker_name()
     actions = build_sync_actions(
@@ -615,7 +584,7 @@ def plan_secondary_sync(primary, sec_info, secondary_hashes, interactive = True,
         logger.log_info("No sync actions needed for %s" % sec_name)
         return []
     logger.log_info("Found %d sync actions for %s" % (len(actions), sec_name))
-    return approve_sync_actions(actions, sec_name, interactive, recycle_orphans, verbose, pretend_run, exit_on_failure)
+    return approve_sync_actions(actions, sec_name, interactive, recycle_orphans, flags)
 
 # A secondary's excluded dirs plus its recycle folder, which syncs and its hash map leave out
 def get_secondary_sync_excludes(sec_info):
@@ -623,7 +592,7 @@ def get_secondary_sync_excludes(sec_info):
 
 # Run the approved actions onto a secondary in batches, then update its cached hash map and,
 # when asked and every action held, its sidecar; whether every step held
-def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, approved_actions, rebuild_sidecars = True, verbose = False, pretend_run = False, exit_on_failure = False):
+def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, approved_actions, rebuild_sidecars = True, flags = runoptions.CallFlags()):
     primary_info, primary_backend, primary_hashes = primary
     sec_name = sec_info.get_locker_name()
     logger.log_info("Executing %d approved actions for %s" % (len(approved_actions), sec_name))
@@ -633,48 +602,46 @@ def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, appro
         secondary_backend = sec_backend,
         passphrase = get_sync_passphrase(primary_info, sec_info),
         show_progress = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Sync failed for %s" % sec_name)
-        if exit_on_failure:
+        if flags.exit_on_failure:
             return False
-    if succeeded and not pretend_run:
+    if succeeded and not flags.pretend_run:
         update_cached_secondary_hashes(
             secondary_hashes, primary_hashes, succeeded, approved_actions,
-            get_cache_file(sec_name, get_secondary_sync_excludes(sec_info)), verbose)
+            get_cache_file(sec_name, get_secondary_sync_excludes(sec_info)), flags)
     if rebuild_sidecars and success:
         return refresh_secondary_sidecar(
-            primary_backend, sec_backend, sec_name, sec_info.get_excluded_dirs(), verbose, pretend_run, exit_on_failure)
+            primary_backend, sec_backend, sec_name, sec_info.get_excluded_dirs(), flags)
     return success
 
 # Sync the primary onto one secondary, returning whether every step held. A failed transfer
 # leaves the sidecar alone, so the next run re-detects and retries the missing files.
-def sync_secondary(primary, sec_info, sec_backend, skip_cache = False, interactive = True, recycle_orphans = False, rebuild_sidecars = True, verbose = False, pretend_run = False, exit_on_failure = False):
+def sync_secondary(primary, sec_info, sec_backend, skip_cache = False, interactive = True, recycle_orphans = False, rebuild_sidecars = True, flags = runoptions.CallFlags()):
     sec_name = sec_info.get_locker_name()
     sec_excludes = get_secondary_sync_excludes(sec_info)
     logger.log_info("Processing secondary: %s (excludes=%d patterns)" % (sec_name, len(sec_info.get_excluded_dirs())))
-    secondary_hashes = build_secondary_hash_map(sec_name, sec_backend, sec_excludes, skip_cache, verbose, pretend_run, exit_on_failure)
+    secondary_hashes = build_secondary_hash_map(sec_name, sec_backend, sec_excludes, skip_cache, flags)
     if secondary_hashes is None:
         return False
     approved_actions = plan_secondary_sync(
-        primary, sec_info, secondary_hashes, interactive, recycle_orphans, verbose, pretend_run, exit_on_failure)
+        primary, sec_info, secondary_hashes, interactive, recycle_orphans, flags)
     if not approved_actions:
         return True
     return apply_secondary_sync(
-        primary, sec_info, sec_backend, secondary_hashes, approved_actions, rebuild_sidecars, verbose, pretend_run, exit_on_failure)
+        primary, sec_info, sec_backend, secondary_hashes, approved_actions, rebuild_sidecars, flags)
 
 # Sync the primary, as (info, backend, hash map), onto each secondary in turn, stopping at the
 # first failure when exit_on_failure; True when every secondary synced
-def sync_secondaries(primary, secondary_infos, secondary_backends, skip_cache, interactive, recycle_orphans, rebuild_sidecars, verbose, pretend_run, exit_on_failure):
+def sync_secondaries(primary, secondary_infos, secondary_backends, skip_cache, interactive, recycle_orphans, rebuild_sidecars, flags):
     all_success = True
     for sec_info, sec_backend in zip(secondary_infos, secondary_backends, strict = True):
         if not sync_secondary(
             primary, sec_info, sec_backend,
-            skip_cache, interactive, recycle_orphans, rebuild_sidecars, verbose, pretend_run, exit_on_failure):
+            skip_cache, interactive, recycle_orphans, rebuild_sidecars, flags):
             all_success = False
-            if exit_on_failure:
+            if flags.exit_on_failure:
                 return False
     return all_success
 
@@ -686,9 +653,7 @@ def sync_lockers(
     interactive = True,
     recycle_orphans = False,
     rebuild_sidecars = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get locker info objects and their backends
     primary_info = lockerinfo.LockerInfo(primary_locker_type)
@@ -697,12 +662,12 @@ def sync_lockers(
     secondary_backends = [lockerbackend.get_backend_for_locker(info) for info in secondary_infos]
     if not verify_prerequisites(primary_backend, secondary_backends):
         return False
-    primary_hashes = build_primary_hash_map(primary_info, primary_backend, skip_cache, verbose, pretend_run, exit_on_failure)
+    primary_hashes = build_primary_hash_map(primary_info, primary_backend, skip_cache, flags)
     if not primary_hashes:
         return False
     return sync_secondaries(
         (primary_info, primary_backend, primary_hashes), secondary_infos, secondary_backends,
-        skip_cache, interactive, recycle_orphans, rebuild_sidecars, verbose, pretend_run, exit_on_failure)
+        skip_cache, interactive, recycle_orphans, rebuild_sidecars, flags)
 
 ###########################################################
 
@@ -724,7 +689,7 @@ def parse_locker_types(locker_names):
 
 # Sync the primary locker to each secondary named in the comma-separated list, clearing the
 # hash map cache first when asked; False, logged, when the sync fails
-def run_locker_sync(primary_locker_type, secondary_locker_names, skip_cache = False, clear_hash_cache = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_locker_sync(primary_locker_type, secondary_locker_names, skip_cache = False, clear_hash_cache = False, flags = runoptions.CallFlags()):
     secondary_locker_types = parse_locker_types(secondary_locker_names)
     if clear_hash_cache:
         logger.log_info("Clearing hash map cache...")
@@ -735,9 +700,7 @@ def run_locker_sync(primary_locker_type, secondary_locker_names, skip_cache = Fa
         primary_locker_type = primary_locker_type,
         secondary_locker_types = secondary_locker_types,
         skip_cache = skip_cache,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if success:
         logger.log_info("Locker sync completed successfully")
     else:

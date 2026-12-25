@@ -246,14 +246,14 @@ class Provisioner:
             return True
         name = self.server.get_vm_name()
         address = self.server.get_host()
-        verbose = self.flags.verbose
+        flags = runoptions.CallFlags(verbose = self.flags.verbose)
 
         # Build or start it
-        created = not virtualmachine.does_vm_exist(name, verbose = verbose)
+        created = not virtualmachine.does_vm_exist(name, flags = flags)
         if created:
-            if not self._create_vm(name, address, verbose):
+            if not self._create_vm(name, address, flags):
                 return False
-        elif not self._start_existing_vm(name, address, verbose):
+        elif not self._start_existing_vm(name, address, flags):
             return False
 
         # Wait for it to answer
@@ -264,35 +264,35 @@ class Provisioner:
 
         # A new guest finishes first boot before anything else runs, and that
         # state is kept to come back to
-        if created and not self._finish_first_boot(name, deadline, verbose):
+        if created and not self._finish_first_boot(name, deadline, flags):
             return False
 
         # Point the domain at it here
         domain = self.server.get_domain_name()
         if domain:
-            hostsfile.set_entries(address = address, domain = domain, sudo = True, verbose = True)
+            hostsfile.set_entries(address = address, domain = domain, sudo = True, flags = runoptions.CallFlags(verbose = True))
         return True
 
     # Reserve the guest's fixed address and start it; False for a guest built before fixed addresses
-    def _start_existing_vm(self, name, address, verbose):
-        actual_mac = virtualmachine.get_vm_interface_mac(name, verbose = verbose)
+    def _start_existing_vm(self, name, address, flags):
+        actual_mac = virtualmachine.get_vm_interface_mac(name, flags = flags.having(pretend_run = False))
         if actual_mac and actual_mac != virtualmachine.get_vm_mac(name):
             logger.log_error(
                 "%s was built before fixed addresses and will not come up at %s; "
                 "remove it with 'testvm destroy' and run this again" % (name, address))
             return False
-        if not virtualmachine.reserve_address(name, address, verbose = verbose):
+        if not virtualmachine.reserve_address(name, address, flags = runoptions.CallFlags(verbose = flags.verbose)):
             return False
-        virtualmachine.start_vm(name, verbose = verbose)
+        virtualmachine.start_vm(name, flags = flags.having(pretend_run = False))
         return True
 
     # Build the guest at its address, authorizing the entry's public key when one sits beside it
-    def _create_vm(self, name, address, verbose):
+    def _create_vm(self, name, address, flags):
         key_file = self.server.get_key_filepath()
         public_key = key_file + ".pub" if key_file and os.path.isfile(key_file + ".pub") else None
         return virtualmachine.create_vm(
             vm_name = name, ssh_key_file = public_key, address = address,
-            verbose = verbose, exit_on_failure = False)
+            flags = runoptions.CallFlags(verbose = flags.verbose))
 
     # Poll the ssh port until it answers; False once the deadline passes
     def wait_for_ssh(self, address, deadline):
@@ -305,7 +305,7 @@ class Provisioner:
 
     # Wait out cloud-init as root, then snapshot the fresh guest. sshd answers
     # before cloud-init has written root's key, so the first logins can be refused.
-    def _finish_first_boot(self, name, deadline, verbose):
+    def _finish_first_boot(self, name, deadline, flags):
         if not self.wait_for_login("root", deadline):
             logger.log_error("root cannot log in to the new guest with %s" % self.server.get_key_filepath())
             return False
@@ -314,7 +314,7 @@ class Provisioner:
                 logger.log_error("root cannot log in to the new guest with %s" % self.server.get_key_filepath())
                 return False
             connection.run_blocking(["cloud-init", "status", "--wait"])
-        virtualmachine.snapshot_vm(name, SNAPSHOT_FRESH, verbose = verbose)
+        virtualmachine.snapshot_vm(name, SNAPSHOT_FRESH, flags = runoptions.CallFlags(verbose = flags.verbose))
         return True
 
     # The account, created on first contact as root
@@ -426,8 +426,8 @@ class Provisioner:
             return True
         name = self.server.get_vm_name()
         if self.server.is_local_vm():
-            virtualmachine.delete_snapshot(name, SNAPSHOT_PRE_SSHD, verbose = self.flags.verbose)
-            virtualmachine.snapshot_vm(name, SNAPSHOT_PRE_SSHD, verbose = self.flags.verbose)
+            virtualmachine.delete_snapshot(name, SNAPSHOT_PRE_SSHD, flags = runoptions.CallFlags(verbose = self.flags.verbose))
+            virtualmachine.snapshot_vm(name, SNAPSHOT_PRE_SSHD, flags = runoptions.CallFlags(verbose = self.flags.verbose))
         if not self._run_sshd_hardening(user):
             return False
         return self._check_sshd_hardened(user, name)
@@ -452,7 +452,7 @@ class Provisioner:
         if not self.can_log_in(user):
             if self.server.is_local_vm():
                 logger.log_error("%s lost its key login; reverting to %s" % (user, SNAPSHOT_PRE_SSHD))
-                virtualmachine.revert_vm(name, SNAPSHOT_PRE_SSHD, verbose = self.flags.verbose)
+                virtualmachine.revert_vm(name, SNAPSHOT_PRE_SSHD, flags = runoptions.CallFlags(verbose = self.flags.verbose))
             else:
                 logger.log_error("%s lost its key login; recover through the provider's console" % user)
             return False
@@ -540,20 +540,18 @@ def provision_server(
     server,
     stages,
     components = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     provisioner = Provisioner(
         server = server,
         components = components,
         stages = stages,
         flags = runoptions.RunFlags(
-            verbose = verbose,
+            verbose = flags.verbose,
             pretend_run = False,
-            exit_on_failure = exit_on_failure))
+            exit_on_failure = flags.exit_on_failure))
     for line in provisioner.describe():
         logger.log_info(line)
-    if pretend_run:
+    if flags.pretend_run:
         return
 
     # Run
@@ -567,13 +565,13 @@ def provision_server(
 
 # Connect to a server entry, run the hardening checks against it and disconnect, returning
 # the results; quits when no host is configured for it
-def verify_server(server_index, domain = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def verify_server(server_index, domain = None, flags = runoptions.CallFlags()):
     connection = serverinfo.get_connection(
         server_index = server_index,
         flags = runoptions.RunFlags(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure))
+            verbose = flags.verbose,
+            pretend_run = flags.pretend_run,
+            exit_on_failure = flags.exit_on_failure))
     if not connection:
         logger.log_error(
             "No host configured for server %s" % server_index, quit_program = True)
@@ -583,6 +581,6 @@ def verify_server(server_index, domain = None, verbose = False, pretend_run = Fa
             connection = connection,
             domain = domain,
             public_ports = runner.get_public_ports(server_index),
-            verbose = False)
+            flags = runoptions.CallFlags())
     finally:
         connection.teardown()

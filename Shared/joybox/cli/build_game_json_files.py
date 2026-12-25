@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import gamecollection
 from joybox import collection
@@ -62,9 +63,7 @@ def main():
         games = games_to_process,
         locker_type = args.locker_type,
         create_disc_playlists = args.create_playlists,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

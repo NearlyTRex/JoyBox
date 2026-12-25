@@ -86,18 +86,18 @@ def is_step_for_host(step):
 def get_added_arguments(name, step, setup_params):
     kind = step["kind"]
     install_dir, backups_dir = get_step_dirs(name, step)
-    flags = {"verbose": setup_params.verbose, "pretend_run": setup_params.pretend_run, "exit_on_failure": setup_params.exit_on_failure}
+    flags = setup_params.flags
     if kind in RELEASE_KINDS:
         return {
             "install_name": name, "install_dir": install_dir, "backups_dir": backups_dir,
-            "locker_type": setup_params.locker_type, "skip_autobackup": setup_params.skip_autobackup, **flags}
+            "locker_type": setup_params.locker_type, "skip_autobackup": setup_params.skip_autobackup, "flags": flags}
     if kind == "stored_release":
-        return {"install_name": name, "install_dir": install_dir, "archive_dir": backups_dir, **flags}
+        return {"install_name": name, "install_dir": install_dir, "archive_dir": backups_dir, "flags": flags}
     if kind == "github_repository":
-        return {"output_dir": install_dir, **flags}
+        return {"output_dir": install_dir, "flags": flags}
     if kind == "github_archive":
-        return {"output_dir": backups_dir, "locker_type": setup_params.locker_type, **flags}
-    return {"tool_name": name, **flags}
+        return {"output_dir": backups_dir, "locker_type": setup_params.locker_type, "flags": flags}
+    return {"tool_name": name, "flags": flags}
 
 # A {program_config:<key>} or {program_path_config:<key>}[/<sub path>] value from the program's
 # config, None when that key is unset; the value itself when it names neither

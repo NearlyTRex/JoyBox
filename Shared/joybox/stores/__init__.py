@@ -1,5 +1,6 @@
 # Imports
 from joybox import logger
+from joybox import runoptions
 from .amazon import Amazon
 from .disc import Disc
 from .epic import Epic
@@ -62,60 +63,48 @@ def find_store_class(matches):
 def get_matching_store(
     matches,
     login = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     store_class = find_store_class(matches)
     if not store_class:
         return None
-    return prepare_store(create_store(store_class), login, verbose, pretend_run, exit_on_failure)
+    return prepare_store(create_store(store_class), login, flags)
 
 # Log the store in when asked, then hand it back; None passes through
 def prepare_store(
     instance,
     login = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if instance and login:
         instance.login(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return instance
 
 # The store whose name matches exactly, logged in when asked; None when none does
 def get_store_by_name(
     store_name,
     login = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return get_matching_store(
         lambda store_class: store_class.TYPE.val() == store_name,
-        login, verbose, pretend_run, exit_on_failure)
+        login, flags)
 
 # The store of the given StoreType, logged in when asked; None when none is
 def get_store_by_type(
     store_type,
     login = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return get_matching_store(
         lambda store_class: store_class.TYPE == store_type,
-        login, verbose, pretend_run, exit_on_failure)
+        login, flags)
 
 # The store whose games file under the platform, logged in when asked; None when none do
 def get_store_by_platform(
     store_platform,
     login = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return get_matching_store(
         lambda store_class: store_class.PLATFORM == store_platform,
-        login, verbose, pretend_run, exit_on_failure)
+        login, flags)
 
 # The game's store and the identifier the store installs and launches it by; (None, None) when
 # the game is missing or invalid, or its platform has no store
@@ -133,13 +122,11 @@ def get_store_by_categories(
     store_category,
     store_subcategory,
     login = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return get_matching_store(
         lambda store_class: (store_class.SUPERCATEGORY, store_class.CATEGORY, store_class.SUBCATEGORY) ==
             (store_supercategory, store_category, store_subcategory),
-        login, verbose, pretend_run, exit_on_failure)
+        login, flags)
 
 # Check if store platform, without setting the store up
 def is_store_platform(store_platform):

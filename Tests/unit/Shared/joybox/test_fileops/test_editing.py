@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import fileops
+from joybox import runoptions
 from file_helpers import write
 from fileops_helpers import read, tree, fail
 
@@ -25,7 +26,7 @@ def test_fileio_error_removes_the_partial_destination_and_logs_the_source(tmp_pa
 
 def test_fileio_error_keeps_the_destination_in_a_pretend_run(tmp_path):
     dest = write(tmp_path / "dest.bin")
-    fileops.report_fileio_error("src.bin", dest, pretend_run = True)
+    fileops.report_fileio_error("src.bin", dest, flags = runoptions.CallFlags(pretend_run = True))
     assert os.path.exists(dest)
 
 
@@ -59,13 +60,13 @@ def test_empty_directory_removal_stops_at_a_failure(tmp_path, monkeypatch):
 def test_lowercasing_renames_files_and_directories(tmp_path):
     write(tmp_path / "Dir" / "Sub" / "File.TXT")
     write(tmp_path / "lower.txt")
-    assert fileops.lowercase_all_paths(str(tmp_path), verbose = True)
+    assert fileops.lowercase_all_paths(str(tmp_path), flags = runoptions.CallFlags(verbose = True))
     assert tree(tmp_path) == {"dir", os.path.join("dir", "sub"), os.path.join("dir", "sub", "file.txt"), "lower.txt"}
 
 
 def test_lowercasing_in_a_pretend_run(tmp_path):
     write(tmp_path / "File.TXT")
-    assert fileops.lowercase_all_paths(str(tmp_path), pretend_run = True)
+    assert fileops.lowercase_all_paths(str(tmp_path), flags = runoptions.CallFlags(pretend_run = True))
     assert tree(tmp_path) == {"File.TXT"}
 
 
@@ -74,7 +75,7 @@ def test_lowercasing_reports_a_failed_rename(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "rename", fail)
     assert not fileops.lowercase_all_paths(str(tmp_path))
     with pytest.raises(SystemExit):
-        fileops.lowercase_all_paths(str(tmp_path), exit_on_failure = True)
+        fileops.lowercase_all_paths(str(tmp_path), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def sjis_name(text):
@@ -84,7 +85,7 @@ def sjis_name(text):
 
 def test_decoding_renames_legacy_files_and_directories(tmp_path):
     write(tmp_path / sjis_name("顔") / sjis_name("主人公1.png"))
-    assert fileops.decode_legacy_filenames(str(tmp_path), "cp932", verbose = True)
+    assert fileops.decode_legacy_filenames(str(tmp_path), "cp932", flags = runoptions.CallFlags(verbose = True))
     assert tree(tmp_path) == {"顔", os.path.join("顔", "主人公1.png")}
 
 
@@ -120,7 +121,7 @@ def split_at_backslash(text):
 def test_decoding_rejoins_a_name_split_at_a_backslash(tmp_path):
     write(tmp_path / "Picture" / os.path.join(*split_at_backslash("表示.png")))
     write(tmp_path / "Picture" / os.path.join(*split_at_backslash("表示２.png")))
-    assert fileops.decode_legacy_filenames(str(tmp_path), "cp932", verbose = True)
+    assert fileops.decode_legacy_filenames(str(tmp_path), "cp932", flags = runoptions.CallFlags(verbose = True))
     assert tree(tmp_path) == {"Picture", os.path.join("Picture", "表示.png"), os.path.join("Picture", "表示２.png")}
 
 
@@ -161,7 +162,7 @@ def test_decoding_in_a_pretend_run(tmp_path):
     write(tmp_path / sjis_name("顔.png"))
     first, second = split_at_backslash("表示.png")
     write(tmp_path / first / second)
-    assert fileops.decode_legacy_filenames(str(tmp_path), "cp932", pretend_run = True)
+    assert fileops.decode_legacy_filenames(str(tmp_path), "cp932", flags = runoptions.CallFlags(pretend_run = True))
     assert tree(tmp_path) == {sjis_name("顔.png"), first, os.path.join(first, second)}
 
 
@@ -170,7 +171,7 @@ def test_decoding_reports_a_failed_rename(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "rename", fail)
     assert not fileops.decode_legacy_filenames(str(tmp_path), "cp932")
     with pytest.raises(SystemExit):
-        fileops.decode_legacy_filenames(str(tmp_path), "cp932", exit_on_failure = True)
+        fileops.decode_legacy_filenames(str(tmp_path), "cp932", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_sanitizing_filenames_honours_the_extension_filter(tmp_path):

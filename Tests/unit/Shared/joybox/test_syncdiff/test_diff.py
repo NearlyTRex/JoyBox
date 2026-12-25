@@ -8,6 +8,7 @@ import pytest
 from joybox import fileops
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import sync
 from joybox import syncdiff
@@ -85,7 +86,7 @@ def test_a_quick_diff_compares_sizes_only(rclone, recording_command, quiet, tmp_
 
 
 def test_a_verbose_diff_shows_progress(rclone, recording_command, quiet, tmp_path):
-    run_diff(tmp_path, verbose = True)
+    run_diff(tmp_path, flags = runoptions.CallFlags(verbose = True))
 
     assert "--progress" in recording_command.only()
 
@@ -281,7 +282,7 @@ def test_a_verbose_diff_sync_explains_changed_files(generated_diffs, transfers, 
     monkeypatch.setattr(logger, "log_info", messages.append)
     monkeypatch.setattr(logger, "log_warning", messages.append)
 
-    assert run_diff_sync(verbose = True) is True
+    assert run_diff_sync(flags = runoptions.CallFlags(verbose = True)) is True
     assert "Local is newer: local.zip" in messages
     assert "Remote is newer: remote.zip" in messages
     assert "Could not get modtime for: unknown.zip" in messages

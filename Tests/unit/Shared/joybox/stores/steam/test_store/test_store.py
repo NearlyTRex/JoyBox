@@ -9,6 +9,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import storebase
 from joybox.stores import steam
 from steam_helpers import STEAM_SETTINGS, STEAMID64
@@ -128,10 +129,10 @@ def test_each_purchase_probes_its_page_once(steam_store, owned, reachable):
 
 
 def test_purchases_are_cached_for_a_day(steam_store, owned):
-    steam_store.get_latest_purchases(verbose = True)
+    steam_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
     owned["json"] = {"response": {"games": []}}
 
-    again = steam_store.get_latest_purchases(verbose = True)
+    again = steam_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
 
     assert len(owned["fetched"]) == 1
     assert [p.get_value(config.JSON_KEY_STORE_APPID) for p in again] == ["220", "400"]
@@ -160,7 +161,7 @@ def test_an_unreadable_cache_is_refetched(steam_store, owned, cached):
     owned["cache"].parent.mkdir(parents = True)
     owned["cache"].write_text(json.dumps(cached))
 
-    assert len(steam_store.get_latest_purchases(verbose = True)) == 2
+    assert len(steam_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))) == 2
     assert len(owned["fetched"]) == 1
 
 
@@ -183,7 +184,7 @@ def test_purchases_need_the_api(steam_store, owned, reachable):
 def test_a_failed_cache_write_still_returns_purchases(steam_store, owned, monkeypatch):
     monkeypatch.setattr(storebase.store.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert len(steam_store.get_latest_purchases(verbose = True)) == 2
+    assert len(steam_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))) == 2
 
 
 def test_app_info_is_parsed(steam_store, tools, recording_command, reachable, no_manifest):
@@ -384,9 +385,9 @@ def test_a_failed_archive_removes_its_temp(steam_store, depot, tmp_path):
 
 
 def test_a_pretend_download_makes_no_real_temp_directory(steam_store, depot, tmp_path):
-    steam_store.download("220", str(tmp_path / "out"), pretend_run = True)
+    steam_store.download("220", str(tmp_path / "out"), flags = runoptions.CallFlags(pretend_run = True))
 
-    assert depot["temp_kwargs"][0]["pretend_run"] is True
+    assert depot["temp_kwargs"][0]["flags"].pretend_run is True
 
 
 def test_a_download_needs_a_temp_directory(steam_store, depot, recording_command, monkeypatch, tmp_path):

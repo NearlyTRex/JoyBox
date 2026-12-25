@@ -10,6 +10,7 @@ from joybox import paths
 from joybox import programcatalog
 from joybox import programs
 from joybox import commandpaths
+from joybox import runoptions
 from joybox.toolbase.data import ToolData
 
 # A launch value that is the path of a JoyBox command, by its name
@@ -47,24 +48,20 @@ class ToolLaunch(ToolData):
         return options
 
     # Run a launch command; quits with an error when it fails
-    def run_launch_command(self, launch_cmd, options = None, verbose = False, pretend_run = False, exit_on_failure = False):
+    def run_launch_command(self, launch_cmd, options = None, flags = runoptions.CallFlags()):
         code = command.run_returncode_command(
             cmd = launch_cmd,
             options = options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
             logger.log_error("Launch command failed with code %d" % code, quit_program = True)
 
     # Run the installed program with the args, cwd and env of its [launch] data and wait for it to exit;
     # quits when it is not installed or fails
-    def launch(self, verbose = False, pretend_run = False, exit_on_failure = False):
+    def launch(self, flags = runoptions.CallFlags()):
         program = self.get_installed_program()
         launch = programcatalog.get_launch(programcatalog.FAMILY_TOOLS, self.get_name())
         self.run_launch_command(
             [program] + launch.get("args", []),
             options = self.get_launch_options(program, launch),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)

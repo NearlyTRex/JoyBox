@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, dat
 
 
@@ -193,7 +194,7 @@ def test_pretending_does_not_write_a_cache_dat_file(tmp_path):
     database.add_game(make_entry())
     target = tmp_path / "out.txt"
 
-    assert database.export_cache_dat_file(str(target), pretend_run = True) is True
+    assert database.export_cache_dat_file(str(target), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 
@@ -201,7 +202,7 @@ def test_pretending_does_not_import_a_cache_dat_file(tmp_path):
     source = write_cache(tmp_path / "cache.txt", [make_entry(md5 = "abc123")])
     database = dat.Dat()
 
-    assert database.import_cache_dat_file(source, pretend_run = True) is True
+    assert database.import_cache_dat_file(source, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert database.game_database == {}
 
 
@@ -307,7 +308,7 @@ def test_pretending_does_not_import_a_clrmamepro_dat_file(tmp_path):
     source = write_xml(tmp_path / "roms.dat", CLRMAMEPRO_DOC)
     database = dat.Dat()
 
-    assert database.import_clrmamepro_dat_file(source, pretend_run = True) is True
+    assert database.import_clrmamepro_dat_file(source, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert database.game_database == {}
 
 
@@ -387,7 +388,7 @@ def test_a_correctly_named_file_is_not_moved(tmp_path):
 
 def test_a_missing_cache_dat_file_quits_when_asked(tmp_path):
     with pytest.raises(SystemExit):
-        dat.Dat().import_cache_dat_file(str(tmp_path / "absent.dat"), exit_on_failure = True)
+        dat.Dat().import_cache_dat_file(str(tmp_path / "absent.dat"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_an_unwritable_cache_dat_file_reports_failure(tmp_path):
@@ -402,12 +403,12 @@ def test_an_unwritable_cache_dat_file_quits_when_asked(tmp_path):
     database.add_game(make_entry())
 
     with pytest.raises(SystemExit):
-        database.export_cache_dat_file(str(tmp_path), exit_on_failure = True)
+        database.export_cache_dat_file(str(tmp_path), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_missing_clrmamepro_dat_file_quits_when_asked(tmp_path):
     with pytest.raises(SystemExit):
-        dat.Dat().import_clrmamepro_dat_file(str(tmp_path / "absent.dat"), exit_on_failure = True)
+        dat.Dat().import_clrmamepro_dat_file(str(tmp_path / "absent.dat"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_verbose_operations_log_what_they_touch(tmp_path, monkeypatch):
@@ -420,10 +421,10 @@ def test_verbose_operations_log_what_they_touch(tmp_path, monkeypatch):
     (roms / "a.sfc").write_bytes(b"a")
 
     database = dat.Dat()
-    assert database.import_cache_dat_file(cache, verbose = True)
-    assert database.export_cache_dat_file(str(tmp_path / "out.txt"), verbose = True)
-    assert database.import_clrmamepro_dat_file(xml, verbose = True)
-    database.rename_files(str(roms), verbose = True)
+    assert database.import_cache_dat_file(cache, flags = runoptions.CallFlags(verbose = True))
+    assert database.export_cache_dat_file(str(tmp_path / "out.txt"), flags = runoptions.CallFlags(verbose = True))
+    assert database.import_clrmamepro_dat_file(xml, flags = runoptions.CallFlags(verbose = True))
+    database.rename_files(str(roms), flags = runoptions.CallFlags(verbose = True))
 
     assert any(cache in message for message in messages)
     assert any("out.txt" in message for message in messages)

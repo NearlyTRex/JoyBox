@@ -6,6 +6,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, gamecollection
 from gameinfo_helpers import CATEGORY, SUBCATEGORY, write_game
 
@@ -81,7 +82,7 @@ def test_every_rom_game_with_json_is_built(game_tree):
     write_game(game_tree, name = "Contra")
     write_game(game_tree, name = "Zelda")
 
-    games = list(gamecollection.iterate_rom_game_infos(verbose = True))
+    games = list(gamecollection.iterate_rom_game_infos(flags = runoptions.CallFlags(verbose = True)))
 
     assert [(game.get_category(), game.get_subcategory(), game.get_name()) for game in games] == [
         (CATEGORY, SUBCATEGORY, "Contra"), (CATEGORY, SUBCATEGORY, "Zelda")]
@@ -98,10 +99,10 @@ def test_an_action_runs_on_every_included_rom_game(game_tree):
 
     assert gamecollection.run_on_all_rom_games(
         action, include = lambda game_info: game_info.get_name() != "Beta",
-        locker_type = config.LockerType.LOCAL, pretend_run = True) is True
+        locker_type = config.LockerType.LOCAL, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert [name for name, _ in calls] == ["Alpha", "Gamma"]
     assert calls[0][1] == {
-        "locker_type": config.LockerType.LOCAL, "verbose": False, "pretend_run": True, "exit_on_failure": False}
+        "locker_type": config.LockerType.LOCAL, "flags": runoptions.CallFlags(pretend_run = True)}
 
 
 def test_an_action_on_every_rom_game_stops_at_the_first_failure(game_tree):

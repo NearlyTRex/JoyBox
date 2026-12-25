@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
+from joybox import runoptions
 from joybox.cli import clean_game_hash_files
 
 
@@ -27,7 +28,7 @@ def tool(monkeypatch, isolated_settings):
 def test_every_hash_file_is_sorted(tool):
     tool.run("--no-preview", "-p")
 
-    assert tool.sorted == [{"verbose": False, "pretend_run": True, "exit_on_failure": False}]
+    assert tool.sorted == [{"flags": runoptions.CallFlags(pretend_run = True)}]
 
 
 def test_the_preview_names_the_hash_directory(tool):

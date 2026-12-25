@@ -6,6 +6,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import cryption, hashing
 from hashing_helpers import entry, manifest
 
@@ -111,7 +112,7 @@ def test_entries_are_written_in_key_order(json_file):
 
 
 def test_a_pretend_write_leaves_no_manifest(json_file):
-    hashing.write_hash_file_json(json_file, manifest(entry("Games", "one.zip")), pretend_run = True)
+    hashing.write_hash_file_json(json_file, manifest(entry("Games", "one.zip")), flags = runoptions.CallFlags(pretend_run = True))
 
     assert not os.path.exists(json_file)
 
@@ -162,7 +163,7 @@ def test_a_csv_manifest_creates_its_parent_directory(tmp_path):
 
 
 def test_a_pretend_csv_write_leaves_no_manifest(csv_file):
-    assert hashing.write_hash_file_csv(csv_file, {}, pretend_run = True) is True
+    assert hashing.write_hash_file_csv(csv_file, {}, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(csv_file)
 
 
@@ -211,10 +212,10 @@ def test_sorting_orders_a_manifest_written_out_of_order(json_file):
 
 def test_verbose_csv_reads_writes_and_sorts_report_the_file(csv_file, json_file, caplog):
     contents = manifest(entry("Games", "one.zip"))
-    hashing.write_hash_file_csv(csv_file, contents, verbose = True)
-    hashing.read_hash_file_csv(csv_file, verbose = True)
+    hashing.write_hash_file_csv(csv_file, contents, flags = runoptions.CallFlags(verbose = True))
+    hashing.read_hash_file_csv(csv_file, flags = runoptions.CallFlags(verbose = True))
     hashing.write_hash_file_json(json_file, contents)
-    hashing.sort_hash_file(json_file, verbose = True)
+    hashing.sort_hash_file(json_file, flags = runoptions.CallFlags(verbose = True))
 
     out = caplog.text
     assert "Writing CSV hash file" in out
@@ -234,7 +235,7 @@ def test_a_malformed_csv_manifest_quits_when_failures_are_fatal(csv_file):
         handle.write("dir,filename\nGames,one.zip\n")
 
     with pytest.raises(SystemExit):
-        hashing.read_hash_file_csv(csv_file, exit_on_failure = True)
+        hashing.read_hash_file_csv(csv_file, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_an_unwritable_csv_manifest_reports_failure(tmp_path):
@@ -245,4 +246,4 @@ def test_an_unwritable_csv_manifest_reports_failure(tmp_path):
     assert hashing.write_hash_file_csv(target, manifest(entry("Games", "one.zip"))) is False
     with pytest.raises(SystemExit):
         hashing.write_hash_file_csv(target, manifest(entry("Games", "one.zip")),
-                                    exit_on_failure = True)
+                                    flags = runoptions.CallFlags(exit_on_failure = True))

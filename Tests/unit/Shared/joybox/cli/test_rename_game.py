@@ -5,6 +5,7 @@ import pytest
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox import collection
 from joybox import config
+from joybox import runoptions
 from joybox.cli import rename_game
 
 OLD = "Total Carnage (World) (totcam)"
@@ -28,7 +29,7 @@ def test_a_rom_is_renamed_in_every_locker_by_default(tool):
         "game_category": config.Category.OTHER,
         "game_subcategory": config.Subcategory.OTHER_ARCADE,
         "old_name": OLD, "new_name": NEW, "locker_type": config.LockerType.ALL,
-        "verbose": False, "pretend_run": False, "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
 
 
 def test_the_supercategory_locker_and_run_flags_are_passed_through(tool):
@@ -36,7 +37,7 @@ def test_the_supercategory_locker_and_run_flags_are_passed_through(tool):
 
     call = tool.rename.calls[0]
     assert (call["game_supercategory"], call["locker_type"]) == (config.Supercategory.DLC, config.LockerType.LOCAL)
-    assert (call["verbose"], call["pretend_run"], call["exit_on_failure"]) == (True, True, True)
+    assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
 
 
 def test_the_preview_lists_each_locker_path_and_the_lockers(tool):

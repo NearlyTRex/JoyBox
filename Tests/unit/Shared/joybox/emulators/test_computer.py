@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import sourcebuild
 from joybox import release
 from joybox import programs
@@ -119,11 +120,11 @@ def test_the_linux_builds_link_their_binary_as_the_apprun(online):
 
 
 def test_setup_passes_the_setup_params_through(online):
-    params = config.SetupParams(locker_type = "local", verbose = True, pretend_run = True, exit_on_failure = True)
+    params = config.SetupParams(locker_type = "local", flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     computer.Computer().setup(params)
 
-    assert [(call["locker_type"], call["verbose"], call["pretend_run"], call["exit_on_failure"])
+    assert [(call["locker_type"], call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure)
             for call in online.calls] == [("local", True, True, True)] * len(PROGRAMS) * len(PLATFORMS)
 
 
@@ -157,9 +158,9 @@ def test_setup_offline_restores_both_programs_for_each_platform(stored):
 
 
 def test_setup_offline_passes_the_setup_params_through(stored):
-    computer.Computer().setup_offline(config.SetupParams(verbose = True, pretend_run = True, exit_on_failure = True))
+    computer.Computer().setup_offline(config.SetupParams(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)))
 
-    assert [(call["verbose"], call["pretend_run"], call["exit_on_failure"])
+    assert [(call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure)
             for call in stored.calls] == [(True, True, True)] * len(PROGRAMS) * len(PLATFORMS)
 
 
@@ -199,10 +200,10 @@ def test_the_win31_config_keeps_the_dosbox_section_first(touched):
 
 
 def test_configure_passes_the_setup_params_through(touched):
-    computer.Computer().configure(config.SetupParams(verbose = True, pretend_run = True, exit_on_failure = True))
+    computer.Computer().configure(config.SetupParams(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)))
 
     assert [kwargs for _, _, kwargs in touched["calls"]] == [
-        {"verbose": True, "pretend_run": True, "exit_on_failure": True}] * len(computer.Computer().get_config_files())
+        {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}] * len(computer.Computer().get_config_files())
 
 
 def test_configure_stops_when_a_config_file_cannot_be_written(touched):
@@ -228,7 +229,7 @@ def test_launch_hands_off_to_the_computer_launcher(monkeypatch):
 
     assert computer.Computer().launch(
         game, capture_type = "video", capture_file = "/cap.mp4", fullscreen = True,
-        verbose = True, pretend_run = True, exit_on_failure = True) is True
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)) is True
     assert launched == {
         "game_info": game, "capture_type": "video", "capture_file": "/cap.mp4", "fullscreen": True,
-        "verbose": True, "pretend_run": True, "exit_on_failure": True}
+        "flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}

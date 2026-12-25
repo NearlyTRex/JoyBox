@@ -1,4 +1,5 @@
 # Local imports
+from joybox import runoptions
 from joybox import secretstore
 from joybox import serialization
 from joybox import platform_info
@@ -729,10 +730,8 @@ def generate_default_config_content(sections = None, include_secret_references =
     return content
 
 # Write the generated default ini, limited to the given sections and overlaid with values, to path
-def create_default_config_file(path, sections = None, include_secret_references = True, values = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def create_default_config_file(path, sections = None, include_secret_references = True, values = None, flags = runoptions.CallFlags()):
     return serialization.write_text_file(
         src = path,
         contents = generate_default_config_content(sections, include_secret_references, values),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import storebase
 from humble_helpers import MANAGER_CMD
 
@@ -49,10 +50,10 @@ def test_a_download_is_archived_and_its_temp_removed(humble_store, temp, recordi
 
 
 def test_a_download_passes_its_flags_through(humble_store, temp, recording_command, tmp_path):
-    humble_store.download(APPNAME, str(tmp_path / "out"), verbose = True, pretend_run = True, exit_on_failure = True)
+    humble_store.download(APPNAME, str(tmp_path / "out"), flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
-    assert recording_command.calls[0]["kwargs"] == {"verbose": True, "pretend_run": True, "exit_on_failure": True}
-    assert temp["archived"][0][2]["pretend_run"] is True
+    assert recording_command.calls[0]["kwargs"] == {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
+    assert temp["archived"][0][2]["flags"].pretend_run is True
 
 
 def test_a_download_that_archives_nothing_fails(humble_store, temp, monkeypatch, tmp_path):

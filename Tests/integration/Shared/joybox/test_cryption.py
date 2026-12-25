@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import cryption
+from joybox import runoptions
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_tool("Gpg"), pytest.mark.slow]
 
@@ -118,7 +119,7 @@ def test_pretending_encrypts_nothing(plain_file, tmp_path):
 
     assert cryption.encrypt_file(
         src = plain_file, passphrase = PASSPHRASE, output_file = target,
-        pretend_run = True) is True
+        flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(target)
 
 

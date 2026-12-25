@@ -36,9 +36,7 @@ class ToolInstall(ToolData):
             success = fileops.touch_file(
                 src = paths.join_paths(environment.get_tools_root_dir(), config_filename),
                 contents = config_contents.strip(),
-                verbose = setup_params.verbose,
-                pretend_run = setup_params.pretend_run,
-                exit_on_failure = setup_params.exit_on_failure)
+                flags = setup_params.flags)
             if not success:
                 logger.log_error("Could not setup %s config files" % self.get_name())
                 return False
@@ -54,9 +52,7 @@ class ToolInstall(ToolData):
             description = description,
             command = command_name,
             icon = icon,
-            verbose = setup_params.verbose,
-            pretend_run = setup_params.pretend_run,
-            exit_on_failure = setup_params.exit_on_failure)
+            flags = setup_params.flags)
         if not success:
             logger.log_error("Could not setup the %s launcher" % self.get_name())
             return False

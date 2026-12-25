@@ -32,9 +32,7 @@ class RClone(toolbase.ToolBase):
             success = fileops.touch_file(
                 src = paths.join_paths(environment.get_tools_root_dir(), config_filename),
                 contents = CONFIG_NOTE,
-                verbose = setup_params.verbose,
-                pretend_run = setup_params.pretend_run,
-                exit_on_failure = setup_params.exit_on_failure)
+                flags = setup_params.flags)
             if not success:
                 logger.log_error("Could not setup RClone config files")
                 return False

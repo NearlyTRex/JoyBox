@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox.nintendo import threeds
 from joybox import arguments
@@ -46,9 +47,7 @@ def main():
         input_path = input_path,
         cia_to_cci = args.cia_to_cci, cci_to_cia = args.cci_to_cia, trim_cci = args.trim_cci,
         untrim_cci = args.untrim_cci, extract_cia = args.extract_cia, info = args.info,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

@@ -14,6 +14,7 @@ from joybox import command
 from joybox import fileops
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 
 # How long to wait for a server to show its key
 SCAN_TIMEOUT_SECONDS = 10
@@ -31,7 +32,7 @@ def get_host_entry(host, port = 22):
 
 # Append known_hosts lines to the file (the user's own by default), making its directory
 # private when it is new; False when the file cannot be written
-def append_known_hosts_lines(lines, known_hosts_path = None, verbose = False, exit_on_failure = False):
+def append_known_hosts_lines(lines, known_hosts_path = None, flags = runoptions.CallFlags()):
     known_hosts_path = known_hosts_path or get_known_hosts_path()
     known_hosts_dir = os.path.dirname(known_hosts_path)
     if not paths.does_path_exist(known_hosts_dir):
@@ -41,8 +42,7 @@ def append_known_hosts_lines(lines, known_hosts_path = None, verbose = False, ex
         known_hosts_path,
         contents = "\n".join(lines) + "\n",
         contents_mode = "a",
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(pretend_run = False))
 
 # Check whether a host's key is already recorded
 def is_host_known(host, port = 22):
@@ -53,26 +53,26 @@ def is_host_known(host, port = 22):
     return bool((output or "").strip())
 
 # Record a host's key the first time it is seen
-def remember_host(host, port = 22, verbose = False, pretend_run = False, exit_on_failure = False):
+def remember_host(host, port = 22, flags = runoptions.CallFlags()):
     entry = get_host_entry(host, port)
     if entry in _checked or is_host_known(host, port):
         _checked.add(entry)
         return True
 
     # Ask the server for its keys
-    if pretend_run:
+    if flags.pretend_run:
         logger.log_info("Would trust the host key of %s, seen for the first time" % entry)
         return True
     output = command.run_output_command(
         ["ssh-keyscan", "-T", str(SCAN_TIMEOUT_SECONDS), "-p", str(port), host],
-        verbose = verbose)
+        flags = runoptions.CallFlags(verbose = flags.verbose))
     lines = [line for line in (output or "").splitlines() if line.strip() and not line.startswith("#")]
     if not lines:
         logger.log_error("Unable to read the host key of %s; it is not trusted, so connecting to it will fail" % entry)
         return False
 
     # Write them into known_hosts
-    if not append_known_hosts_lines(lines, verbose = verbose, exit_on_failure = exit_on_failure):
+    if not append_known_hosts_lines(lines, flags = flags):
         logger.log_error("Unable to record the host key of %s in %s" % (entry, get_known_hosts_path()))
         return False
     _checked.add(entry)

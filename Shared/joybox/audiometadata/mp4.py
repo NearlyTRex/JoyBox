@@ -5,6 +5,7 @@ import base64
 from joybox.audiometadata.audiofile import MutagenLibrary, build_audio_file_info, load_audio_file
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 
 # The atom value for a tag: a (number, total) pair for track and disc numbers, an
 # int for bpm, a string otherwise; ValueError when a numeric tag is not a number
@@ -27,11 +28,10 @@ class Mp4TagsMixin(MutagenLibrary):
         self,
         audio_file,
         include_artwork = True,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Read tags from audio file
-        audio = self.load_mp4_file(audio_file, f"Reading MP4 tags from {audio_file}", verbose, exit_on_failure)
+        audio = self.load_mp4_file(audio_file, f"Reading MP4 tags from {audio_file}", flags)
         if audio is None:
             return None
         if audio.tags is None:
@@ -84,12 +84,10 @@ class Mp4TagsMixin(MutagenLibrary):
         audio_file,
         tags,
         clear_existing = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Load audio file
-        audio = self.load_mp4_file(audio_file, f"Setting MP4 tags on {audio_file}", verbose, exit_on_failure)
+        audio = self.load_mp4_file(audio_file, f"Setting MP4 tags on {audio_file}", flags)
         if audio is None:
             return False
 
@@ -101,7 +99,7 @@ class Mp4TagsMixin(MutagenLibrary):
             audio.tags.clear()
 
         # Set text tags
-        if not self.write_mp4_text_tags(audio, tags, audio_file, exit_on_failure):
+        if not self.write_mp4_text_tags(audio, tags, audio_file, flags):
             return False
 
         # Set artwork
@@ -111,13 +109,13 @@ class Mp4TagsMixin(MutagenLibrary):
                 audio.tags["covr"] = covers
 
         # Save changes
-        if not pretend_run:
+        if not flags.pretend_run:
             audio.save()
         return True
 
     # Store each mapped tag from the dict as its atom; False, after logging the error,
     # at the first numeric tag that is not a number
-    def write_mp4_text_tags(self, audio, tags, audio_file, exit_on_failure):
+    def write_mp4_text_tags(self, audio, tags, audio_file, flags):
         for tag_name, mp4_key in self.mp4_key_to_tag.items():
             if tag_name not in tags:
                 continue
@@ -125,7 +123,7 @@ class Mp4TagsMixin(MutagenLibrary):
             try:
                 audio.tags[mp4_key] = build_mp4_tag_value(tag_name, value)
             except ValueError:
-                logger.log_error(f"MP4 {tag_name} must be a number, not '{value}': {audio_file}", quit_program = exit_on_failure)
+                logger.log_error(f"MP4 {tag_name} must be a number, not '{value}': {audio_file}", quit_program = flags.exit_on_failure)
                 return False
         return True
 
@@ -147,17 +145,15 @@ class Mp4TagsMixin(MutagenLibrary):
         self,
         audio_file,
         preserve_artwork = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Load audio file
-        audio = self.load_mp4_file(audio_file, f"Removing MP4 tags from {audio_file}", verbose, exit_on_failure)
+        audio = self.load_mp4_file(audio_file, f"Removing MP4 tags from {audio_file}", flags)
         if audio is None:
             return False
 
         # No tags to remove
-        if audio.tags is None or pretend_run:
+        if audio.tags is None or flags.pretend_run:
             return True
 
         # Preserve artwork if requested
@@ -179,10 +175,10 @@ class Mp4TagsMixin(MutagenLibrary):
 
     # The MP4 file opened, logging the action when verbose; None, after logging the
     # error, when the file is missing or unreadable
-    def load_mp4_file(self, audio_file, action_message, verbose, exit_on_failure):
+    def load_mp4_file(self, audio_file, action_message, flags):
         return load_audio_file(
             audio_file, self.mp4_class, self.mutagen.MutagenError, "Failed to load MP4 file",
-            action_message, verbose = verbose, exit_on_failure = exit_on_failure)
+            action_message, flags = flags)
 
     # Whether the file has at least one MP4 tag atom; False when missing or unreadable
     def has_mp4_tags(self, audio_file):
@@ -199,10 +195,10 @@ class Mp4TagsMixin(MutagenLibrary):
             return False
 
     # Path, size, bitrate, length, sample rate, channels, tag presence and codec; None when unreadable
-    def get_mp4_file_info(self, audio_file, verbose = False, exit_on_failure = False):
+    def get_mp4_file_info(self, audio_file, flags = runoptions.CallFlags()):
         audio = load_audio_file(
             audio_file, self.mp4_class, self.mutagen.MutagenError, "Failed to get MP4 file info",
-            "Reading MP4 file info from %s" % audio_file, verbose = verbose, exit_on_failure = exit_on_failure)
+            "Reading MP4 file info from %s" % audio_file, flags = flags)
         if audio is None:
             return None
         file_info = build_audio_file_info(audio_file, audio)

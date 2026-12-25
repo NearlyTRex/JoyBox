@@ -8,6 +8,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import storebase
 from joybox.stores import itchio
 from itchio_helpers import FakeElement, GAME_URL, game_cell
@@ -158,10 +159,10 @@ def test_a_browser_that_will_not_close_gives_nothing_and_caches_nothing(itchio_s
 @pytest.mark.parametrize("verbose", [False, True])
 def test_purchases_are_cached_for_a_day(itchio_store, browser, cache_file, verbose):
     browser.add(game_cell())
-    itchio_store.get_latest_purchases(verbose = verbose)
+    itchio_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))
     browser.page.children = []
 
-    again = itchio_store.get_latest_purchases(verbose = verbose)
+    again = itchio_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))
 
     assert json.loads(cache_file.read_text()) == [{
         config.JSON_KEY_STORE_APPID: "1234",
@@ -197,7 +198,7 @@ def test_an_unusable_cache_is_refetched(itchio_store, browser, cache_file, conte
     cache_file.write_text(contents)
     browser.add(game_cell())
 
-    purchases = itchio_store.get_latest_purchases(verbose = verbose)
+    purchases = itchio_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))
 
     assert len(browser.connects) == 1
     assert summary(purchases) == [("1234", GAME_URL, "Cool Game")]
@@ -208,4 +209,4 @@ def test_a_cache_that_cannot_be_written_still_returns_the_purchases(itchio_store
     browser.add(game_cell())
     monkeypatch.setattr(storebase.store.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert summary(itchio_store.get_latest_purchases(verbose = verbose)) == [("1234", GAME_URL, "Cool Game")]
+    assert summary(itchio_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))) == [("1234", GAME_URL, "Cool Game")]

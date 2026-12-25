@@ -93,12 +93,12 @@ class FakeRemote:
 
     def download(self, **kwargs):
         self.downloads.append(kwargs)
-        if self.download_result and os.path.exists(str(self.store)) and not kwargs.get("pretend_run"):
+        if self.download_result and os.path.exists(str(self.store)) and not kwargs["flags"].pretend_run:
             shutil.copyfile(str(self.store), kwargs["local_path"])
         return self.download_result
 
     def upload(self, **kwargs):
         self.uploads.append(kwargs)
-        if self.upload_result and not kwargs.get("pretend_run"):
+        if self.upload_result and not kwargs["flags"].pretend_run:
             shutil.copyfile(kwargs["local_path"], str(self.store))
         return self.upload_result

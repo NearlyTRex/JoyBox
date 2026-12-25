@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import knownhosts
+from joybox import runoptions
 
 
 ###########################################################
@@ -97,7 +98,7 @@ def test_a_key_that_cannot_be_recorded_is_not_trusted(ssh, monkeypatch):
 
 
 def test_a_pretend_run_contacts_no_server(ssh):
-    assert knownhosts.remember_host("storage.example", 23, pretend_run = True)
+    assert knownhosts.remember_host("storage.example", 23, flags = runoptions.CallFlags(pretend_run = True))
 
     assert scans(ssh) == []
     assert not ssh["path"].exists()

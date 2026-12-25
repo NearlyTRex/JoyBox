@@ -6,6 +6,7 @@ import types
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import webpage
 from webpage_helpers import FakeDriver
 
@@ -68,8 +69,8 @@ def test_loading_urls_paces_them_by_site(clock, page_load_pauses):
 
 
 def test_a_pretend_load_is_not_paced(clock, page_load_pauses):
-    webpage.load_url(FakeDriver(), "https://gamefaqs.example/", pretend_run = True)
-    webpage.load_url(FakeDriver(), "https://gamefaqs.example/", pretend_run = True)
+    webpage.load_url(FakeDriver(), "https://gamefaqs.example/", flags = runoptions.CallFlags(pretend_run = True))
+    webpage.load_url(FakeDriver(), "https://gamefaqs.example/", flags = runoptions.CallFlags(pretend_run = True))
 
     assert page_load_pauses == []
     assert webpage.last_page_loads == {}

@@ -10,6 +10,7 @@ from joybox import gamenaming
 from joybox import metadataentry
 from joybox import paths
 from joybox import reports
+from joybox import runoptions
 from joybox import serialization
 
 # Pegasus field prefixes before the description, with the MetadataEntry accessor suffix for each
@@ -240,11 +241,10 @@ class Metadata:
     # Check each entry's file exists under the JSON metadata root; False at the first missing one
     def verify_files(
         self,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         for game_platform in self.get_sorted_platforms():
             for game_name in self.get_sorted_names(game_platform):
-                if verbose:
+                if flags.verbose:
                     logger.log_info("Checking '%s - %s' ..." % (game_platform, game_name))
 
                 # Get game entry
@@ -255,7 +255,7 @@ class Metadata:
                 file_path_real = paths.join_paths(environment.get_game_json_metadata_root_dir(), file_path_relative)
                 if not paths.does_path_exist(file_path_real):
                     logger.log_error("File not found:\n%s" % file_path_relative)
-                    logger.log_error("Verification of '%s - %s' failed" % (game_platform, game_name), quit_program = exit_on_failure)
+                    logger.log_error("Verification of '%s - %s' failed" % (game_platform, game_name), quit_program = flags.exit_on_failure)
                     return False
         return True
 
@@ -263,11 +263,10 @@ class Metadata:
     def import_from_pegasus_file(
         self,
         pegasus_file,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         if not paths.does_path_exist(pegasus_file):
             return
-        data = serialization.read_text_file(pegasus_file, verbose = verbose, exit_on_failure = exit_on_failure)
+        data = serialization.read_text_file(pegasus_file, flags = flags)
         if data is None:
             return
 
@@ -288,28 +287,23 @@ class Metadata:
         self,
         metadata_file,
         metadata_format = config.MetadataFormatType.PEGASUS,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         if metadata_format == config.MetadataFormatType.PEGASUS:
             self.import_from_pegasus_file(
                 pegasus_file = metadata_file,
-                verbose = verbose,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
 
     # Write every platform's entries as Pegasus collections with a launch line, optionally after the file's existing text
     def export_to_pegasus_file(
         self,
         pegasus_file,
         append_existing = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         contents = []
         if append_existing and paths.does_path_exist(pegasus_file):
             contents.append(serialization.read_text_file(
                 src = pegasus_file,
-                verbose = verbose,
-                exit_on_failure = exit_on_failure) or "")
+                flags = flags) or "")
         for game_platform in self.get_sorted_platforms():
             contents += format_pegasus_header(game_platform)
             for game_entry in self.get_sorted_entries(game_platform):
@@ -319,9 +313,7 @@ class Metadata:
         return serialization.write_text_file(
             src = pegasus_file,
             contents = "".join(contents),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Export to a metadata file in the given format; only Pegasus is handled
     def export_to_metadata_file(
@@ -329,16 +321,12 @@ class Metadata:
         metadata_file,
         metadata_format = config.MetadataFormatType.PEGASUS,
         append_existing = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         if metadata_format == config.MetadataFormatType.PEGASUS:
             return self.export_to_pegasus_file(
                 pegasus_file = metadata_file,
                 append_existing = append_existing,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
         return False
 
 ###########################################################
@@ -377,7 +365,7 @@ def find_entry_asset_files(metadata_dir):
 
 # Report the Pegasus entries missing each asset type and the asset files no entry uses, writing
 # each list to a file
-def report_missing_game_assets(assets_dir, metadata_dir, verbose = False, pretend_run = False):
+def report_missing_game_assets(assets_dir, metadata_dir, flags = runoptions.CallFlags()):
     all_assets = set(paths.build_file_list(assets_dir))
     found_assets, missing_assets = find_entry_asset_files(metadata_dir)
 
@@ -386,10 +374,9 @@ def report_missing_game_assets(assets_dir, metadata_dir, verbose = False, preten
         reports.write_list_report(
             items = sorted(missing_assets.get(asset_type, set())),
             title = "\nMissing '%s':" % asset_type.val(),
-            max_display = 10 if verbose else 0,
+            max_display = 10 if flags.verbose else 0,
             report_file = "Missing_%s.txt" % asset_type.val(),
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
 
     # Report and write extra assets
     extra_assets = all_assets - found_assets
@@ -398,10 +385,9 @@ def report_missing_game_assets(assets_dir, metadata_dir, verbose = False, preten
     reports.write_list_report(
         items = sorted(extra_assets),
         title = "\nExtra assets:",
-        max_display = 10 if verbose else 0,
+        max_display = 10 if flags.verbose else 0,
         report_file = "Extras.txt",
-        verbose = verbose,
-        pretend_run = pretend_run)
+        flags = flags)
 
 # The metadata keys a key set selects: the minimum, the downloadable or all of them
 def get_metadata_keys_to_check(key_type):
@@ -413,7 +399,7 @@ def get_metadata_keys_to_check(key_type):
 
 # Log a summary of the Pegasus entries missing any of the keys, then write per key the entries
 # missing it
-def report_missing_game_metadata(metadata_dir, keys_to_check, verbose = False, pretend_run = False):
+def report_missing_game_metadata(metadata_dir, keys_to_check, flags = runoptions.CallFlags()):
     missing_by_key = {key: [] for key in keys_to_check}
     total_entries = 0
     entries_with_missing = set()
@@ -433,10 +419,9 @@ def report_missing_game_metadata(metadata_dir, keys_to_check, verbose = False, p
             reports.write_list_report(
                 items = missing_items,
                 title = "\nMissing '%s':" % key,
-                max_display = 10 if verbose else 0,
+                max_display = 10 if flags.verbose else 0,
                 report_file = "Missing_%s.txt" % key,
-                verbose = verbose,
-                pretend_run = pretend_run)
+                flags = flags)
 
 ###########################################################
 # Sorting metadata files
@@ -452,11 +437,11 @@ def find_game_metadata_files(metadata_dir):
 
 # Rewrite each metadata file in sorted order by importing it and exporting it back, logging
 # each and then the count; a pretend run only logs them
-def sort_game_metadata_files(metadata_files, verbose = False, pretend_run = False):
+def sort_game_metadata_files(metadata_files, flags = runoptions.CallFlags()):
     files_sorted = 0
     for metadata_file in sorted(metadata_files):
         logger.log_info("Sorting: %s" % metadata_file)
-        if not pretend_run:
+        if not flags.pretend_run:
 
             # Import metadata
             metadata_obj = Metadata()
@@ -466,9 +451,7 @@ def sort_game_metadata_files(metadata_files, verbose = False, pretend_run = Fals
             metadata_obj.export_to_metadata_file(
                 metadata_file = metadata_file,
                 append_existing = False,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = False)
+                flags = flags.having(exit_on_failure = False))
         files_sorted += 1
 
     # Report results

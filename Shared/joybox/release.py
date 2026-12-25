@@ -10,6 +10,7 @@ from joybox import fileops
 from joybox import filebulk
 from joybox import archive
 from joybox import archiveinfo
+from joybox import runoptions
 from joybox import strings
 from joybox import webfetch
 from joybox import network
@@ -26,12 +27,10 @@ def note_failed_backup(backup_dest):
     logger.log_warning("Unable to back up %s to the lockers; the install itself is fine" % backup_dest)
 
 # Remove a temporary directory, tolerating failure
-def remove_temporary_directory(tmp_dir, verbose = False, pretend_run = False):
+def remove_temporary_directory(tmp_dir, flags = runoptions.CallFlags()):
     fileops.remove_directory(
         src = tmp_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
 
 # Archive picked from those found in archive_dir: the first whose name contains preferred_archive, else the first or last
 # None with an error when there are none or the pick does not exist
@@ -69,9 +68,7 @@ def setup_stored_release(
     rename_files = None,
     release_type = None,
     skip_if_missing = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Optionally skip when no usable archive is present (e.g. locker not downloaded).
     # This treats a missing directory, an empty directory, or a directory holding
@@ -86,7 +83,7 @@ def setup_stored_release(
         install_name, install_dir,
         search_file = search_file, install_files = install_files, chmod_files = chmod_files,
         rename_files = rename_files, release_type = release_type,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Whether archive_dir holds any archive; False for a missing directory
 def has_stored_archive(archive_dir):
@@ -102,16 +99,14 @@ def setup_selected_release(
     chmod_files = None,
     rename_files = None,
     release_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if archive_file is None:
         return False
     return setup_general_release(
         archive_file = archive_file, install_name = install_name, install_dir = install_dir,
         search_file = search_file, install_files = install_files, chmod_files = chmod_files,
         rename_files = rename_files, release_type = release_type,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Release type an archive's name implies: archive for zip, 7z, rar and tarballs, program for exe and AppImage; None otherwise
 def guess_release_type(archive_file):
@@ -132,9 +127,7 @@ def stage_appimage_release(
     archive_file,
     install_name,
     tmp_dir_result,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get new appimage file
     appimage_file = paths.join_paths(tmp_dir_result, install_name + ".AppImage")
@@ -143,9 +136,7 @@ def stage_appimage_release(
     success = filebulk.smart_copy(
         src = archive_file,
         dest = appimage_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to copy app image")
         return None
@@ -153,9 +144,7 @@ def stage_appimage_release(
     # Mark app images as executable
     success = fileops.mark_as_executable(
         src = appimage_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to mark app image as executable")
         return None
@@ -168,9 +157,7 @@ def stage_release(
     install_name,
     tmp_dir_result,
     release_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Guess the release type if none specified
     if not release_type:
@@ -182,7 +169,7 @@ def stage_release(
             return paths.get_filename_directory(archive_file), None
         appimage_name = stage_appimage_release(
             archive_file, install_name, tmp_dir_result,
-            verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            flags = flags)
         if appimage_name is None:
             return None
         return tmp_dir_result, [appimage_name]
@@ -192,9 +179,7 @@ def stage_release(
         success = archive.extract_archive(
             archive_file = archive_file,
             extract_dir = tmp_dir_result,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error("Unable to extract downloaded release archive %s" % archive_file)
             return None
@@ -217,16 +202,12 @@ def copy_release_files(
     search_dir,
     install_dir,
     install_files,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if not isinstance(install_files, list) or not install_files:
         success = filebulk.copy_contents(
             src = search_dir,
             dest = install_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error("Unable to copy install files from %s" % search_dir)
         return success
@@ -236,9 +217,7 @@ def copy_release_files(
         success = filebulk.smart_copy(
             src = install_file_src,
             dest = install_file_dest,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error("Unable to copy install file %s" % install_file)
             return False
@@ -248,9 +227,7 @@ def copy_release_files(
 def chmod_release_file(
     filename,
     chmod_files,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for chmod_entry in chmod_files:
         chmod_file = paths.normalize_file_path(chmod_entry["file"])
         chmod_perms = chmod_entry["perms"]
@@ -259,9 +236,7 @@ def chmod_release_file(
         success = fileops.chmod_file_or_directory(
             src = filename,
             perms = chmod_perms,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error("Unable to update permissions for %s" % filename)
             return False
@@ -271,9 +246,7 @@ def chmod_release_file(
 def rename_release_file(
     filename,
     rename_files,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     filename_dir = paths.get_filename_directory(filename)
     filename_file = paths.get_filename_file(filename)
     for rename_entry in rename_files:
@@ -285,9 +258,7 @@ def rename_release_file(
         success = filebulk.smart_move(
             src = filename,
             dest = paths.join_paths(filename_dir, rename_to),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error("Unable to rename file %s" % filename)
             return False
@@ -301,24 +272,22 @@ def install_release_files(
     install_files,
     chmod_files,
     rename_files,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Copy release files
-    if not copy_release_files(search_dir, install_dir, install_files or [], verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+    if not copy_release_files(search_dir, install_dir, install_files or [], flags = flags):
         return False
 
     # Chmod files
     if isinstance(chmod_files, list) and chmod_files:
         for filename in paths.build_file_list(install_dir):
-            if not chmod_release_file(filename, chmod_files, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+            if not chmod_release_file(filename, chmod_files, flags = flags):
                 return False
 
     # Rename files
     if isinstance(rename_files, list) and rename_files:
         for filename in paths.build_file_list(install_dir):
-            if not rename_release_file(filename, rename_files, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+            if not rename_release_file(filename, rename_files, flags = flags):
                 return False
     return True
 
@@ -327,13 +296,11 @@ def backup_release_archive(
     archive_file,
     backups_dir,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     backup_dest = paths.join_paths(backups_dir, paths.get_filename_file(archive_file))
     dest_rel_path = locker.convert_to_relative_path(backup_dest)
     success = locker.backup_if_absent(
-        archive_file, dest_rel_path, locker_type, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        archive_file, dest_rel_path, locker_type, flags = flags)
     if not success:
         note_failed_backup(backup_dest)
 
@@ -348,23 +315,19 @@ def unpack_release(
     chmod_files = None,
     rename_files = None,
     release_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create install dir if necessary
     if not fileops.make_directory(
         src = install_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
         logger.log_error("Unable to create install directory %s" % install_dir)
         return False
 
     # Stage the release, then refine search dir if we are looking for a particular file
     staged = stage_release(
         archive_file, install_name, tmp_dir_result, release_type,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        flags = flags)
     if not staged:
         return False
     search_dir, staged_install_files = staged
@@ -375,7 +338,7 @@ def unpack_release(
     # Copy, chmod and rename release files
     return install_release_files(
         search_dir, install_dir, install_files, chmod_files, rename_files,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Install a release using an existing temporary directory
 def install_general_release(
@@ -391,26 +354,24 @@ def install_general_release(
     release_type = None,
     locker_type = None,
     skip_autobackup = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Unpack and install release files
     if not unpack_release(
         archive_file, install_name, install_dir, tmp_dir_result,
         search_file = search_file, install_files = install_files, chmod_files = chmod_files,
         rename_files = rename_files, release_type = release_type,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+        flags = flags):
         return False
 
     # Backup files
     if not skip_autobackup and paths.is_path_valid(backups_dir):
         backup_release_archive(
             archive_file, backups_dir, locker_type,
-            verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Check result
-    if pretend_run:
+    if flags.pretend_run:
         return True
     return paths.does_directory_contain_files(install_dir)
 
@@ -427,12 +388,10 @@ def setup_general_release(
     release_type = None,
     locker_type = None,
     skip_autobackup = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Install release from a temporary directory
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+    with fileops.temporary_directory(flags = flags) as tmp_dir_result:
         if not tmp_dir_result:
             logger.log_error("Unable to create temporary directory")
             return False
@@ -449,31 +408,27 @@ def setup_general_release(
             release_type = release_type,
             locker_type = locker_type,
             skip_autobackup = skip_autobackup,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Download archive_url into a temporary directory kept for the block; yields its path, or None with an error on failure
 @contextlib.contextmanager
-def downloaded_release_archive(archive_url, verbose = False, pretend_run = False, exit_on_failure = False):
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+def downloaded_release_archive(archive_url, flags = runoptions.CallFlags()):
+    with fileops.temporary_directory(flags = flags) as tmp_dir_result:
         if not tmp_dir_result:
             logger.log_error("Unable to create temporary directory")
             yield None
             return
         yield download_release_archive(
             archive_url, tmp_dir_result,
-            verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Download the archive at archive_url into tmp_dir_result under its own name; its path, or None with an error on failure
-def download_release_archive(archive_url, tmp_dir_result, verbose = False, pretend_run = False, exit_on_failure = False):
+def download_release_archive(archive_url, tmp_dir_result, flags = runoptions.CallFlags()):
     archive_file = paths.join_paths(tmp_dir_result, paths.get_filename_file(archive_url))
     success = network.download_url(
         url = archive_url,
         output_file = archive_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to download release from '%s'" % archive_url)
         return None
@@ -492,13 +447,11 @@ def download_general_release(
     release_type = None,
     locker_type = None,
     skip_autobackup = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Download release into a temporary directory and set it up from there
     with downloaded_release_archive(
-        archive_url, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure) as archive_file:
+        archive_url, flags = flags) as archive_file:
         if not archive_file:
             return False
 
@@ -508,7 +461,7 @@ def download_general_release(
             search_file = search_file, backups_dir = backups_dir, install_files = install_files,
             chmod_files = chmod_files, rename_files = rename_files, release_type = release_type,
             locker_type = locker_type, skip_autobackup = skip_autobackup,
-            verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Every asset of the releases that has a name and a download URL, as (name, url) pairs
 def list_release_assets(release_json_list):
@@ -541,8 +494,7 @@ def find_github_release_url(
     starts_with,
     ends_with,
     get_latest = False,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get github url
     github_url = "https://api.github.com/repos/%s/%s/releases" % (github_user, github_repo)
@@ -552,8 +504,7 @@ def find_github_release_url(
     # Get release json list
     release_json_list = network.get_remote_json(
         url = github_url,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not release_json_list:
         logger.log_error("Unable to find github release information from '%s'" % github_url)
         return ""
@@ -574,22 +525,20 @@ def download_github_release(
     starts_with,
     ends_with,
     get_latest = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False,
+    flags = runoptions.CallFlags(),
     **release_options):
 
     # Find matching archive url
     archive_url = find_github_release_url(
         github_user, github_repo, starts_with, ends_with,
-        get_latest = get_latest, verbose = verbose, exit_on_failure = exit_on_failure)
+        get_latest = get_latest, flags = flags)
     if not archive_url:
         return False
 
     # Download release
     return download_general_release(
         archive_url = archive_url,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure, **release_options)
+        flags = flags, **release_options)
 
 # Install the release a web page links to, the link chosen by its prefix and suffix
 # release_options are download_general_release's install options
@@ -599,16 +548,14 @@ def download_webpage_release(
     starts_with,
     ends_with,
     get_latest = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False,
+    flags = runoptions.CallFlags(),
     **release_options):
 
     # Get archive url
     archive_url = webfetch.get_matching_url(
         url = webpage_url, base_url = webpage_base_url,
         starts_with = starts_with, ends_with = ends_with, get_latest = get_latest,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        flags = flags)
     if not archive_url:
         logger.log_error("Unable to find any release from '%s' matching start='%s' and end='%s'" % (webpage_url, starts_with, ends_with))
         return False
@@ -616,4 +563,4 @@ def download_webpage_release(
     # Download release
     return download_general_release(
         archive_url = archive_url,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure, **release_options)
+        flags = flags, **release_options)

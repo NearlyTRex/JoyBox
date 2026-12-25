@@ -7,6 +7,7 @@ import time
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, paths, storebase
 from storebase_helpers import IDENTIFIER_ACCESSORS, SampleStore
 
@@ -458,13 +459,13 @@ def test_a_day_old_purchases_cache_is_ignored(tmp_path):
 def test_a_malformed_purchases_cache_is_ignored(tmp_path, data):
     cache_file = write_cache(tmp_path / "cache.json", data)
 
-    assert SampleStore().read_purchases_cache(cache_file, "Sample", verbose = True) is None
+    assert SampleStore().read_purchases_cache(cache_file, "Sample", flags = runoptions.CallFlags(verbose = True)) is None
 
 
 def test_a_verbose_cache_read_names_the_store(tmp_path, caplog):
     cache_file = write_cache(tmp_path / "cache.json", [])
 
-    SampleStore().read_purchases_cache(cache_file, "Sample Label", verbose = True)
+    SampleStore().read_purchases_cache(cache_file, "Sample Label", flags = runoptions.CallFlags(verbose = True))
 
     assert "Using cached Sample Label purchases data" in caplog.text
 
@@ -473,7 +474,7 @@ def test_written_purchases_are_read_back(tmp_path):
     cache_dir = tmp_path / "Purchases"
     cache_file = str(cache_dir / "cache.json")
 
-    SampleStore().write_purchases_cache(str(cache_dir), cache_file, [{"appid": "1"}], "Sample", verbose = True)
+    SampleStore().write_purchases_cache(str(cache_dir), cache_file, [{"appid": "1"}], "Sample", flags = runoptions.CallFlags(verbose = True))
 
     assert SampleStore().read_purchases_cache(cache_file, "Sample") == [{"appid": "1"}]
 
@@ -481,7 +482,7 @@ def test_written_purchases_are_read_back(tmp_path):
 def test_a_failed_cache_write_is_survived(tmp_path, monkeypatch):
     monkeypatch.setattr(storebase.store.serialization, "write_json_file", lambda **kwargs: False)
 
-    SampleStore().write_purchases_cache(str(tmp_path), str(tmp_path / "cache.json"), [], "Sample", verbose = True)
+    SampleStore().write_purchases_cache(str(tmp_path), str(tmp_path / "cache.json"), [], "Sample", flags = runoptions.CallFlags(verbose = True))
 
     assert not (tmp_path / "cache.json").exists()
 

@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import hashing
 from joybox import hashutil
+from joybox import runoptions
 from hashing_helpers import write_file
 
 
@@ -82,14 +83,13 @@ def test_an_unreadable_encrypted_file_is_left_out_of_the_manifest(encrypted_tree
 ])
 def test_a_verbose_entry_reports_the_file(tmp_path, caplog, pretend_run, message):
     write_file(tmp_path, "one.bin", b"first")
-    hashing.calculate_hash("one.bin", base_path = str(tmp_path), verbose = True,
-                           pretend_run = pretend_run)
+    hashing.calculate_hash("one.bin", base_path = str(tmp_path), flags = runoptions.CallFlags(verbose = True, pretend_run = pretend_run))
 
     assert message in caplog.text
 
 
 def test_a_pretend_entry_can_leave_out_the_encrypted_fields(tmp_path):
-    data = hashing.calculate_hash("one.bin", base_path = str(tmp_path), pretend_run = True,
+    data = hashing.calculate_hash("one.bin", base_path = str(tmp_path), flags = runoptions.CallFlags(pretend_run = True),
                                   include_enc_fields = False)
 
     assert "filename_enc" not in data

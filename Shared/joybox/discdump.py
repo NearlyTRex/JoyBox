@@ -12,6 +12,7 @@ from joybox import hfs
 from joybox import logger
 from joybox import paths
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 
 # Linux cdrom ioctls and values, from linux/cdrom.h
@@ -163,19 +164,19 @@ def get_rescue_map_file(iso_file):
     return iso_file + ".map"
 
 # Check a rescue left nothing unread, removing its map once it is complete
-def finish_rescue(iso_file, verbose, exit_on_failure):
+def finish_rescue(iso_file, flags):
     map_file = get_rescue_map_file(iso_file)
     unrescued_size = get_unrescued_size(map_file)
     if unrescued_size is None:
-        logger.log_error("Unable to read the ddrescue map '%s'" % map_file, quit_program = exit_on_failure)
+        logger.log_error("Unable to read the ddrescue map '%s'" % map_file, quit_program = flags.exit_on_failure)
         return False
     if unrescued_size:
-        logger.log_error("%d bytes of '%s' could not be read; run again to retry them" % (unrescued_size, iso_file), quit_program = exit_on_failure)
+        logger.log_error("%d bytes of '%s' could not be read; run again to retry them" % (unrescued_size, iso_file), quit_program = flags.exit_on_failure)
         return False
-    return fileops.remove_file(src = map_file, verbose = verbose, exit_on_failure = exit_on_failure)
+    return fileops.remove_file(src = map_file, flags = flags.having(pretend_run = False))
 
 # Copy a disc's 2048-byte data sectors to an iso with ddrescue, retrying bad sectors and resuming an earlier run
-def dump_disc_iso(device, iso_file, retry_passes = 3, verbose = False, pretend_run = False, exit_on_failure = False):
+def dump_disc_iso(device, iso_file, retry_passes = 3, flags = runoptions.CallFlags()):
     ddrescue_tool = programs.find_tool_program("DDRescue")
     if not ddrescue_tool:
         return False
@@ -191,37 +192,33 @@ def dump_disc_iso(device, iso_file, retry_passes = 3, verbose = False, pretend_r
         options = commandbase.create_command_options(
             output_paths = [iso_file],
             blocking_processes = [ddrescue_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
-        logger.log_error("ddrescue could not copy '%s'" % device, quit_program = exit_on_failure)
+        logger.log_error("ddrescue could not copy '%s'" % device, quit_program = flags.exit_on_failure)
         return False
-    if pretend_run:
+    if flags.pretend_run:
         return True
-    return finish_rescue(iso_file, verbose, exit_on_failure)
+    return finish_rescue(iso_file, flags)
 
 ###########################################################
 # BIN/CUE
 ###########################################################
 
 # Run a disc-reading command in the output folder, so the sheets it writes name their files without a path
-def run_in_output_dir(cmd, output_dir, output_paths, verbose, pretend_run, exit_on_failure):
+def run_in_output_dir(cmd, output_dir, output_paths, flags):
     code = command.run_returncode_command(
         cmd = cmd,
         options = commandbase.create_command_options(
             cwd = output_dir,
             output_paths = output_paths,
             blocking_processes = [cmd[0]]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
-        logger.log_error("'%s' failed with exit code %d" % (paths.get_filename_file(cmd[0]), code), quit_program = exit_on_failure)
+        logger.log_error("'%s' failed with exit code %d" % (paths.get_filename_file(cmd[0]), code), quit_program = flags.exit_on_failure)
     return code == 0
 
 # Read every track of a disc as raw sectors into a bin with cdrdao, then write its cue from cdrdao's toc
-def dump_disc_bincue(device, bin_file, cue_file, verbose = False, pretend_run = False, exit_on_failure = False):
+def dump_disc_bincue(device, bin_file, cue_file, flags = runoptions.CallFlags()):
     cdrdao_tool = programs.find_tool_program("Cdrdao")
     toc2cue_tool = programs.find_tool_program("Toc2Cue")
     if not cdrdao_tool or not toc2cue_tool:
@@ -230,11 +227,11 @@ def dump_disc_bincue(device, bin_file, cue_file, verbose = False, pretend_run = 
     toc_file = paths.join_paths(output_dir, paths.get_filename_basename(bin_file) + config.DiscImageFileType.TOC.cval())
     bin_name, toc_name, cue_name = (paths.get_filename_file(path) for path in (bin_file, toc_file, cue_file))
     read_cmd = [cdrdao_tool, "read-cd", "--read-raw", "--device", device, "--driver", CDRDAO_RAW_DRIVER, "--datafile", bin_name, toc_name]
-    if not run_in_output_dir(read_cmd, output_dir, [bin_file, toc_file], verbose, pretend_run, exit_on_failure):
+    if not run_in_output_dir(read_cmd, output_dir, [bin_file, toc_file], flags):
         return False
-    if not run_in_output_dir([toc2cue_tool, toc_name, cue_name], output_dir, [cue_file], verbose, pretend_run, exit_on_failure):
+    if not run_in_output_dir([toc2cue_tool, toc_name, cue_name], output_dir, [cue_file], flags):
         return False
-    return fileops.remove_file(src = toc_file, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+    return fileops.remove_file(src = toc_file, flags = flags)
 
 ###########################################################
 # Dumping
@@ -274,12 +271,10 @@ def dump_disc(
     dump_type,
     dump_files,
     retry_passes = 3,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     output_dir = paths.get_filename_directory(dump_files[0])
-    if not fileops.make_directory(src = output_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+    if not fileops.make_directory(src = output_dir, flags = flags):
         return False
     if dump_type == config.DiscDumpType.ISO:
-        return dump_disc_iso(device, dump_files[0], retry_passes, verbose, pretend_run, exit_on_failure)
-    return dump_disc_bincue(device, dump_files[0], dump_files[1], verbose, pretend_run, exit_on_failure)
+        return dump_disc_iso(device, dump_files[0], retry_passes, flags)
+    return dump_disc_bincue(device, dump_files[0], dump_files[1], flags)

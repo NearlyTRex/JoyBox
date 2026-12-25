@@ -6,6 +6,7 @@ import importlib
 from joybox import config
 from joybox import fileops
 from joybox import filebulk
+from joybox import runoptions
 from joybox import serialization
 from joybox import logger
 from joybox import paths
@@ -62,14 +63,12 @@ def convert_image(
     image_src,
     image_dest,
     image_format = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     pil_image = _get_pil_image()
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Converting image %s to %s" % (image_src, image_dest))
-        if pretend_run:
+        if flags.pretend_run:
             return True
         src_image = pil_image.open(image_src)
         if getattr(src_image, "is_animated", False):
@@ -78,13 +77,13 @@ def convert_image(
         if not image_format:
             image_format = get_image_format_from_extension(image_dest)
         if not image_format:
-            if exit_on_failure:
+            if flags.exit_on_failure:
                 logger.log_error("Unable to tell which image format to convert %s to" % image_dest)
             return False
         rgb_image.save(image_dest, image_format.val())
         return paths.does_path_exist(image_dest)
     except (OSError, ValueError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to convert %s to %s" % (image_src, image_dest))
             logger.log_error(e)
             runtime.quit_program()
@@ -94,55 +93,41 @@ def convert_image(
 def convert_image_to_jpeg(
     image_src,
     image_dest,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if is_image_jpeg(image_src):
         return filebulk.smart_transfer(
             src = image_src,
             dest = image_dest,
             skip_existing = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return convert_image(
         image_src = image_src,
         image_dest = image_dest,
         image_format = config.ImageFileType.JPEG,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Copy an image that is already PNG, otherwise convert it to PNG
 def convert_image_to_png(
     image_src,
     image_dest,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if is_image_png(image_src):
         return filebulk.smart_transfer(
             src = image_src,
             dest = image_dest,
             skip_existing = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return convert_image(
         image_src = image_src,
         image_dest = image_dest,
         image_format = config.ImageFileType.PNG,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Convert image data to format and return base64 string
 def convert_image_data_to_format(
     image_data,
     target_format,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create temporary files for conversion
     temp_input_ok, temp_input = fileops.create_temporary_file(suffix=".tmp")
@@ -159,9 +144,7 @@ def convert_image_data_to_format(
         image_src = temp_input,
         image_dest = temp_output,
         image_format = target_format,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
 
         # Read converted image data
         converted_data = serialization.read_binary_file(temp_output)

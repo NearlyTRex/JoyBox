@@ -10,6 +10,7 @@ from joybox import default_settings
 from joybox import command
 from joybox import commandbase
 from joybox import fileops
+from joybox import runoptions
 from joybox import serialization
 
 # Header on every generated page
@@ -43,7 +44,7 @@ with open(output_path, "w") as output_file:
 
 # Get the commands a pyproject.toml declares, as (command, module) pairs
 def find_commands(pyproject_path):
-    pyproject = serialization.read_toml_file(pyproject_path, exit_on_failure = True)
+    pyproject = serialization.read_toml_file(pyproject_path, flags = runoptions.CallFlags(exit_on_failure = True))
     scripts = pyproject.get("project", {}).get("scripts", {})
     found = []
     for command_name, target in sorted(scripts.items()):
@@ -75,7 +76,7 @@ def describe_command(module_name, python_path, timeout = 60):
         output = command.run_output_command([sys.executable, "-c", PROBE_SOURCE, module_name, output_path], options = options)
         if not os.path.exists(output_path):
             raise RuntimeError("Unable to describe %s: %s" % (module_name, output[-2000:]))
-        spec = serialization.read_json_file(output_path, exit_on_failure = True)
+        spec = serialization.read_json_file(output_path, flags = runoptions.CallFlags(exit_on_failure = True))
     spec = replace_home_in_defaults(spec, home_dir)
     spec["module"] = module_name
     return spec
@@ -307,10 +308,10 @@ def find_stale_pages(pages, output_dir):
 
 # Write every page, removing pages for tools that no longer exist
 def write_pages(pages, output_dir):
-    fileops.make_directory(output_dir, exit_on_failure = True)
+    fileops.make_directory(output_dir, flags = runoptions.CallFlags(exit_on_failure = True))
     stale, extra = find_stale_pages(pages, output_dir)
     for filename in stale:
-        serialization.write_text_file(os.path.join(output_dir, filename), pages[filename], exit_on_failure = True)
+        serialization.write_text_file(os.path.join(output_dir, filename), pages[filename], flags = runoptions.CallFlags(exit_on_failure = True))
     for filename in extra:
-        fileops.remove_file(os.path.join(output_dir, filename), exit_on_failure = True)
+        fileops.remove_file(os.path.join(output_dir, filename), flags = runoptions.CallFlags(exit_on_failure = True))
     return stale, extra

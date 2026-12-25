@@ -14,6 +14,7 @@ from joybox import cmdline
 from joybox import logger
 from joybox import paths
 from joybox import process
+from joybox import runoptions
 from joybox import runtime
 from joybox.commandbase import print_command
 
@@ -149,6 +150,14 @@ def run_on_terminal(cmd, options):
         cwd = options.get_cwd(),
         env = options.get_env())
 
+# Run a prepared command on this terminal's own streams, printing it first when verbose; its exit code
+def run_shown_on_terminal(cmd, options, flags = runoptions.CallFlags()):
+    if flags.verbose:
+        print_command(cmd)
+    if options.is_shell():
+        cmd = cmdline.create_command_string(cmd)
+    return run_on_terminal(cmd, options)
+
 # Run a command on this terminal's own streams, for TUI apps, then wait for what it blocks on
 def _run_passthrough_command(cmd, options):
     returncode = run_on_terminal(cmd, options)
@@ -177,10 +186,10 @@ def run_prepared_command(
     capture_output = True,
     log_stdout = False,
     log_stderr = False,
-    verbose = False):
+    flags = runoptions.CallFlags()):
 
     # Log command
-    if verbose:
+    if flags.verbose:
         print_command(cmd)
 
     # Handle shell commands
@@ -215,10 +224,8 @@ def run_prepared_command(
 def run_prepared_returncode_command(
     cmd,
     options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if pretend_run:
+    flags = runoptions.CallFlags()):
+    if flags.pretend_run:
         return 0
     try:
         _, returncode = run_prepared_command(
@@ -227,9 +234,9 @@ def run_prepared_returncode_command(
             capture_output = False,
             log_stdout = True,
             log_stderr = True,
-            verbose = verbose)
+            flags = flags)
         return returncode
     except (OSError, ValueError) as e:
-        if verbose or exit_on_failure:
-            logger.log_error(e, quit_program = exit_on_failure)
+        if flags.verbose or flags.exit_on_failure:
+            logger.log_error(e, quit_program = flags.exit_on_failure)
         return 1

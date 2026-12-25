@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import hashutil
+from joybox import runoptions
 from hashing_helpers import expected_digests, write_file
 
 
@@ -101,13 +102,13 @@ def test_a_missing_file_digests_to_nothing(tmp_path, name):
 
 @pytest.mark.parametrize("name", sorted(FUNCTIONS))
 def test_a_pretend_run_reads_nothing(payload_file, name):
-    assert FUNCTIONS[name](payload_file, pretend_run = True) == ""
+    assert FUNCTIONS[name](payload_file, flags = runoptions.CallFlags(pretend_run = True)) == ""
 
 
 def test_a_pretend_run_does_not_need_the_file_to_exist(tmp_path):
     absent = os.path.join(str(tmp_path), "absent.bin")
 
-    assert hashutil.calculate_file_md5(absent, pretend_run = True) == ""
+    assert hashutil.calculate_file_md5(absent, flags = runoptions.CallFlags(pretend_run = True)) == ""
 
 
 def test_a_directory_digests_to_nothing(tmp_path):
@@ -131,7 +132,7 @@ def digest(name, *args, **kwargs):
 def test_a_verbose_digest_reports_progress_to_completion(payload_file, name, capsys):
     quiet = digest(name, payload_file)
 
-    assert digest(name, payload_file, chunksize = 8, verbose = True) == quiet
+    assert digest(name, payload_file, chunksize = 8, flags = runoptions.CallFlags(verbose = True)) == quiet
     assert "100%" in capsys.readouterr().out
 
 
@@ -139,7 +140,7 @@ def test_a_verbose_digest_reports_progress_to_completion(payload_file, name, cap
 def test_a_verbose_pretend_run_still_reads_nothing(tmp_path, name):
     absent = os.path.join(str(tmp_path), "absent.bin")
 
-    assert digest(name, absent, verbose = True, pretend_run = True) == ""
+    assert digest(name, absent, flags = runoptions.CallFlags(verbose = True, pretend_run = True)) == ""
 
 
 @pytest.mark.parametrize("name", sorted(ALL_FUNCTIONS))
@@ -147,14 +148,14 @@ def test_a_missing_file_quits_when_failures_are_fatal(tmp_path, name):
     absent = os.path.join(str(tmp_path), "absent.bin")
 
     with pytest.raises(SystemExit):
-        digest(name, absent, exit_on_failure = True)
+        digest(name, absent, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_quiet_xxh3_pretend_run_reads_nothing(tmp_path):
     pytest.importorskip("xxhash")
 
     assert hashutil.calculate_file_xxh3(os.path.join(str(tmp_path), "absent.bin"),
-                                       pretend_run = True) == ""
+                                       flags = runoptions.CallFlags(pretend_run = True)) == ""
 
 
 def test_a_missing_file_xxh3_digests_to_nothing(tmp_path):

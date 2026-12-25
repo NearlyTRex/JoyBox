@@ -9,6 +9,7 @@ from joybox import filebulk
 from joybox import command
 from joybox import commandbase
 from joybox import programs
+from joybox import runoptions
 from joybox import text
 from joybox import validation
 from joybox import logger
@@ -44,8 +45,7 @@ def generate_encrypted_path(source_path):
 def get_embedded_filename(
     src,
     passphrase,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check passphrase
     validation.assert_is_non_empty_string(passphrase, "passphrase")
@@ -70,9 +70,7 @@ def get_embedded_filename(
         cmd = info_cmd,
         options = commandbase.create_command_options(
             stdin_input = passphrase),
-        verbose = verbose,
-        pretend_run = False,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(pretend_run = False))
 
     # Get embedded name
     if isinstance(info_output, bytes):
@@ -83,15 +81,13 @@ def get_embedded_filename(
 
 # Get the info of an encrypted file from its decrypted copy: the name it embeds, its hash when
 # given a hasher, its size and the encrypted file's modification time
-def get_decrypted_file_info(src, decrypted_file, embedded_filename, hasher, chunksize, verbose = False, pretend_run = False, exit_on_failure = False):
+def get_decrypted_file_info(src, decrypted_file, embedded_filename, hasher, chunksize, flags = runoptions.CallFlags()):
     file_info = {"filename": embedded_filename}
     if callable(hasher):
         file_info["hash"] = hasher(
             src = decrypted_file,
             chunksize = chunksize,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     file_info["size"] = paths.get_file_size(decrypted_file) if paths.does_path_exist(decrypted_file) else 0
     file_info["mtime"] = paths.get_file_mod_time(src)
     return file_info
@@ -103,21 +99,18 @@ def get_embedded_file_info(
     passphrase,
     hasher,
     chunksize = config.HASH_CHUNK_SIZE,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get embedded filename
     embedded_filename = get_embedded_filename(
         src = src,
         passphrase = passphrase,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not embedded_filename:
         return None
 
     # Decrypt into a temporary directory and read the file decrypted
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir:
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return None
         tmp_file = paths.join_paths(tmp_dir, embedded_filename)
@@ -125,28 +118,24 @@ def get_embedded_file_info(
             src = src,
             passphrase = passphrase,
             output_file = tmp_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return None
-        return get_decrypted_file_info(src, tmp_file, embedded_filename, hasher, chunksize, verbose, pretend_run, exit_on_failure)
+        return get_decrypted_file_info(src, tmp_file, embedded_filename, hasher, chunksize, flags)
 
 # Where the decrypted copy lands: the embedded name beside the source, or the source itself
 # when it isn't encrypted; None when the embedded name can't be read
 def get_real_file_path(
     src,
     passphrase,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if not is_file_encrypted(src):
         return src
     real_dir = paths.get_filename_directory(src)
     real_name = get_embedded_filename(
         src = src,
         passphrase = passphrase,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if real_name:
         return paths.join_paths(real_dir, real_name)
     return None
@@ -155,48 +144,42 @@ def get_real_file_path(
 def get_real_file_paths(
     src,
     passphrase,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     real_paths = []
     if isinstance(src, list):
         for source_file in src:
             real_path = get_real_file_path(
                 src = source_file,
                 passphrase = passphrase,
-                verbose = verbose,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if real_path:
                 real_paths.append(real_path)
     return real_paths
 
 # Copy a file that needs no gpg run, keeping an existing destination
-def _copy_unchanged(src, output_file, verbose, pretend_run, exit_on_failure):
+def _copy_unchanged(src, output_file, flags):
     return filebulk.smart_copy(
         src = src,
         dest = output_file,
         skip_existing = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Run a gpg command reading the passphrase from stdin; True when it exits 0
-def _run_gpg_command(gpg_cmd, passphrase, verbose, pretend_run, exit_on_failure):
+def _run_gpg_command(gpg_cmd, passphrase, flags):
     code = command.run_returncode_command(
         cmd = gpg_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [gpg_cmd[0]],
             stdin_input = passphrase),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # After a gpg run: in a pretend run log what would happen and succeed, otherwise delete the
 # original when asked once the output exists; whether the output exists
-def _finish_gpg_output(src, output_file, action, delete_original, verbose, pretend_run, exit_on_failure):
+def _finish_gpg_output(src, output_file, action, delete_original, flags):
 
     # In pretend mode, assume success
-    if pretend_run:
+    if flags.pretend_run:
         logger.log_info("Would %s '%s' -> '%s'" % (action, src, output_file))
         return True
 
@@ -204,23 +187,21 @@ def _finish_gpg_output(src, output_file, action, delete_original, verbose, prete
     if delete_original and os.path.exists(output_file):
         fileops.remove_file(
             src = src,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Check result
     return os.path.exists(output_file)
 
 # Run the gpg command the builder makes for src and output, logging when it fails, then finish
 # the output as _finish_gpg_output does; False when gpg is missing or the run fails
-def _run_gpg_to_output(build_command, action, src, output_file, passphrase, delete_original, verbose, pretend_run, exit_on_failure):
+def _run_gpg_to_output(build_command, action, src, output_file, passphrase, delete_original, flags):
     gpg_tool = programs.find_tool_program("Gpg")
     if not gpg_tool:
         return False
-    if not _run_gpg_command(build_command(gpg_tool, src, output_file), passphrase, verbose, pretend_run, exit_on_failure):
+    if not _run_gpg_command(build_command(gpg_tool, src, output_file), passphrase, flags):
         logger.log_error("Unable to %s file '%s'" % (action, src))
         return False
-    return _finish_gpg_output(src, output_file, action, delete_original, verbose, pretend_run, exit_on_failure)
+    return _finish_gpg_output(src, output_file, action, delete_original, flags)
 
 # The gpg command encrypting src with AES256 to the output, keeping its file name inside
 def _build_encrypt_command(gpg_tool, src, output_file):
@@ -257,9 +238,7 @@ def encrypt_file(
     passphrase,
     output_file = None,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check passphrase
     validation.assert_is_non_empty_string(passphrase, "passphrase")
@@ -278,10 +257,10 @@ def encrypt_file(
 
     # Plain copy if already encrypted
     if is_file_encrypted(src):
-        return _copy_unchanged(src, output_file, verbose, pretend_run, exit_on_failure)
+        return _copy_unchanged(src, output_file, flags)
 
     # Run encrypt command
-    return _run_gpg_to_output(_build_encrypt_command, "encrypt", src, output_file, passphrase, delete_original, verbose, pretend_run, exit_on_failure)
+    return _run_gpg_to_output(_build_encrypt_command, "encrypt", src, output_file, passphrase, delete_original, flags)
 
 # Decrypt with gpg to the embedded name unless given an output; copies unencrypted files,
 # keeps an existing output, and can delete the original
@@ -290,9 +269,7 @@ def decrypt_file(
     passphrase,
     output_file = None,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check passphrase
     validation.assert_is_non_empty_string(passphrase, "passphrase")
@@ -303,7 +280,7 @@ def decrypt_file(
 
     # Check output file
     if not output_file:
-        output_file = get_real_file_path(src, passphrase, verbose = verbose, exit_on_failure = exit_on_failure)
+        output_file = get_real_file_path(src, passphrase, flags = flags)
     if not paths.is_path_valid(output_file):
         return False
     if paths.does_path_exist(output_file):
@@ -311,19 +288,17 @@ def decrypt_file(
 
     # Plain copy if already decrypted
     if not is_file_encrypted(src):
-        return _copy_unchanged(src, output_file, verbose, pretend_run, exit_on_failure)
+        return _copy_unchanged(src, output_file, flags)
 
     # Run decrypt command
-    return _run_gpg_to_output(_build_decrypt_command, "decrypt", src, output_file, passphrase, delete_original, verbose, pretend_run, exit_on_failure)
+    return _run_gpg_to_output(_build_decrypt_command, "decrypt", src, output_file, passphrase, delete_original, flags)
 
 # Encrypt every file under the source to its hashed .enc path; returns the outputs that succeeded
 def encrypt_files(
     src,
     passphrase,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     output_files = []
     for file in paths.build_file_list(src):
         output_file = generate_encrypted_path(file)
@@ -332,9 +307,7 @@ def encrypt_files(
             output_file = output_file,
             passphrase = passphrase,
             delete_original = delete_original,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if success:
             output_files.append(output_file)
     return output_files
@@ -344,16 +317,13 @@ def decrypt_files(
     src,
     passphrase,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     output_files = []
     for file in paths.build_file_list(src):
         output_file = get_real_file_path(
             src = file,
             passphrase = passphrase,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not output_file:
             logger.log_error("Unable to read the embedded name of '%s'" % file)
             continue
@@ -362,9 +332,7 @@ def decrypt_files(
             output_file = output_file,
             passphrase = passphrase,
             delete_original = delete_original,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if success:
             output_files.append(output_file)
     return output_files
@@ -388,7 +356,7 @@ def get_cryption_function(cryption_type):
 
 # Encrypt a batch of files into a staging directory, each under its destination's encrypted
 # path, returning the destinations staged and those that failed
-def stage_encrypted_batch(batch, src_root, staging, passphrase, verbose = False, pretend_run = False, exit_on_failure = False):
+def stage_encrypted_batch(batch, src_root, staging, passphrase, flags = runoptions.CallFlags()):
     staged, failed = [], []
     for action in batch:
         src_rel = action.get("src", "")
@@ -400,9 +368,7 @@ def stage_encrypted_batch(batch, src_root, staging, passphrase, verbose = False,
             src = paths.join_paths(src_root, src_rel),
             passphrase = passphrase,
             output_file = paths.join_paths(staged_dir, generate_encrypted_filename(paths.get_filename_file(dest_rel))),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure):
+            flags = flags):
             staged.append(dest_rel)
         else:
             logger.log_error("Failed to encrypt: %s" % dest_rel)
@@ -434,9 +400,7 @@ def crypt_files_in_place(
     encrypt = False,
     decrypt = False,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if encrypt:
         crypt_function = encrypt_file
     elif decrypt:
@@ -449,7 +413,5 @@ def crypt_files_in_place(
             src = file,
             passphrase = passphrase,
             delete_original = delete_original,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return True

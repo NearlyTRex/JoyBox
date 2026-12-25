@@ -3,6 +3,7 @@ import types
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.stores.steam import appinfo
 from joybox import command
 from joybox import commandbase
@@ -148,9 +149,7 @@ class Steam(appinfo.SteamAppInfo):
     # Sign in to SteamCMD interactively with the account name; True at once when already signed in
     def login(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check if already logged in
         if self.is_logged_in():
@@ -173,9 +172,7 @@ class Steam(appinfo.SteamAppInfo):
             login_cmd = login_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steam_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     ############################################################
     # Page
@@ -185,9 +182,7 @@ class Steam(appinfo.SteamAppInfo):
     def get_latest_url(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_page_identifier(identifier):
@@ -204,21 +199,19 @@ class Steam(appinfo.SteamAppInfo):
     # Owned games, free ones included, from a cache under a day old or else the Web API, with userdata save paths
     def get_latest_purchases(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get cache file path
         cache_dir = self.get_purchases_cache_dir()
         cache_file_purchases = paths.join_paths(cache_dir, "steam_purchases_cache.json")
 
         # Load from cache if available
-        cached_data = self.read_purchases_cache(cache_file_purchases, "Steam", verbose = verbose)
+        cached_data = self.read_purchases_cache(cache_file_purchases, "Steam", flags = flags)
         if cached_data is not None:
             return self.make_purchases(cached_data)
 
         # Get steam json
-        steam_json = self._fetch_owned_games(verbose = verbose, exit_on_failure = exit_on_failure)
+        steam_json = self._fetch_owned_games(flags = flags)
         if not steam_json:
             return None
 
@@ -236,11 +229,11 @@ class Steam(appinfo.SteamAppInfo):
             purchases_data.append(purchase_data)
 
         # Save to cache
-        self.write_purchases_cache(cache_dir, cache_file_purchases, purchases_data, "Steam", verbose = verbose, pretend_run = pretend_run)
+        self.write_purchases_cache(cache_dir, cache_file_purchases, purchases_data, "Steam", flags = flags)
         return purchases
 
     # The Web API's owned-games json, free games and app info included; None when unreachable or empty
-    def _fetch_owned_games(self, verbose = False, exit_on_failure = False):
+    def _fetch_owned_games(self, flags = runoptions.CallFlags()):
 
         # Get steam url
         steam_url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/"
@@ -256,8 +249,7 @@ class Steam(appinfo.SteamAppInfo):
         steam_json = network.get_remote_json(
             url = steam_url,
             params = steam_params,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not steam_json:
             logger.log_error("Unable to find steam release information from '%s'" % steam_url)
             return None
@@ -287,36 +279,31 @@ class Steam(appinfo.SteamAppInfo):
     def get_latest_metadata(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        del exit_on_failure
+        flags = runoptions.CallFlags()):
         return self.scrape_latest_metadata(
             identifier = identifier,
-            scrape_func = lambda web_driver: self._scrape_metadata_page(web_driver, identifier, verbose = verbose),
+            scrape_func = lambda web_driver: self._scrape_metadata_page(web_driver, identifier, flags = flags.having(pretend_run = False)),
             store_label = "Steam",
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
 
     # Load the store page past its age gate and read the description and details into a metadata entry
-    def _scrape_metadata_page(self, web_driver, identifier, verbose = False):
+    def _scrape_metadata_page(self, web_driver, identifier, flags = runoptions.CallFlags()):
 
         # Load url
         self.load_scrape_page(web_driver, identifier)
         metadata_entry = metadataentry.MetadataEntry()
 
         # Answer the age gate
-        steamlookups.answer_steam_age_gate(web_driver, verbose = verbose)
+        steamlookups.answer_steam_age_gate(web_driver, flags = flags)
 
         # Look for game description
-        self._read_page_description(web_driver, metadata_entry, verbose = verbose)
+        self._read_page_description(web_driver, metadata_entry, flags = flags)
 
         # Look for game details
         element_game_details = webpage.get_element(
             parent = web_driver,
             locator = webpage.ElementLocator({"id": "genresAndManufacturer"}),
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if element_game_details:
 
             # Read the details text
@@ -326,8 +313,8 @@ class Steam(appinfo.SteamAppInfo):
         return metadata_entry
 
     # Set the entry's description from the page's About This Game section, minus its heading
-    def _read_page_description(self, web_driver, metadata_entry, verbose = False):
-        description_text = self.wait_for_page_text(web_driver, {"id": "aboutThisGame"}, verbose = verbose)
+    def _read_page_description(self, web_driver, metadata_entry, flags = runoptions.CallFlags()):
+        description_text = self.wait_for_page_text(web_driver, {"id": "aboutThisGame"}, flags = flags)
         if description_text:
             description_text = strings.trim_substring_from_start(description_text, "About This Game")
             description_text = strings.trim_substring_from_start(description_text, "About This Software")
@@ -344,9 +331,7 @@ class Steam(appinfo.SteamAppInfo):
         identifier,
         asset_type,
         game_name = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_asset_identifier(identifier):
@@ -364,9 +349,7 @@ class Steam(appinfo.SteamAppInfo):
         elif asset_type == config.AssetType.VIDEO:
             latest_asset_url = steamlookups.get_steam_trailer(
                 appid = identifier,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
 
         # Return latest asset url
         return latest_asset_url
@@ -379,9 +362,7 @@ class Steam(appinfo.SteamAppInfo):
     def is_installed(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_install_identifier(identifier):
@@ -395,9 +376,7 @@ class Steam(appinfo.SteamAppInfo):
     def install(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_install_identifier(identifier):
@@ -427,9 +406,7 @@ class Steam(appinfo.SteamAppInfo):
             cmd = install_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steam_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         return code == 0
 
     ############################################################
@@ -440,9 +417,7 @@ class Steam(appinfo.SteamAppInfo):
     def launch(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_launch_identifier(identifier):
@@ -468,9 +443,7 @@ class Steam(appinfo.SteamAppInfo):
             cmd = launch_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steam_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         return code == 0
 
     ############################################################
@@ -488,9 +461,7 @@ class Steam(appinfo.SteamAppInfo):
         show_progress = False,
         skip_existing = False,
         skip_identical = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_download_identifier(identifier):
@@ -503,7 +474,7 @@ class Steam(appinfo.SteamAppInfo):
             return False
 
         # Download into a temporary directory and archive it
-        with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir_result:
+        with fileops.temporary_directory(flags = flags) as tmp_dir_result:
             if not tmp_dir_result:
                 return False
 
@@ -511,7 +482,7 @@ class Steam(appinfo.SteamAppInfo):
             if not self._fetch_and_archive_depot(
                 steamdepot_tool, identifier, branch, tmp_dir_result, output_dir, output_name,
                 clean_output = clean_output, show_progress = show_progress, skip_existing = skip_existing, skip_identical = skip_identical,
-                verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+                flags = flags):
                 return False
 
         # Check results
@@ -521,12 +492,12 @@ class Steam(appinfo.SteamAppInfo):
     def _fetch_and_archive_depot(
         self, steamdepot_tool, identifier, branch, download_dir, output_dir, output_name,
         clean_output = False, show_progress = False, skip_existing = False, skip_identical = False,
-        verbose = False, pretend_run = False, exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Run download command
         if not self._run_depot_download(
             steamdepot_tool, identifier, branch, download_dir,
-            verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+            flags = flags):
             return False
 
         # Archive downloaded files
@@ -539,9 +510,7 @@ class Steam(appinfo.SteamAppInfo):
             show_progress = show_progress,
             skip_existing = skip_existing,
             skip_identical = skip_identical,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # The DepotDownloader program; quits the run when it is not installed
     def _find_depot_downloader(self):
@@ -553,7 +522,7 @@ class Steam(appinfo.SteamAppInfo):
         return steamdepot_tool
 
     # Fetch the app for the preferred OS and arch into download_dir, a non-public branch as a beta; True on exit code 0
-    def _run_depot_download(self, steamdepot_tool, identifier, branch, download_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+    def _run_depot_download(self, steamdepot_tool, identifier, branch, download_dir, flags = runoptions.CallFlags()):
 
         # Get download command
         download_cmd = [
@@ -578,9 +547,7 @@ class Steam(appinfo.SteamAppInfo):
             cmd = download_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steamdepot_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         return code == 0
 
     ############################################################

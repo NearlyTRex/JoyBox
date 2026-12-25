@@ -12,6 +12,7 @@ from joybox import programs
 from joybox import logger
 from joybox import paths
 from joybox import fileops
+from joybox import runoptions
 from joybox import sandboxpaths
 
 # 7-Zip flags for a zip or 7z archive, plus password and volume-split flags when given
@@ -50,9 +51,7 @@ def get_archive_compression_flags(archive_type, password, volume_size):
 def check_archive_compression_output_files(
     archive_file,
     volume_size,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get output files
     output_files = []
@@ -72,9 +71,7 @@ def check_archive_compression_output_files(
             fileops.move_file_or_directory(
                 src = old_output_file,
                 dest = new_output_file,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             output_files = [new_output_file]
     else:
         output_files.append(archive_file)
@@ -121,9 +118,7 @@ def _run_create_command(
     cwd,
     password,
     volume_size,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
 
     # Get create command
     create_command = [
@@ -146,25 +141,19 @@ def _run_create_command(
             cwd = cwd,
             output_paths = [archive_file],
             blocking_processes = [archive_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Remove the archived file or directory; nothing when original is None
-def _remove_original(original, original_is_directory, verbose, pretend_run, exit_on_failure):
+def _remove_original(original, original_is_directory, flags):
     if original and original_is_directory:
         fileops.remove_directory(
             src = original,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     elif original:
         fileops.remove_file(
             src = original,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Run the add command, remove the original file or directory when given, then check the output
 def _create_archive(
@@ -177,9 +166,7 @@ def _create_archive(
     volume_size,
     original,
     original_is_directory,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
 
     # Run create command
     created = _run_create_command(
@@ -190,22 +177,18 @@ def _create_archive(
         cwd = cwd,
         password = password,
         volume_size = volume_size,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not created:
         return False
 
     # Clean up
-    _remove_original(original, original_is_directory, verbose, pretend_run, exit_on_failure)
+    _remove_original(original, original_is_directory, flags)
 
     # Check output files
     return check_archive_compression_output_files(
         archive_file = archive_file,
         volume_size = volume_size,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Compress one file into an archive with 7-Zip, optionally deleting the source; False on any failure
 def create_archive_from_file(
@@ -214,9 +197,7 @@ def create_archive_from_file(
     password = None,
     volume_size = None,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool and archive type
     archive_tool, archive_type = _get_create_tool_and_type(archive_file)
@@ -240,9 +221,7 @@ def create_archive_from_file(
         volume_size = volume_size,
         original = source_file if delete_original else None,
         original_is_directory = False,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # The folder's top-level entries minus excludes, as paths 7-Zip can read
 def _get_folder_paths_to_add(archive_tool, source_dir, excludes):
@@ -265,9 +244,7 @@ def create_archive_from_folder(
     password = None,
     volume_size = None,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool and archive type
     archive_tool, archive_type = _get_create_tool_and_type(archive_file)
@@ -288,9 +265,7 @@ def create_archive_from_folder(
         volume_size = volume_size,
         original = source_dir if delete_original else None,
         original_is_directory = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # The tool that unpacks this archive: tar, unrar, unar, or 7-Zip for the rest
 def _get_extract_tool_name(archive_file):
@@ -389,14 +364,12 @@ def _build_extract_command(archive_tool, archive_file, extract_dir, password, sk
     return _build_sevenzip_extract_command(archive_tool, archive_file, extract_dir, password, skip_existing)
 
 # Decode Shift-JIS names, which lzh archives store without saying so; True for other archives
-def _decode_lzh_names(archive_file, extract_dir, verbose, pretend_run, exit_on_failure):
+def _decode_lzh_names(archive_file, extract_dir, flags):
     if archiveinfo.is_lzh_archive(archive_file):
         success = fileops.decode_legacy_filenames(
             src = extract_dir,
             encoding = "cp932",
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
@@ -417,16 +390,12 @@ def _extract_into_directory(
     extract_dir,
     password,
     skip_existing,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
 
     # Create destination directory
     fileops.make_directory(
         src = extract_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Get extract command
     extract_cmd = _build_extract_command(
@@ -442,14 +411,12 @@ def _extract_into_directory(
         options = commandbase.create_command_options(
             output_paths = [extract_dir],
             blocking_processes = [archive_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         return False
 
     # Decode Shift-JIS names
-    return _decode_lzh_names(archive_file, extract_dir, verbose, pretend_run, exit_on_failure)
+    return _decode_lzh_names(archive_file, extract_dir, flags)
 
 # Unpack an archive with tar, unrar, unar or 7-Zip by its type; False when nothing was extracted
 def extract_archive(
@@ -458,9 +425,7 @@ def extract_archive(
     password = None,
     skip_existing = False,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     archive_tool = _get_extract_tool(archive_file)
@@ -474,9 +439,7 @@ def extract_archive(
         extract_dir = extract_dir,
         password = password,
         skip_existing = skip_existing,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not extracted:
         return False
 
@@ -484,9 +447,7 @@ def extract_archive(
     if delete_original:
         fileops.remove_file(
             src = archive_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Check result
     return os.path.exists(extract_dir) and not paths.is_directory_empty(extract_dir)
@@ -494,9 +455,7 @@ def extract_archive(
 # Whether 7-Zip's integrity test passes for the archive
 def test_archive(
     archive_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     archive_tool = programs.find_tool_program("7-Zip")
@@ -515,9 +474,7 @@ def test_archive(
         cmd = test_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [archive_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Paths of the non-directory entries in 7-Zip's listing text
@@ -544,9 +501,7 @@ def _condense_archive_paths(all_paths):
 # File paths inside the archive from 7-Zip's listing, directories left out; empty without 7-Zip
 def list_archive(
     archive_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     archive_tool = programs.find_tool_program("7-Zip")
@@ -564,9 +519,7 @@ def list_archive(
         cmd = list_command,
         options = commandbase.create_command_options(
             blocking_processes=[archive_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Get output text
     list_text = list_output
@@ -583,7 +536,7 @@ def list_archive(
 
 # Extract each archive of the given types under the input path into a folder named after it,
 # or into its own directory when same_dir is set
-def extract_archives_by_type(input_path, archive_types, same_dir = False, delete_originals = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def extract_archives_by_type(input_path, archive_types, same_dir = False, delete_originals = False, flags = runoptions.CallFlags()):
     archive_extensions = [archive_type.cval() for archive_type in archive_types]
     for file in paths.build_file_list_by_extensions(input_path, extensions = archive_extensions):
 
@@ -600,9 +553,7 @@ def extract_archives_by_type(input_path, archive_types, same_dir = False, delete
             archive_file = current_file,
             extract_dir = output_dir,
             delete_original = delete_originals,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Whether the path ends with one of the comma-separated file types
 def has_listed_file_type(path, file_types):
@@ -617,9 +568,7 @@ def archive_files_in_directory(
     password = None,
     volume_size = None,
     delete_originals = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for obj in paths.get_directory_contents(input_dir):
         obj_path = paths.join_paths(input_dir, obj)
         if not paths.is_path_file(obj_path):
@@ -635,9 +584,7 @@ def archive_files_in_directory(
             password = password,
             volume_size = volume_size,
             delete_original = delete_originals,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Archive each folder directly in input_dir into an archive of the given type named after it,
 # skipping folders already archived
@@ -647,9 +594,7 @@ def archive_folders_in_directory(
     password = None,
     volume_size = None,
     delete_originals = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for obj in paths.get_directory_contents(input_dir):
         obj_path = paths.join_paths(input_dir, obj)
         if not paths.is_path_directory(obj_path):
@@ -663,16 +608,14 @@ def archive_folders_in_directory(
             password = password,
             volume_size = volume_size,
             delete_original = delete_originals,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 ###########################################################
 # Deterministic rezipping
 ###########################################################
 
 # Extract a zip beside itself, then zip the folder back in its place; quits when either step fails
-def rezip_archive(zip_file, verbose = False, pretend_run = False, exit_on_failure = False):
+def rezip_archive(zip_file, flags = runoptions.CallFlags()):
     zip_dir = paths.get_filename_directory(zip_file)
     zip_basename = paths.get_filename_basename(zip_file)
     extract_dir = paths.join_paths(zip_dir, zip_basename + "_extracted")
@@ -683,9 +626,7 @@ def rezip_archive(zip_file, verbose = False, pretend_run = False, exit_on_failur
         archive_file = zip_file,
         extract_dir = extract_dir,
         delete_original = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to unzip file %s" % zip_file, quit_program = True)
 
@@ -695,13 +636,11 @@ def rezip_archive(zip_file, verbose = False, pretend_run = False, exit_on_failur
         archive_file = zip_file,
         source_dir = extract_dir,
         delete_original = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to rezip file %s" % zip_file, quit_program = True)
 
 # Rezip every .zip under input_path deterministically, in place; quits on the first failure
-def rezip_archives(input_path, verbose = False, pretend_run = False, exit_on_failure = False):
+def rezip_archives(input_path, flags = runoptions.CallFlags()):
     for zip_file in paths.build_file_list_by_extensions(input_path, extensions = [".zip"]):
-        rezip_archive(zip_file, verbose, pretend_run, exit_on_failure)
+        rezip_archive(zip_file, flags)

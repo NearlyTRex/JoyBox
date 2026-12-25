@@ -4,6 +4,7 @@ import functools
 # Local imports
 from joybox import containers
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 from joybox import storepaths
 from joybox import strings
@@ -76,11 +77,10 @@ class Manifest:
             self.manifest = manifest
 
     # Read the Ludusavi manifest YAML from the tool path the config names
-    def load(self, verbose = False, exit_on_failure = False):
+    def load(self, flags = runoptions.CallFlags()):
         self.manifest = serialization.read_yaml_file(
             src = programs.get_tool_path_config_value("LudusaviManifest", "yaml"),
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Closest highly similar game name in the manifest; None when nothing matches
     def find_entry_by_name(self, name):

@@ -8,6 +8,7 @@ import pytest
 from joybox import audiometadata
 from joybox import logger
 from joybox import modules
+from joybox import runoptions
 from joybox import serialization
 from audiometadata_helpers import artwork, build_adts, build_m4a
 
@@ -93,7 +94,7 @@ def test_a_second_write_updates_the_existing_header(metadata, adts_file):
 
 
 def test_a_pretend_write_leaves_the_stream_untouched(metadata, adts_file):
-    assert metadata.set_tags(adts_file, {"title": "A Title"}, pretend_run = True) is True
+    assert metadata.set_tags(adts_file, {"title": "A Title"}, flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert serialization.read_binary_file(adts_file) == build_adts()
 
@@ -141,7 +142,7 @@ def test_an_aac_that_is_neither_container_is_reported_and_left_alone(metadata, t
 ###########################################################
 
 def test_stream_info_is_read_from_the_frames(metadata, adts_file):
-    info = metadata.get_adts_file_info(adts_file, verbose = True)
+    info = metadata.get_adts_file_info(adts_file, flags = runoptions.CallFlags(verbose = True))
 
     assert info["path"] == adts_file
     assert info["size"] == len(build_adts())

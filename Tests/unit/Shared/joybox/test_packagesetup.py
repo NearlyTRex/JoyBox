@@ -7,6 +7,7 @@ from joybox import config, setup
 from joybox import packagesetup
 from joybox import environment
 from joybox import release
+from joybox import runoptions
 
 
 ###########################################################
@@ -70,7 +71,7 @@ def test_offline_restores_instead_of_downloading(tmp_path):
 
 def test_configure_runs_after_each_setup(tmp_path):
     first, second = Package("First"), Package("Second")
-    params = config.SetupParams(verbose = True)
+    params = config.SetupParams(flags = runoptions.CallFlags(verbose = True))
 
     packagesetup.setup_packages([first, second], "tool", str(tmp_path), configure = True, setup_params = params)
 

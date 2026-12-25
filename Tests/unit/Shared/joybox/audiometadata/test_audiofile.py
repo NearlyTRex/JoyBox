@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import logger
+from joybox import runoptions
 from joybox.audiometadata import audiofile
 
 
@@ -21,8 +22,8 @@ def logged(monkeypatch):
     return seen
 
 
-def load(path, open_func, verbose = False):
-    return audiofile.load_audio_file(path, open_func, OpenError, "Failed to open", "Opening %s" % path, verbose = verbose)
+def load(path, open_func, flags = runoptions.CallFlags()):
+    return audiofile.load_audio_file(path, open_func, OpenError, "Failed to open", "Opening %s" % path, flags = flags.having(exit_on_failure = False))
 
 
 def test_a_missing_file_is_not_opened(tmp_path, logged):
@@ -36,7 +37,7 @@ def test_an_existing_file_comes_back_opened(tmp_path, logged):
     target = tmp_path / "track.mp3"
     target.write_bytes(b"audio")
 
-    assert load(str(target), lambda f: ("opened", f), verbose = True) == ("opened", str(target))
+    assert load(str(target), lambda f: ("opened", f), flags = runoptions.CallFlags(verbose = True)) == ("opened", str(target))
     assert logged["infos"] == ["Opening %s" % target]
 
 

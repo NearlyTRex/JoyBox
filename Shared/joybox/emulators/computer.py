@@ -3,6 +3,7 @@ from joybox import config
 from joybox import emulatorbase
 from joybox import computer
 from joybox import platform_info
+from joybox import runoptions
 
 
 # Computer emulator
@@ -43,9 +44,7 @@ class Computer(emulatorbase.EmulatorBase):
         capture_type = None,
         capture_file = None,
         fullscreen = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Launch game
         return computer.launch_computer_game(
@@ -53,6 +52,4 @@ class Computer(emulatorbase.EmulatorBase):
             capture_type = capture_type,
             capture_file = capture_file,
             fullscreen = fullscreen,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)

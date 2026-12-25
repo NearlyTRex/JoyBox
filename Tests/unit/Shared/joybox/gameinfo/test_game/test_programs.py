@@ -6,6 +6,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, gameinfo, metadataentry
 from gameinfo_helpers import write_game
 
@@ -241,7 +242,7 @@ def test_a_pretend_update_writes_nothing(game_tree):
     game = gameinfo.GameInfo(json_file = json_file)
     game.set_value("launch_name", "new")
 
-    game.update_json_file(pretend_run = True)
+    game.update_json_file(flags = runoptions.CallFlags(pretend_run = True))
 
     with open(json_file, encoding = "utf-8") as handle:
         assert json.load(handle) == {"launch_name": "old"}

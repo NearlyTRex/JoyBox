@@ -6,6 +6,7 @@ import types
 from joybox import config
 from joybox import logger
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 from joybox import commandbase
 from joybox import jsondata
@@ -110,9 +111,7 @@ class HumbleBundle(storebase.StoreBase):
     # Sign in to Humble Bundle in a visible browser and save its cookie file; True at once when already signed in
     def login(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         return self.login_with_web_driver(
             login_func = lambda web_driver: webcookies.login_session_website(
                 driver = web_driver,
@@ -120,10 +119,8 @@ class HumbleBundle(storebase.StoreBase):
                 site_url = SITE_URL,
                 cookie = self.get_cookie_file(),
                 cookie_prefix = SESSION_COOKIE_PREFIX,
-                verbose = verbose),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+                flags = runoptions.CallFlags(verbose = flags.verbose)),
+            flags = flags)
 
     ############################################################
     # Manager
@@ -143,9 +140,7 @@ class HumbleBundle(storebase.StoreBase):
         self,
         manager_cmd,
         appname,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Run info command
         info_cmd = manager_cmd + [
@@ -155,9 +150,7 @@ class HumbleBundle(storebase.StoreBase):
         ]
         info_output = self.run_query_command(
             cmd = info_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not info_output:
             logger.log_error("Unable to describe humble purchase %s" % appname)
             return None
@@ -205,24 +198,20 @@ class HumbleBundle(storebase.StoreBase):
     # Owned games for the preferred platform with a generated id, appname and name, from a cache under a day old or else HumbleBundleManager
     def get_latest_purchases(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get cache file path
         cache_dir = self.get_purchases_cache_dir()
         cache_file_purchases = paths.join_paths(cache_dir, "humble_purchases_cache.json")
 
         # Load from cache if recent
-        cached_data = self.read_purchases_cache(cache_file_purchases, "Humble Bundle", verbose = verbose)
+        cached_data = self.read_purchases_cache(cache_file_purchases, "Humble Bundle", flags = flags)
         if cached_data is not None:
             return self.make_purchases(cached_data)
 
         # Fetch purchases from the manager
         fetched = self._fetch_purchases(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if fetched is None:
             return None
 
@@ -233,16 +222,13 @@ class HumbleBundle(storebase.StoreBase):
             cache_file = cache_file_purchases,
             purchases_data = purchases_data,
             store_label = "Humble Bundle",
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
         return purchases
 
     # Purchases and their cache dicts from the manager's listing and per-game details; None on any failure
     def _fetch_purchases(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get manager
         manager_cmd = self.get_manager_cmd()
@@ -252,9 +238,7 @@ class HumbleBundle(storebase.StoreBase):
         # Get library listing
         list_output = self._fetch_purchase_list(
             manager_cmd = manager_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not list_output:
             return None
 
@@ -262,17 +246,13 @@ class HumbleBundle(storebase.StoreBase):
         return self._parse_purchase_list(
             manager_cmd = manager_cmd,
             list_output = list_output,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # The manager's appname listing for the preferred platform; None (after logging) when empty
     def _fetch_purchase_list(
         self,
         manager_cmd,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get list command, updating the manager's own cache of the library
         list_cmd = manager_cmd + [
@@ -286,9 +266,7 @@ class HumbleBundle(storebase.StoreBase):
         list_output = self.run_query_command(
             cmd = list_cmd,
             options = commandbase.create_command_options(include_stderr = True),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not list_output:
             logger.log_error("Unable to find humble purchases")
             return None
@@ -306,9 +284,7 @@ class HumbleBundle(storebase.StoreBase):
         self,
         manager_cmd,
         list_output,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         purchases = []
         purchases_data = []
         for line in list_output.split("\n"):
@@ -323,9 +299,7 @@ class HumbleBundle(storebase.StoreBase):
             humble_json = self.get_purchase_details(
                 manager_cmd = manager_cmd,
                 appname = line_appname,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if humble_json is None:
                 return None
 
@@ -371,9 +345,7 @@ class HumbleBundle(storebase.StoreBase):
         self,
         identifier,
         branch = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get manager
         del branch
@@ -385,9 +357,7 @@ class HumbleBundle(storebase.StoreBase):
         humble_json = self.get_purchase_details(
             manager_cmd = manager_cmd,
             appname = identifier,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if humble_json is None:
             return None
 

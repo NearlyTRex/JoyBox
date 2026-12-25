@@ -12,6 +12,7 @@ from joybox import hashutil
 from joybox import logger
 from joybox import programs
 from joybox import programsetup
+from joybox import runoptions
 from emulatorbase_helpers import Bare, ROOT, build
 
 
@@ -47,9 +48,9 @@ def locker_hashes(monkeypatch):
     hashes = {"/locker/TestMulator/bios/a.bin": "aaaa", "/locker/TestMulator/bios/b.bin": "bbbb"}
     reads = []
 
-    def md5(src, pretend_run = False, **kwargs):
+    def md5(src, flags = runoptions.CallFlags(), **kwargs):
         reads.append(src)
-        return "" if pretend_run else hashes[src]
+        return "" if flags.pretend_run else hashes[src]
 
     monkeypatch.setattr(environment, "get_locker_gaming_emulator_setup_dir",
         lambda name: "/locker/%s" % name)
@@ -70,7 +71,7 @@ def test_a_mismatched_system_file_fails_verification(locker_hashes):
 
 
 def test_a_pretend_verification_passes_without_real_hashes(locker_hashes):
-    params = config.SetupParams(pretend_run = True)
+    params = config.SetupParams(flags = runoptions.CallFlags(pretend_run = True))
 
     assert build({}).verify_system_files(SYSTEM_FILES, params) is True
 

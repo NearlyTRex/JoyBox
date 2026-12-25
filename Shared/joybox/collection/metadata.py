@@ -9,6 +9,7 @@ from joybox import metadata
 from joybox import metadataentry
 from joybox import paths
 from joybox import metadatacollector
+from joybox import runoptions
 from joybox import stores
 from joybox import strings
 from .jsondata import read_game_json_data
@@ -24,28 +25,23 @@ def are_game_metadata_file_possible(
 ############################################################
 
 # The category's metadata file, loaded when it exists, else an empty Metadata
-def load_metadata_file(metadata_file_path, verbose = False, exit_on_failure = False):
+def load_metadata_file(metadata_file_path, flags = runoptions.CallFlags()):
     metadata_obj = metadata.Metadata()
     if paths.does_path_exist(metadata_file_path):
         metadata_obj.import_from_metadata_file(
             metadata_file = metadata_file_path,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return metadata_obj
 
 # Write the whole metadata file from the Metadata, replacing what was there
 def write_metadata_file(
     metadata_obj,
     metadata_file_path,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return metadata_obj.export_to_metadata_file(
         metadata_file = metadata_file_path,
         append_existing = False,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # A new entry for the game pointing at its json file, defaulting players, coop and playable and keeping an http url
 def build_new_game_entry(
@@ -91,9 +87,7 @@ def create_game_metadata_entry(
     game_name,
     game_url = None,
     initial_data = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check categories
     if not are_game_metadata_file_possible(game_supercategory):
@@ -104,7 +98,7 @@ def create_game_metadata_entry(
 
     # Load metadata file
     metadata_file_path = environment.get_game_metadata_file(game_category, game_subcategory)
-    metadata_obj = load_metadata_file(metadata_file_path, verbose = verbose, exit_on_failure = exit_on_failure)
+    metadata_obj = load_metadata_file(metadata_file_path, flags = flags)
     if metadata_obj.has_game(game_platform, game_name):
         return True
 
@@ -116,9 +110,7 @@ def create_game_metadata_entry(
     write_metadata_file(
         metadata_obj = metadata_obj,
         metadata_file_path = metadata_file_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return True
 
 # The metadata file path, Metadata, json data and entry of a listed game that needs updating; None when it does not
@@ -129,8 +121,7 @@ def _find_game_entry_to_update(
     game_name,
     keys = None,
     force = False,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check keys
     if not isinstance(keys, list) or len(keys) == 0:
@@ -143,7 +134,7 @@ def _find_game_entry_to_update(
     # Load metadata file
     game_platform = gamenaming.derive_game_platform_from_categories(game_subcategory)
     metadata_file_path = environment.get_game_metadata_file(game_category, game_subcategory)
-    metadata_obj = load_metadata_file(metadata_file_path, verbose = verbose, exit_on_failure = exit_on_failure)
+    metadata_obj = load_metadata_file(metadata_file_path, flags = flags)
     if not metadata_obj.has_game(game_platform, game_name):
         return None
 
@@ -153,8 +144,7 @@ def _find_game_entry_to_update(
         game_category = game_category,
         game_subcategory = game_subcategory,
         game_name = game_name,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Determine if update is needed
     game_entry = metadata_obj.get_game(game_platform, game_name)
@@ -169,32 +159,25 @@ def fetch_latest_game_metadata(
     game_platform,
     game_name,
     stats = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get store
     store_obj = stores.get_store_by_platform(
         store_platform = game_platform,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Get latest metadata
     identifier = json_obj.get_subvalue(store_obj.get_key(), store_obj.get_metadata_identifier_key()) if store_obj and json_obj else None
     if store_obj and store_obj.is_valid_metadata_identifier(identifier):
         return store_obj.get_latest_metadata(
             identifier = identifier,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return metadatacollector.collect_metadata_from_all(
         game_platform = game_platform,
         game_name = game_name,
         keys_to_check = config.metadata_keys_downloadable,
         stats = stats,
-        verbose = verbose,
-        pretend_run = pretend_run)
+        flags = flags)
 
 # Fill the listed game's missing keys, or all keys when forced, from its store or the metadata collectors and rewrite the metadata file
 def update_game_metadata_entry(
@@ -205,21 +188,17 @@ def update_game_metadata_entry(
     keys = None,
     force = False,
     stats = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Find game entry to update
-    found = _find_game_entry_to_update(game_supercategory, game_category, game_subcategory, game_name, keys, force, verbose, exit_on_failure)
+    found = _find_game_entry_to_update(game_supercategory, game_category, game_subcategory, game_name, keys, force, flags)
     if not found:
         return True
     metadata_file_path, metadata_obj, json_obj, game_entry = found
     _refresh_game_metadata_entry(
         metadata_file_path, metadata_obj, json_obj, game_entry, game_subcategory, game_name,
         stats = stats,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return True
 
 # Merge the latest store or collector metadata into the game entry and rewrite its metadata file
@@ -231,13 +210,11 @@ def _refresh_game_metadata_entry(
     game_subcategory,
     game_name,
     stats = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Merge latest data
     game_platform = gamenaming.derive_game_platform_from_categories(game_subcategory)
-    latest_metadata = fetch_latest_game_metadata(json_obj, game_platform, game_name, stats, verbose, pretend_run, exit_on_failure)
+    latest_metadata = fetch_latest_game_metadata(json_obj, game_platform, game_name, stats, flags)
     if latest_metadata:
         game_entry.merge(latest_metadata)
         game_entry.sync_assets()
@@ -249,9 +226,7 @@ def _refresh_game_metadata_entry(
     write_metadata_file(
         metadata_obj = metadata_obj,
         metadata_file_path = metadata_file_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ############################################################
 
@@ -264,9 +239,7 @@ def build_game_metadata_entry(
     keys = None,
     force = False,
     stats = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Log categories
     logger.log_info("Building metadata [Category: '%s', Subcategory: '%s', Name: '%s'] ..." %
@@ -275,9 +248,7 @@ def build_game_metadata_entry(
     # Create metadata entry
     success = create_game_metadata_entry(
         game_supercategory, game_category, game_subcategory, game_name,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -290,9 +261,7 @@ def build_game_metadata_entry(
         keys = keys,
         force = force,
         stats = stats,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Build the metadata entry of every JSON ROM game in the chosen categories, logging collector stats; stops at the first failure
 def build_all_game_metadata_entries(
@@ -301,9 +270,7 @@ def build_all_game_metadata_entries(
     subcategories = None,
     locker_type = None,
     force = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     stats = metadatacollector.CollectionStats()
     success = True
     for game_supercategory, game_category, game_subcategory, game_name in iterate_selected_json_games(
@@ -316,9 +283,7 @@ def build_all_game_metadata_entries(
             keys = keys,
             force = force,
             stats = stats,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             break
     stats.log_summary()
@@ -395,9 +360,7 @@ def _render_category_rows(game_supercategory, game_category):
 def publish_game_metadata_entries(
     game_supercategory,
     game_category,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Add header, rows and footer
     publish_contents = config.PUBLISH_HTML_HEADER % game_category
@@ -409,18 +372,14 @@ def publish_game_metadata_entries(
         src = paths.join_paths(environment.get_game_published_metadata_root_dir(), game_category + ".html"),
         contents = publish_contents,
         encoding = None,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # Write the HTML page of each chosen ROM category, skipping categories holding none of the chosen subcategories
 def publish_all_game_metadata_entries(
     categories = None,
     subcategories = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     selected_categories = (config.Category.from_list(categories) if categories else config.Category.members()) or []
     selected_subcategories = config.Subcategory.from_list(subcategories) if subcategories else None
     for game_supercategory in [config.Supercategory.ROMS]:
@@ -434,9 +393,7 @@ def publish_all_game_metadata_entries(
             success = publish_game_metadata_entries(
                 game_supercategory = game_supercategory,
                 game_category = game_category,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return False
     return True
@@ -461,7 +418,7 @@ def get_metadata_games(categories, game_name = None):
 
 # Build the metadata entry of each game from get_metadata_games, logging the collection
 # summary at the end, or before quitting at the first failure
-def build_metadata_entries_for_games(games, verbose = False, pretend_run = False, exit_on_failure = False):
+def build_metadata_entries_for_games(games, flags = runoptions.CallFlags()):
     stats = metadatacollector.CollectionStats()
     for game_supercategory, game_category, game_subcategory, game_name, _ in games:
         success = build_game_metadata_entry(
@@ -470,9 +427,7 @@ def build_metadata_entries_for_games(games, verbose = False, pretend_run = False
             game_subcategory = game_subcategory,
             game_name = game_name,
             stats = stats,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             stats.log_summary()
             logger.log_error(

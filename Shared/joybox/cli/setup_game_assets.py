@@ -1,5 +1,6 @@
 # Imports
 from joybox import arguments
+from joybox import runoptions
 from joybox import system
 from joybox import setup
 from joybox import assetsetup
@@ -19,9 +20,7 @@ def main():
 
     # Setup assets
     assetsetup.setup_assets(
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():
