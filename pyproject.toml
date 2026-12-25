@@ -228,12 +228,12 @@ long-functions = 0
 # pylint over Shared and Scripts with pytest-testrex's library rcfile
 pylint-source = 0
 # What the architecture and design rules found when they were turned on
-component-cycles = 40
+component-cycles = 0
 god-modules = 12
 parameters = 409
 class-size = 11
 dead-code = 298
-types = 281
+types = 126
 
 # Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser
 [tool.deptry.per_rule_ignores]

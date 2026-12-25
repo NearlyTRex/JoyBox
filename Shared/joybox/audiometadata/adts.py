@@ -1,5 +1,5 @@
 # Local imports
-from joybox.audiometadata.audiofile import build_audio_file_info, load_audio_file
+from joybox.audiometadata.audiofile import MutagenLibrary, build_audio_file_info, load_audio_file
 from joybox import modules
 from joybox import paths
 from joybox import programs
@@ -30,12 +30,13 @@ class AdtsId3File:
 
     # Strip the ID3v2 header from the file
     def delete(self):
-        self.tags.delete(self.filename)
+        if self.tags is not None:
+            self.tags.delete(self.filename)
         self.tags = None
 
 # AudioMetadata's .aac handling: telling an MP4 container from a raw ADTS stream
 # by its bytes, and reading an ADTS stream's info and ID3 tag
-class AdtsTagsMixin:
+class AdtsTagsMixin(MutagenLibrary):
 
     # Whether the file has an `ftyp` box at bytes 4..8, the mark of an MP4 container
     def has_mp4_container(self, audio_file):

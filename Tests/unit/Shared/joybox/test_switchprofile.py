@@ -2,7 +2,7 @@
 import pytest
 
 # Local imports
-from joybox.nintendo import switchprofile
+from joybox import switchprofile
 from nintendo_helpers import VALID_ID
 
 

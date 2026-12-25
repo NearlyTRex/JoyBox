@@ -1,5 +1,5 @@
 # Nintendo Switch user profiles: what a profile id and account name must look like.
-# Kept apart from switch.py so lookups of emulator config can check a profile without
+# Kept out of the nintendo package so lookups of emulator config can check a profile without
 # importing the file tools.
 
 # Check if switch profile info is valid

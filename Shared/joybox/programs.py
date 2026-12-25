@@ -28,11 +28,11 @@ def get_config_value(program_config, program_name, program_key, program_platform
 # A program's path config key, used as is when it exists or joined under base_dir; None when unset
 def get_path_config_value(program_config, base_dir, program_name, program_key, program_platform = None):
     program_path = get_config_value(program_config, program_name, program_key, program_platform)
-    if program_path:
-        if os.path.exists(program_path):
-            return program_path
-        return paths.join_paths(base_dir, program_path)
-    return None
+    if not isinstance(program_path, str) or not program_path:
+        return None
+    if os.path.exists(program_path):
+        return program_path
+    return paths.join_paths(base_dir, program_path)
 
 # A program's executable path from its "program" config key; None when it has none
 def get_program(program_config, base_dir, program_name, program_platform = None):

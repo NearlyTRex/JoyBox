@@ -2,6 +2,7 @@
 import base64
 
 # Local imports
+from joybox.audiometadata.adts import AdtsTagsMixin
 from joybox.audiometadata.audiofile import load_audio_file
 from joybox import config
 from joybox import image
@@ -9,7 +10,7 @@ from joybox import paths
 
 # AudioMetadata's ID3 tag methods for MP3 files and raw ADTS .aac streams, over
 # the mutagen classes and frame mappings its constructor loads
-class Id3TagsMixin:
+class Id3TagsMixin(AdtsTagsMixin):
 
     # An MP3's text frames, comments and artwork as a dict, artwork base64 and converted to the format (JPEG by default); empty when untagged, None when unreadable
     def get_id3_tags(
@@ -114,8 +115,7 @@ class Id3TagsMixin:
             return False
 
         # Add ID3 tags if they don"t exist
-        if audio.tags is None:
-            audio.add_tags()
+        self.ensure_tags(audio)
 
         # Clear existing tags if requested
         if clear_existing:
@@ -189,8 +189,7 @@ class Id3TagsMixin:
 
         # Restore artwork if preserved
         if preserve_artwork and preserved_artwork:
-            if audio.tags is None:
-                audio.add_tags()
+            self.ensure_tags(audio)
             for artwork in preserved_artwork:
                 audio.tags[f"APIC:{artwork.desc}"] = artwork
 
@@ -209,7 +208,7 @@ class Id3TagsMixin:
     def open_id3_file(self, audio_file):
         if self.is_adts_audio_file(audio_file):
             return self.open_adts_id3_file(audio_file)
-        return self.mp3_class(audio_file, ID3 = self.id3_class)
+        return self.open_mp3_file(audio_file)
 
     # Whether the MP3 has an ID3 tag with at least one frame; False when missing or unreadable
     def has_id3_tags(self, audio_file):

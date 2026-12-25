@@ -1,11 +1,33 @@
+# Imports
+from abc import abstractmethod
+
 # Local imports
 from joybox import logger
 from joybox import webpage
 from joybox import webcookies
 
-# Web driver, sign-in and scraping helpers a store inherits; needs get_name, is_logged_in,
-# set_logged_in and is_valid_metadata_identifier from the store
+# Web driver, sign-in and scraping helpers a store inherits, over the methods it has to provide
 class StoreWebMixin:
+
+    # The store's name
+    @abstractmethod
+    def get_name(self) -> str:
+        ...
+
+    # Whether a sign-in succeeded this run
+    @abstractmethod
+    def is_logged_in(self) -> bool:
+        ...
+
+    # Record whether a sign-in succeeded this run
+    @abstractmethod
+    def set_logged_in(self, value) -> None:
+        ...
+
+    # Whether the value can look up metadata
+    @abstractmethod
+    def is_valid_metadata_identifier(self, identifier) -> bool:
+        ...
 
     # Start a Selenium web driver for scraping the store, headless when asked
     def web_connect(

@@ -13,10 +13,10 @@ class ManagedFiles(installer.Installer):
 
     # Display name, Bootstrap folder, (file name, destination, service that reads it)
     # triples, and the services whose restart keeps every audio client connected
-    label = None
-    data_folder = None
-    files = ()
-    safe_services = ()
+    label: str = ""
+    data_folder: str = ""
+    files: tuple[tuple[str, str, str], ...] = ()
+    safe_services: tuple[str, ...] = ()
 
     def __init__(
         self,

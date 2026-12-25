@@ -132,7 +132,7 @@ class Connection(ABC):
 
     # The home directory of the user on the target host
     @abstractmethod
-    def get_home_directory(self):
+    def get_home_directory(self) -> str | None:
         ...
 
     # Separator for building paths on the target host; forward slash unless overridden
@@ -164,7 +164,7 @@ class Connection(ABC):
 
     # Create a scratch directory on the target and return its path; None on failure or pretend run
     @abstractmethod
-    def make_temporary_directory(self):
+    def make_temporary_directory(self) -> str | None:
         ...
 
     # Create a directory and its parents on the target; True on success
@@ -204,7 +204,7 @@ class Connection(ABC):
 
     # Text contents of a file on the target; None when unreadable or in a pretend run
     @abstractmethod
-    def read_file(self, src, sudo = False):
+    def read_file(self, src, sudo = False) -> str | None:
         ...
 
     # Write text to a file on the target, replacing it; True on success

@@ -12,7 +12,7 @@ from joybox import fileops
 from joybox import hashutil
 from joybox import paths
 from joybox import programs
-from joybox.nintendo import switchprofile
+from joybox import switchprofile
 
 # Copy the bytes into the profiles file contents, one byte per entry, from the index on
 def write_profile_bytes(file_contents, file_index, data):

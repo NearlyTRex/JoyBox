@@ -457,7 +457,7 @@ class StoreBase(web.StoreWebMixin):
 
     # Ludusavi manifest entries for the game, each with the base path its save paths are rooted at;
     # the entry named by the identifier in the base, None when there is none
-    def get_manifest_matches(self, json_data, identifier):
+    def get_manifest_matches(self, json_data, identifier) -> list[tuple[manifest.ManifestEntry | None, str | None]]:
         del json_data
         manifest_entry = manifest.get_manifest_instance().find_entry_by_name(name = identifier)
         return [(manifest_entry, config.TOKEN_GAME_INSTALL_DIR)]
@@ -505,7 +505,7 @@ class StoreBase(web.StoreWebMixin):
         branch = None,
         verbose = False,
         pretend_run = False,
-        exit_on_failure = False):
+        exit_on_failure = False) -> jsondata.JsonData | None:
         del identifier, branch, verbose, pretend_run, exit_on_failure
         return self.create_default_jsondata()
 

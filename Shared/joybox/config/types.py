@@ -1,8 +1,11 @@
 # Imports
 import enum
+import typing
 
 # Type enum
 class EnumType(enum.Enum):
+    cvalue: str
+
     def __new__(cls, value, cvalue = None):
         if isinstance(value, EnumType):
             value, cvalue = value.value, value.cvalue
@@ -68,7 +71,7 @@ class EnumType(enum.Enum):
 
     # Every member, in definition order
     @classmethod
-    def members(cls):
+    def members(cls) -> list[typing.Self]:
         return list(cls.__members__.values())
 
     # Every member's string value, in definition order
@@ -95,7 +98,7 @@ class EnumType(enum.Enum):
 
     # The member with the same value as a member of another enum or an exact string; None when none matches
     @classmethod
-    def from_enum(cls, other):
+    def from_enum(cls, other) -> typing.Self | None:
         if isinstance(other, cls):
             return other
         if isinstance(other, EnumType):
@@ -110,7 +113,7 @@ class EnumType(enum.Enum):
 
     # The member whose value matches the string, ignoring case; None for no match or a non-string
     @classmethod
-    def from_string(cls, value):
+    def from_string(cls, value) -> typing.Self | None:
         if not isinstance(value, str):
             return None
         for member in cls:
@@ -120,7 +123,7 @@ class EnumType(enum.Enum):
 
     # Members for a comma-separated string or a list of names and members, unknown names dropped; None when empty
     @classmethod
-    def from_list(cls, values):
+    def from_list(cls, values) -> list[typing.Self] | None:
         if not values:
             return None
         if isinstance(values, str):
@@ -139,7 +142,7 @@ class EnumType(enum.Enum):
     # The member for one from_list entry: a name looked up like from_string, or a member
     # as is; None for an unknown name or anything else
     @classmethod
-    def from_list_value(cls, value):
+    def from_list_value(cls, value) -> typing.Self | None:
         if isinstance(value, str):
             enum_value = cls.from_string(value)
             if enum_value:

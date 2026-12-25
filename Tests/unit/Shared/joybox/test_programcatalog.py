@@ -8,7 +8,7 @@ import pytest
 # Local imports
 from joybox import config
 from joybox import programcatalog
-from joybox.nintendo import switchprofile
+from joybox import switchprofile
 
 
 ###########################################################

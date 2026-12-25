@@ -9,7 +9,6 @@ from joybox import audiometadata
 from joybox import config
 from joybox import image
 from joybox import logger
-from joybox import modules
 from audiometadata_helpers import PNG_PIXEL, artwork
 
 
@@ -242,13 +241,6 @@ def test_mp3_file_info(metadata, mp3_file):
     assert info["sample_rate"] == 44100
     assert info["length"] > 0
     assert info["has_tags"] is False
-
-
-def test_the_class_needs_every_mutagen_module(monkeypatch):
-    monkeypatch.setattr(modules, "import_python_module_package",
-        lambda module_path, module_name: None)
-    with pytest.raises(ImportError):
-        audiometadata.AudioMetadata()
 
 
 def test_kept_artwork_is_restored_when_removal_drops_the_tag_block(metadata, mp3_file, monkeypatch):

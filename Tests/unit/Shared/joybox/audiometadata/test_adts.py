@@ -115,6 +115,15 @@ def test_removal_can_keep_the_artwork(metadata, adts_file):
     assert [art["desc"] for art in tags["artwork"]] == ["cover"]
 
 
+def test_deleting_an_absent_tag_leaves_the_stream_alone(metadata, adts_file):
+    before = serialization.read_binary_file(str(adts_file))
+    audio = metadata.open_adts_id3_file(str(adts_file))
+
+    audio.delete()
+    assert audio.tags is None
+    assert serialization.read_binary_file(str(adts_file)) == before
+
+
 def test_an_aac_that_is_neither_container_is_reported_and_left_alone(metadata, tmp_path):
     other = tmp_path / "noise.aac"
     other.write_bytes(b"not audio at all" * 8)

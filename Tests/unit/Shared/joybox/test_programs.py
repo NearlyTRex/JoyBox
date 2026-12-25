@@ -92,6 +92,13 @@ def test_a_missing_value_resolves_to_nothing():
     assert programs.get_path_config_value(CONFIG, "/base", "Absent", "program") is None
 
 
+def test_a_program_without_a_path_for_the_platform_resolves_to_nothing():
+    # The lookup hands back every platform's paths when the one asked for is missing.
+    config = {"Linux only": {"program": {"linux": "tool/tool"}}}
+
+    assert programs.get_path_config_value(config, "/base", "Linux only", "program", "windows") is None
+
+
 def test_the_platform_is_honoured_when_resolving_a_path():
     resolved = programs.get_path_config_value(CONFIG, "/base", "Ghidra", "program", "linux")
 

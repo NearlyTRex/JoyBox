@@ -20,7 +20,7 @@ class HermesAgent(installer.Installer):
         super().__init__(connection, flags, options)
         self.repository_url = "https://github.com/NousResearch/hermes-agent.git"
         self.release = settings.get_value("Tools.HermesAgent", "hermes_agent_release")
-        self.install_dir = os.path.expandvars(settings.get_value("Tools.HermesAgent", "hermes_agent_dir"))
+        self.install_dir = settings.get_required_path("Tools.HermesAgent", "hermes_agent_dir")
         self.source_dir = os.path.join(self.install_dir, "src")
         self.venv_dir = os.path.join(self.install_dir, "venv")
         self.command_path = os.path.join(self.venv_dir, "bin", "hermes")

@@ -104,7 +104,7 @@ class Metadata:
 
     # Constructor
     def __init__(self):
-        self.game_database = {}
+        self.game_database: dict[config.Platform, dict[str, metadataentry.MetadataEntry]] = {}
 
     # Add game entry
     def add_game(self, game_entry):

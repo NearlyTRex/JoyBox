@@ -173,7 +173,8 @@ class ConnectionSSH(connection.Connection):
             finally:
                 sftp.close()
         except _get_ssh_errors() as e:
-            return self.handle_error("Unable to resolve remote home directory", e, return_value = None)
+            self.handle_error("Unable to resolve remote home directory", e)
+            return None
         return self.remote_home_directory
 
     # Prefix sudo -n, so a password prompt fails instead of hanging the remote command
@@ -285,7 +286,8 @@ class ConnectionSSH(connection.Connection):
             return None
         temp_dir = self.run_output("mktemp -d").strip()
         if not temp_dir:
-            return self.handle_error("Failed to create temporary directory", "mktemp failed", return_value = None)
+            self.handle_error("Failed to create temporary directory", "mktemp failed")
+            return None
         if self.flags.verbose:
             logger.log_info(f"Created temporary directory: {temp_dir}")
         return temp_dir
@@ -398,7 +400,8 @@ class ConnectionSSH(connection.Connection):
             finally:
                 sftp.close()
         except _get_ssh_errors() + (ValueError,) as e:
-            return self.handle_error(f"Unable to read file from {src}", e, return_value = None)
+            self.handle_error(f"Unable to read file from {src}", e)
+            return None
 
     # Write a remote file over SFTP; under sudo, write to /tmp then cp into place as root
     def write_file(self, src, contents, sudo = False):

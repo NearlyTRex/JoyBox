@@ -288,7 +288,7 @@ class ArgumentParser:
     def add_enum_argument(
         self,
         args,
-        arg_type = None,
+        arg_type,
         default = None,
         description = None,
         allow_multiple = False,
@@ -324,7 +324,7 @@ class ArgumentParser:
     def add_enum_list_argument(
         self,
         args,
-        arg_type = None,
+        arg_type,
         description = None):
         enum_values = arg_type.values()
         quoted_enum_values = [f"'{value}'" for value in enum_values]

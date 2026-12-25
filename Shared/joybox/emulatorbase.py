@@ -77,7 +77,7 @@ class EmulatorBase(ABC):
             program_platform = emulator_platform)
 
     # The kind of save data the emulator keeps; None in the base, emulators override it
-    def get_save_type(self):
+    def get_save_type(self) -> config.SaveType | None:
         return None
 
     # Root the per-platform save sub directories hang off, from the program data; None when unset

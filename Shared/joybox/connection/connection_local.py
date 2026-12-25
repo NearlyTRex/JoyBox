@@ -153,7 +153,8 @@ class ConnectionLocal(connection.Connection):
             return None
         ok, temp_dir = fileops.create_temporary_directory(verbose = self.flags.verbose)
         if not ok:
-            return self.handle_error("Unable to make temporary directory", temp_dir, return_value = None)
+            self.handle_error("Unable to make temporary directory", temp_dir)
+            return None
         return temp_dir
 
     # Whether the local path exists, by os.path.exists
@@ -219,7 +220,8 @@ class ConnectionLocal(connection.Connection):
             return self.run_output(["cat", src], sudo = True)
         contents = serialization.read_text_file(src)
         if contents is None:
-            return self.handle_error(f"Unable to read file {src}", "read failed", return_value = None)
+            self.handle_error(f"Unable to read file {src}", "read failed")
+            return None
         return contents
 
     # Write via fileops; under sudo, write a 644 temp file and cp it into place as root
