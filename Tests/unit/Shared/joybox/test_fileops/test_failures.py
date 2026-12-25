@@ -11,38 +11,6 @@ from joybox import fileedits
 
 
 ###########################################################
-# What fileops does when the filesystem says no
-#
-# Every operation takes exit_on_failure, and the collection relies on the
-# difference: a batch run carries on past one bad file, a setup run stops.
-# An operation that reports success after failing is the dangerous case,
-# because the caller then removes the source.
-###########################################################
-
-pytestmark = pytest.mark.skipif(
-    os.geteuid() == 0, reason = "root ignores the permissions these rely on")
-
-
-@pytest.fixture
-def unwritable(tmp_path):
-    # A directory nothing may be written into, restored afterwards so pytest
-    # can clean up.
-    target = tmp_path / "locked"
-    target.mkdir()
-    (target / "existing.txt").write_text("data")
-    os.chmod(str(target), 0o500)
-    yield target
-    os.chmod(str(target), 0o700)
-
-
-@pytest.fixture
-def source_file(tmp_path):
-    target = tmp_path / "source.txt"
-    target.write_text("payload")
-    return str(target)
-
-
-###########################################################
 # Creating
 ###########################################################
 
@@ -62,16 +30,6 @@ def test_a_directory_that_cannot_be_made_reports_failure(unwritable):
 def test_a_directory_that_cannot_be_made_can_quit_the_program(unwritable):
     with pytest.raises(SystemExit):
         fileops.make_directory(str(unwritable / "sub"), exit_on_failure = True)
-
-
-def test_a_symlink_that_cannot_be_made_reports_failure(unwritable, source_file):
-    assert fileops.create_symlink(source_file, str(unwritable / "link.txt")) is False
-
-
-def test_a_symlink_that_cannot_be_made_can_quit_the_program(unwritable, source_file):
-    with pytest.raises(SystemExit):
-        fileops.create_symlink(
-            source_file, str(unwritable / "link.txt"), exit_on_failure = True)
 
 
 ###########################################################
@@ -236,13 +194,6 @@ def test_a_verbose_transfer_produces_the_same_file(tmp_path, source_file):
 def test_a_verbose_removal_removes_the_same_file(tmp_path, source_file):
     assert fileops.remove_file(source_file, verbose = True) is True
     assert not os.path.exists(source_file)
-
-
-def test_a_verbose_symlink_resolves_the_same_way(tmp_path, source_file):
-    link = str(tmp_path / "link.txt")
-
-    assert fileops.create_symlink(source_file, link, verbose = True) is True
-    assert fileops.resolve_symlink(link, verbose = True) == os.path.realpath(source_file)
 
 
 def test_a_verbose_edit_changes_the_same_contents(tmp_path, source_file):

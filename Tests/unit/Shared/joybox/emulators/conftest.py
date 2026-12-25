@@ -6,6 +6,8 @@ import sys
 import pytest
 
 # Local imports
+from joybox import environment
+from joybox import fileops
 from joybox import release
 
 # Helpers beside this file are imported by name, so this directory has to be
@@ -24,3 +26,18 @@ def stored(monkeypatch, program_paths):
     fake = Release()
     monkeypatch.setattr(release, "setup_stored_release", fake)
     return fake
+
+
+# The config files an emulator writes, recorded; state decides whether each write succeeds
+@pytest.fixture
+def touched(monkeypatch):
+    calls = []
+    state = {"ok": True}
+
+    def touch(src, contents, **kwargs):
+        calls.append((src, contents, kwargs))
+        return state["ok"]
+
+    monkeypatch.setattr(environment, "get_emulators_root_dir", lambda: "/emulators")
+    monkeypatch.setattr(fileops, "touch_file", touch)
+    return {"calls": calls, "state": state}

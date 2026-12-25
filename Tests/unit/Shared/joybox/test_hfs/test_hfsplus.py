@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import hfs
+from joybox import symlinks
 from hfs_helpers import (
     NEW_YEAR_2005, APPLICATION_INFO, HARD_LINK_INFO, NODE_SIZE, HFSPlusBuilder,
     build_btree, catalog_record, make_apm_image, read_appledouble_entries)
@@ -280,9 +281,9 @@ def test_a_write_that_fails_stops_the_extraction(monkeypatch, builder, extract, 
     builder.add_file(2, 19, "Start", data = b"code", rsrc = b"resources", finder_info = APPLICATION_INFO)
     builder.add_file(2, 20, "Shortcut", data = b"Start", mode = 0o120755)
     failing = str(tmp_path / "Game" / failing_name)
-    make_directory, touch_file, create_symlink = hfs.fileops.make_directory, hfs.fileops.touch_file, hfs.fileops.create_symlink
+    make_directory, touch_file, create_symlink = hfs.fileops.make_directory, hfs.fileops.touch_file, symlinks.create_symlink
     monkeypatch.setattr(hfs.fileops, "make_directory", lambda src, **kwargs: src != failing and make_directory(src, **kwargs))
     monkeypatch.setattr(hfs.fileops, "touch_file", lambda src, **kwargs: src != failing and touch_file(src, **kwargs))
-    monkeypatch.setattr(hfs.fileops, "create_symlink", lambda src, dest, **kwargs: dest != failing and create_symlink(src, dest, **kwargs))
+    monkeypatch.setattr(symlinks, "create_symlink", lambda src, dest, **kwargs: dest != failing and create_symlink(src, dest, **kwargs))
 
     assert extract(builder)[0] is False

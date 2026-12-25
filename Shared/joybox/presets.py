@@ -6,14 +6,14 @@
 # Local imports
 from joybox import config
 from joybox import command
-from joybox import environment
 from joybox import logger
+from joybox import commandpaths
 
 # The command a preset tool run starts with: the tool's path, plus --verbose and
 # --exit_on_failure when set
 def get_preset_base_command(preset_tool_type, verbose = False, exit_on_failure = False):
     base_cmd = [
-        environment.get_command_path(preset_tool_type.val())
+        commandpaths.get_command_path(preset_tool_type.val())
     ]
     if verbose:
         base_cmd += ["--verbose"]

@@ -1,4 +1,4 @@
-# Imports
+# Third-party imports
 import pytest
 
 # Local imports
@@ -6,6 +6,7 @@ from joybox import sourcebuild
 from joybox import release
 from joybox import config
 from joybox.emulators import mame
+from joybox import emulatorcommon
 from emulator_helpers import ConfigureSeams, Release
 
 
@@ -186,7 +187,7 @@ def launcher(monkeypatch):
         lambda name, key, platform = None: "/emu/%s" % key)
     monkeypatch.setattr(mame.programs, "get_emulator_program", lambda name: "/bin/mame")
     monkeypatch.setattr(mame.gui, "display_error_popup", popup)
-    monkeypatch.setattr(mame.emulatorbase.emulatorcommon, "simple_launch", simple_launch)
+    monkeypatch.setattr(emulatorcommon, "simple_launch", simple_launch)
     return {"launched": launched, "popups": popups}
 
 

@@ -1,6 +1,7 @@
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox.cli import setup_game_assets
+from joybox import assetsetup
 
 
 ###########################################################
@@ -10,7 +11,7 @@ from joybox.cli import setup_game_assets
 def test_assets_are_set_up_with_the_common_flags(monkeypatch, isolated_settings):
     tool = CommandHarness(monkeypatch, setup_game_assets)
     calls = []
-    monkeypatch.setattr(setup_game_assets.setup, "setup_assets", lambda **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(assetsetup, "setup_assets", lambda **kwargs: calls.append(kwargs))
 
     tool.run("-v", "-x")
 

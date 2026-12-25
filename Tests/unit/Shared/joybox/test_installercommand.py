@@ -2,7 +2,8 @@
 import pytest
 
 # Local imports
-from joybox import command, config
+from joybox import config
+from joybox import installercommand
 
 
 ###########################################################
@@ -35,7 +36,7 @@ def write_installer(path, marker, offset = 100, total = 8192):
 @pytest.mark.parametrize("marker,expected", MARKERS, ids = [m for m, _ in MARKERS])
 def test_each_installer_marker_is_detected(marker, expected, tmp_path):
     target = write_installer(str(tmp_path / "setup.exe"), marker)
-    assert command.get_installer_type(target) == expected
+    assert installercommand.get_installer_type(target) == expected
 
 
 @pytest.mark.parametrize("marker,expected", MARKERS, ids = [m for m, _ in MARKERS])
@@ -44,14 +45,14 @@ def test_a_marker_straddling_a_chunk_boundary_is_detected(marker, expected, tmp_
     offset = CHUNK - (len(marker) // 2)
     target = write_installer(str(tmp_path / "setup.exe"), marker, offset = offset)
 
-    assert command.get_installer_type(target) == expected
+    assert installercommand.get_installer_type(target) == expected
 
 
 @pytest.mark.parametrize("marker,expected", MARKERS, ids = [m for m, _ in MARKERS])
 def test_a_marker_at_every_boundary_offset_is_detected(marker, expected, tmp_path):
     missed = [
         CHUNK + shift for shift in range(-len(marker), 1)
-        if command.get_installer_type(write_installer(str(tmp_path / "setup.exe"), marker, offset = CHUNK + shift)) != expected]
+        if installercommand.get_installer_type(write_installer(str(tmp_path / "setup.exe"), marker, offset = CHUNK + shift)) != expected]
 
     assert not missed, f"{marker} missed at offsets {missed}"
 
@@ -60,7 +61,7 @@ def test_a_marker_in_a_later_chunk_is_detected(tmp_path):
     target = write_installer(
         str(tmp_path / "setup.exe"), "Inno Setup", offset = 6000, total = 8192)
 
-    assert command.get_installer_type(target) == config.InstallerType.INNO
+    assert installercommand.get_installer_type(target) == config.InstallerType.INNO
 
 
 def test_a_file_with_no_marker_is_unknown(tmp_path):
@@ -68,7 +69,7 @@ def test_a_file_with_no_marker_is_unknown(tmp_path):
     with open(target, "wb") as handle:
         handle.write(b"x" * 8192)
 
-    assert command.get_installer_type(target) == config.InstallerType.UNKNOWN
+    assert installercommand.get_installer_type(target) == config.InstallerType.UNKNOWN
 
 
 def test_an_empty_file_is_unknown(tmp_path):
@@ -76,7 +77,7 @@ def test_an_empty_file_is_unknown(tmp_path):
     with open(target, "wb") as handle:
         handle.write(b"")
 
-    assert command.get_installer_type(target) == config.InstallerType.UNKNOWN
+    assert installercommand.get_installer_type(target) == config.InstallerType.UNKNOWN
 
 
 def test_undecodable_bytes_do_not_stop_detection(tmp_path):
@@ -85,7 +86,7 @@ def test_undecodable_bytes_do_not_stop_detection(tmp_path):
     with open(target, "wb") as handle:
         handle.write(bytes(range(256)) * 4 + b"Inno Setup" + b"\xff" * 100)
 
-    assert command.get_installer_type(target) == config.InstallerType.INNO
+    assert installercommand.get_installer_type(target) == config.InstallerType.INNO
 
 
 ###########################################################
@@ -93,14 +94,14 @@ def test_undecodable_bytes_do_not_stop_detection(tmp_path):
 ###########################################################
 
 def test_the_installer_file_leads_the_command():
-    built = command.get_installer_setup_command(
+    built = installercommand.get_installer_setup_command(
         "setup.exe", config.InstallerType.SEVENZIP)
 
     assert built[0] == "setup.exe"
 
 
 def test_a_sevenzip_installer_gets_silent_and_output_flags():
-    built = command.get_installer_setup_command(
+    built = installercommand.get_installer_setup_command(
         "setup.exe", config.InstallerType.SEVENZIP, install_dir = "/opt/app")
 
     assert "-y" in built
@@ -108,7 +109,7 @@ def test_a_sevenzip_installer_gets_silent_and_output_flags():
 
 
 def test_a_winrar_installer_gets_its_own_flags():
-    built = command.get_installer_setup_command(
+    built = installercommand.get_installer_setup_command(
         "setup.exe", config.InstallerType.WINRAR, install_dir = "/opt/app")
 
     assert "-s2" in built
@@ -116,28 +117,28 @@ def test_a_winrar_installer_gets_its_own_flags():
 
 
 def test_silent_install_can_be_turned_off():
-    built = command.get_installer_setup_command(
+    built = installercommand.get_installer_setup_command(
         "setup.exe", config.InstallerType.SEVENZIP, silent_install = False)
 
     assert "-y" not in built
 
 
 def test_no_install_dir_adds_no_output_flag():
-    built = command.get_installer_setup_command(
+    built = installercommand.get_installer_setup_command(
         "setup.exe", config.InstallerType.SEVENZIP)
 
     assert not any(argument.startswith("-o") for argument in built)
 
 
 def test_an_unhandled_type_gets_no_flags():
-    built = command.get_installer_setup_command(
+    built = installercommand.get_installer_setup_command(
         "setup.exe", config.InstallerType.INNO, install_dir = "/opt/app")
 
     assert built == ["setup.exe"]
 
 
 def test_a_winrar_installer_without_silent_install_or_dir_gets_no_flags():
-    built = command.get_installer_setup_command(
+    built = installercommand.get_installer_setup_command(
         "setup.exe", config.InstallerType.WINRAR, silent_install = False)
 
     assert built == ["setup.exe"]

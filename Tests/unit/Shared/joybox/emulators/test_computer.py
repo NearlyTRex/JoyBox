@@ -1,4 +1,4 @@
-# Imports
+# Third-party imports
 import pytest
 
 # Local imports
@@ -181,20 +181,6 @@ def test_setup_offline_stops_at_the_first_failure(stored, failing_call):
 ###########################################################
 # Configure
 ###########################################################
-
-@pytest.fixture
-def touched(monkeypatch):
-    calls = []
-    state = {"ok": True}
-
-    def touch(src, contents, **kwargs):
-        calls.append((src, contents, kwargs))
-        return state["ok"]
-
-    monkeypatch.setattr(computer.emulatorbase.environment, "get_emulators_root_dir", lambda: "/emulators")
-    monkeypatch.setattr(computer.emulatorbase.fileops, "touch_file", touch)
-    return {"calls": calls, "state": state}
-
 
 def test_configure_writes_every_config_file_stripped(touched):
     assert computer.Computer().configure() is True

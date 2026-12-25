@@ -4,7 +4,8 @@ import os
 import pytest
 
 # Local imports
-from joybox import command, editorprompt, environment, fileops
+from joybox import command, editorprompt, fileops
+from joybox import commandpaths
 
 
 ###########################################################
@@ -346,7 +347,7 @@ def test_the_scratch_file_is_removed_after_editing(scratch_file, monkeypatch):
 
 
 def test_the_configured_editor_is_used_when_none_is_given(scratch_file, monkeypatch):
-    monkeypatch.setattr(environment, "get_editor", lambda: "vim")
+    monkeypatch.setattr(commandpaths, "get_editor", lambda: "vim")
     seen = fake_editor(monkeypatch)
 
     editorprompt.open_editor("text")

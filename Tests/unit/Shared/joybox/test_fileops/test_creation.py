@@ -8,7 +8,7 @@ import pytest
 # Local imports
 from joybox import fileops
 from file_helpers import write
-from fileops_helpers import read, fail, mode
+from fileops_helpers import read, mode
 
 
 ###########################################################
@@ -107,7 +107,6 @@ def test_touch_reports_a_blocked_parent(tmp_path):
     assert not fileops.touch_file(path)
     with pytest.raises(SystemExit):
         fileops.touch_file(path, exit_on_failure = True)
-
 
 
 def test_chmod_a_file(tmp_path):
@@ -270,134 +269,6 @@ def test_temporary_file_reports_a_failure(monkeypatch):
             return False
     monkeypatch.setattr(fileops.tempfile, "NamedTemporaryFile", lambda **kwargs: Vanishing())
     assert fileops.create_temporary_file() == (False, "Unable to create temporary file")
-
-
-###########################################################
-# Symlinks
-#
-# Unix always has them; Windows is probed with a real link in the home dir,
-# which is left in place so later probes are free.
-###########################################################
-
-def test_unix_supports_symlinks(monkeypatch):
-    monkeypatch.setattr(fileops.platform_info, "is_unix_platform", lambda: True)
-
-    assert fileops.are_symlinks_supported() is True
-
-
-@pytest.fixture
-def windows_home(monkeypatch, tmp_path):
-    created = []
-
-    def create_symlink(src, dest, **kwargs):
-        created.append(dest)
-        os.symlink(src, dest)
-        return True
-
-    def touch_file(src, **kwargs):
-        with open(src, "w", encoding = "utf-8"):
-            return True
-
-    monkeypatch.setattr(fileops.platform_info, "is_unix_platform", lambda: False)
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setattr(fileops, "touch_file", touch_file)
-    monkeypatch.setattr(fileops, "create_symlink", create_symlink)
-    return {"home": tmp_path, "created": created}
-
-
-def test_windows_probes_with_a_link_in_the_home_dir(windows_home):
-    assert fileops.are_symlinks_supported() is True
-    assert windows_home["created"] == [str(windows_home["home"] / ".symdest")]
-
-
-def test_an_existing_probe_link_is_reused(windows_home):
-    os.symlink(windows_home["home"] / ".symsrc", windows_home["home"] / ".symdest")
-
-    assert fileops.are_symlinks_supported() is True
-    assert windows_home["created"] == []
-
-
-def test_windows_without_link_rights_is_unsupported(windows_home, monkeypatch):
-    monkeypatch.setattr(fileops, "create_symlink", lambda src, dest, **kwargs: False)
-
-    assert fileops.are_symlinks_supported() is False
-
-
-
-def test_symlink_creates_its_parent(tmp_path):
-    target = write(tmp_path / "target.txt")
-    link = str(tmp_path / "a" / "link.txt")
-    assert fileops.create_symlink(target, link, verbose = True)
-    assert os.readlink(link) == target
-
-
-@pytest.mark.parametrize("existing", ["file", "directory", "link"])
-def test_symlink_replaces_what_is_there(tmp_path, existing):
-    target = write(tmp_path / "target.txt")
-    link = tmp_path / "link"
-    if existing == "file":
-        write(link)
-    elif existing == "directory":
-        write(link / "inner.txt")
-    else:
-        os.symlink(tmp_path / "elsewhere", link)
-    assert fileops.create_symlink(target, str(link))
-    assert os.readlink(link) == target
-
-
-def test_symlink_without_overwrite_refuses_an_existing_path(tmp_path):
-    target = write(tmp_path / "target.txt")
-    link = write(tmp_path / "link")
-    assert not fileops.create_symlink(target, link, overwrite = False)
-    with pytest.raises(SystemExit):
-        fileops.create_symlink(target, link, overwrite = False, exit_on_failure = True)
-
-
-def test_symlink_relative_to_a_working_directory(tmp_path):
-    write(tmp_path / "dir" / "target.txt")
-    before = os.getcwd()
-    assert fileops.create_symlink("target.txt", "link.txt", cwd = str(tmp_path / "dir"), make_parent = False)
-    assert os.getcwd() == before
-    assert read(tmp_path / "dir" / "link.txt") == "x"
-
-
-def test_symlink_restores_the_working_directory_after_a_failure(tmp_path):
-    before = os.getcwd()
-    assert not fileops.create_symlink("a", "b", cwd = str(tmp_path / "missing"))
-    assert os.getcwd() == before
-
-
-def test_a_symlink_is_made_when_the_working_directory_is_unreadable(tmp_path, monkeypatch):
-    write(tmp_path / "dir" / "target.txt")
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(fileops.os, "getcwd", fail)
-
-    assert fileops.create_symlink("target.txt", "link.txt", cwd = str(tmp_path / "dir"))
-    assert read(tmp_path / "dir" / "link.txt") == "x"
-
-
-def test_symlink_in_a_pretend_run(tmp_path):
-    link = tmp_path / "link"
-    assert fileops.create_symlink(str(tmp_path), str(link), pretend_run = True)
-    assert not os.path.lexists(link)
-
-
-def test_resolve_symlink(tmp_path):
-    target = write(tmp_path / "target.txt")
-    link = tmp_path / "link"
-    os.symlink(target, link)
-    assert fileops.resolve_symlink(str(link), verbose = True) == os.path.realpath(target)
-    assert fileops.resolve_symlink(target) is None
-    assert fileops.resolve_symlink(str(link), pretend_run = True) is None
-
-
-def test_resolve_symlink_reports_a_failure(tmp_path, monkeypatch):
-    link = tmp_path / "link"
-    os.symlink(tmp_path, link)
-    monkeypatch.setattr(os.path, "realpath", fail)
-    assert fileops.resolve_symlink(str(link)) is None
-    with pytest.raises(SystemExit):
-        fileops.resolve_symlink(str(link), exit_on_failure = True)
 
 
 ###########################################################

@@ -10,6 +10,7 @@ from joybox import fileops
 from joybox import paths
 from joybox import prefixlayout
 from joybox import chd
+from joybox import symlinks
 
 ###########################################################
 
@@ -47,7 +48,7 @@ def find_first_taken_real_drive_path(src, options):
             options = options,
             drive = letter)
         if paths.does_path_exist(drive_path):
-            if src == fileops.resolve_symlink(drive_path):
+            if src == symlinks.resolve_symlink(drive_path):
                 return drive_path
 
     # Nothing found
@@ -139,7 +140,7 @@ def mount_directory(
         return False
 
     # Create symlink
-    return fileops.create_symlink(
+    return symlinks.create_symlink(
         src = src,
         dest = drive_path,
         verbose = verbose,

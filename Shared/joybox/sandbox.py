@@ -11,6 +11,9 @@ from joybox import prefixlayout
 from joybox import cmdline
 from joybox import platform_info
 from joybox import gui
+from joybox import commandkinds
+from joybox import shortcuts
+from joybox import symlinks
 
 ###########################################################
 
@@ -22,16 +25,16 @@ def should_be_run_via_wine(cmd):
         return False
 
     # Already using wine
-    if commandbase.get_starter_command(cmd) == get_wine_command():
+    if commandkinds.get_starter_command(cmd) == get_wine_command():
         return False
 
     # Wine runs windows executable formats only
-    if not commandbase.is_windows_executable_command(cmd):
+    if not commandkinds.is_windows_executable_command(cmd):
         return False
 
     # Cached game commands or sandboxed local programs should use wine
-    is_cached_game_cmd = commandbase.is_cached_game_command(cmd)
-    is_sandboxed_program_cmd = commandbase.is_local_sandboxed_program_command(cmd)
+    is_cached_game_cmd = commandkinds.is_cached_game_command(cmd)
+    is_sandboxed_program_cmd = commandkinds.is_local_sandboxed_program_command(cmd)
     return (
         is_cached_game_cmd or
         is_sandboxed_program_cmd
@@ -45,16 +48,16 @@ def should_be_run_via_sandboxie(cmd):
         return False
 
     # Already using sandboxie
-    if commandbase.get_starter_command(cmd) == get_sandboxie_command():
+    if commandkinds.get_starter_command(cmd) == get_sandboxie_command():
         return False
 
     # Sandboxie runs windows executable formats only
-    if not commandbase.is_windows_executable_command(cmd):
+    if not commandkinds.is_windows_executable_command(cmd):
         return False
 
     # Cached game commands or sandboxed local programs should use sandboxie
-    is_cached_game_cmd = commandbase.is_cached_game_command(cmd)
-    is_sandboxed_program_cmd = commandbase.is_local_sandboxed_program_command(cmd)
+    is_cached_game_cmd = commandkinds.is_cached_game_command(cmd)
+    is_sandboxed_program_cmd = commandkinds.is_local_sandboxed_program_command(cmd)
     return (
         is_cached_game_cmd or
         is_sandboxed_program_cmd
@@ -188,7 +191,7 @@ def setup_wine_prefix_environment(
 
     # Map the current working directory to the prefix
     if new_options.is_prefix_mapped_cwd() and new_options.has_valid_cwd() and new_options.has_valid_prefix_dir():
-        fileops.create_symlink(
+        symlinks.create_symlink(
             src = new_options.get_cwd(),
             dest = prefixlayout.get_real_drive_path(
                 options = new_options,
@@ -248,7 +251,7 @@ def get_prefix_command_starter(options):
 
 # Target and args of a .lnk, setting the options' cwd to its own; shows an error popup when either does not exist
 def get_link_target_command(lnk_path, options):
-    info = fileops.get_link_info(
+    info = shortcuts.get_link_info(
         lnk_path = lnk_path,
         lnk_base_path = options.get_lnk_base_path())
     has_valid_target = paths.does_path_exist(info["target"])
@@ -275,7 +278,7 @@ def setup_prefix_command(
         return (cmd, options)
 
     # Get original command info
-    orig_cmd_starter = commandbase.get_starter_command(cmd)
+    orig_cmd_starter = commandkinds.get_starter_command(cmd)
     orig_cmd_list = cmdline.create_command_list(cmd)
     if len(orig_cmd_list) == 0:
         return (cmd, options)

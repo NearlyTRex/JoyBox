@@ -1,8 +1,9 @@
-# Imports
+# Third-party imports
 import pytest
 
 # Local imports
 from joybox import computer
+from joybox import gamecommands
 from computer_helpers import FakeOptions, TOKEN_MAP, program
 
 
@@ -51,7 +52,7 @@ def test_an_emulated_program_needs_no_executable(setter, monkeypatch):
         computer.program.display, "restore_default_screen_resolution", lambda **kwargs: True)
     for name in ["get_dos_launch_command", "get_win31_launch_command",
                  "get_scumm_launch_command"]:
-        monkeypatch.setattr(computer.program.command, name, lambda **kwargs: ["emulator"])
+        monkeypatch.setattr(gamecommands, name, lambda **kwargs: ["emulator"])
     monkeypatch.setattr(
         computer.program.programs, "get_emulator_program", lambda name: "/tools/dosboxx")
 
@@ -85,11 +86,11 @@ def launcher(monkeypatch):
         computer.program.display, "restore_default_screen_resolution",
         lambda **kwargs: calls["restore"].append(kwargs) or results["restore"])
     monkeypatch.setattr(
-        computer.program.command, "get_dos_launch_command", recorder("dos", ["dosbox", "dos"]))
+        gamecommands, "get_dos_launch_command", recorder("dos", ["dosbox", "dos"]))
     monkeypatch.setattr(
-        computer.program.command, "get_win31_launch_command", recorder("win31", ["dosbox", "win31"]))
+        gamecommands, "get_win31_launch_command", recorder("win31", ["dosbox", "win31"]))
     monkeypatch.setattr(
-        computer.program.command, "get_scumm_launch_command", recorder("scumm", ["scummvm"]))
+        gamecommands, "get_scumm_launch_command", recorder("scumm", ["scummvm"]))
     monkeypatch.setattr(
         computer.program.programs, "get_emulator_program", lambda name: "/tools/" + name)
     calls["results"] = results
@@ -176,7 +177,7 @@ def test_win31_program_arguments_reach_the_launch_command(launcher, monkeypatch)
         received.append(start_args)
         return ["dosbox", "win31"]
 
-    monkeypatch.setattr(computer.program.command, "get_win31_launch_command", get_win31_launch_command)
+    monkeypatch.setattr(gamecommands, "get_win31_launch_command", get_win31_launch_command)
 
     assert program(exe = "GAME.EXE", cwd = "GAME", args = ["/S"], is_win31 = True).run(FakeOptions(), TOKEN_MAP) is True
     assert received == [["/S"]]
@@ -237,7 +238,7 @@ def installer(monkeypatch, tmp_path):
     monkeypatch.setattr(
         computer.program.programs, "get_emulator_program", lambda name: "/tools/" + name)
     monkeypatch.setattr(
-        computer.program.command, "get_dos_launch_command", lambda **kwargs: ["dosbox", "dos"])
+        gamecommands, "get_dos_launch_command", lambda **kwargs: ["dosbox", "dos"])
     options = FakeOptions()
     options.get_prefix_c_drive_real = lambda: str(tmp_path / "drive_c")
     state["options"] = options

@@ -197,31 +197,6 @@ def test_empty_directories_are_pruned(tmp_path):
 
 
 ###########################################################
-# Symlinks
-###########################################################
-
-def test_a_symlink_is_created_and_resolves(tmp_path):
-    source = write(str(tmp_path / "real.txt"), "content")
-    link = str(tmp_path / "link.txt")
-
-    fileops.create_symlink(source, link)
-
-    assert os.path.islink(link)
-    assert os.path.realpath(link) == os.path.realpath(source)
-
-
-def test_removing_a_symlink_leaves_the_target(tmp_path):
-    source = write(str(tmp_path / "real.txt"), "content")
-    link = str(tmp_path / "link.txt")
-    fileops.create_symlink(source, link)
-
-    fileops.remove_symlink(link)
-
-    assert not os.path.exists(link)
-    assert os.path.isfile(source), "removing the link must not touch the target"
-
-
-###########################################################
 # Permissions
 ###########################################################
 
@@ -348,77 +323,6 @@ def test_pretend_run_does_not_move(tmp_path):
     assert not os.path.exists(destination)
 
 
-###########################################################
-# Symlinks
-###########################################################
-
-def test_a_symlink_is_created(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-    link = tmp_path / "link.txt"
-
-    assert fileops.create_symlink(str(target), str(link)) is True
-    assert link.is_symlink()
-    assert link.read_text() == "content"
-
-
-def test_a_symlink_creates_its_parent_directory(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-    link = tmp_path / "nested" / "deeper" / "link.txt"
-    fileops.create_symlink(str(target), str(link))
-
-    assert link.is_symlink()
-
-
-def test_a_symlink_replaces_an_existing_file(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("new content")
-    link = tmp_path / "link.txt"
-    link.write_text("stale content")
-    fileops.create_symlink(str(target), str(link))
-
-    assert link.is_symlink()
-    assert link.read_text() == "new content"
-
-
-def test_a_symlink_can_refuse_to_replace(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-    link = tmp_path / "link.txt"
-    link.write_text("stale content")
-
-    assert fileops.create_symlink(str(target), str(link), overwrite = False) is False
-    assert link.read_text() == "stale content"
-
-
-def test_a_symlink_to_a_directory_is_marked_as_one(tmp_path):
-    target = tmp_path / "realdir"
-    target.mkdir()
-    (target / "inside.txt").write_text("content")
-    link = tmp_path / "linkdir"
-    fileops.create_symlink(str(target), str(link))
-
-    assert link.is_symlink()
-    assert (link / "inside.txt").read_text() == "content"
-
-
-def test_a_symlink_resolves_to_its_target(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-    link = tmp_path / "link.txt"
-    link.symlink_to(target)
-
-    assert fileops.resolve_symlink(str(link)) == str(target.resolve())
-
-
-def test_a_plain_file_resolves_to_nothing(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-
-    assert fileops.resolve_symlink(str(target)) is None
-
-
 def test_a_symlink_is_removed_without_its_target(tmp_path):
     target = tmp_path / "real.txt"
     target.write_text("content")
@@ -428,31 +332,6 @@ def test_a_symlink_is_removed_without_its_target(tmp_path):
     assert fileops.remove_symlink(str(link)) is True
     assert not link.exists()
     assert target.exists()
-
-
-def test_a_symlinked_directory_becomes_a_real_one(tmp_path):
-    # Wine prefixes link the user directories out; replacing them keeps a
-    # game's writes inside the prefix.
-    real = tmp_path / "real"
-    real.mkdir()
-    (real / "keepme.txt").write_text("content")
-    root = tmp_path / "prefix"
-    root.mkdir()
-    (root / "Documents").symlink_to(real)
-
-    assert fileops.replace_symlinked_directories(str(root)) is True
-    assert (root / "Documents").is_dir()
-    assert not (root / "Documents").is_symlink()
-    assert real.exists()
-
-
-def test_replacing_symlinks_leaves_real_directories_alone(tmp_path):
-    root = tmp_path / "prefix"
-    (root / "Documents").mkdir(parents = True)
-    (root / "Documents" / "file.txt").write_text("content")
-    fileops.replace_symlinked_directories(str(root))
-
-    assert (root / "Documents" / "file.txt").read_text() == "content"
 
 
 ###########################################################

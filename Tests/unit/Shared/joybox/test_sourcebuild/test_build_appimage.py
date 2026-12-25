@@ -8,6 +8,7 @@ import pytest
 from joybox import release
 from joybox import sourcebuild
 from joybox import filebulk
+from joybox import symlinks
 from file_helpers import tree
 from file_helpers import write
 from fakes import failing
@@ -67,7 +68,7 @@ def test_a_missing_appdir_file_stops_the_build(builder):
 def test_appdir_symlinks_are_made_inside_the_appdir(builder, monkeypatch):
     linked = []
     monkeypatch.setattr(
-        sourcebuild.fileops, "create_symlink",
+        symlinks, "create_symlink",
         lambda src, dest, cwd = None, **kwargs: linked.append((src, dest, cwd)) or True)
 
     assert build_appimage(builder, internal_symlinks = [{"from": "usr/bin/tool", "to": "AppRun"}]) is True
@@ -75,7 +76,7 @@ def test_appdir_symlinks_are_made_inside_the_appdir(builder, monkeypatch):
 
 
 def test_a_failed_symlink_stops_the_build(builder, monkeypatch):
-    monkeypatch.setattr(sourcebuild.fileops, "create_symlink", failing)
+    monkeypatch.setattr(symlinks, "create_symlink", failing)
 
     assert build_appimage(builder, internal_symlinks = [{"from": "usr/bin/tool", "to": "AppRun"}]) is False
 

@@ -1,10 +1,11 @@
-# Imports
+# Third-party imports
 import pytest
 
 # Local imports
 from joybox import config
 from joybox import release
 from joybox.emulators import retroarch
+from joybox import emulatorcommon
 from emulator_helpers import ConfigureSeams, Release
 
 
@@ -212,7 +213,7 @@ def launcher(monkeypatch, tmp_path):
         lambda name, key, platform = None: values[key])
     monkeypatch.setattr(retroarch.programs, "get_emulator_program", lambda name: "/bin/retroarch")
     monkeypatch.setattr(retroarch.gui, "display_error_popup", popup)
-    monkeypatch.setattr(retroarch.emulatorbase.emulatorcommon, "simple_launch", simple_launch)
+    monkeypatch.setattr(emulatorcommon, "simple_launch", simple_launch)
     return {"launched": launched, "popups": popups, "cores_dir": cores_dir}
 
 

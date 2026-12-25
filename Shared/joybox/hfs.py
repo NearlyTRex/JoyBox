@@ -9,6 +9,7 @@ from joybox import fileops
 from joybox import logger
 from joybox import paths
 from joybox import serialization
+from joybox import symlinks
 
 # Get machfs, imported on first use
 def _get_machfs():
@@ -515,7 +516,7 @@ def _get_hfsplus_file_source(entry, local_path, hard_link_targets):
 # Create local_path as a symlink to the target stored in a link's data fork
 def _create_hfsplus_symlink(volume, source, local_path, verbose, pretend_run, exit_on_failure):
     link_target = read_hfsplus_fork(volume, source["id"], HFSPLUS_DATA_FORK, source["data_fork"])
-    return fileops.create_symlink(
+    return symlinks.create_symlink(
         src = link_target.decode("utf-8", errors = "replace"),
         dest = local_path,
         verbose = verbose,

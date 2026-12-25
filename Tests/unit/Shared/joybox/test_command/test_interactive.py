@@ -8,6 +8,7 @@ import pytest
 from joybox import command
 from joybox import commandrun
 from joybox import commandbase
+from joybox import commandprepare
 
 
 ###########################################################
@@ -37,7 +38,7 @@ class Terminal:
             commandrun.process, "wait_for_named_processes",
             lambda names: self.waited_for.append(list(names)))
         monkeypatch.setattr(
-            command, "postprocess_command",
+            commandprepare, "postprocess_command",
             lambda cmd, options, **kwargs: self.postprocessed.append(kwargs))
 
     def only(self):
@@ -115,7 +116,7 @@ def test_an_interactive_run_without_processing_is_not_postprocessed(terminal, mo
     def fail(**kwargs):
         raise AssertionError("processing was turned off")
 
-    monkeypatch.setattr(command, "preprocess_command", fail)
+    monkeypatch.setattr(commandprepare, "preprocess_command", fail)
     options = commandbase.create_command_options(allow_processing = False)
 
     run(options = options)
@@ -126,9 +127,9 @@ def test_an_interactive_run_without_processing_is_not_postprocessed(terminal, mo
 def test_an_interactive_run_is_preprocessed_and_printed_when_verbose(terminal, monkeypatch):
     printed = []
     monkeypatch.setattr(
-        command, "preprocess_command",
+        commandprepare, "preprocess_command",
         lambda cmd, options, **kwargs: (["wine"] + cmd, options))
-    monkeypatch.setattr(command, "print_command", printed.append)
+    monkeypatch.setattr(commandbase, "print_command", printed.append)
 
     run(["/games/Game.exe"], verbose = True)
 

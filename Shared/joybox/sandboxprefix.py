@@ -17,6 +17,8 @@ from joybox import programs
 from joybox import paths
 from joybox import sandbox
 from joybox import prefixlayout
+from joybox import commandkinds
+from joybox import symlinks
 
 ###########################################################
 
@@ -61,7 +63,7 @@ def create_wine_prefix(
 # Run each command inside the prefix, each blocking on its own starter; False at the first non-zero exit
 def _run_wine_prefix_commands(cmds_to_run, new_options, verbose, pretend_run, exit_on_failure):
     for cmd in cmds_to_run:
-        new_options.set_blocking_processes([commandbase.get_starter_command(cmd)])
+        new_options.set_blocking_processes([commandkinds.get_starter_command(cmd)])
         new_cmd, new_options = sandbox.setup_prefix_environment(
             cmd = cmd,
             options = new_options,
@@ -227,7 +229,7 @@ def _create_basic_wine_prefix(options, verbose, pretend_run, exit_on_failure):
         return False
 
     # Replace symlinked directories
-    return fileops.replace_symlinked_directories(
+    return symlinks.replace_symlinked_directories(
         src = prefixlayout.get_wine_user_profile_path(options),
         verbose = verbose,
         pretend_run = pretend_run,
@@ -324,7 +326,7 @@ def _create_linked_wine_prefix(options, verbose, pretend_run, exit_on_failure):
         return False
 
     # Link prefix
-    return fileops.create_symlink(
+    return symlinks.create_symlink(
         src = options.get_general_prefix_dir(),
         dest = prefixlayout.get_wine_user_profile_path(options),
         verbose = verbose,
@@ -338,7 +340,7 @@ def _link_other_paths(other_links, prefix_c_drive, verbose, pretend_run, exit_on
         path_to = paths.join_paths(prefix_c_drive, other_link["to"])
         if not paths.does_path_exist(path_from):
             continue
-        success = fileops.create_symlink(
+        success = symlinks.create_symlink(
             src = path_from,
             dest = path_to,
             cwd = prefix_c_drive,

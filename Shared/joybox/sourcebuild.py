@@ -20,6 +20,7 @@ from joybox import programs
 from joybox import release
 from joybox import serialization
 from joybox import webfetch
+from joybox import symlinks
 
 # Resolve a source patch entry to its filename and contents
 def resolve_patch_entry(patch_entry, verbose = False, exit_on_failure = False):
@@ -605,7 +606,7 @@ def _symlink_appimage_objects(appimage_dir, internal_symlinks, verbose, pretend_
     for obj in internal_symlinks:
         src_obj = obj["from"]
         dest_obj = obj["to"]
-        success = fileops.create_symlink(
+        success = symlinks.create_symlink(
             src = src_obj,
             dest = dest_obj,
             cwd = appimage_dir,

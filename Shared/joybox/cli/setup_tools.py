@@ -5,6 +5,7 @@ from joybox import arguments
 from joybox import system
 from joybox import setup
 from joybox import logger
+from joybox import packagesetup
 
 # Build the argument parser
 def build_parser():
@@ -21,7 +22,7 @@ def main():
     args = setup.start_command(parser)
 
     # Setup the selected tools, after checking their names
-    success = setup.setup_tools(
+    success = packagesetup.setup_tools(
         offline = args.offline,
         configure = args.configure,
         clean = args.clean,

@@ -1,9 +1,9 @@
 # Local imports
 from joybox import command
-from joybox import environment
 from joybox import fileops
 from joybox import logger
 from joybox import serialization
+from joybox import commandpaths
 
 # Write content to a new temporary file; its path, or None (logged) when it can't be created
 def _write_temporary_content(content, suffix, prefix, verbose, pretend_run, exit_on_failure):
@@ -47,7 +47,7 @@ def open_editor(
 
     # Determine editor
     if not editor:
-        editor = environment.get_editor()
+        editor = commandpaths.get_editor()
 
     # Create temp file with the content
     temp_path = _write_temporary_content(content, suffix, prefix, verbose, pretend_run, exit_on_failure)

@@ -7,6 +7,12 @@ from joybox import programs as program_paths
 from joybox import release
 from joybox import sourcebuild
 from joybox import filebulk
+from joybox import archive
+from joybox import emulatorcommon
+from joybox import environment
+from joybox import fileops
+from joybox import gui
+from joybox import hashutil
 
 ###########################################################
 # Emulator seams
@@ -107,20 +113,19 @@ class Seams:
             lambda name, key, platform = None: "/emu/%s/%s/%s" % (name, key, platform))
         monkeypatch.setattr(programs, "get_emulator_program", lambda name, platform = None: "/bin/%s" % name)
 
-        environment = module.emulatorbase.environment
         monkeypatch.setattr(environment, "get_emulators_root_dir", lambda: "/emulators")
         monkeypatch.setattr(environment, "get_locker_gaming_emulator_setup_dir", self.locker)
-        monkeypatch.setattr(module.emulatorbase.hashutil, "calculate_file_md5", self.md5)
+        monkeypatch.setattr(hashutil, "calculate_file_md5", self.md5)
 
         self.touched = Recorder()
         self.copied = Recorder()
         self.extracted = Recorder()
         self.launched = Recorder()
-        monkeypatch.setattr(module.emulatorbase.fileops, "touch_file", self.touched)
+        monkeypatch.setattr(fileops, "touch_file", self.touched)
         monkeypatch.setattr(filebulk, "smart_copy", self.copied)
-        monkeypatch.setattr(module.emulatorbase.archive, "extract_archive", self.extracted)
-        monkeypatch.setattr(module.emulatorbase.emulatorcommon, "simple_launch", self.launched)
-        monkeypatch.setattr(module.emulatorbase.gui, "display_error_popup", self.popup)
+        monkeypatch.setattr(archive, "extract_archive", self.extracted)
+        monkeypatch.setattr(emulatorcommon, "simple_launch", self.launched)
+        monkeypatch.setattr(gui, "display_error_popup", self.popup)
 
     def fake(self, owner, name):
         # Replaces owner.name with a fresh recorder, for collaborators one module uses alone
@@ -262,14 +267,14 @@ class ConfigureSeams:
         self.touch_ok = True
         self.copy_ok = True
         self.hashes = dict(find_emulator_class(module)().get_system_files())
-        monkeypatch.setattr(module.emulatorbase.environment, "get_emulators_root_dir", lambda: "/emulators")
-        monkeypatch.setattr(module.emulatorbase.environment, "get_locker_gaming_emulator_setup_dir",
+        monkeypatch.setattr(environment, "get_emulators_root_dir", lambda: "/emulators")
+        monkeypatch.setattr(environment, "get_locker_gaming_emulator_setup_dir",
             lambda name: "/locker/%s" % name)
         monkeypatch.setattr(program_paths, "get_emulator_path_config_value",
             lambda name, key, platform = None: "/emu/%s/%s" % (key, platform))
-        monkeypatch.setattr(module.emulatorbase.fileops, "touch_file", self.touch)
+        monkeypatch.setattr(fileops, "touch_file", self.touch)
         monkeypatch.setattr(filebulk, "smart_copy", self.copy)
-        monkeypatch.setattr(module.emulatorbase.hashutil, "calculate_file_md5", self.md5)
+        monkeypatch.setattr(hashutil, "calculate_file_md5", self.md5)
 
     def touch(self, src, contents, **kwargs):
         self.touched.append((src, contents))

@@ -60,8 +60,9 @@ def delegated(monkeypatch):
         monkeypatch.setattr(module, name, run)
 
     for name in ["copy_file_or_directory", "touch_file", "make_directory",
-                 "remove_file_or_directory", "move_file_or_directory", "create_symlink"]:
+                 "remove_file_or_directory", "move_file_or_directory"]:
         record(connection_local.fileops, name)
+    record(connection_local.symlinks, "create_symlink")
     record(connection_local.network, "download_url")
     record(connection_local.archive, "extract_archive")
     return calls

@@ -9,6 +9,7 @@ import pytest
 from joybox import command
 from joybox import commandrun
 from joybox import commandbase
+from joybox import commandprepare
 
 
 ###########################################################
@@ -264,7 +265,7 @@ def test_a_run_without_processing_is_neither_pre_nor_postprocessed(processes, mo
     def fail(**kwargs):
         raise AssertionError("processing was turned off")
 
-    monkeypatch.setattr(command, "preprocess_command", fail)
+    monkeypatch.setattr(commandprepare, "preprocess_command", fail)
     options = commandbase.create_command_options(allow_processing = False)
 
     run(options = options)
@@ -274,7 +275,7 @@ def test_a_run_without_processing_is_neither_pre_nor_postprocessed(processes, mo
 
 def test_the_preprocessed_command_is_what_runs(processes, monkeypatch):
     monkeypatch.setattr(
-        command, "preprocess_command",
+        commandprepare, "preprocess_command",
         lambda cmd, options, **kwargs: (["wine"] + cmd, options))
 
     run(["/games/Game.exe"])

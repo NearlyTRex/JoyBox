@@ -5,6 +5,7 @@ import subprocess
 # Local imports
 from joybox import command
 from joybox import commandrun
+from joybox import commandprepare
 
 
 ###########################################################
@@ -100,7 +101,7 @@ class FakeProcesses:
 
         monkeypatch.setattr(commandrun.subprocess, "Popen", popen)
         monkeypatch.setattr(commandrun.subprocess, "call", call)
-        monkeypatch.setattr(command, "postprocess_command", postprocess)
+        monkeypatch.setattr(commandprepare, "postprocess_command", postprocess)
         monkeypatch.setattr(commandrun.process, "wait_for_named_processes", wait_for)
         monkeypatch.setattr(commandrun.runtime, "sleep_program", self.slept.append)
 

@@ -8,10 +8,10 @@
 import os
 
 # Local imports
-from joybox import environment
 from joybox import fileops
 from joybox import paths
 from joybox import platform_info
+from joybox import commandpaths
 
 # Build the text of a desktop entry that runs a JoyBox command
 def build_desktop_entry(name, description, command, extra_lines = ()):
@@ -20,7 +20,7 @@ def build_desktop_entry(name, description, command, extra_lines = ()):
         "Type=Application",
         "Name=%s" % name,
         "Comment=%s" % description,
-        "Exec=%s" % environment.get_command_path(command),
+        "Exec=%s" % commandpaths.get_command_path(command),
     ] + list(extra_lines)
     return "\n".join(lines) + "\n"
 

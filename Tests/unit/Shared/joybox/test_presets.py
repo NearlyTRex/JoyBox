@@ -4,8 +4,8 @@ import pytest
 # Local imports
 from joybox import command
 from joybox import config
-from joybox import environment
 from joybox import presets
+from joybox import commandpaths
 
 
 ###########################################################
@@ -18,7 +18,7 @@ from joybox import presets
 @pytest.fixture
 def runs(monkeypatch):
     calls = []
-    monkeypatch.setattr(environment, "get_command_path", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(commandpaths, "get_command_path", lambda name: f"/bin/{name}")
 
     def run_returncode_command(cmd, verbose = False, pretend_run = False, exit_on_failure = False):
         calls.append(cmd)

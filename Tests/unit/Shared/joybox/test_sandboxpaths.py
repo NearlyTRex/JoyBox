@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import config, filebulk, fileops, sandbox, sandboxpaths
 from joybox import prefixlayout
+from joybox import commandkinds
 from sandbox_helpers import options, WINE, NEITHER, sandboxie
 
 
@@ -201,7 +202,7 @@ def test_a_path_inside_the_programs_prefix_maps_to_its_c_drive(wine_platform, ca
 
 
 def test_a_path_for_a_native_program_is_untouched(wine_platform, emulator, monkeypatch):
-    monkeypatch.setattr(sandbox.commandbase, "is_windows_executable_command", lambda cmd: False)
+    monkeypatch.setattr(commandkinds, "is_windows_executable_command", lambda cmd: False)
 
     assert sandboxpaths.translate_path_if_necessary("/home/user/disc.iso", "dolphin", "Dolphin") == \
         "/home/user/disc.iso"

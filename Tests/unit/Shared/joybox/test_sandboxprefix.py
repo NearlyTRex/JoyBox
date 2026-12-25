@@ -8,6 +8,7 @@ import pytest
 # Local imports
 from joybox import commandoptions, commandrun, config, sandbox, sandboxprefix
 from joybox import prefixlayout
+from joybox import symlinks
 
 
 ###########################################################
@@ -296,7 +297,7 @@ def test_a_linked_sandboxie_prefix_fails_when_sandboxie_does(monkeypatch, tmp_pa
 
 
 def test_a_linked_prefix_fails_when_its_profile_cannot_be_linked(created, tmp_path, monkeypatch):
-    monkeypatch.setattr(sandbox.fileops, "create_symlink", lambda **kwargs: False)
+    monkeypatch.setattr(symlinks, "create_symlink", lambda **kwargs: False)
 
     assert sandboxprefix.create_linked_prefix(wine(tmp_path)) is False
 
@@ -305,7 +306,7 @@ def test_a_linked_prefix_fails_when_another_path_cannot_be_linked(created, tmp_p
     source = tmp_path / "shared_data"
     source.mkdir()
     links = []
-    monkeypatch.setattr(sandbox.fileops, "create_symlink", lambda **kwargs: links.append(kwargs) or len(links) == 1)
+    monkeypatch.setattr(symlinks, "create_symlink", lambda **kwargs: links.append(kwargs) or len(links) == 1)
 
     assert sandboxprefix.create_linked_prefix(
         wine(tmp_path), other_links = [{"from": str(source), "to": "Data"}]) is False

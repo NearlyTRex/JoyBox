@@ -1,10 +1,11 @@
-# Imports
+# Third-party imports
 import pytest
 
 # Local imports
 from joybox import release
 from joybox import config
 from joybox.emulators import cemu
+from joybox import emulatorcommon
 from emulator_helpers import Release
 
 
@@ -140,20 +141,6 @@ def test_setup_offline_stops_at_the_first_failed_restore(stored, failing_call):
 # Configure
 ###########################################################
 
-@pytest.fixture
-def touched(monkeypatch):
-    calls = []
-    state = {"ok": True}
-
-    def touch(src, contents, **kwargs):
-        calls.append((src, contents, kwargs))
-        return state["ok"]
-
-    monkeypatch.setattr(cemu.emulatorbase.environment, "get_emulators_root_dir", lambda: "/emulators")
-    monkeypatch.setattr(cemu.emulatorbase.fileops, "touch_file", touch)
-    return {"calls": calls, "state": state}
-
-
 def test_configure_writes_every_config_file(touched):
     assert cemu.Cemu().configure() is True
 
@@ -268,7 +255,7 @@ def launcher(monkeypatch, tmp_path):
         lambda name, key, platform = None: "/emu/%s/%s" % (key, platform))
     monkeypatch.setattr(cemu.programs, "get_emulator_program", lambda name: "/bin/cemu")
     monkeypatch.setattr(cemu.wiiu, "update_wiiu_keys", update_keys)
-    monkeypatch.setattr(cemu.emulatorbase.emulatorcommon, "simple_launch", simple_launch)
+    monkeypatch.setattr(emulatorcommon, "simple_launch", simple_launch)
     return {"launched": launched, "keys": keys, "cache": tmp_path, "state": state}
 
 

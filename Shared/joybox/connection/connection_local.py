@@ -13,6 +13,7 @@ from joybox import logger, runoptions
 from joybox import systemtools as tools
 from joybox import programs
 from joybox import paths
+from joybox import symlinks
 from . import connection
 
 # Connection to this machine: commands via subprocess, file operations via the fileops helpers, or system tools under sudo
@@ -318,7 +319,7 @@ class ConnectionLocal(connection.Connection):
                 return True
             except (OSError, ValueError) as e:
                 return self.handle_error(f"Unable to link {src} to {dest}", e)
-        return fileops.create_symlink(src, dest, **self._io_flags())
+        return symlinks.create_symlink(src, dest, **self._io_flags())
 
     # Download via the network helper; under sudo, fetch to a temp file then move it into place owned by root, mode 644
     def download_file(self, url, dest, sudo = False):

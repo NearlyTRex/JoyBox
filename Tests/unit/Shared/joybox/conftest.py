@@ -16,6 +16,7 @@ from joybox import commandoptions
 from joybox import sandbox
 from joybox import webfetch
 from joybox import network
+from joybox import commandkinds
 
 
 @pytest.fixture
@@ -119,9 +120,9 @@ def sandboxie_platform(monkeypatch, installed_runners):
 
 @pytest.fixture
 def cached_game(monkeypatch):
-    monkeypatch.setattr(sandbox.commandbase, "is_windows_executable_command", lambda cmd: True)
-    monkeypatch.setattr(sandbox.commandbase, "is_cached_game_command", lambda cmd: True)
-    monkeypatch.setattr(sandbox.commandbase, "is_local_sandboxed_program_command", lambda cmd: False)
+    monkeypatch.setattr(commandkinds, "is_windows_executable_command", lambda cmd: True)
+    monkeypatch.setattr(commandkinds, "is_cached_game_command", lambda cmd: True)
+    monkeypatch.setattr(commandkinds, "is_local_sandboxed_program_command", lambda cmd: False)
 
 
 @pytest.fixture
@@ -153,3 +154,22 @@ def no_rclone(monkeypatch):
 def quiet(monkeypatch):
     monkeypatch.setattr(logger, "log_info", lambda *args, **kwargs: None)
     monkeypatch.setattr(logger, "log_error", lambda *args, **kwargs: None)
+
+
+@pytest.fixture
+def unwritable(tmp_path):
+    # A directory nothing may be written into, restored afterwards so pytest
+    # can clean up.
+    target = tmp_path / "locked"
+    target.mkdir()
+    (target / "existing.txt").write_text("data")
+    os.chmod(str(target), 0o500)
+    yield target
+    os.chmod(str(target), 0o700)
+
+
+@pytest.fixture
+def source_file(tmp_path):
+    target = tmp_path / "source.txt"
+    target.write_text("payload")
+    return str(target)

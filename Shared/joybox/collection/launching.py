@@ -15,6 +15,7 @@ from joybox import platforms
 from joybox import metadata
 from joybox import gameinfo
 from joybox import gamenaming
+from joybox import symlinks
 from joybox.collection import installing
 from .installing import install_store_game
 from .installing import install_local_game
@@ -138,7 +139,7 @@ def apply_launcher_setup(
 
     # Setup launcher save directory
     if paths.is_path_valid(game_launcher_save_dir):
-        success = fileops.create_symlink(
+        success = symlinks.create_symlink(
             src = game_info.get_save_dir(),
             dest = game_launcher_save_dir,
             verbose = verbose,

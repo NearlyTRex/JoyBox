@@ -16,11 +16,12 @@ from joybox import prefixlayout
 from joybox import archive
 from joybox import display
 from joybox import logger
+from joybox import gamecommands
 
 # The DOSBox-X command starting a DOS or Win31 program, which blocks on DOSBox-X
 def _build_dosbox_command(program_options, program_is_dos, program_path, program_args, fullscreen):
     program_options.set_blocking_processes([programs.get_emulator_program("DosBoxX")])
-    get_launch_command = command.get_dos_launch_command if program_is_dos else command.get_win31_launch_command
+    get_launch_command = gamecommands.get_dos_launch_command if program_is_dos else gamecommands.get_win31_launch_command
     return get_launch_command(
         options = program_options,
         start_program = paths.get_filename_file(program_path),
@@ -117,7 +118,7 @@ class Program(programsettings.ProgramSettings):
 
         # Scumm programs run under ScummVM
         elif program_is_scumm:
-            program_cmd = command.get_scumm_launch_command(
+            program_cmd = gamecommands.get_scumm_launch_command(
                 options = program_options,
                 fullscreen = fullscreen)
 

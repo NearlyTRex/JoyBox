@@ -14,6 +14,7 @@ from joybox import fileops
 from joybox import serialization
 from joybox import toolbase
 from joybox import settings
+from joybox import commandpaths
 
 
 # Build the app list a Moonlight client can start from, from config.streaming_apps
@@ -24,7 +25,7 @@ def build_apps(platform):
     for streaming_app in config.streaming_apps:
         app = {"name": streaming_app["name"]}
         if "command" in streaming_app:
-            app["cmd"] = environment.get_command_path(streaming_app["command"])
+            app["cmd"] = commandpaths.get_command_path(streaming_app["command"])
         if "detached" in streaming_app:
             app["detached"] = [streaming_app["detached"][platform]]
         if "undo" in streaming_app:

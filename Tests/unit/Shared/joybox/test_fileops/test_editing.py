@@ -56,27 +56,6 @@ def test_empty_directory_removal_stops_at_a_failure(tmp_path, monkeypatch):
     assert not fileops.remove_empty_directories(str(tmp_path))
 
 
-def test_symlinked_directories_become_real_directories(tmp_path):
-    target = tmp_path / "target"
-    write(target / "file.txt")
-    root = tmp_path / "root"
-    os.makedirs(root)
-    os.symlink(target, root / "link")
-    assert fileops.replace_symlinked_directories(str(root))
-    assert not os.path.islink(root / "link")
-    assert os.path.isdir(root / "link")
-    assert os.path.exists(target / "file.txt")
-
-
-@pytest.mark.parametrize("failing", ["remove_symlink", "make_directory"])
-def test_symlinked_directory_replacement_stops_at_a_failure(tmp_path, monkeypatch, failing):
-    os.makedirs(tmp_path / "target")
-    os.makedirs(tmp_path / "root")
-    os.symlink(tmp_path / "target", tmp_path / "root" / "link")
-    monkeypatch.setattr(fileops, failing, lambda **kwargs: False)
-    assert not fileops.replace_symlinked_directories(str(tmp_path / "root"))
-
-
 def test_lowercasing_renames_files_and_directories(tmp_path):
     write(tmp_path / "Dir" / "Sub" / "File.TXT")
     write(tmp_path / "lower.txt")
