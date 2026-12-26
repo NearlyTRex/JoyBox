@@ -23,7 +23,7 @@ def search(monkeypatch):
     def get_remote_html(url, headers = None):
         state["requests"].append((url, headers))
         return state["html"]
-    monkeypatch.setattr(ollama.network, "get_remote_html", get_remote_html)
+    monkeypatch.setattr(ollama.webrequests, "get_remote_html", get_remote_html)
     monkeypatch.setattr(ollamacatalog, "remote_catalog_cache", {})
     return state
 
@@ -102,7 +102,7 @@ def tags_page(monkeypatch):
     def get_remote_html(url, headers = None):
         state["requests"].append(url)
         return state["html"]
-    monkeypatch.setattr(ollama.network, "get_remote_html", get_remote_html)
+    monkeypatch.setattr(ollama.webrequests, "get_remote_html", get_remote_html)
     return state
 
 

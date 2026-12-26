@@ -40,6 +40,7 @@ available in the terminal as `<command> -h`.
 | [locker_rename_tool](locker_rename_tool.md) | Rename a file or folder in the lockers, keeping their hash records in step. |
 | [locker_sync_tool](locker_sync_tool.md) | Sync a primary locker to one or more secondary lockers, reviewing each change in an editor. |
 | [master_backup](master_backup.md) | Back up the local locker to one or more remote lockers in one unattended run. |
+| [model_archive_tool](model_archive_tool.md) | Archive open-weight models from Hugging Face into the locker, sized to your GPUs. |
 | [rebuild_hash_sidecars](rebuild_hash_sidecars.md) | Rebuild a remote locker's hash sidecar database from local content. |
 | [run_presets](run_presets.md) | Run another JoyBox tool once per platform of a named preset group. |
 | [sync_tool](sync_tool.md) | Run an rclone operation between the local locker and a remote locker. |

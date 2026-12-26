@@ -103,7 +103,7 @@ def owned(steam_store, reachable, monkeypatch, tmp_path):
         state["fetched"].append(url)
         state.setdefault("params", []).append(params)
         return state["json"]
-    monkeypatch.setattr(steam.store.network, "get_remote_json", get_remote_json)
+    monkeypatch.setattr(steam.store.webrequests, "get_remote_json", get_remote_json)
     state["cache"] = tmp_path / "cache" / "steam_purchases_cache.json"
     return state
 

@@ -27,7 +27,7 @@ def test_the_server_is_probed_at_the_configured_base(monkeypatch):
     probed = []
     monkeypatch.setattr(ollama, "get_api_base", lambda: "http://box:1234")
     monkeypatch.setattr(
-        ollama.network, "is_url_reachable", lambda url: probed.append(url) or True)
+        ollama.webrequests, "is_url_reachable", lambda url: probed.append(url) or True)
 
     assert ollama.is_running() is True
     assert probed == ["http://box:1234"]
@@ -191,7 +191,7 @@ def test_configured_sizes_win_over_the_helper_report(monkeypatch, machine):
 def helper_request(monkeypatch):
     state = {"urls": [], "reply": REPORT}
     monkeypatch.setattr(
-        ollama.network, "get_remote_json", lambda url: state["urls"].append(url) or state["reply"])
+        ollama.webrequests, "get_remote_json", lambda url: state["urls"].append(url) or state["reply"])
     return state
 
 
@@ -308,7 +308,7 @@ def test_installed_models_are_read_from_the_tags_endpoint(monkeypatch):
                 "quantization_level": "Q4_0", "format": "gguf"}},
             {"name": "alpha:7b"},
         ]}
-    monkeypatch.setattr(ollama.network, "get_remote_json", get_remote_json)
+    monkeypatch.setattr(ollama.webrequests, "get_remote_json", get_remote_json)
 
     models = ollama.list_installed_models()
 
@@ -324,13 +324,13 @@ def test_installed_models_are_read_from_the_tags_endpoint(monkeypatch):
 @pytest.mark.parametrize("reply", [None, {}, {"error": "x"}])
 def test_an_unusable_tags_reply_lists_nothing(monkeypatch, reply):
     monkeypatch.setattr(ollama, "get_api_base", lambda: "http://box")
-    monkeypatch.setattr(ollama.network, "get_remote_json", lambda url: reply)
+    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: reply)
 
     assert ollama.list_installed_models() == []
 
 
 def test_installed_models_are_listed_with_their_details(monkeypatch):
-    monkeypatch.setattr(ollama.network, "get_remote_json", lambda url: {"models": [{
+    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: {"models": [{
         "name": "qwen3:8b",
         "size": 5 * (1024 ** 3),
         "details": {
@@ -349,7 +349,7 @@ def test_installed_models_are_listed_with_their_details(monkeypatch):
 
 
 def test_installed_models_are_listed_in_order(monkeypatch):
-    monkeypatch.setattr(ollama.network, "get_remote_json", lambda url: {"models": [
+    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: {"models": [
         {"name": "qwen3:8b"},
         {"name": "gemma3:12b"},
     ]})
@@ -359,7 +359,7 @@ def test_installed_models_are_listed_in_order(monkeypatch):
 
 
 def test_a_model_without_details_still_lists(monkeypatch):
-    monkeypatch.setattr(ollama.network, "get_remote_json", lambda url: {"models": [{"name": "bare"}]})
+    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: {"models": [{"name": "bare"}]})
 
     assert ollama.list_installed_models()[0] == {
         "name": "bare",
@@ -374,7 +374,7 @@ def test_a_model_without_details_still_lists(monkeypatch):
 
 @pytest.mark.parametrize("response", [None, {}, {"error": "nope"}])
 def test_an_unusable_response_lists_nothing(monkeypatch, response):
-    monkeypatch.setattr(ollama.network, "get_remote_json", lambda url: response)
+    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: response)
 
     assert ollama.list_installed_models() == []
 

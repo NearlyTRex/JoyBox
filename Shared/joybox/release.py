@@ -15,6 +15,7 @@ from joybox import runoptions
 from joybox import strings
 from joybox import webfetch
 from joybox import network
+from joybox import webrequests
 from joybox import paths
 from joybox import locker
 
@@ -461,7 +462,7 @@ def find_github_release_url(
         github_url = "https://api.github.com/repos/%s/%s/releases/latest" % (github_user, github_repo)
 
     # Get release json list
-    release_json_list = network.get_remote_json(
+    release_json_list = webrequests.get_remote_json(
         url = github_url,
         flags = flags)
     if not release_json_list:

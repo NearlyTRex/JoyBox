@@ -6,7 +6,7 @@ import re
 
 # Local imports
 from joybox import logger
-from joybox import network
+from joybox import webrequests
 from joybox import ollama
 
 ###########################################################
@@ -167,7 +167,7 @@ def fetch_remote_models(purpose = None):
     url = "https://ollama.com/search"
     if search_cat:
         url += "?c=%s" % search_cat
-    html = network.get_remote_html(url, headers = {"HX-Request": "true"})
+    html = webrequests.get_remote_html(url, headers = {"HX-Request": "true"})
     if html:
         return parse_search_html(html, filter_purpose = purpose if search_cat else None)
     return []
@@ -229,7 +229,7 @@ def get_model_tags(base_name):
     # Strip any existing tag to get the model family name
     model_family = base_name.split(":")[0]
     url = "https://ollama.com/library/%s/tags" % model_family
-    html = network.get_remote_html(url, headers = {"HX-Request": "true"})
+    html = webrequests.get_remote_html(url, headers = {"HX-Request": "true"})
     if not html:
         return []
 

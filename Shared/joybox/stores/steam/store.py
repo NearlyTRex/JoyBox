@@ -10,7 +10,7 @@ from joybox import commandbase
 from joybox import programs
 from joybox import logger
 from joybox import fileops
-from joybox import network
+from joybox import webrequests
 from joybox import paths
 from joybox import settings
 from joybox import jsondata
@@ -242,11 +242,11 @@ class Steam(appinfo.SteamAppInfo):
         steam_url += "&include_played_free_games=true"
         steam_url += "&format=json"
         steam_params = {"key": self.get_web_api_key()}
-        if not network.is_url_reachable(steam_url, params = steam_params):
+        if not webrequests.is_url_reachable(steam_url, params = steam_params):
             return None
 
         # Get steam json
-        steam_json = network.get_remote_json(
+        steam_json = webrequests.get_remote_json(
             url = steam_url,
             params = steam_params,
             flags = flags)

@@ -10,6 +10,7 @@ from joybox import fileops
 from joybox import hashutil
 from joybox import logger
 from joybox import network
+from joybox import webrequests
 from joybox import paths
 from joybox import programs
 from joybox import runoptions
@@ -35,7 +36,7 @@ def get_release_listing_url(version):
 
 # Find the server images published for a release
 def find_release_images(version, flags = runoptions.CallFlags()):
-    listing = network.get_remote_html(
+    listing = webrequests.get_remote_html(
         url = get_release_listing_url(version),
         flags = flags)
     if not listing:
@@ -226,7 +227,7 @@ def _verify_listing_signature(version, work_dir, listing_file, flags):
 
 # Read the published checksums for a release
 def find_release_checksums(version, flags = runoptions.CallFlags()):
-    listing = network.get_remote_html(
+    listing = webrequests.get_remote_html(
         url = get_checksum_listing_url(version),
         flags = flags)
     return parse_checksum_listing(listing)

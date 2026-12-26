@@ -13,7 +13,7 @@ from joybox import commandbase
 from joybox import dispatch
 from joybox import environment
 from joybox import logger
-from joybox import network
+from joybox import webrequests
 from joybox import ollama
 from joybox import ollamacatalog
 from joybox import programs
@@ -341,7 +341,7 @@ def get_coding_candidates(vram_mb, context_tokens = CODING_CONTEXT_TOKENS, gpu_c
 
 # Read the context window a model was trained for, or None when unknown
 def get_trained_context_tokens(model_name):
-    shown = network.post_remote_json(ollama.get_api_base() + "/api/show", data = {"model": model_name}, timeout = 30)
+    shown = webrequests.post_remote_json(ollama.get_api_base() + "/api/show", data = {"model": model_name}, timeout = 30)
     info = (shown or {}).get("model_info") or {}
     trained = info.get("%s.context_length" % info.get("general.architecture"))
     return trained if isinstance(trained, int) and trained > 0 else None
@@ -356,7 +356,7 @@ def create_context_variant(model_name, context_tokens):
         logger.log_error("%s was trained for %d tokens, short of the %dK asked for" % (
             model_name, trained, context_tokens // 1024))
         return None
-    result = network.post_remote_json(
+    result = webrequests.post_remote_json(
         ollama.get_api_base() + "/api/create",
         data = {"model": variant, "from": model_name,
             "parameters": {"num_ctx": context_tokens}, "stream": False},
@@ -369,14 +369,14 @@ def create_context_variant(model_name, context_tokens):
 # Load a model and report whether it sits wholly in VRAM
 # How long it then stays loaded is left to the server's own setting.
 def is_loaded_on_gpu(model_name):
-    loaded = network.post_remote_json(
+    loaded = webrequests.post_remote_json(
         ollama.get_api_base() + "/api/generate",
         data = {"model": model_name, "prompt": "", "stream": False},
         timeout = 900)
     if loaded is None:
         logger.log_error("%s did not load" % model_name)
         return False
-    running = network.get_remote_json(ollama.get_api_base() + "/api/ps") or {}
+    running = webrequests.get_remote_json(ollama.get_api_base() + "/api/ps") or {}
     for entry in running.get("models", []):
         if entry.get("name") == model_name or entry.get("model") == model_name:
             size = entry.get("size", 0)

@@ -55,7 +55,7 @@ def test_a_server_that_does_not_come_back_fails_the_update(updating, recording_c
 
 def test_the_server_version_is_read_from_the_api(monkeypatch):
     monkeypatch.setattr(ollama, "get_api_base", lambda: "http://localhost:11444")
-    monkeypatch.setattr(ollama.network, "get_remote_json",
+    monkeypatch.setattr(ollama.webrequests, "get_remote_json",
         lambda url: {"version": "0.35.1"} if url == "http://localhost:11444/api/version" else None)
 
     assert ollamaactions.get_server_version() == "0.35.1"

@@ -93,7 +93,7 @@ locker_gdrive_name           = GdriveBackup
 locker_gdrive_config         = op://Private/JoyBox/locker_gdrive_config
 locker_gdrive_remote_path    = /JoyBox
 locker_gdrive_encrypted      = false
-locker_gdrive_excluded_dirs  = Gaming/Roms/**, Gaming/DLC/**, Gaming/Updates/**
+locker_gdrive_excluded_dirs  = Gaming/Roms/**, Gaming/DLC/**, Gaming/Updates/**, Development/Models/**
 
 # --- External: a mounted drive ---
 locker_external_mount_path   = /mnt/external_drive

@@ -59,7 +59,7 @@ for share_type, remote_type, remote_name in [("gdrive", "drive", "Gdrive"), ("he
     else:
         ini_defaults["UserData.Share"][f"locker_{share_type}_mount_path"] = f"$HOME/Locker{share_type.title()}"
     if share_type == "gdrive":
-        ini_defaults["UserData.Share"][f"locker_{share_type}_excluded_dirs"] = "Gaming/Roms/**,Gaming/DLC/**,Gaming/Updates/**"
+        ini_defaults["UserData.Share"][f"locker_{share_type}_excluded_dirs"] = "Gaming/Roms/**,Gaming/DLC/**,Gaming/Updates/**,Development/Models/**"
         ini_defaults["UserData.Share"][f"locker_{share_type}_encrypted"] = "False"
     else:
         ini_defaults["UserData.Share"][f"locker_{share_type}_excluded_dirs"] = ""
@@ -308,6 +308,10 @@ ini_defaults["UserData.GameMic"]["game_mic_lock_output"] = "False"
 ini_defaults["UserData.GitHub"] = {}
 ini_defaults["UserData.GitHub"]["github_username"] = get_secret_reference("UserData.GitHub", "github_username")
 ini_defaults["UserData.GitHub"]["github_access_token"] = get_secret_reference("UserData.GitHub", "github_access_token")
+
+# UserData.HuggingFace
+ini_defaults["UserData.HuggingFace"] = {}
+ini_defaults["UserData.HuggingFace"]["huggingface_publishers"] = "unsloth,ggml-org,lmstudio-community,bartowski"
 
 # UserData.Anthropic
 ini_defaults["UserData.Anthropic"] = {}

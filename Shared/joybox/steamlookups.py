@@ -8,7 +8,7 @@ from joybox import datautils
 from joybox import image
 from joybox import logger
 from joybox import modules
-from joybox import network
+from joybox import webrequests
 from joybox import programs
 from joybox import runoptions
 from joybox import serialization
@@ -20,7 +20,7 @@ from joybox import webfetch
 # The store page URL for an appid; None when it is unreachable
 def get_steam_page(appid):
     url = "https://store.steampowered.com/app/%s" % appid
-    if network.is_url_reachable(url):
+    if webrequests.is_url_reachable(url):
         return url
     return None
 
@@ -28,7 +28,7 @@ def get_steam_page(appid):
 def get_steam_cover(appid):
     for cdn_type in config.ContentDeliveryNetworkType.members():
         url = "https://cdn.%s.steamstatic.com/steam/apps/%s/library_600x900_2x.jpg" % (cdn_type.lower(), appid)
-        if network.is_url_reachable(url):
+        if webrequests.is_url_reachable(url):
             return url
     return None
 

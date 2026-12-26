@@ -15,7 +15,7 @@ from joybox import ollama
 from joybox import commandoptions
 from joybox import sandbox
 from joybox import webfetch
-from joybox import network
+from joybox import webrequests
 from joybox import commandkinds
 from fakes import flat_options
 
@@ -31,7 +31,7 @@ def reachable(monkeypatch):
             return True
         return url in state["ok"]
 
-    monkeypatch.setattr(network, "is_url_reachable", is_url_reachable)
+    monkeypatch.setattr(webrequests, "is_url_reachable", is_url_reachable)
     return state
 
 

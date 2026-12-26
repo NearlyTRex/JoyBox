@@ -45,41 +45,6 @@ def github(monkeypatch):
 
 
 ###########################################################
-# Requests
-###########################################################
-
-@pytest.fixture
-def requests_module(monkeypatch):
-    # A stand-in for requests, so the behaviour of each wrapper can be driven
-    # without reaching the network.
-    from network_helpers import FakeResponse
-    state = {"response": FakeResponse(), "error": None, "calls": []}
-
-    def record(method):
-        def run(url, headers = None, timeout = None, json = None, params = None):
-            state["calls"].append({
-                "method": method,
-                "url": url,
-                "params": params,
-                "headers": headers,
-                "timeout": timeout,
-                "json": json,
-            })
-            error = state["error"]
-            if error is not None:
-                raise error
-            return state["response"]
-        return run
-
-    module = types.ModuleType("requests")
-    module.get = record("get")
-    module.post = record("post")
-    module.RequestException = real_requests.RequestException
-    monkeypatch.setitem(sys.modules, "requests", module)
-    return state
-
-
-###########################################################
 # Tools
 ###########################################################
 

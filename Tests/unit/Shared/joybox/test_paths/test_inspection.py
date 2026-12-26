@@ -589,3 +589,7 @@ def test_a_leaf_counts_only_its_files(tree):
     logs = [entry for entry in leaves if entry["path"].endswith("logs")][0]
 
     assert logs["file_count"] == 1
+
+
+def test_free_space_is_known_for_a_folder_not_made_yet(tmp_path):
+    assert paths.get_free_space(str(tmp_path / "not" / "yet")) > 0

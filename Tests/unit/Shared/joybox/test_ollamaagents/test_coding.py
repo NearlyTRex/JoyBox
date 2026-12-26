@@ -163,8 +163,8 @@ def server(monkeypatch):
         state["posts"].append((url, data, timeout))
         return state["replies"].get(url.rsplit("/", 1)[-1])
 
-    monkeypatch.setattr(ollama.network, "post_remote_json", post_remote_json)
-    monkeypatch.setattr(ollama.network, "get_remote_json", lambda url: state["ps"])
+    monkeypatch.setattr(ollama.webrequests, "post_remote_json", post_remote_json)
+    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: state["ps"])
     return state
 
 

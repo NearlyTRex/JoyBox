@@ -8,7 +8,7 @@ from joybox import command
 from joybox import dispatch
 from joybox import hardware
 from joybox import logger
-from joybox import network
+from joybox import webrequests
 from joybox import ollama
 from joybox import ollamaagents
 from joybox import ollamacatalog
@@ -375,7 +375,7 @@ OLLAMA_INSTALL_COMMAND = "curl -fsSL https://ollama.com/install.sh | sh"
 
 # Get the server's ollama version, or None when it is not answering
 def get_server_version():
-    return (network.get_remote_json(ollama.get_api_base() + "/api/version") or {}).get("version")
+    return (webrequests.get_remote_json(ollama.get_api_base() + "/api/version") or {}).get("version")
 
 # Update ollama on the server by rerunning its installer there over SSH
 def action_update():

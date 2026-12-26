@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import network
+from joybox import webrequests
 from joybox import runoptions
 from network_helpers import FakeRepo, names
 
@@ -311,7 +312,7 @@ def merge(monkeypatch):
         state["calls"].append(kwargs)
         return state["response"]
 
-    monkeypatch.setattr(network, "post_remote_json", post)
+    monkeypatch.setattr(webrequests, "post_remote_json", post)
     return state
 
 
