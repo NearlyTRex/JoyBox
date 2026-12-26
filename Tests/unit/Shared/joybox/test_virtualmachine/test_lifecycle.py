@@ -60,9 +60,12 @@ def creatable(monkeypatch, tmp_path):
     return world
 
 
-def create(world, **kwargs):
+def create(world, console_password = "joybox", address = virtualmachine.DEFAULT_ADDRESS):
     return virtualmachine.create_vm(
-        NAME, ssh_key_file = world.key, image_dir = world.images, **kwargs)
+        NAME,
+        access = virtualmachine.GuestAccess(world.key, console_password),
+        network = virtualmachine.GuestNetwork(address),
+        image_dir = world.images)
 
 
 def test_a_guest_is_created(creatable):
@@ -91,6 +94,10 @@ def test_the_seed_holds_the_console_password_only_as_its_hash(creatable, monkeyp
     assert creatable.hashed == ["hunter2"]
     assert CONSOLE_HASH in seeds[0]
     assert not [seed for seed in seeds if "hunter2" in seed]
+
+
+def test_a_guests_access_never_prints_the_console_password():
+    assert "hunter2" not in repr(virtualmachine.GuestAccess(console_password = "hunter2"))
 
 
 def test_a_console_password_that_will_not_hash_stops_before_any_disk_is_made(creatable, monkeypatch):

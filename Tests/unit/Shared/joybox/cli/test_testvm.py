@@ -6,6 +6,7 @@ from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox import command as joybox_command
 from joybox import hostsfile
 from joybox import runoptions
+from joybox import virtualmachine
 from joybox.cli import testvm
 
 
@@ -50,12 +51,9 @@ def test_create_passes_the_machine_shape(tool):
 
     assert tool.create.calls == [{
         "vm_name": "guest",
-        "ssh_key_file": "key.pub",
-        "address": "10.0.0.5",
-        "memory": 2048,
-        "vcpus": 4,
-        "disk_size": 40,
-        "release": "jammy",
+        "shape": virtualmachine.GuestShape(memory = 2048, vcpus = 4, disk_size = 40, release = "jammy"),
+        "access": virtualmachine.GuestAccess(ssh_key_file = "key.pub"),
+        "network": virtualmachine.GuestNetwork(address = "10.0.0.5"),
         "flags": runoptions.CallFlags(pretend_run = True)}]
     assert tool.infos == ["Booting at 10.0.0.5; first boot takes a minute or two"]
 
@@ -63,10 +61,12 @@ def test_create_passes_the_machine_shape(tool):
 def test_create_defaults_come_from_virtualmachine(tool):
     tool.main("create")
 
-    call = tool.create.calls[0]
-    vm = testvm.virtualmachine
-    assert (call["vm_name"], call["address"], call["release"]) == (NAME, vm.DEFAULT_ADDRESS, vm.DEFAULT_RELEASE)
-    assert (call["memory"], call["vcpus"], call["disk_size"]) == (vm.DEFAULT_MEMORY, vm.DEFAULT_VCPUS, vm.DEFAULT_DISK_SIZE)
+    assert tool.create.calls == [{
+        "vm_name": NAME,
+        "shape": virtualmachine.GuestShape(),
+        "access": virtualmachine.GuestAccess(),
+        "network": virtualmachine.GuestNetwork(),
+        "flags": runoptions.CallFlags()}]
 
 
 def test_a_failed_create_stops_the_run(tool):

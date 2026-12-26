@@ -57,12 +57,13 @@ def main():
         vm_name = args.name,
         iso_file = args.iso,
         boot_dir = args.boot_dir,
-        disk_size = args.disk_size,
-        memory = args.memory,
-        vcpus = args.vcpus,
-        ssh_port = args.ssh_port,
-        headless = args.headless,
-        serial_file = args.serial_file,
+        options = imageboot.BootOptions(
+            disk_size = args.disk_size,
+            memory = args.memory,
+            vcpus = args.vcpus,
+            ssh_port = args.ssh_port,
+            headless = args.headless,
+            serial_file = args.serial_file),
         reset = args.reset,
         flags = runoptions.CallFlags.of(args))
     if not success:

@@ -40,15 +40,17 @@ def main():
     virtualmachine.run_vm_action(
         action = args.action,
         vm_name = args.name,
-        snapshot_name = args.snapshot,
-        address = args.address,
-        ssh_key_file = args.ssh_key,
-        domain = args.domain,
-        release = args.release,
-        memory = args.memory,
-        vcpus = args.vcpus,
-        disk_size = args.disk_size,
-        remove_hosts = args.remove,
+        options = virtualmachine.VmActionOptions(
+            shape = virtualmachine.GuestShape(
+                memory = args.memory,
+                vcpus = args.vcpus,
+                disk_size = args.disk_size,
+                release = args.release),
+            access = virtualmachine.GuestAccess(ssh_key_file = args.ssh_key),
+            network = virtualmachine.GuestNetwork(address = args.address),
+            snapshot_name = args.snapshot,
+            domain = args.domain,
+            remove_hosts = args.remove),
         flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling

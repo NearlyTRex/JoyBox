@@ -291,7 +291,9 @@ class Provisioner:
         key_file = self.server.get_key_filepath()
         public_key = key_file + ".pub" if key_file and os.path.isfile(key_file + ".pub") else None
         return virtualmachine.create_vm(
-            vm_name = name, ssh_key_file = public_key, address = address,
+            vm_name = name,
+            access = virtualmachine.GuestAccess(ssh_key_file = public_key),
+            network = virtualmachine.GuestNetwork(address = address),
             flags = runoptions.CallFlags(verbose = flags.verbose))
 
     # Poll the ssh port until it answers; False once the deadline passes

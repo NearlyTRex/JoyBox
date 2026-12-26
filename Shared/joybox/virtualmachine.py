@@ -7,6 +7,7 @@
 # mean anything.
 
 # Imports
+import dataclasses
 import hashlib
 import os
 from xml.etree import ElementTree
@@ -47,6 +48,38 @@ DEFAULT_ADDRESS = "192.168.122.10"
 
 # Public key names looked for when none is given
 SSH_KEY_NAMES = ["id_ed25519.pub", "id_rsa.pub"]
+
+# What a guest is made of: memory in MB, processors, disk size in GB and Ubuntu release
+@dataclasses.dataclass(frozen = True)
+class GuestShape:
+    memory: int = DEFAULT_MEMORY
+    vcpus: int = DEFAULT_VCPUS
+    disk_size: int = DEFAULT_DISK_SIZE
+    release: str = DEFAULT_RELEASE
+    os_variant: str = DEFAULT_OS_VARIANT
+
+# Who gets into a new guest: the public key to authorise for root, found when None, and the console password
+@dataclasses.dataclass(frozen = True)
+class GuestAccess:
+    ssh_key_file: str | None = None
+    console_password: str = dataclasses.field(default = "joybox", repr = False)
+
+# The libvirt network a guest joins, and the address reserved for it there, if any
+@dataclasses.dataclass(frozen = True)
+class GuestNetwork:
+    address: str | None = DEFAULT_ADDRESS
+    network: str = DEFAULT_NETWORK
+
+# What the testvm actions work with: the guest create makes, the snapshot to take or
+# revert to, and the domain hosts points at the guest or removes
+@dataclasses.dataclass(frozen = True)
+class VmActionOptions:
+    shape: GuestShape = GuestShape()
+    access: GuestAccess = GuestAccess()
+    network: GuestNetwork = GuestNetwork()
+    snapshot_name: str | None = None
+    domain: str | None = None
+    remove_hosts: bool = False
 
 ###########################################################
 # Prerequisites
@@ -251,9 +284,7 @@ def get_install_command(
     vm_name,
     disk_image,
     seed_image,
-    memory = DEFAULT_MEMORY,
-    vcpus = DEFAULT_VCPUS,
-    os_variant = DEFAULT_OS_VARIANT,
+    shape = GuestShape(),
     network = DEFAULT_NETWORK,
     mac = None):
     network_option = "network=%s,model=virtio" % network
@@ -263,11 +294,11 @@ def get_install_command(
         "virt-install",
         "--connect", LIBVIRT_URI,
         "--name", vm_name,
-        "--memory", str(memory),
-        "--vcpus", str(vcpus),
+        "--memory", str(shape.memory),
+        "--vcpus", str(shape.vcpus),
         "--disk", "path=%s,device=disk,bus=virtio" % disk_image,
         "--disk", "path=%s,device=cdrom" % seed_image,
-        "--os-variant", os_variant,
+        "--os-variant", shape.os_variant,
         "--network", network_option,
         "--graphics", "none",
         "--import",
@@ -371,15 +402,10 @@ def forget_host_key(address, flags = runoptions.CallFlags()):
 # Create a guest
 def create_vm(
     vm_name = DEFAULT_NAME,
-    ssh_key_file = None,
-    address = DEFAULT_ADDRESS,
-    memory = DEFAULT_MEMORY,
-    vcpus = DEFAULT_VCPUS,
-    disk_size = DEFAULT_DISK_SIZE,
-    release = DEFAULT_RELEASE,
-    console_password = "joybox",
+    shape = GuestShape(),
+    access = GuestAccess(),
+    network = GuestNetwork(),
     image_dir = IMAGE_DIR,
-    network = DEFAULT_NETWORK,
     flags = runoptions.CallFlags()):
 
     # Check prerequisites
@@ -387,26 +413,24 @@ def create_vm(
         return False
 
     # Create the guest's disk and cloud-init seed
-    disk_image, seed_image = _create_vm_images(
-        vm_name, ssh_key_file, console_password, release, image_dir, disk_size, flags)
+    disk_image, seed_image = _create_vm_images(vm_name, shape, access, image_dir, flags)
     if not seed_image:
         return False
 
     # Bring up the network, pin the guest's address, and install
-    return _install_vm(
-        vm_name, address, network, disk_image, seed_image, memory, vcpus, flags)
+    return _install_vm(vm_name, disk_image, seed_image, shape, network, flags)
 
 # Read what the guest will trust, then create its disk on top of the backing image and its
 # cloud-init seed; (disk image, seed image), or (None, None) when a step fails
-def _create_vm_images(vm_name, ssh_key_file, console_password, release, image_dir, disk_size, flags):
+def _create_vm_images(vm_name, shape, access, image_dir, flags):
 
     # Read what the guest will trust
-    ssh_public_key, console_password_hash = _read_guest_credentials(ssh_key_file, console_password, flags)
+    ssh_public_key, console_password_hash = _read_guest_credentials(access, flags)
     if not ssh_public_key:
         return None, None
 
     # Create the guest's own disk on top of the backing image
-    connection, disk_image = _create_vm_disk(vm_name, release, image_dir, disk_size, flags)
+    connection, disk_image = _create_vm_disk(vm_name, shape, image_dir, flags)
     if not disk_image:
         return None, None
 
@@ -419,11 +443,11 @@ def _create_vm_images(vm_name, ssh_key_file, console_password, release, image_di
 
 # Fetch the release's backing image and create the guest's disk on top of it
 # Returns the local connection and the disk image, or (None, None) on failure
-def _create_vm_disk(vm_name, release, image_dir, disk_size, flags):
+def _create_vm_disk(vm_name, shape, image_dir, flags):
 
     # Get the backing image
     base_image = fetch_base_image(
-        release = release,
+        release = shape.release,
         image_dir = image_dir,
         flags = flags)
     if not base_image:
@@ -433,7 +457,7 @@ def _create_vm_disk(vm_name, release, image_dir, disk_size, flags):
     connection = get_local_connection(flags)
     disk_image = get_disk_image(vm_name, image_dir)
     code = connection.run_return_code(
-        cmd = get_create_disk_command(base_image, disk_image, disk_size),
+        cmd = get_create_disk_command(base_image, disk_image, shape.disk_size),
         sudo = True)
     if code != 0:
         return None, None
@@ -458,10 +482,10 @@ def can_create_vm(vm_name, flags = runoptions.CallFlags()):
     return True
 
 # The SSH public key to authorise and the console password hash; (None, None) when either is unavailable
-def _read_guest_credentials(ssh_key_file, console_password, flags):
+def _read_guest_credentials(access, flags):
 
     # Find the key to authorise
-    ssh_public_key_file = resolve_ssh_public_key(ssh_key_file)
+    ssh_public_key_file = resolve_ssh_public_key(access.ssh_key_file)
     if not ssh_public_key_file:
         logger.log_error("No SSH public key found")
         logger.log_error("Generate one with: ssh-keygen -t ed25519")
@@ -472,7 +496,7 @@ def _read_guest_credentials(ssh_key_file, console_password, flags):
     if not ssh_public_key:
         return None, None
     ssh_public_key = ssh_public_key.strip()
-    console_password_hash = hash_console_password(console_password, flags = flags)
+    console_password_hash = hash_console_password(access.console_password, flags = flags)
     if not console_password_hash:
         return None, None
     return ssh_public_key, console_password_hash
@@ -511,27 +535,26 @@ def _build_seed_image(connection, vm_name, image_dir, ssh_public_key, console_pa
     return seed_image
 
 # Start the network, reserve the guest's address when one is given, and run the install; whether it succeeded
-def _install_vm(vm_name, address, network, disk_image, seed_image, memory, vcpus, flags):
-    start_network(network, flags = flags)
+def _install_vm(vm_name, disk_image, seed_image, shape, network, flags):
+    start_network(network.network, flags = flags)
     mac = get_vm_mac(vm_name)
-    if address:
+    if network.address:
         success = reserve_address(
             vm_name = vm_name,
-            address = address,
+            address = network.address,
             mac = mac,
-            network = network,
+            network = network.network,
             flags = flags)
         if not success:
             return False
-        forget_host_key(address, flags = flags)
+        forget_host_key(network.address, flags = flags)
     code = command.run_returncode_command(
         cmd = get_install_command(
             vm_name = vm_name,
             disk_image = disk_image,
             seed_image = seed_image,
-            memory = memory,
-            vcpus = vcpus,
-            network = network,
+            shape = shape,
+            network = network.network,
             mac = mac),
         flags = flags)
     return code == 0
@@ -651,21 +674,17 @@ def get_console_command(vm_name = DEFAULT_NAME):
 # Test machine actions
 ###########################################################
 
-# Create a guest of the given memory, processors, disk size and release, logging where
-# it boots; quits when it cannot be created
-def _create_test_vm(vm_name, ssh_key_file, address, memory, vcpus, disk_size, release, flags):
+# Create the guest the options describe, logging where it boots; quits when it cannot be created
+def _create_test_vm(vm_name, options, flags):
     success = create_vm(
         vm_name = vm_name,
-        ssh_key_file = ssh_key_file,
-        address = address,
-        memory = memory,
-        vcpus = vcpus,
-        disk_size = disk_size,
-        release = release,
+        shape = options.shape,
+        access = options.access,
+        network = options.network,
         flags = flags)
     if not success:
         logger.log_error("Unable to create the virtual machine", quit_program = True)
-    logger.log_info("Booting at %s; first boot takes a minute or two" % address)
+    logger.log_info("Booting at %s; first boot takes a minute or two" % options.network.address)
 
 # Log a guest's snapshots, one per line
 def _log_test_vm_snapshots(vm_name, flags):
@@ -706,23 +725,15 @@ def _dispatch_vm_action(action, handlers):
 def run_vm_action(
     action,
     vm_name = DEFAULT_NAME,
-    snapshot_name = None,
-    address = DEFAULT_ADDRESS,
-    ssh_key_file = None,
-    domain = None,
-    release = DEFAULT_RELEASE,
-    memory = DEFAULT_MEMORY,
-    vcpus = DEFAULT_VCPUS,
-    disk_size = DEFAULT_DISK_SIZE,
-    remove_hosts = False,
+    options = VmActionOptions(),
     flags = runoptions.CallFlags()):
     _dispatch_vm_action(action, {
-        "create": lambda: _create_test_vm(vm_name, ssh_key_file, address, memory, vcpus, disk_size, release, flags),
+        "create": lambda: _create_test_vm(vm_name, options, flags),
         "destroy": lambda: destroy_vm(vm_name = vm_name, flags = flags),
-        "snapshot": lambda: snapshot_vm(vm_name = vm_name, snapshot_name = snapshot_name, flags = flags),
-        "revert": lambda: revert_vm(vm_name = vm_name, snapshot_name = snapshot_name, flags = flags),
+        "snapshot": lambda: snapshot_vm(vm_name = vm_name, snapshot_name = options.snapshot_name, flags = flags),
+        "revert": lambda: revert_vm(vm_name = vm_name, snapshot_name = options.snapshot_name, flags = flags),
         "snapshots": lambda: _log_test_vm_snapshots(vm_name, flags),
         "ip": lambda: logger.log_output("%s\n" % _get_test_vm_address(vm_name, flags)),
         "console": lambda: command.run_interactive_command(cmd = get_console_command(vm_name), flags = flags),
-        "hosts": lambda: _update_test_hosts(vm_name, domain, remove_hosts, flags),
+        "hosts": lambda: _update_test_hosts(vm_name, options.domain, options.remove_hosts, flags),
     })

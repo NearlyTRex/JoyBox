@@ -7,6 +7,7 @@
 # nothing needs libvirt to manage it.
 
 # Imports
+import dataclasses
 import os
 
 # Local imports
@@ -41,6 +42,25 @@ FIRMWARE_PAIRS = [
     ("/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"),
     ("/usr/share/qemu/ovmf-x86_64-code.bin", "/usr/share/qemu/ovmf-x86_64-vars.bin"),
 ]
+
+# How a machine is booted: disk size in GB, memory in MB, processors and the local port forwarded to its
+# ssh (0 for no network), each from the configuration when None, and whether it runs without a window,
+# with its serial console on the terminal or in serial_file
+@dataclasses.dataclass(frozen = True)
+class BootOptions:
+    disk_size: int | None = None
+    memory: int | None = None
+    vcpus: int | None = None
+    ssh_port: int | None = None
+    headless: bool = False
+    serial_file: str | None = None
+
+# What a machine boots from: its disk, the firmware, and its own copy of the firmware variables
+@dataclasses.dataclass(frozen = True)
+class BootFiles:
+    disk_image: str
+    firmware_code: str
+    firmware_vars: str
 
 # Get the tools a direct boot is missing from this workstation
 def get_missing_boot_tools():
@@ -87,6 +107,15 @@ def get_boot_setting(field, fallback, given = None):
     return settings.get_integer_value(
         "UserData.VM", field, fallback, throw_exception = False)
 
+# The options with everything not given taken from the configuration
+def resolve_boot_options(options):
+    return dataclasses.replace(
+        options,
+        disk_size = get_boot_setting("vm_disk_size", DEFAULT_BOOT_DISK_SIZE, options.disk_size),
+        memory = get_boot_setting("vm_memory", DEFAULT_BOOT_MEMORY, options.memory),
+        vcpus = get_boot_setting("vm_vcpus", DEFAULT_BOOT_VCPUS, options.vcpus),
+        ssh_port = get_boot_setting("vm_ssh_port", DEFAULT_SSH_PORT, options.ssh_port))
+
 # Build the command that makes a blank disk
 def get_create_boot_disk_command(disk_image, disk_size = DEFAULT_BOOT_DISK_SIZE):
     return ["qemu-img", "create", "-f", "qcow2", disk_image, "%dG" % disk_size]
@@ -101,28 +130,22 @@ def _get_boot_network_args(ssh_port):
     return ["-net", "none"]
 
 # Build the command that boots a machine: from the image, stopping when the installer
-# reboots, when there is one to install, else from the disk
+# reboots, when there is one to install, else from the disk. The options must be resolved.
 def get_boot_command(
-    disk_image,
-    firmware_code,
-    firmware_vars,
+    files,
+    options,
     iso_file = None,
-    memory = DEFAULT_BOOT_MEMORY,
-    vcpus = DEFAULT_BOOT_VCPUS,
-    ssh_port = DEFAULT_SSH_PORT,
-    headless = False,
-    serial_file = None,
     accelerated = True):
     machine = "q35,accel=kvm" if accelerated else "q35"
     boot_cmd = ["qemu-system-x86_64", "-machine", machine]
     if accelerated:
         boot_cmd += ["-cpu", "host"]
     boot_cmd += [
-        "-m", "%dM" % memory,
-        "-smp", str(vcpus),
-        "-drive", "if=pflash,format=raw,readonly=on,file=%s" % firmware_code,
-        "-drive", "if=pflash,format=raw,file=%s" % firmware_vars,
-        "-drive", "file=%s,if=virtio" % disk_image,
+        "-m", "%dM" % options.memory,
+        "-smp", str(options.vcpus),
+        "-drive", "if=pflash,format=raw,readonly=on,file=%s" % files.firmware_code,
+        "-drive", "if=pflash,format=raw,file=%s" % files.firmware_vars,
+        "-drive", "file=%s,if=virtio" % files.disk_image,
     ]
     if iso_file:
 
@@ -133,10 +156,10 @@ def get_boot_command(
             "-boot", "d",
             "-no-reboot",
         ]
-    boot_cmd += _get_boot_network_args(ssh_port)
-    if headless:
+    boot_cmd += _get_boot_network_args(options.ssh_port)
+    if options.headless:
         boot_cmd += ["-display", "none"]
-        boot_cmd += ["-serial", "file:%s" % serial_file] if serial_file else ["-serial", "mon:stdio"]
+        boot_cmd += ["-serial", "file:%s" % options.serial_file] if options.serial_file else ["-serial", "mon:stdio"]
     return boot_cmd
 
 # Make a blank disk for a machine to install onto
@@ -204,25 +227,24 @@ def _remove_stale_boot_files(disk_image, firmware_vars, flags):
 # Make the disk when it is missing (warning when an install will go over an existing one)
 # and the machine's firmware variables; False when either fails
 def _prepare_boot_disk(
-    disk_image,
+    files,
     disk_size,
-    firmware_vars,
     firmware_template,
     iso_file,
     reset,
     flags):
-    if not paths.is_path_file(disk_image):
+    if not paths.is_path_file(files.disk_image):
         success = create_boot_disk(
-            disk_image = disk_image,
+            disk_image = files.disk_image,
             disk_size = disk_size,
             flags = flags)
         if not success:
             return False
     elif iso_file and not reset:
         logger.log_warning(
-            "%s already exists and will be installed over" % disk_image)
+            "%s already exists and will be installed over" % files.disk_image)
     success = prepare_boot_firmware(
-        firmware_vars = firmware_vars,
+        firmware_vars = files.firmware_vars,
         template_file = firmware_template,
         flags = flags)
     if not success:
@@ -244,37 +266,8 @@ def _log_boot_plan(accelerated, iso_file, disk_image, ssh_port):
     if ssh_port:
         logger.log_info("Reach it with: ssh -p %d <user>@localhost" % ssh_port)
 
-# (disk, firmware variables) for the machine: its folder made, any old install removed when
-# resetting, the disk and variables prepared; None when a step fails
-def _prepare_boot_files(
-    vm_name,
-    boot_dir,
-    disk_size,
-    firmware_template,
-    iso_file,
-    reset,
-    flags):
-
-    # Somewhere to keep the disk and the firmware variables
-    if not _make_boot_dir(boot_dir, flags):
-        return None
-    disk_image = get_boot_disk(vm_name, boot_dir)
-    firmware_vars = get_boot_firmware_vars(vm_name, boot_dir)
-
-    # Start over when asked, so a second install is not laid over the first
-    if reset:
-        _remove_stale_boot_files(disk_image, firmware_vars, flags)
-
-    # A disk to install onto, and firmware variables of its own
-    success = _prepare_boot_disk(
-        disk_image, disk_size, firmware_vars, firmware_template, iso_file, reset,
-        flags)
-    if not success:
-        return None
-    return disk_image, firmware_vars
-
-# (disk, firmware code, firmware variables) for the machine once the workstation has what
-# booting needs and the disk and variables are prepared; None when either step fails
+# The machine's boot files, once the workstation has what booting needs: its folder made, any old
+# install removed when resetting, the disk and firmware variables prepared; None when a step fails
 def _prepare_boot(vm_name, iso_file, boot_dir, disk_size, reset, flags):
 
     # Check what this workstation is missing before anything is made
@@ -283,46 +276,34 @@ def _prepare_boot(vm_name, iso_file, boot_dir, disk_size, reset, flags):
         return None
     firmware_code, firmware_template = firmware
 
-    # A disk to install onto and firmware variables of its own, started over when asked
-    boot_files = _prepare_boot_files(
-        vm_name, boot_dir, disk_size, firmware_template, iso_file, reset,
-        flags)
-    if not boot_files:
+    # Somewhere to keep the disk and the firmware variables
+    if not _make_boot_dir(boot_dir, flags):
         return None
-    disk_image, firmware_vars = boot_files
-    return disk_image, firmware_code, firmware_vars
+    files = BootFiles(
+        disk_image = get_boot_disk(vm_name, boot_dir),
+        firmware_code = firmware_code,
+        firmware_vars = get_boot_firmware_vars(vm_name, boot_dir))
+
+    # Start over when asked, so a second install is not laid over the first
+    if reset:
+        _remove_stale_boot_files(files.disk_image, files.firmware_vars, flags)
+
+    # A disk to install onto, and firmware variables of its own
+    if not _prepare_boot_disk(files, disk_size, firmware_template, iso_file, reset, flags):
+        return None
+    return files
 
 # Log the boot plan, since an install is a long wait at a window, then run qemu
 # interactively, accelerated when /dev/kvm is usable; True when it exits cleanly
-def _run_boot(
-    disk_image,
-    firmware_code,
-    firmware_vars,
-    iso_file,
-    memory,
-    vcpus,
-    ssh_port,
-    headless,
-    serial_file,
-    flags):
+def _run_boot(files, options, iso_file, flags):
 
     # Say what will happen
     accelerated = is_acceleration_available()
-    _log_boot_plan(accelerated, iso_file, disk_image, ssh_port)
+    _log_boot_plan(accelerated, iso_file, files.disk_image, options.ssh_port)
 
     # Run it
     code = command.run_interactive_command(
-        cmd = get_boot_command(
-            disk_image = disk_image,
-            firmware_code = firmware_code,
-            firmware_vars = firmware_vars,
-            iso_file = iso_file,
-            memory = memory,
-            vcpus = vcpus,
-            ssh_port = ssh_port,
-            headless = headless,
-            serial_file = serial_file,
-            accelerated = accelerated),
+        cmd = get_boot_command(files, options, iso_file = iso_file, accelerated = accelerated),
         flags = flags)
     return code == 0
 
@@ -331,27 +312,15 @@ def boot_vm_image(
     vm_name = DEFAULT_BOOT_NAME,
     iso_file = None,
     boot_dir = None,
-    disk_size = None,
-    memory = None,
-    vcpus = None,
-    ssh_port = None,
-    headless = False,
-    serial_file = None,
+    options = BootOptions(),
     reset = False,
     flags = runoptions.CallFlags()):
 
-    # Anything not given comes from the configuration
-    disk_size = get_boot_setting("vm_disk_size", DEFAULT_BOOT_DISK_SIZE, disk_size)
-    memory = get_boot_setting("vm_memory", DEFAULT_BOOT_MEMORY, memory)
-    vcpus = get_boot_setting("vm_vcpus", DEFAULT_BOOT_VCPUS, vcpus)
-    ssh_port = get_boot_setting("vm_ssh_port", DEFAULT_SSH_PORT, ssh_port)
-
     # Check the workstation, then make the disk and firmware variables
-    boot_files = _prepare_boot(vm_name, iso_file, boot_dir, disk_size, reset, flags)
-    if not boot_files:
+    options = resolve_boot_options(options)
+    files = _prepare_boot(vm_name, iso_file, boot_dir, options.disk_size, reset, flags)
+    if not files:
         return False
 
     # Say what will happen, then run it
-    return _run_boot(
-        *boot_files, iso_file, memory, vcpus, ssh_port,
-        headless, serial_file, flags)
+    return _run_boot(files, options, iso_file, flags)

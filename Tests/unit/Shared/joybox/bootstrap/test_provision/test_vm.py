@@ -40,7 +40,7 @@ def test_a_new_guest_is_built_at_the_entrys_address(entry, monkeypatch):
     world = World({"root": True})
 
     assert build(world).run_vm() is True
-    assert created[0]["address"] == "192.168.122.10"
+    assert created[0]["network"].address == "192.168.122.10"
     assert ["cloud-init", "status", "--wait"] in world.commands_as("root")
     assert snapshots == [provision.SNAPSHOT_FRESH]
     assert hosts[0]["domain"] == "example.com" and hosts[0]["sudo"] is True
@@ -103,7 +103,7 @@ def test_a_new_guest_gets_the_public_key_beside_the_entrys_key(guest, entry, mon
 
     assert build(World({"root": True})).run_vm() is True
     created = [event[1] for event in guest if event[0] == "create"]
-    assert created[0]["ssh_key_file"] == str(key) + ".pub"
+    assert created[0]["access"].ssh_key_file == str(key) + ".pub"
 
 
 def test_a_guest_that_never_answers_fails(guest, monkeypatch):

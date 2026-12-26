@@ -22,13 +22,13 @@ from fakes import RecordingCommand
 BOOT_NAME = "llm"
 
 
-def boot_command(**kwargs):
-    defaults = dict(
-        disk_image = "/vms/llm.qcow2",
-        firmware_code = "/fw/code.fd",
-        firmware_vars = "/vms/llm-vars.fd")
-    defaults.update(kwargs)
-    return imageboot.get_boot_command(**defaults)
+FILES = imageboot.BootFiles(
+    disk_image = "/vms/llm.qcow2", firmware_code = "/fw/code.fd", firmware_vars = "/vms/llm-vars.fd")
+
+
+def boot_command(iso_file = None, accelerated = True, **kwargs):
+    options = imageboot.BootOptions(**{"memory": 6144, "vcpus": 4, "ssh_port": 2222, **kwargs})
+    return imageboot.get_boot_command(FILES, options, iso_file = iso_file, accelerated = accelerated)
 
 
 ###########################################################
@@ -413,6 +413,6 @@ def test_a_boot_without_a_forwarded_port_gets_no_network(monkeypatch, bootable):
     recorder = RecordingCommand(monkeypatch)
 
     assert imageboot.boot_vm_image(
-        vm_name = BOOT_NAME, boot_dir = bootable, ssh_port = 0) is True
+        vm_name = BOOT_NAME, boot_dir = bootable, options = imageboot.BootOptions(ssh_port = 0)) is True
     assert "-net none" in recorder.text(1)
     assert not [info for info in infos if "ssh -p" in info]
