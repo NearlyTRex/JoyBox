@@ -1,5 +1,6 @@
 # Imports
 import ast
+import dataclasses
 import os
 import re
 import sys
@@ -400,15 +401,21 @@ ACTION_RUN = "run"
 ACTION_REPORT = "report"
 ACTIONS = [ACTION_RUN, ACTION_REPORT]
 
+# What a report covers and where it goes: one module or, without one, the whole library in tables
+# of limit rows; with the source of a module's untested functions; and a file to write it to
+@dataclasses.dataclass(frozen = True)
+class ReportOptions:
+    module: object = None
+    limit: int = 20
+    output_file: object = None
+    show_source: bool = False
+
 # Measure (for "run") and report on the library or one module of it
 # Returns False when anything fails, including a test, so the exit status
 # says whether the numbers come from a clean run.
 def run_action(
     action = ACTION_REPORT,
-    module = None,
-    limit = 20,
-    output_file = None,
-    show_source = False,
+    report_options = ReportOptions(),
     include_integration = False,
     flags = runoptions.CallFlags()):
     repo_dir = _get_checked_repo_dir(action)
@@ -432,16 +439,16 @@ def run_action(
         return False
 
     # Render and output
-    if not _report_results(results, repo_dir, module, limit, show_source, tests_passed, output_file, flags):
+    if not _report_results(results, repo_dir, report_options, tests_passed, flags):
         return False
     return tests_passed is not False
 
 # Render the report on the results and write or print it; False when either fails
-def _report_results(results, repo_dir, module, limit, show_source, tests_passed, output_file, flags):
-    report = _render_action_report(results, repo_dir, module, limit, show_source, tests_passed)
+def _report_results(results, repo_dir, report_options, tests_passed, flags):
+    report = _render_action_report(results, repo_dir, report_options, tests_passed)
     if report is None:
         return False
-    return _output_report(report, output_file, flags)
+    return _output_report(report, report_options.output_file, flags)
 
 # The checkout to measure, or None after logging an unknown action or a missing checkout
 def _get_checked_repo_dir(action):
@@ -483,22 +490,22 @@ def _load_results(repo_dir, data_file, json_file, flags):
         return None
     return results
 
-# The report for the one file matching module, or the whole library; None when module matches no single file
-def _render_action_report(results, repo_dir, module, limit, show_source, tests_passed):
-    if not module:
+# The report for the one file matching the module asked for, or the whole library; None when module matches no single file
+def _render_action_report(results, repo_dir, report_options, tests_passed):
+    if not report_options.module:
         untested = find_untested_functions(results["files"], repo_dir)
-        return render_report(results, untested, read_ci_floor(repo_dir), limit, tests_passed)
-    name, matches = find_file(results["files"], module)
+        return render_report(results, untested, read_ci_floor(repo_dir), report_options.limit, tests_passed)
+    name, matches = find_file(results["files"], report_options.module)
     if not name:
         if matches:
-            logger.log_error("'%s' matches several files: %s" % (module, ", ".join(matches)))
+            logger.log_error("'%s' matches several files: %s" % (report_options.module, ", ".join(matches)))
         else:
-            logger.log_error("No measured file matches '%s'" % module)
+            logger.log_error("No measured file matches '%s'" % report_options.module)
         return None
     entry = results["files"][name]
     source = serialization.read_text_file(paths.join_paths(repo_dir, name)) or ""
     functions = find_functions(source, entry.get("executed_lines", []), entry.get("missing_lines", []))
-    return render_module_report(name, entry, functions, source if show_source else None)
+    return render_module_report(name, entry, functions, source if report_options.show_source else None)
 
 # Print the report, and write it to output_file when one is given; False when writing fails
 def _output_report(report, output_file, flags):

@@ -41,10 +41,11 @@ def main():
     # Run action
     return testcoverage.run_action(
         action = args.action,
-        module = args.module,
-        limit = args.limit,
-        output_file = args.output_file,
-        show_source = args.source,
+        report_options = testcoverage.ReportOptions(
+            module = args.module,
+            limit = args.limit,
+            output_file = args.output_file,
+            show_source = args.source),
         include_integration = args.integration,
         flags = runoptions.CallFlags.of(args))
 

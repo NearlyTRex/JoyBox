@@ -30,9 +30,10 @@ def _require_source(src, case_sensitive_paths, action, flags):
 def _content_transfers(src, dest, ignore_symlinks, follow_symlink_dirs):
     file_list = paths.build_file_list(
         root = src,
-        use_relative_paths = True,
-        ignore_symlinks = ignore_symlinks,
-        follow_symlink_dirs = follow_symlink_dirs)
+        options = paths.ListingOptions(
+            use_relative_paths = True,
+            ignore_symlinks = ignore_symlinks,
+            follow_symlink_dirs = follow_symlink_dirs))
     for file in file_list:
         input_file = os.path.join(src, file)
         output_file = os.path.join(dest, file)

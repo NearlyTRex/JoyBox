@@ -235,7 +235,7 @@ def prefix_sandbox(monkeypatch):
 
     def create_prefix(options, **kwargs):
         state["created"].append(kwargs)
-        options.set_prefix_name(kwargs["prefix_name"])
+        options.set_prefix_name(kwargs["identity"].prefix_name)
         return True
 
     def step(name):
@@ -256,9 +256,9 @@ def test_a_missing_prefix_is_created_as_the_default_prefix(prefix_sandbox):
     commandprepare.setup_prefix_command(["/games/Game.exe"])
 
     created = prefix_sandbox["created"][0]
-    assert created["prefix_name"] == config.PrefixType.DEFAULT
-    assert created["is_wine_prefix"] is True
-    assert created["is_sandboxie_prefix"] is False
+    assert created["identity"].prefix_name == config.PrefixType.DEFAULT
+    assert created["identity"].is_wine_prefix is True
+    assert created["identity"].is_sandboxie_prefix is False
 
 
 def test_a_ready_prefix_is_not_created_again(prefix_sandbox, tmp_path):

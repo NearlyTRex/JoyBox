@@ -42,10 +42,11 @@ def test_files_are_processed_with_the_defaults(tool):
         "input_path": str(tool.source),
         "output_path": tool.output,
         "prompt_file": str(tool.prompt),
-        "extensions": [],
-        "model": claude_tool.claude.DEFAULT_MODEL,
-        "max_tokens": claude_tool.claude.DEFAULT_MAX_TOKENS,
-        "skip_existing": False,
+        "options": claude_tool.claude.ProcessOptions(
+            extensions = [],
+            message = claude_tool.claude.MessageOptions(
+                model = claude_tool.claude.DEFAULT_MODEL,
+                max_tokens = claude_tool.claude.DEFAULT_MAX_TOKENS)),
         "flags": runoptions.CallFlags()}]
     assert tool.infos == ["Completed: 2 success, 1 skipped, 0 errors"]
 
@@ -53,9 +54,10 @@ def test_files_are_processed_with_the_defaults(tool):
 def test_extensions_are_normalised_and_options_passed(tool):
     invoke(tool, "--no-preview", "-w", "txt, .md,,", "-m", "claude-test", "-t", "100", "-e")
 
-    call = tool.process.calls[0]
-    assert call["extensions"] == [".txt", ".md"]
-    assert (call["model"], call["max_tokens"], call["skip_existing"]) == ("claude-test", 100, True)
+    assert tool.process.values("options") == [claude_tool.claude.ProcessOptions(
+        extensions = [".txt", ".md"],
+        skip_existing = True,
+        message = claude_tool.claude.MessageOptions(model = "claude-test", max_tokens = 100))]
 
 
 def test_errors_are_summarised_as_a_warning(tool):

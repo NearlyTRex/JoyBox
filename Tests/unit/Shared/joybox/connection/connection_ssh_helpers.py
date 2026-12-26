@@ -1,6 +1,6 @@
 # Local imports
 from joybox import runoptions
-from joybox.connection import connection_ssh, sshlibrary
+from joybox.connection import connection_ssh, sshlibrary, sshsession
 from fakes import FakeSSHClient, FakeTransport
 
 
@@ -9,9 +9,7 @@ def build(client = None, **flag_overrides):
     for key, value in flag_overrides.items():
         setattr(flags, key, value)
     connection = connection_ssh.ConnectionSSH(
-        ssh_host = "server.test",
-        ssh_user = "deploy",
-        ssh_password = "unused",
+        login = sshsession.SshLogin(host = "server.test", user = "deploy", password = "example"),
         flags = flags,
         options = runoptions.RunOptions())
     if client is not None:

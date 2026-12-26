@@ -1,8 +1,10 @@
 # Imports
+import dataclasses
 import http.client
 import json
 import os
 import sys
+import typing
 import urllib.error
 import urllib.request
 
@@ -191,9 +193,10 @@ class ClaudeBackend:
         system, prompt = self.flatten(messages)
         reply = self.claude.send_message(
             prompt = prompt,
-            model = model or self.model,
-            max_tokens = max_tokens,
-            system_prompt = system or None)
+            options = claude.MessageOptions(
+                model = model or self.model,
+                max_tokens = max_tokens,
+                system_prompt = system or None))
         if reply is None:
             raise RequestFailed("no reply from Claude")
         on_text(reply)
@@ -539,6 +542,34 @@ def _parse_temperature(temperature):
         logger.log_error(f"Temperature must be a decimal such as 0.7, not {temperature}")
         return None
 
+# The service to chat with: its kind, address and key, and the model, its first when None
+@dataclasses.dataclass(frozen = True)
+class BackendOptions:
+    kind: str
+    endpoint: object = None
+    api_key: str = dataclasses.field(default = "", repr = False)
+    model: object = None
+
+# What a chat opens with: a system prompt from a file and as text, whole files, and outlines of files
+@dataclasses.dataclass(frozen = True)
+class SeedOptions:
+    system_file: object = None
+    system: object = None
+    attachments: typing.Sequence = ()
+    outlines: typing.Sequence = ()
+
+    # Every file the seed reads
+    def files(self):
+        return [*([self.system_file] if self.system_file else []), *self.attachments, *self.outlines]
+
+# How replies are made: the most tokens in one, the context window (the model's own when 0)
+# and the temperature
+@dataclasses.dataclass(frozen = True)
+class ReplyOptions:
+    max_tokens: int = 2048
+    num_ctx: int = 0
+    temperature: object = "0.2"
+
 # True when every seed file exists, logging the first one that does not
 def _seed_files_exist(seed_files):
     for path in seed_files:
@@ -547,23 +578,25 @@ def _seed_files_exist(seed_files):
             return False
     return True
 
-# (model, window, system prompt) under the coding preset: the prepared coding model, a 32K
+# The backend, seed and reply options under the coding preset: the prepared coding model, a 32K
 # window unless one is given, and the coding prompt unless one is; None, logged, when the
 # preset cannot apply or no model is ready
-def _apply_coding_preset(backend_kind, endpoint, model, num_ctx, system, system_file):
-    if backend_kind != BACKEND_OLLAMA:
+def _apply_coding_preset(backend, seed, reply):
+    if backend.kind != BACKEND_OLLAMA:
         logger.log_error("--code needs the ollama backend")
         return None
-    if endpoint:
+    if backend.endpoint:
         logger.log_error("--code uses [Tools.Ollama] ollama_api_base, so leave out --endpoint")
         return None
-    model = get_coding_model(model)
+    model = get_coding_model(backend.model)
     if not model:
         return None
-    num_ctx = num_ctx or CODING_CONTEXT_TOKENS
-    if not system and not system_file:
-        system = CODING_SYSTEM_PROMPT
-    return model, num_ctx, system
+    if not seed.system and not seed.system_file:
+        seed = dataclasses.replace(seed, system = CODING_SYSTEM_PROMPT)
+    return (
+        dataclasses.replace(backend, model = model),
+        seed,
+        dataclasses.replace(reply, num_ctx = reply.num_ctx or CODING_CONTEXT_TOKENS))
 
 # (backend, model) connected to the chosen service, the model defaulting to the first it offers;
 # None, logged, when it cannot connect, offers no models or does not offer the model
@@ -584,14 +617,14 @@ def connect_backend(backend_kind, endpoint = None, api_key = "", model = None):
 # A session seeded with the prompt and files; None, logged, when the seed and a reply cannot fit
 # the window. A silently truncated context reads as the model ignoring its files, which is worse
 # than an error
-def _open_seeded_session(backend, model, limit, temperature, max_tokens, seed):
+def _open_seeded_session(backend, model, limit, seed, reply):
     session = Session(
-        backend, model, limit, temperature, max_tokens)
-    session.seed_context(*seed)
+        backend, model, limit, reply.temperature, reply.max_tokens)
+    session.seed_context(seed.system_file, seed.system, seed.attachments, seed.outlines)
     if session.seed_overruns():
         logger.log_error(
             f"Seed is ~{session.seed_tokens():,} tokens and the reply needs "
-            f"{max_tokens:,}, but the window is {limit:,}.")
+            f"{reply.max_tokens:,}, but the window is {limit:,}.")
         logger.log_error(
             "Use --outline instead of --attach for the large files, or raise --num_ctx.")
         return None
@@ -633,50 +666,39 @@ def _converse(session, question, backend_kind, limit, window_override = 0):
         return _ask_in_terminal(session, piped) if piped else True
     return _chat_interactively(session, backend_kind, limit, window_override)
 
-# Connect to the backend, open a session seeded with the (system_file, system, attachments,
-# outlines) seed and converse in it; False when the connection or the seeding fails
-def _connect_and_converse(backend_kind, endpoint, api_key, model, num_ctx, temperature, max_tokens, seed, question):
-    connection = connect_backend(backend_kind, endpoint, api_key, model)
+# Connect to the backend, open a seeded session and converse in it; False when the connection
+# or the seeding fails
+def _connect_and_converse(backend, seed, reply, question):
+    connection = connect_backend(backend.kind, backend.endpoint, backend.api_key, backend.model)
     if not connection:
         return False
-    backend, model = connection
-    limit = num_ctx or backend.context_limit(model)
-    session = _open_seeded_session(backend, model, limit, temperature, max_tokens, seed)
+    connected, model = connection
+    limit = reply.num_ctx or connected.context_limit(model)
+    session = _open_seeded_session(connected, model, limit, seed, reply)
     if not session:
         return False
-    return _converse(session, question, backend_kind, limit, num_ctx)
+    return _converse(session, question, backend.kind, limit, reply.num_ctx)
 
 # Chat in the terminal with an Ollama, OpenAI-compatible or Claude backend, seeded with a prompt
 # and files, or answer one question; False, logged, when an argument or the connection fails
 def run_llm_chat(
-    backend_kind,
-    model = None,
-    endpoint = None,
-    api_key = "",
-    system_file = None,
-    system = None,
-    attachments = None,
-    outlines = None,
+    backend,
+    seed = SeedOptions(),
+    reply = ReplyOptions(),
     code = False,
-    question = None,
-    max_tokens = 2048,
-    num_ctx = 0,
-    temperature = "0.2"):
-    temperature = _parse_temperature(temperature)
+    question = None):
+    temperature = _parse_temperature(reply.temperature)
     if temperature is None:
         return False
-    attachments = attachments or []
-    outlines = outlines or []
-    if not _seed_files_exist(([system_file] if system_file else []) + attachments + outlines):
+    reply = dataclasses.replace(reply, temperature = temperature)
+    if not _seed_files_exist(seed.files()):
         return False
     if code:
-        preset = _apply_coding_preset(backend_kind, endpoint, model, num_ctx, system, system_file)
+        preset = _apply_coding_preset(backend, seed, reply)
         if not preset:
             return False
-        model, num_ctx, system = preset
-    return _connect_and_converse(
-        backend_kind, endpoint, api_key, model, num_ctx, temperature, max_tokens,
-        (system_file, system, attachments, outlines), question)
+        backend, seed, reply = preset
+    return _connect_and_converse(backend, seed, reply, question)
 
 ###########################################################
 # Command options

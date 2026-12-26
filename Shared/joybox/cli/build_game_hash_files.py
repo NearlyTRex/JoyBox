@@ -51,9 +51,10 @@ def main():
             locker_type = args.locker_type,
             locker_base_dir = locker_base_dir,
             flags = runoptions.CallFlags.of(args)),
-        input_path = parser.get_input_path(check_exists = False),
-        locker_type = args.locker_type,
-        locker_base_dir = locker_base_dir,
+        source = collection.hashing.HashSource(
+            input_path = parser.get_input_path(check_exists = False),
+            locker_type = args.locker_type,
+            locker_base_dir = locker_base_dir),
         delete_missing = args.delete_missing,
         show_preview = not args.no_preview,
         flags = runoptions.CallFlags.of(args))

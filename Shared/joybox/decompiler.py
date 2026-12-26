@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 
 # Local imports
@@ -11,6 +12,28 @@ from joybox import commandbase
 from joybox import runoptions
 
 ###########################################################
+
+# A script and what it runs against: the Ghidra project's folder and name, the program in it,
+# and the script's folder and filename
+@dataclasses.dataclass(frozen = True)
+class ProjectScript:
+    project_dir: object = None
+    project_name: object = None
+    program_name: object = None
+    script_path: object = None
+    script_name: object = None
+
+    # Whether every part is given
+    def is_complete(self):
+        return all(dataclasses.astuple(self))
+
+# Which script to run: one a preset names or, without a preset, the manual one; and its arguments
+@dataclasses.dataclass(frozen = True)
+class ScriptRequest:
+    preset_name: object = None
+    preset_script_name: object = None
+    manual_script: ProjectScript = ProjectScript()
+    script_args: object = None
 
 # The named Ghidra project preset from config.decompiler_presets; None when unknown
 def get_decompiler_preset(preset_name):
@@ -183,15 +206,15 @@ def _script_inputs_exist(script_file, project_dir):
 
 # The script command line: python, script, project, program, then the script arguments
 # (a list is spliced in, anything else appended as one argument)
-def _build_script_command(python_tool, script_file, project_dir, project_name, program_name, script_args):
+def _build_script_command(python_tool, script_file, script, script_args):
 
     # Build command
     cmd = [
         python_tool,
         script_file,
-        project_dir,
-        project_name,
-        program_name
+        script.project_dir,
+        script.project_name,
+        script.program_name
     ]
 
     # Add script arguments
@@ -203,10 +226,10 @@ def _build_script_command(python_tool, script_file, project_dir, project_name, p
     return cmd
 
 # Log the project, program, script, Ghidra directory and any arguments of a script run
-def _log_script_run(project_dir, project_name, program_name, script_file, ghidra_install_dir, script_args):
+def _log_script_run(script, script_file, ghidra_install_dir, script_args):
     logger.log_info("Running PyGhidra script:")
-    logger.log_info("  Project: %s/%s" % (project_dir, project_name))
-    logger.log_info("  Program: %s" % program_name)
+    logger.log_info("  Project: %s/%s" % (script.project_dir, script.project_name))
+    logger.log_info("  Program: %s" % script.program_name)
     logger.log_info("  Script: %s" % script_file)
     logger.log_info("  Ghidra: %s" % ghidra_install_dir)
     if script_args:
@@ -215,11 +238,7 @@ def _log_script_run(project_dir, project_name, program_name, script_file, ghidra
 # Run a PyGhidra script headless against a program in a Ghidra project, passing the project,
 # program and extra arguments; False when a tool, the script or the project is missing
 def run_script(
-    project_dir,
-    project_name,
-    program_name,
-    script_path,
-    script_name,
+    script,
     script_args = None,
     flags = runoptions.CallFlags()):
 
@@ -229,18 +248,18 @@ def run_script(
         return False
 
     # Get the full script path
-    script_file = os.path.join(script_path, script_name)
+    script_file = os.path.join(script.script_path, script.script_name)
 
     # Validate script and project directory
-    if not _script_inputs_exist(script_file, project_dir):
+    if not _script_inputs_exist(script_file, script.project_dir):
         return False
 
     # Build command
-    cmd = _build_script_command(python_tool, script_file, project_dir, project_name, program_name, script_args)
+    cmd = _build_script_command(python_tool, script_file, script, script_args)
 
     # Log what we're doing
     if flags.verbose:
-        _log_script_run(project_dir, project_name, program_name, script_file, ghidra_install_dir, script_args)
+        _log_script_run(script, script_file, ghidra_install_dir, script_args)
 
     # Run command
     cmd_options = _create_headless_command_options(ghidra_install_dir)
@@ -279,11 +298,12 @@ def run_script_from_preset(
     # Run the script. A script config may override the preset-level program_name
     # (e.g. per-program export targets); otherwise the preset default is used.
     return run_script(
-        project_dir = preset["project_dir_abs"],
-        project_name = preset["project_name"],
-        program_name = script_config.get("program_name", preset["program_name"]),
-        script_path = script_config["script_path_abs"],
-        script_name = script_config["script_name"],
+        script = ProjectScript(
+            project_dir = preset["project_dir_abs"],
+            project_name = preset["project_name"],
+            program_name = script_config.get("program_name", preset["program_name"]),
+            script_path = script_config["script_path_abs"],
+            script_name = script_config["script_name"]),
         script_args = script_args,
         flags = flags)
 
@@ -328,18 +348,14 @@ def run_named_preset_script(preset_name, script_name, script_args = None, flags 
 
 # Run a script from explicitly given paths; False, with usage hints, when any of them is missing.
 # run_script checks that the paths exist
-def run_manual_script(project_dir, project_name, program_name, script_path, script_name, script_args = None, flags = runoptions.CallFlags()):
-    if not all([project_dir, project_name, program_name, script_path, script_name]):
+def run_manual_script(script, script_args = None, flags = runoptions.CallFlags()):
+    if not script.is_complete():
         logger.log_error("Manual mode requires: --project_dir, --project_name, --program_name, --script_path, --script_name")
         logger.log_info("Or use preset mode with: --preset <name> --script <script>")
         logger.log_info("Use --list_presets to see available presets")
         return False
     return run_script(
-        project_dir = project_dir,
-        project_name = project_name,
-        program_name = program_name,
-        script_path = script_path,
-        script_name = script_name,
+        script = script,
         script_args = script_args,
         flags = flags)
 
@@ -347,34 +363,23 @@ def run_manual_script(project_dir, project_name, program_name, script_path, scri
 # and from the given paths otherwise
 def run_decompiler_action(
     action,
-    preset_name = None,
-    preset_script_name = None,
-    project_dir = None,
-    project_name = None,
-    program_name = None,
-    script_path = None,
-    script_name = None,
-    script_args = None,
+    request = ScriptRequest(),
     list_presets_only = False,
     list_scripts_only = False,
     flags = runoptions.CallFlags()):
     if list_presets_only:
         return log_presets()
     if list_scripts_only:
-        return log_preset_scripts(preset_name)
+        return log_preset_scripts(request.preset_name)
     if action == config.DecompilerActionType.LAUNCH_PROGRAM:
         return launch_program(flags = flags)
-    if preset_name:
+    if request.preset_name:
         return run_named_preset_script(
-            preset_name = preset_name,
-            script_name = preset_script_name,
-            script_args = script_args,
+            preset_name = request.preset_name,
+            script_name = request.preset_script_name,
+            script_args = request.script_args,
             flags = flags)
     return run_manual_script(
-        project_dir = project_dir,
-        project_name = project_name,
-        program_name = program_name,
-        script_path = script_path,
-        script_name = script_name,
-        script_args = script_args,
+        script = request.manual_script,
+        script_args = request.script_args,
         flags = flags)

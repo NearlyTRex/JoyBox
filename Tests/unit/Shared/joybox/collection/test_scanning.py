@@ -35,7 +35,7 @@ def steps(monkeypatch):
 
 
 def test_skipped_purchases_narrow_the_metadata_steps_to_the_locker(steps):
-    scanning.scan_game_files(skip_purchases = True, download_assets = True)
+    scanning.scan_game_files(options = scanning.ScanOptions(skip_purchases = True, download_assets = True))
 
     assert [name for name, _ in steps] == STEPS[1:]
     assert steps[1][1]["locker_type"] == config.LockerType.LOCAL

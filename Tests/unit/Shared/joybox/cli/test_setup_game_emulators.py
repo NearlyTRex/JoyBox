@@ -31,7 +31,7 @@ def tool(monkeypatch, isolated_settings):
     monkeypatch.setattr(setup_game_emulators.emulators, "get_emulator_list", lambda: [FakePackage("Alpha"), FakePackage("Beta")])
 
     def install(**kwargs):
-        harness.installed.append(kwargs["packages"])
+        harness.installed.append(kwargs["options"].packages)
         return harness.result
 
     monkeypatch.setattr(packagesetup, "setup_emulators", install)

@@ -91,6 +91,6 @@ def test_a_scrape_is_retried_with_the_configured_attempts_and_delay(isolated_set
         return None
 
     assert webpage.retry_scrape(fetch, cleanup, flags = runoptions.CallFlags(verbose = True), operation_name = "Fetch") == "result"
-    assert calls == [{"func": fetch, "cleanup_func": cleanup, "max_retries": 5, "initial_delay": 9,
-        "backoff_factor": 2, "flags": runoptions.CallFlags(verbose = True), "operation_name": "Fetch",
+    assert calls == [{"func": fetch, "cleanup_func": cleanup, "flags": runoptions.CallFlags(verbose = True),
+        "options": webpage.datautils.RetryOptions(max_retries = 5, initial_delay = 9, operation_name = "Fetch"),
         "retry_on": (webpage.ScrapeFailed, webpage.get_selenium_errors().WebDriverException)}]

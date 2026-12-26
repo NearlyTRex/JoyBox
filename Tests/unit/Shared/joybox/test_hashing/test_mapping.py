@@ -292,7 +292,7 @@ def test_a_verbose_clean_reports_each_dropped_entry(tmp_path, locker, caplog):
 
 def test_a_listed_path_that_is_not_a_file_is_not_mapped(tree, monkeypatch):
     monkeypatch.setattr(hashing.paths, "build_file_list",
-                        lambda src, use_relative_paths: ["Nested"])
+                        lambda src, options: ["Nested"])
 
     assert hashing.build_hash_map(tree) == {}
 

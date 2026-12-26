@@ -360,15 +360,15 @@ def test_claude_returns_the_whole_reply(claude):
 
     assert text == "whole reply"
     assert pieces == ["whole reply"]
-    assert claude["calls"][0]["model"] == "claude-x"
-    assert claude["calls"][0]["max_tokens"] == 64
-    assert claude["calls"][0]["system_prompt"] is None
+    assert claude["calls"][0]["options"].model == "claude-x"
+    assert claude["calls"][0]["options"].max_tokens == 64
+    assert claude["calls"][0]["options"].system_prompt is None
 
 
 def test_claude_uses_the_session_model(claude):
     stream(llmchat.ClaudeBackend("claude-x"), model = "claude-y")
 
-    assert claude["calls"][0]["model"] == "claude-y"
+    assert claude["calls"][0]["options"].model == "claude-y"
 
 
 def test_claude_passes_the_system_prompt(claude):
@@ -376,7 +376,7 @@ def test_claude_passes_the_system_prompt(claude):
                                          {"role": "user", "content": "hi"}],
                                    64, lambda text: None)
 
-    assert claude["calls"][0]["system_prompt"] == "Be terse."
+    assert claude["calls"][0]["options"].system_prompt == "Be terse."
 
 
 def test_claude_raises_when_no_reply_came(claude):
@@ -397,3 +397,7 @@ def test_a_failed_claude_reply_leaves_no_trace(claude, monkeypatch):
 
     assert session.ask("hi", lambda text: None) is None
     assert session.messages == []
+
+
+def test_the_backend_options_do_not_show_the_key():
+    assert "example" not in repr(llmchat.BackendOptions("openai", api_key = "example"))

@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import fnmatch
 import os
 import os.path
@@ -15,6 +16,15 @@ from joybox import serialization
 from joybox import cryption
 
 ###########################################################
+
+# How a run of files is hashed: the folder their paths are relative to, the offset their
+# entries go under, and whether entries carry encrypted fields, read with the passphrase
+@dataclasses.dataclass(frozen = True)
+class HashOptions:
+    base_path: object = None
+    offset: object = None
+    passphrase: object = dataclasses.field(default = None, repr = False)
+    include_enc_fields: bool = True
 
 # Total size and files of each directory listed in the JSON hash files, keyed by directory
 def _aggregate_hash_sets(filenames):
@@ -339,7 +349,7 @@ def _get_hash_inputs(src, base_path):
             logger.log_error("base_path required when src is a file list")
             return None
         return src, base_path
-    file_list = paths.build_file_list(src, use_relative_paths = True)
+    file_list = paths.build_file_list(src, options = paths.ListingOptions(use_relative_paths = True))
     if not base_path:
         base_path = src
     return file_list, base_path
@@ -370,20 +380,17 @@ def _hash_listed_file(
     file_path,
     output_file,
     hash_contents,
-    base_path,
-    offset,
-    passphrase,
-    include_enc_fields,
+    options,
     flags):
 
     # Skip the output file itself
-    full_path = paths.join_paths(base_path, file_path)
+    full_path = paths.join_paths(options.base_path, file_path)
     if paths.is_path_file(output_file) and os.path.realpath(full_path) == os.path.realpath(output_file):
         return
 
     # Check if file needs to be hashed
-    hash_key = _get_offset_hash_key(offset, file_path)
-    if not does_file_need_to_be_hashed(hash_key, base_path, hash_contents, file_path = file_path):
+    hash_key = _get_offset_hash_key(options.offset, file_path)
+    if not does_file_need_to_be_hashed(hash_key, options.base_path, hash_contents, file_path = file_path):
         if flags.verbose:
             logger.log_info("Skipping (unchanged): %s" % file_path)
         return
@@ -391,12 +398,12 @@ def _hash_listed_file(
     # Calculate hash
     hash_data = calculate_hash(
         src = file_path,
-        base_path = base_path,
-        passphrase = passphrase,
-        include_enc_fields = include_enc_fields,
+        base_path = options.base_path,
+        passphrase = options.passphrase,
+        include_enc_fields = options.include_enc_fields,
         flags = flags)
     if hash_data:
-        _store_hash_data(hash_contents, hash_data, offset)
+        _store_hash_data(hash_contents, hash_data, options.offset)
 
 # Store new hash data under its dir/filename key, its dir under the offset when one is given,
 # merging what an existing entry already knew
@@ -426,39 +433,31 @@ def _prepare_hash_output_file(read_func, output_file, flags):
     return hash_contents
 
 # Run _hash_listed_file over each file in file_list, updating hash_contents
-def _hash_listed_files(
-    file_list, output_file, hash_contents, base_path, offset, passphrase,
-    include_enc_fields, flags):
+def _hash_listed_files(file_list, output_file, hash_contents, options, flags):
     for file_path in file_list:
-        _hash_listed_file(
-            file_path, output_file, hash_contents, base_path, offset, passphrase,
-            include_enc_fields, flags)
+        _hash_listed_file(file_path, output_file, hash_contents, options, flags)
 
 # Hash files in a directory and write to output file
 def hash_files(
     src,
     output_file,
-    base_path = None,
-    offset = None,
-    passphrase = None,
+    options = HashOptions(),
     hash_format = None,
-    include_enc_fields = True,
     flags = runoptions.CallFlags()):
 
     # Determine read/write functions, then base path and file list
     read_func, write_func = get_hash_file_funcs(hash_format)
-    hash_inputs = _get_hash_inputs(src, base_path)
+    hash_inputs = _get_hash_inputs(src, options.base_path)
     if hash_inputs is None:
         return False
     file_list, base_path = hash_inputs
+    options = dataclasses.replace(options, base_path = base_path)
 
     # Make sure output directory exists and load existing hash contents
     hash_contents = _prepare_hash_output_file(read_func, output_file, flags)
 
     # Hash each file
-    _hash_listed_files(
-        file_list, output_file, hash_contents, base_path, offset, passphrase,
-        include_enc_fields, flags)
+    _hash_listed_files(file_list, output_file, hash_contents, options, flags)
 
     # Write hash file
     if not flags.pretend_run and hash_contents:
@@ -580,7 +579,7 @@ def build_hash_map(
     hash_func = get_hash_func(hash_type)
 
     # Build file list
-    file_list = paths.build_file_list(src_path, use_relative_paths = True)
+    file_list = paths.build_file_list(src_path, options = paths.ListingOptions(use_relative_paths = True))
     total_files = len(file_list)
 
     # Build hash map
@@ -635,9 +634,8 @@ def _write_locker_hash_groups(files_by_hash_file, base_dir, flags = runoptions.C
         success = hash_files(
             src = files,
             output_file = hash_file,
-            base_path = base_dir,
+            options = HashOptions(base_path = base_dir, include_enc_fields = False),
             hash_format = config.HashFormatType.CSV,
-            include_enc_fields = False,
             flags = flags.having(exit_on_failure = False))
         if not success:
             logger.log_error("  Failed to write: %s" % hash_file)
@@ -685,7 +683,7 @@ def hash_locker_files(locker_base_directory, include_filter = None, exclude_filt
 
     # Gather the filtered files
     logger.log_info("Scanning files...")
-    file_list = paths.build_file_list(base_dir, use_relative_paths = True)
+    file_list = paths.build_file_list(base_dir, options = paths.ListingOptions(use_relative_paths = True))
     file_list = filter_locker_files(file_list, include_patterns, exclude_patterns, include_hidden = include_hidden)
     logger.log_info("Found %d files" % len(file_list))
 

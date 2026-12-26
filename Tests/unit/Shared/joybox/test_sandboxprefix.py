@@ -340,10 +340,11 @@ def fake_sandbox(monkeypatch, tmp_path):
 def create(options, **kwargs):
     return sandboxprefix.create_prefix(
         options = options,
-        is_wine_prefix = True,
-        is_sandboxie_prefix = False,
-        prefix_name = config.PrefixType.GAME,
-        prefix_dir = "/prefixes/game",
+        identity = sandboxprefix.PrefixIdentity(
+            is_wine_prefix = True,
+            is_sandboxie_prefix = False,
+            prefix_name = config.PrefixType.GAME,
+            prefix_dir = "/prefixes/game"),
         **kwargs)
 
 
@@ -358,7 +359,8 @@ def test_creating_a_prefix_records_its_profile_and_drives(fake_sandbox):
 
 def test_a_basic_prefix_is_created_unless_a_linked_one_is_asked_for(fake_sandbox):
     create(commandoptions.CommandOptions())
-    create(commandoptions.CommandOptions(), linked_prefix = True, other_links = ["/shared"])
+    create(commandoptions.CommandOptions(), contents = sandboxprefix.PrefixContents(
+        linked_prefix = True, other_links = ["/shared"]))
 
     assert [kind for kind, _ in fake_sandbox["calls"]] == ["basic", "linked"]
     assert fake_sandbox["calls"][1][1]["other_links"] == ["/shared"]
@@ -366,7 +368,8 @@ def test_a_basic_prefix_is_created_unless_a_linked_one_is_asked_for(fake_sandbox
 
 @pytest.mark.parametrize("linked", [False, True])
 def test_prefix_creation_passes_the_run_flags_through(fake_sandbox, linked):
-    create(commandoptions.CommandOptions(), linked_prefix = linked, clean_existing = False,
+    create(commandoptions.CommandOptions(), contents = sandboxprefix.PrefixContents(
+        linked_prefix = linked, clean_existing = False),
         flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     _, kwargs = fake_sandbox["calls"][0]
@@ -380,7 +383,7 @@ def test_prefix_creation_passes_the_run_flags_through(fake_sandbox, linked):
 def test_a_failed_creation_is_reported(fake_sandbox, linked):
     fake_sandbox["result"] = False
 
-    assert create(commandoptions.CommandOptions(), linked_prefix = linked) is False
+    assert create(commandoptions.CommandOptions(), contents = sandboxprefix.PrefixContents(linked_prefix = linked)) is False
 
 
 def test_a_prefix_without_a_profile_is_not_created(fake_sandbox):

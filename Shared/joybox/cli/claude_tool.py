@@ -59,10 +59,12 @@ def main():
         input_path = input_path,
         output_path = output_path,
         prompt_file = args.prompt_file,
-        extensions = extensions,
-        model = args.model,
-        max_tokens = int(args.max_tokens),
-        skip_existing = args.skip_existing,
+        options = claude.ProcessOptions(
+            extensions = extensions,
+            skip_existing = args.skip_existing,
+            message = claude.MessageOptions(
+                model = args.model,
+                max_tokens = int(args.max_tokens))),
         flags = runoptions.CallFlags(verbose = args.verbose, pretend_run = args.pretend_run))
 
 # Run through the shared error handling

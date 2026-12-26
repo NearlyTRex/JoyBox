@@ -250,11 +250,12 @@ def project(tmp_path):
 
 def run_project_script(project, **kwargs):
     return decompiler.run_script(
-        project_dir = project["project_dir"],
-        project_name = "Project",
-        program_name = "game.exe",
-        script_path = project["script_path"],
-        script_name = "export.py",
+        script = decompiler.ProjectScript(
+            project_dir = project["project_dir"],
+            project_name = "Project",
+            program_name = "game.exe",
+            script_path = project["script_path"],
+            script_name = "export.py"),
         **kwargs)
 
 

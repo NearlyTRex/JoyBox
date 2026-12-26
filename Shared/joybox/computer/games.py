@@ -41,9 +41,10 @@ def _prepare_setup_prefix(game_setup_dir, source_file, flags):
     # Create prefix
     success = sandboxprefix.create_prefix(
         options = game_setup_options,
-        is_wine_prefix = platform_info.is_wine_platform(),
-        is_sandboxie_prefix = platform_info.is_sandboxie_platform(),
-        prefix_name = config.PrefixType.SETUP,
+        identity = sandboxprefix.PrefixIdentity(
+            is_wine_prefix = platform_info.is_wine_platform(),
+            is_sandboxie_prefix = platform_info.is_sandboxie_platform(),
+            prefix_name = config.PrefixType.SETUP),
         flags = flags)
     if not success:
         return None
@@ -182,9 +183,10 @@ def _build_setup_token_map(game_info, game_setup_dir, game_setup_options, game_d
         store_install_dir = game_info.get_main_store_install_dir(),
         setup_base_dir = game_setup_dir,
         hdd_base_dir = game_setup_options.get_prefix_c_drive_real(),
-        disc_base_dir = game_setup_dir,
-        disc_files = game_disc_files,
-        use_drive_letters = game_keep_discs)
+        discs = prefixlayout.DiscSources(
+            files = game_disc_files,
+            base_dir = game_setup_dir,
+            use_drive_letters = game_keep_discs))
 
 # Install a computer game in a throwaway setup prefix from its source files and discs, running its store setup steps
 # and programs, then pack the prefix's C drive into the output install image
@@ -242,20 +244,22 @@ def _create_game_prefix(game_info, game_launch_options, game_mount_links, flags)
     def create_game_prefix():
         return sandboxprefix.create_prefix(
             options = game_launch_options,
-            is_wine_prefix = platform_info.is_linux_platform(),
-            is_sandboxie_prefix = platform_info.is_windows_platform(),
-            prefix_name = config.PrefixType.GAME,
-            prefix_dir = game_info.get_save_dir(),
-            general_prefix_dir = game_info.get_general_save_dir(),
-            linked_prefix = True,
-            other_links = game_mount_links,
-            clean_existing = False,
+            identity = sandboxprefix.PrefixIdentity(
+                is_wine_prefix = platform_info.is_linux_platform(),
+                is_sandboxie_prefix = platform_info.is_windows_platform(),
+                prefix_name = config.PrefixType.GAME,
+                prefix_dir = game_info.get_save_dir(),
+                general_prefix_dir = game_info.get_general_save_dir()),
+            contents = sandboxprefix.PrefixContents(
+                linked_prefix = True,
+                other_links = game_mount_links,
+                clean_existing = False),
             flags = flags)
     gui.display_loading_window(
         title_text = "Creating game prefix",
         message_text = "Creating game prefix\n%s\n%s" % (game_info.get_name(), game_info.get_platform()),
         failure_text = "Unable to create game prefix",
-        image_file = game_info.get_boxfront_asset(),
+        style = gui.WindowStyle(image_file = game_info.get_boxfront_asset()),
         run_func = create_game_prefix)
 
 # The folder the store's programs launch from: the DOS C drive for DOS and Win31 programs, else the prefix C drive

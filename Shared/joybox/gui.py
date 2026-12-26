@@ -191,6 +191,18 @@ def display_folder_chooser_popup(title_text, message_text):
         message_text = message_text,
         message_type = config.MessageType.GET_FOLDER)
 
+# How a loading or choices window looks: its theme, fonts and size (the whole screen when
+# (None, None)), and, for a loading window, its image and how far the bar moves each step
+@dataclasses.dataclass(frozen = True)
+class WindowStyle:
+    theme: str = "DarkBrown"
+    title_font: object = ("Times Bold", 20)
+    message_font: object = ("Times", 14)
+    choices_font: object = ("Times", 14)
+    window_size: object = (None, None)
+    image_file: object = None
+    progress_step: int = 5
+
 # The requested window size, or the primary screen's resolution when it is (None, None)
 def _get_window_size(window_size):
     if window_size == (None, None):
@@ -198,12 +210,12 @@ def _get_window_size(window_size):
     return window_size
 
 # The centered title and message rows that head a window
-def _build_heading_rows(psg, title_text, message_text, title_font, message_font):
+def _build_heading_rows(psg, title_text, message_text, style):
     return [
         [
             psg.Text(
                 text = title_text,
-                font = title_font,
+                font = style.title_font,
                 expand_x = True,
                 justification = "center"
             )
@@ -211,7 +223,7 @@ def _build_heading_rows(psg, title_text, message_text, title_font, message_font)
         [
             psg.Text(
                 text = message_text,
-                font = message_font,
+                font = style.message_font,
                 expand_x = True,
                 justification = "center"
             )
@@ -231,10 +243,10 @@ def _create_window(psg, title_text, window_layout, window_size):
     return window
 
 # The loading window's heading, progress bar and, when the image file exists, image rows
-def _build_loading_layout(psg, title_text, message_text, title_font, message_font, image_file):
+def _build_loading_layout(psg, title_text, message_text, style):
 
     # Layout window
-    window_layout = _build_heading_rows(psg, title_text, message_text, title_font, message_font)
+    window_layout = _build_heading_rows(psg, title_text, message_text, style)
     window_layout += [
         [
             psg.ProgressBar(
@@ -248,7 +260,7 @@ def _build_loading_layout(psg, title_text, message_text, title_font, message_fon
     ]
 
     # Add image
-    if paths.is_path_valid(image_file) and os.path.exists(image_file):
+    if paths.is_path_valid(style.image_file) and os.path.exists(style.image_file):
         window_layout += [
             [
                 psg.Image(
@@ -308,9 +320,9 @@ def _setup_loading_window(window, image_file):
         _show_window_image(window, image_file)
 
 # The task that keeps the loading window open: run_func's result, or False when not callable
-def _run_loading_task(run_func, run_func_args):
+def _run_loading_task(run_func):
     if callable(run_func):
-        return run_func(**run_func_args)
+        return run_func()
     return False
 
 # Show a window with an indeterminate progress bar while run_func runs in the background, then a completion or failure popup
@@ -319,14 +331,8 @@ def display_loading_window(
     message_text,
     completion_text = "",
     failure_text = "",
-    theme = "DarkBrown",
-    title_font = ("Times Bold", 20),
-    message_font = ("Times", 14),
-    progress_step = 5,
-    image_file = None,
-    window_size = (None, None),
-    run_func = None,
-    **run_func_args):
+    style = WindowStyle(),
+    run_func = None):
 
     # Import PySimpleGUI
     psg = _import_pysimplegui()
@@ -338,30 +344,30 @@ def display_loading_window(
     validation.assert_is_string(failure_text, "failure_text")
 
     # Get window size
-    window_size = _get_window_size(window_size)
+    window_size = _get_window_size(style.window_size)
 
     # Set theme
-    psg.theme(theme)
+    psg.theme(style.theme)
 
     # Create window
-    window_layout = _build_loading_layout(psg, title_text, message_text, title_font, message_font, image_file)
+    window_layout = _build_loading_layout(psg, title_text, message_text, style)
     window = _create_window(psg, title_text, window_layout, window_size)
-    _setup_loading_window(window, image_file)
+    _setup_loading_window(window, style.image_file)
 
     # Run task in the background, handle events until it is completed, then close window
-    window.perform_long_operation(lambda: _run_loading_task(run_func, run_func_args), "TASK_COMPLETE")
-    _run_loading_events(psg, window, completion_text, failure_text, progress_step)
+    window.perform_long_operation(lambda: _run_loading_task(run_func), "TASK_COMPLETE")
+    _run_loading_events(psg, window, completion_text, failure_text, style.progress_step)
     window.close()
 
 # The choices window's heading, choice list and submit button rows
-def _build_choices_layout(psg, choice_list, title_text, message_text, button_text, title_font, message_font, choices_font):
-    window_layout = _build_heading_rows(psg, title_text, message_text, title_font, message_font)
+def _build_choices_layout(psg, choice_list, title_text, message_text, button_text, style):
+    window_layout = _build_heading_rows(psg, title_text, message_text, style)
     window_layout += [
         [
             psg.Listbox(
                 values = choice_list,
                 size = (20, 4),
-                font = choices_font,
+                font = style.choices_font,
                 expand_x = True,
                 expand_y = True,
                 enable_events = True,
@@ -395,11 +401,7 @@ def display_choices_window(
     title_text,
     message_text,
     button_text,
-    theme = "DarkBrown",
-    title_font = ("Times Bold", 20),
-    message_font = ("Times", 14),
-    choices_font = ("Times", 14),
-    window_size = (None, None),
+    style = WindowStyle(),
     run_func = None):
 
     # Import PySimpleGUI
@@ -411,13 +413,13 @@ def display_choices_window(
     validation.assert_is_non_empty_string(button_text, "button_text")
 
     # Get window size
-    window_size = _get_window_size(window_size)
+    window_size = _get_window_size(style.window_size)
 
     # Set theme
-    psg.theme(theme)
+    psg.theme(style.theme)
 
     # Create window
-    window_layout = _build_choices_layout(psg, choice_list, title_text, message_text, button_text, title_font, message_font, choices_font)
+    window_layout = _build_choices_layout(psg, choice_list, title_text, message_text, button_text, style)
     window = _create_window(psg, title_text, window_layout, window_size)
     window.bind("<Escape>", "ESCAPE_PRESSED")
 

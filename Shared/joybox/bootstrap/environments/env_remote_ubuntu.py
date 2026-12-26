@@ -9,11 +9,7 @@ from . import env
 class RemoteUbuntu(env.Environment):
     def __init__(
         self,
-        ssh_host = None,
-        ssh_port = 22,
-        ssh_user = None,
-        ssh_password = None,
-        ssh_key_filepath = None,
+        login = connection.SshLogin(),
         flags = runoptions.RunFlags(),
         options = runoptions.RunOptions()):
         super().__init__(flags, options)
@@ -23,11 +19,7 @@ class RemoteUbuntu(env.Environment):
 
         # Create connection
         self.connection = connection.ConnectionSSH(
-            ssh_host = ssh_host,
-            ssh_port = ssh_port,
-            ssh_user = ssh_user,
-            ssh_password = ssh_password,
-            ssh_key_filepath = ssh_key_filepath,
+            login = login,
             flags = self.flags,
             options = self.options)
 

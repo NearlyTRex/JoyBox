@@ -2,6 +2,7 @@
 import os
 import os.path
 import argparse
+import dataclasses
 import enum
 import functools
 
@@ -45,43 +46,37 @@ class HelpFormatter(argparse.RawDescriptionHelpFormatter, argparse.ArgumentDefau
 def get_command_help_dir():
     return paths.join_paths(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "clidata")
 
-# A command's help text from its data file: description, details, examples as
-# [summary, command line] pairs, notes, see_also and section; read once per command
+# A command's help text, with its examples as (summary, command line) pairs
+@dataclasses.dataclass(frozen = True)
+class CommandHelp:
+    description: str | None = None
+    details: str | None = None
+    examples: tuple = ()
+    notes: tuple = ()
+    see_also: tuple = ()
+    section: str | None = None
+
+# A command's help text from its data file; read once per command
 @functools.cache
 def load_command_help(command):
     data = serialization.read_toml_file(paths.join_paths(get_command_help_dir(), command + ".toml"), flags = runoptions.CallFlags(exit_on_failure = True))
-    return {
-        "description": data.get("description"),
-        "details": data.get("details"),
-        "examples": [tuple(example) for example in data.get("examples", [])],
-        "notes": list(data.get("notes", [])),
-        "see_also": list(data.get("see_also", [])),
-        "section": data.get("section"),
-    }
+    return CommandHelp(
+        description = data.get("description"),
+        details = data.get("details"),
+        examples = tuple(tuple(example) for example in data.get("examples", [])),
+        notes = tuple(data.get("notes", [])),
+        see_also = tuple(data.get("see_also", [])),
+        section = data.get("section"))
 
 # Declares and reads a command's options, and describes them for -h and the man pages
 class ArgumentParserCore:
 
-    # The help text is given directly, or read from the command's data file when
-    # command names one; a value given directly wins over the file's
-    def __init__(
-        self,
-        description = None,
-        details = None,
-        examples = None,
-        notes = None,
-        see_also = None,
-        section = None,
-        command = None):
-        written = load_command_help(command) if command else {}
-        self.description = description or written.get("description")
-        self.details = details or written.get("details")
-        self.examples = list(examples or written.get("examples") or [])
-        self.notes = list(notes or written.get("notes") or [])
-        self.see_also = list(see_also or written.get("see_also") or [])
-        self.section = section or written.get("section")
+    # The help text is read from the command's data file when command names one, and is
+    # help_text otherwise
+    def __init__(self, command = None, help_text = CommandHelp()):
+        self.help_text = load_command_help(command) if command else help_text
         self.parser = argparse.ArgumentParser(
-            description = self.description,
+            description = self.help_text.description,
             epilog = self._build_epilog(),
             formatter_class = HelpFormatter)
         self._target = self.parser
@@ -93,18 +88,18 @@ class ArgumentParserCore:
     # Build the text shown after the options in -h
     def _build_epilog(self):
         lines = []
-        if self.details:
-            lines += [self.details.strip(), ""]
-        if self.examples:
+        if self.help_text.details:
+            lines += [self.help_text.details.strip(), ""]
+        if self.help_text.examples:
             lines.append("examples:")
-            for title, command in self.examples:
+            for title, command in self.help_text.examples:
                 lines += ["  # %s" % title, "  %s" % command, ""]
-        if self.notes:
+        if self.help_text.notes:
             lines.append("notes:")
-            lines += ["  - %s" % note for note in self.notes]
+            lines += ["  - %s" % note for note in self.help_text.notes]
             lines.append("")
-        if self.see_also:
-            lines.append("see also: %s" % ", ".join(self.see_also))
+        if self.help_text.see_also:
+            lines.append("see also: %s" % ", ".join(self.help_text.see_also))
         return "\n".join(lines).strip() or None
 
     # Start a titled group; arguments added after this belong to it
@@ -187,12 +182,12 @@ class ArgumentParserCore:
         groups = [describe_target(None, self.parser)]
         groups += [describe_target(group.title, group) for group in self._groups]
         return {
-            "description": self.description,
-            "details": self.details,
-            "examples": [list(example) for example in self.examples],
-            "notes": self.notes,
-            "see_also": self.see_also,
-            "section": self.section,
+            "description": self.help_text.description,
+            "details": self.help_text.details,
+            "examples": [list(example) for example in self.help_text.examples],
+            "notes": list(self.help_text.notes),
+            "see_also": list(self.help_text.see_also),
+            "section": self.help_text.section,
             "groups": [group for group in groups if group["options"]],
         }
 

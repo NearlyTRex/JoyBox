@@ -176,7 +176,7 @@ def _get_matching_grid_results(search_name, game_entry, search_grids, image_dime
         grid_height = int(search_grid.height)
 
         # Ignore dissimilar or unrequested images
-        if not _is_requested_grid(search_name, grid_name, grid_url, grid_width, grid_height, image_dimensions, image_types):
+        if not _is_requested_grid(search_name, grid_name, search_grid, image_dimensions, image_types):
             continue
 
         # Add search result
@@ -193,7 +193,7 @@ def _get_matching_grid_results(search_name, game_entry, search_grids, image_dime
     return search_results
 
 # Whether a grid's name is highly similar to search_name and it has the requested dimensions and image type
-def _is_requested_grid(search_name, grid_name, grid_url, grid_width, grid_height, image_dimensions, image_types):
+def _is_requested_grid(search_name, grid_name, search_grid, image_dimensions, image_types):
 
     # Ignore dissimilar images
     if not strings.are_strings_highly_similar(search_name, grid_name):
@@ -202,12 +202,12 @@ def _is_requested_grid(search_name, grid_name, grid_url, grid_width, grid_height
     # Ignore images that do not match requested dimensions
     if datautils.is_iterable_non_string(image_dimensions) and len(image_dimensions) == 2:
         requested_width, requested_height = map(int, image_dimensions)
-        if grid_width != requested_width or grid_height != requested_height:
+        if int(search_grid.width) != requested_width or int(search_grid.height) != requested_height:
             return False
 
     # Ignore images that do not match requested types
     if datautils.is_iterable_non_string(image_types) and len(image_types) > 0:
-        found_type = image.get_image_format(grid_url)
+        found_type = image.get_image_format(search_grid.url)
         if found_type and found_type not in image_types:
             return False
     return True

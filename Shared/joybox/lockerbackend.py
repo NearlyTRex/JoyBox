@@ -138,7 +138,7 @@ class LockerBackend(ABC):
 # Relative and full paths of the files under root_path that no exclude pattern matches
 def _list_hash_targets(root_path, excludes):
     targets = []
-    for rel_path in paths.build_file_list(root_path, use_relative_paths = True):
+    for rel_path in paths.build_file_list(root_path, options = paths.ListingOptions(use_relative_paths = True)):
         if paths.matches_exclude_pattern(rel_path, excludes):
             continue
         full_path = paths.join_paths(root_path, rel_path)
