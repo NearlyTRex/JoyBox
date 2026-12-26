@@ -3,7 +3,7 @@ import pytest
 
 # Local imports
 from joybox import serverinfo
-from joybox.connection import ConnectionLocal, ConnectionSSH
+from joybox.connection import ConnectionLocal, ConnectionSSH, SshLogin
 
 
 ###########################################################
@@ -22,7 +22,7 @@ def server(isolated_settings):
     isolated_settings.set_value(SECTION, "server_0_host", "10.0.0.5")
     isolated_settings.set_value(SECTION, "server_0_port", "2222")
     isolated_settings.set_value(SECTION, "server_0_user", "deploy")
-    isolated_settings.set_value(SECTION, "server_0_pass", "hunter2")
+    isolated_settings.set_value(SECTION, "server_0_pass", "example")
     isolated_settings.set_value(SECTION, "server_0_key_filepath", "/home/deploy/.ssh/id_ed25519")
     return isolated_settings
 
@@ -38,7 +38,7 @@ def test_a_populated_entry_reads_back_every_field(server):
     assert info.get_host() == "10.0.0.5"
     assert info.get_port() == 2222
     assert info.get_user() == "deploy"
-    assert info.get_password() == "hunter2"
+    assert info.get_password() == "example"
     assert info.get_key_filepath() == "/home/deploy/.ssh/id_ed25519"
 
 
@@ -65,13 +65,13 @@ def test_an_empty_field_reads_back_as_none(isolated_settings):
 def test_an_entry_without_a_key_filepath_is_still_usable(isolated_settings):
     # Configs written before key auth existed carry no such field
     isolated_settings.set_value(SECTION, "server_0_host", "10.0.0.5")
-    isolated_settings.set_value(SECTION, "server_0_pass", "hunter2")
+    isolated_settings.set_value(SECTION, "server_0_pass", "example")
 
     info = serverinfo.ServerInfo(0)
 
     assert info.is_configured()
     assert info.get_key_filepath() is None
-    assert info.get_password() == "hunter2"
+    assert info.get_password() == "example"
 
 
 def test_an_unknown_index_reads_back_empty(server):
@@ -122,27 +122,16 @@ def test_an_entry_with_a_user_but_no_host_is_not_configured(isolated_settings):
 
 
 ###########################################################
-# Connection options
+# SSH login
 ###########################################################
 
-def test_connection_options_carry_every_ssh_field(server):
-    options = serverinfo.ServerInfo(0).get_connection_options()
-
-    assert options == {
-        "ssh_host": "10.0.0.5",
-        "ssh_port": 2222,
-        "ssh_user": "deploy",
-        "ssh_password": "hunter2",
-        "ssh_key_filepath": "/home/deploy/.ssh/id_ed25519",
-    }
-
-
-def test_connection_options_are_exactly_what_a_ssh_connection_takes(server):
-    # A rename on either side would otherwise surface only at deploy time
-    connection = ConnectionSSH(**serverinfo.ServerInfo(0).get_connection_options())
-
-    assert connection.ssh_host == "10.0.0.5"
-    assert connection.ssh_port == 2222
+def test_the_ssh_login_carries_every_field(server):
+    assert serverinfo.ServerInfo(0).get_ssh_login() == SshLogin(
+        host = "10.0.0.5",
+        port = 2222,
+        user = "deploy",
+        password = "example",
+        key_filepath = "/home/deploy/.ssh/id_ed25519")
 
 
 ###########################################################
@@ -223,9 +212,9 @@ def test_a_server_index_means_ssh(server):
     connection = serverinfo.get_connection(server_index = 0)
 
     assert isinstance(connection, ConnectionSSH)
-    assert connection.ssh_host == "10.0.0.5"
-    assert connection.ssh_user == "deploy"
-    assert connection.ssh_key_filepath == "/home/deploy/.ssh/id_ed25519"
+    assert connection.login.host == "10.0.0.5"
+    assert connection.login.user == "deploy"
+    assert connection.login.key_filepath == "/home/deploy/.ssh/id_ed25519"
 
 
 def test_an_unconfigured_server_index_builds_no_connection(server):

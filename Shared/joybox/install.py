@@ -27,7 +27,7 @@ def mount_install_image(
 
 # Copy an install's files into a directory, leaving out the paths installs ignore
 def copy_install_files(input_dir, output_dir, flags = runoptions.CallFlags()):
-    for relative_path in paths.build_file_list(input_dir, use_relative_paths = True):
+    for relative_path in paths.build_file_list(input_dir, options = paths.ListingOptions(use_relative_paths = True)):
         if relative_path.startswith(tuple(config.ignored_paths_install)):
             continue
         path_to = paths.join_paths(output_dir, relative_path)

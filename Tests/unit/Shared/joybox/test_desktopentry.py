@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 
 # Third-party imports
@@ -15,13 +16,12 @@ from joybox import desktopentry
 # so configuring a tool on a machine that gave the role up removes it again.
 ###########################################################
 
-LAUNCHER = {
-    "filename": "joybox-thing.desktop",
-    "name": "Thing",
-    "description": "Does a thing",
-    "command": "launch_thing",
-    "icon": "input-gaming",
-}
+LAUNCHER = desktopentry.Launcher(
+    filename = "joybox-thing.desktop",
+    name = "Thing",
+    description = "Does a thing",
+    command = "launch_thing",
+    icon = "input-gaming")
 
 
 @pytest.fixture(autouse = True)
@@ -49,7 +49,7 @@ def test_an_entry_runs_the_joybox_command(isolated_settings):
 
 
 def test_an_enabled_launcher_is_written_with_its_icon(linux):
-    assert desktopentry.set_launcher(True, **LAUNCHER)
+    assert desktopentry.set_launcher(True, LAUNCHER)
 
     with open(launcher_path(), encoding = "utf-8") as handle:
         text = handle.read()
@@ -57,9 +57,9 @@ def test_an_enabled_launcher_is_written_with_its_icon(linux):
 
 
 def test_a_disabled_launcher_is_removed(linux):
-    assert desktopentry.set_launcher(True, **LAUNCHER)
+    assert desktopentry.set_launcher(True, LAUNCHER)
 
-    assert desktopentry.set_launcher(False, **LAUNCHER)
+    assert desktopentry.set_launcher(False, LAUNCHER)
 
     assert not os.path.exists(launcher_path())
 
@@ -68,7 +68,7 @@ def test_a_disabled_launcher_that_was_never_written_needs_nothing(linux, monkeyp
     removed = []
     monkeypatch.setattr(desktopentry.fileops, "remove_file", lambda **kwargs: removed.append(kwargs) or True)
 
-    assert desktopentry.set_launcher(False, **{**LAUNCHER, "filename": "joybox-never-written.desktop"})
+    assert desktopentry.set_launcher(False, dataclasses.replace(LAUNCHER, filename = "joybox-never-written.desktop"))
 
     assert removed == []
 
@@ -76,6 +76,6 @@ def test_a_disabled_launcher_that_was_never_written_needs_nothing(linux, monkeyp
 def test_other_desktops_get_no_launcher(monkeypatch, isolated_settings):
     monkeypatch.setattr(desktopentry.platform_info, "is_linux_platform", lambda: False)
 
-    assert desktopentry.set_launcher(True, **LAUNCHER)
+    assert desktopentry.set_launcher(True, LAUNCHER)
 
     assert not os.path.exists(launcher_path())

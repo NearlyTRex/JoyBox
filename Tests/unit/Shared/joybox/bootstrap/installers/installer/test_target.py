@@ -5,7 +5,7 @@ import os
 from joybox.bootstrap.installers import installer
 from joybox import runoptions
 from joybox import platform_info
-from joybox.connection import ConnectionLocal, ConnectionSSH
+from joybox.connection import ConnectionLocal, ConnectionSSH, SshLogin
 from fakes import RecordingConnection
 from installer_helpers import REMOTE_HOME, build
 
@@ -45,7 +45,7 @@ def test_a_local_target_is_not_remote():
 
 
 def test_an_ssh_target_is_remote():
-    ssh = ConnectionSSH(ssh_host = "server.example", flags = runoptions.RunFlags(verbose = False))
+    ssh = ConnectionSSH(SshLogin(host = "server.example"), flags = runoptions.RunFlags(verbose = False))
     assert installer.Installer(ssh, runoptions.RunFlags(verbose = False)).is_remote_target() is True
 
 

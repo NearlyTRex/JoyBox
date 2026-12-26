@@ -200,7 +200,7 @@ def test_directories_are_not_listed(tree):
 
 
 def test_relative_paths_are_available(tree):
-    listed = paths.build_file_list(str(tree), use_relative_paths = True)
+    listed = paths.build_file_list(str(tree), options = paths.ListingOptions(use_relative_paths = True))
 
     assert all(not os.path.isabs(entry) for entry in listed)
     assert "game.zip" in listed
@@ -245,7 +245,7 @@ def test_no_extensions_lists_everything(tree):
 def test_a_symlinked_file_can_be_ignored(tree):
     link = tree / "link.zip"
     link.symlink_to(tree / "game.zip")
-    listed = paths.build_file_list(str(tree), ignore_symlinks = True)
+    listed = paths.build_file_list(str(tree), options = paths.ListingOptions(ignore_symlinks = True))
 
     assert not any(entry.endswith("link.zip") for entry in listed)
 

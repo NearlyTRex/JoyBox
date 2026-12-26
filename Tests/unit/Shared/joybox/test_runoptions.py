@@ -137,3 +137,10 @@ def test_changed_call_flags_leave_the_first_alone():
 def test_call_flags_cannot_be_changed_in_place():
     with pytest.raises(dataclasses.FrozenInstanceError):
         runoptions.CallFlags().verbose = True
+
+
+def test_options_do_not_show_their_environment():
+    shown = repr(runoptions.RunOptions(cwd = "/work", env = {"API_TOKEN": "example"}))
+
+    assert "/work" in shown
+    assert "API_TOKEN" not in shown and "example" not in shown

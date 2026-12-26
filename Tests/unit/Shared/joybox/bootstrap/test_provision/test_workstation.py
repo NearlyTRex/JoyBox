@@ -66,10 +66,10 @@ def test_a_connection_never_exits_the_process(entry, monkeypatch):
 
     provisioner.build_connection("deploy")
 
-    assert built[0]["ssh_host"] == "192.168.122.10"
-    assert built[0]["ssh_port"] == 22
-    assert built[0]["ssh_user"] == "deploy"
-    assert built[0]["ssh_key_filepath"] == "/home/deploy/.ssh/id_ed25519"
+    assert built[0]["login"].host == "192.168.122.10"
+    assert built[0]["login"].port == 22
+    assert built[0]["login"].user == "deploy"
+    assert built[0]["login"].key_filepath == "/home/deploy/.ssh/id_ed25519"
     assert built[0]["flags"].exit_on_failure is False
     assert flags.exit_on_failure is True
 

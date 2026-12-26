@@ -1,6 +1,7 @@
 # Imports
 import re
 import struct
+import typing
 
 # Local imports
 from joybox import config
@@ -131,14 +132,23 @@ def get_mds_track_layout(point, mode, subchannel, sector_size, is_dvd):
         raise MdsError("track %d is %s with %d-byte sectors, which a cue sheet cannot describe" % (point, track_mode, main_size))
     return track_mode, cue_type, main_size, subchannel_sizes[subchannel]
 
+# A track block's fields saying where the track's sectors are
+class TrackLocation(typing.NamedTuple):
+    extra_offset: int
+    sector_size: int
+    start_sector: int
+    start_offset: int
+    number_of_files: int
+    footer_offset: int
+
 # Get the (pregap, length) of a track; a cd keeps them in the extra block, a dvd fills the rest of its file
-def get_mds_track_length(data, point, extra_offset, data_file, start_offset, sector_size, is_dvd):
+def get_mds_track_length(data, point, location, data_file, is_dvd):
     if is_dvd:
-        pregap, length = 0, (paths.get_file_size(data_file) - start_offset) // sector_size
-    elif not extra_offset:
+        pregap, length = 0, (paths.get_file_size(data_file) - location.start_offset) // location.sector_size
+    elif not location.extra_offset:
         raise MdsError("track %d has no length" % point)
     else:
-        pregap, length = mds_extra_block.unpack_from(data, extra_offset)
+        pregap, length = mds_extra_block.unpack_from(data, location.extra_offset)
     if length <= 0:
         raise MdsError("track %d is empty" % point)
     return pregap, length
@@ -151,14 +161,12 @@ def get_mds_track_data_file(data, mds_file, point, number_of_files, footer_offse
     filename_offset, widechar, _, _ = mds_footer_block.unpack_from(data, footer_offset)
     return resolve_mdf_file(mds_file, read_mds_filename(data, filename_offset, widechar))
 
-# Where a track's sectors are, from the block's (extra, sector size, -, start, file count,
-# footer) fields: its start offset, length, pregap and data file
-def locate_mds_track_data(data, mds_file, point, location_fields, is_dvd):
-    extra_offset, sector_size, _, start_offset, number_of_files, footer_offset = location_fields
-    data_file = get_mds_track_data_file(data, mds_file, point, number_of_files, footer_offset)
-    pregap, length = get_mds_track_length(data, point, extra_offset, data_file, start_offset, sector_size, is_dvd)
+# Where a track's sectors are: its start offset, length, pregap and data file
+def locate_mds_track_data(data, mds_file, point, location, is_dvd):
+    data_file = get_mds_track_data_file(data, mds_file, point, location.number_of_files, location.footer_offset)
+    pregap, length = get_mds_track_length(data, point, location, data_file, is_dvd)
     return {
-        "start_offset": start_offset,
+        "start_offset": location.start_offset,
         "length": length,
         "pregap": pregap,
         "data_file": data_file,
@@ -178,7 +186,7 @@ def parse_mds_track(data, block_offset, mds_file, is_dvd):
         "sector_size": sector_size,
         "main_size": main_size,
         "subchannel_size": subchannel_size,
-        **locate_mds_track_data(data, mds_file, point, fields[12:18], is_dvd),
+        **locate_mds_track_data(data, mds_file, point, TrackLocation(*fields[12:18]), is_dvd),
     }
 
 # Parse a descriptor into its medium and tracks
@@ -285,10 +293,11 @@ def write_mds_cue_sheet(
             success = serialization.copy_binary_records(
                 src = track["data_file"],
                 dest = paths.join_paths(cue_dir, track_name),
-                offset = track["start_offset"],
-                record_count = track["length"],
-                record_size = track["sector_size"],
-                keep_size = track["main_size"],
+                records = serialization.RecordRange(
+                    offset = track["start_offset"],
+                    count = track["length"],
+                    size = track["sector_size"],
+                    keep_size = track["main_size"]),
                 flags = flags)
             if not success:
                 logger.log_error("Unable to copy track %d out of %s" % (track["number"], track["data_file"]))

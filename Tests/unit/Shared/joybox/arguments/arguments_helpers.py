@@ -5,7 +5,7 @@ from joybox import arguments
 
 
 def build(description = "Test parser"):
-    return arguments.ArgumentParser(description = description)
+    return arguments.ArgumentParser(help_text = arguments.CommandHelp(description = description))
 
 
 def package_parser():

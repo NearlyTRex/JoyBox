@@ -25,7 +25,7 @@ class TreePaths:
 
     # The relative path of each file to copy
     def get_files(self):
-        return paths.build_file_list(self.input_path, excludes = self.exclude_paths, use_relative_paths = True)
+        return paths.build_file_list(self.input_path, excludes = self.exclude_paths, options = paths.ListingOptions(use_relative_paths = True))
 
 # One side of a backup: a path used as is, or a locker, or a folder standing in for one
 @dataclasses.dataclass(frozen = True)

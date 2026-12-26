@@ -32,7 +32,7 @@ from joybox import serverinfo
 from joybox import terminal
 from joybox import virtualmachine
 from joybox import runoptions
-from joybox.connection import ConnectionSSH
+from joybox.connection import ConnectionSSH, SshLogin
 
 # Stages, in the order they run
 STAGES = ["vm", "login", "day0", "deploy", "sshd", "verify"]
@@ -162,10 +162,11 @@ class Provisioner:
         flags = self.flags.copy()
         flags.set(exit_on_failure = False)
         return ConnectionSSH(
-            ssh_host = self.server.get_host(),
-            ssh_port = self.server.get_port(),
-            ssh_user = username,
-            ssh_key_filepath = self.server.get_key_filepath(),
+            login = SshLogin(
+                host = self.server.get_host(),
+                port = self.server.get_port(),
+                user = username,
+                key_filepath = self.server.get_key_filepath()),
             flags = flags,
             options = runoptions.RunOptions())
 

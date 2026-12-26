@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import importlib
 import os
 import json
@@ -121,26 +122,32 @@ def read_binary_records(input_file, record_count, record_size, keep_size):
     view = memoryview(chunk)
     return b"".join(view[start:start + keep_size] for start in range(0, len(chunk), record_size))
 
-# Copy fixed-size records out of a binary file, keeping the first keep_size bytes of each
+# Fixed-size records in a binary file: where they start, how many there are, the bytes in each,
+# and how many leading bytes of each to keep, all of them when None
+@dataclasses.dataclass(frozen = True)
+class RecordRange:
+    offset: int
+    count: int
+    size: int
+    keep_size: int | None = None
+
+# Copy fixed-size records out of a binary file, keeping the leading bytes the range asks for
 def copy_binary_records(
     src,
     dest,
-    offset,
-    record_count,
-    record_size,
-    keep_size = None,
+    records,
     records_per_read = 1024,
     flags = runoptions.CallFlags()):
     try:
         if flags.verbose:
-            logger.log_info("Copying %d records of %d bytes from %s to %s" % (record_count, record_size, src, dest))
+            logger.log_info("Copying %d records of %d bytes from %s to %s" % (records.count, records.size, src, dest))
         if flags.pretend_run:
             return True
         with open(src, "rb") as input_file, open(dest, "wb") as output_file:
-            input_file.seek(offset)
-            for first in range(0, record_count, records_per_read):
-                count = min(records_per_read, record_count - first)
-                output_file.write(read_binary_records(input_file, count, record_size, keep_size or record_size))
+            input_file.seek(records.offset)
+            for first in range(0, records.count, records_per_read):
+                count = min(records_per_read, records.count - first)
+                output_file.write(read_binary_records(input_file, count, records.size, records.keep_size or records.size))
         return True
     except (OSError, ValueError, EOFError) as e:
         if flags.exit_on_failure:

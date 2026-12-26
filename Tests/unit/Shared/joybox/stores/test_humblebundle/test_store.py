@@ -83,10 +83,10 @@ def test_login_waits_for_the_session_and_saves_the_cookie(humble_store, browser)
     assert humble_store.login() is True
 
     login = browser.logins[0]
-    assert login["url"] == "https://www.humblebundle.com/home/library"
-    assert login["site_url"] == "https://www.humblebundle.com/"
+    assert login["site"].url == "https://www.humblebundle.com/home/library"
+    assert login["site"].site_url == "https://www.humblebundle.com/"
     assert login["cookie"] == COOKIE_FILE
-    assert login["cookie_prefix"] == "ory_session_"
+    assert login["site"].cookie_prefix == "ory_session_"
     assert browser.connects == [False]
     assert browser.disconnected == [browser.driver]
     assert humble_store.is_logged_in() is True

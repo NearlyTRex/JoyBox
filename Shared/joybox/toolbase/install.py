@@ -47,11 +47,12 @@ class ToolInstall(ToolData):
     def set_menu_launcher(self, enabled, filename, description, command_name, icon, setup_params):
         success = desktopentry.set_launcher(
             enabled = enabled,
-            filename = filename,
-            name = self.get_name(),
-            description = description,
-            command = command_name,
-            icon = icon,
+            launcher = desktopentry.Launcher(
+                filename = filename,
+                name = self.get_name(),
+                description = description,
+                command = command_name,
+                icon = icon),
             flags = setup_params.flags)
         if not success:
             logger.log_error("Could not setup the %s launcher" % self.get_name())

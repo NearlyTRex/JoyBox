@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 
 # Third-party imports
 import pytest
@@ -84,7 +85,7 @@ def test_teardown_without_a_transport_does_not_fail(monkeypatch):
 def test_a_login_without_any_credential_is_refused(monkeypatch):
     fake_paramiko(monkeypatch, AcceptingClient())
     connection = build()
-    connection.ssh_password = None
+    connection.login = dataclasses.replace(connection.login, password = None)
 
     with pytest.raises(ValueError):
         connection.connect()
@@ -96,8 +97,7 @@ def test_a_key_login_offers_only_that_key(monkeypatch):
     monkeypatch.setattr(sshsession, "_load_private_key",
         lambda filepath = None, key_str = None: loaded.append((filepath, key_str)) or "key")
     connection = build()
-    connection.ssh_key_filepath = "/keys/id"
-    connection.ssh_key_str = "inline"
+    connection.login = dataclasses.replace(connection.login, key_filepath = "/keys/id", key_str = "inline")
 
     connection.connect()
     options = client.connects[0][1]
@@ -112,7 +112,7 @@ def test_a_key_file_is_loaded_when_no_key_text_is_given(monkeypatch):
     monkeypatch.setattr(sshsession, "_load_private_key",
         lambda filepath = None, key_str = None: loaded.append((filepath, key_str)) or "key")
     connection = build()
-    connection.ssh_key_filepath = "/keys/id"
+    connection.login = dataclasses.replace(connection.login, key_filepath = "/keys/id")
 
     connection.connect()
 
@@ -301,3 +301,10 @@ def test_a_key_that_cannot_be_remembered_is_refused(monkeypatch, tmp_path):
         sshsession.RememberNewHostKeyPolicy(str(tmp_path / "known_hosts")).missing_host_key(client, "server.test", FakeHostKey())
 
     assert client.host_keys.added == []
+
+
+def test_a_login_does_not_show_its_secrets():
+    shown = repr(sshsession.SshLogin(host = "server.test", password = "example", key_str = "inline"))
+
+    assert "server.test" in shown
+    assert "example" not in shown and "inline" not in shown

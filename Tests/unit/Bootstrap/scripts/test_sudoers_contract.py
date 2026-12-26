@@ -96,8 +96,9 @@ def resolve_on_server(program):
 
 def test_every_remote_apt_install_is_granted(bootstrap_dir, tmp_path, isolated_settings):
     from joybox.bootstrap.environments import env_remote_ubuntu
+    from joybox.connection import SshLogin
     granted = read_granted_commands(render_sudoers(bootstrap_dir, tmp_path))
-    environment = env_remote_ubuntu.RemoteUbuntu(ssh_host = "server.test")
+    environment = env_remote_ubuntu.RemoteUbuntu(SshLogin(host = "server.test"))
     installer = environment.available_components["aptget"]
     connection = RecordingConnection(command_output = {"policy": "Candidate: 1.0"})
     installer.connection = connection

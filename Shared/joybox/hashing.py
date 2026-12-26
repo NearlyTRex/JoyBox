@@ -349,7 +349,7 @@ def _get_hash_inputs(src, base_path):
             logger.log_error("base_path required when src is a file list")
             return None
         return src, base_path
-    file_list = paths.build_file_list(src, use_relative_paths = True)
+    file_list = paths.build_file_list(src, options = paths.ListingOptions(use_relative_paths = True))
     if not base_path:
         base_path = src
     return file_list, base_path
@@ -579,7 +579,7 @@ def build_hash_map(
     hash_func = get_hash_func(hash_type)
 
     # Build file list
-    file_list = paths.build_file_list(src_path, use_relative_paths = True)
+    file_list = paths.build_file_list(src_path, options = paths.ListingOptions(use_relative_paths = True))
     total_files = len(file_list)
 
     # Build hash map
@@ -683,7 +683,7 @@ def hash_locker_files(locker_base_directory, include_filter = None, exclude_filt
 
     # Gather the filtered files
     logger.log_info("Scanning files...")
-    file_list = paths.build_file_list(base_dir, use_relative_paths = True)
+    file_list = paths.build_file_list(base_dir, options = paths.ListingOptions(use_relative_paths = True))
     file_list = filter_locker_files(file_list, include_patterns, exclude_patterns, include_hidden = include_hidden)
     logger.log_info("Found %d files" % len(file_list))
 
