@@ -69,7 +69,7 @@ def test_an_unreadable_encrypted_file_is_left_out_of_the_manifest(encrypted_tree
     embedded["info"] = None
     output_file = os.path.join(str(tmp_path), "hashes.json")
 
-    assert hashing.hash_files(root, output_file, passphrase = TEST_PHRASE) is True
+    assert hashing.hash_files(root, output_file, options = hashing.HashOptions(passphrase = TEST_PHRASE)) is True
     assert not os.path.exists(output_file)
 
 
@@ -93,3 +93,7 @@ def test_a_pretend_entry_can_leave_out_the_encrypted_fields(tmp_path):
                                   include_enc_fields = False)
 
     assert "filename_enc" not in data
+
+
+def test_the_options_do_not_show_the_passphrase():
+    assert TEST_PHRASE not in repr(hashing.HashOptions(passphrase = TEST_PHRASE))

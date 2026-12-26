@@ -255,7 +255,7 @@ def _create_game_prefix(game_info, game_launch_options, game_mount_links, flags)
         title_text = "Creating game prefix",
         message_text = "Creating game prefix\n%s\n%s" % (game_info.get_name(), game_info.get_platform()),
         failure_text = "Unable to create game prefix",
-        image_file = game_info.get_boxfront_asset(),
+        style = gui.WindowStyle(image_file = game_info.get_boxfront_asset()),
         run_func = create_game_prefix)
 
 # The folder the store's programs launch from: the DOS C drive for DOS and Win31 programs, else the prefix C drive

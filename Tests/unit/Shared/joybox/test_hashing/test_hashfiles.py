@@ -136,7 +136,7 @@ def test_a_file_list_needs_a_base_path(tree, output_file):
 
 
 def test_a_file_list_hashes_only_what_it_names(tree, output_file):
-    hashing.hash_files(["one.bin"], output_file, base_path = tree)
+    hashing.hash_files(["one.bin"], output_file, options = hashing.HashOptions(base_path = tree))
 
     assert list(hashing.read_hash_file_json(output_file)) == ["one.bin"]
 
@@ -247,30 +247,30 @@ def test_a_changed_file_takes_the_new_time(tree, output_file):
 ###########################################################
 
 def test_an_offset_prefixes_every_key(tree, output_file):
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
 
     assert sorted(hashing.read_hash_file_json(output_file)) == [
         "Games/Nested/two.bin", "Games/one.bin"]
 
 
 def test_an_offset_reaches_the_recorded_directory(tree, output_file):
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
 
     contents = hashing.read_hash_file_json(output_file)
     assert contents["Games/Nested/two.bin"]["dir"] == "Games/Nested"
 
 
 def test_an_offset_folds_away_the_dot_for_a_top_level_file(tree, output_file):
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
 
     assert hashing.read_hash_file_json(output_file)["Games/one.bin"]["dir"] == "Games"
 
 
 def test_an_offset_manifest_is_stable_across_runs(tree, output_file):
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
     before = hashing.read_hash_file_json(output_file)
 
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
 
     assert hashing.read_hash_file_json(output_file) == before
 
@@ -279,24 +279,24 @@ def test_an_offset_run_skips_what_it_already_hashed(tree, output_file, monkeypat
     # The manifest key carries the offset but the file on disk does not, so
     # checking the key against the disk would miss every time and rehash the
     # whole locker on every run
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
 
     hashed = []
     real = hashutil.calculate_file_xxh3
     monkeypatch.setattr(hashutil, "calculate_file_xxh3",
         lambda *args, **kwargs: (hashed.append(1), real(*args, **kwargs))[1])
 
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
 
     assert hashed == []
 
 
 def test_an_offset_run_still_rehashes_a_changed_file(tree, output_file):
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
     before = hashing.read_hash_file_json(output_file)["Games/one.bin"]["hash"]
 
     write_file(tree, "one.bin", b"changed entirely")
-    hashing.hash_files(tree, output_file, offset = "Games")
+    hashing.hash_files(tree, output_file, options = hashing.HashOptions(offset = "Games"))
 
     assert hashing.read_hash_file_json(output_file)["Games/one.bin"]["hash"] != before
 
@@ -306,7 +306,7 @@ def test_an_offset_run_still_rehashes_a_changed_file(tree, output_file):
 ###########################################################
 
 def test_a_tree_can_be_hashed_against_an_explicit_base_path(tree, output_file):
-    assert hashing.hash_files(tree, output_file, base_path = tree) is True
+    assert hashing.hash_files(tree, output_file, options = hashing.HashOptions(base_path = tree)) is True
     assert "one.bin" in hashing.read_hash_file_json(output_file)
 
 

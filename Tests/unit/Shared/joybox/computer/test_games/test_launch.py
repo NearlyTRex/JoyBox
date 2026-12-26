@@ -138,7 +138,7 @@ def test_the_prefix_is_made_behind_a_loading_window(launch):
     game, _, windows, _ = launch
     computer.launch_computer_game(game)
 
-    assert windows[0]["image_file"] == "/assets/boxfront.png"
+    assert windows[0]["style"].image_file == "/assets/boxfront.png"
     assert "Game" in windows[0]["message_text"]
 
 

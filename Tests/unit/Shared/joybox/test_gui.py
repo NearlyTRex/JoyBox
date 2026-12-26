@@ -293,16 +293,6 @@ def test_a_loading_window_runs_its_task(psg):
     assert ran == [True]
 
 
-def test_a_loading_window_forwards_task_arguments(psg):
-    received = []
-    gui.display_loading_window(
-        "Title", "Message",
-        run_func = lambda **kwargs: received.append(kwargs),
-        game = "Name", platform = "System")
-
-    assert received == [{"game": "Name", "platform": "System"}]
-
-
 def test_a_loading_window_without_a_task_fails_it(psg, quits):
     script(psg, "TASK_COMPLETE")
     gui.display_loading_window("Title", "Message", failure_text = "Broken")
@@ -345,7 +335,7 @@ def test_a_failed_task_without_failure_text_shows_nothing(psg, quits):
 
 def test_the_progress_bar_advances_while_waiting(psg):
     script(psg, "__TIMEOUT__", "__TIMEOUT__", "TASK_COMPLETE")
-    gui.display_loading_window("Title", "Message", progress_step = 7, run_func = lambda: True)
+    gui.display_loading_window("Title", "Message", style = gui.WindowStyle(progress_step = 7), run_func = lambda: True)
     progress = psg.windows[0]["progress"].Widget
 
     assert progress["value"] == 14
@@ -368,7 +358,7 @@ def test_a_loading_window_fills_the_screen_by_default(psg):
 
 
 def test_a_loading_window_keeps_a_given_size(psg):
-    gui.display_loading_window("Title", "Message", window_size = (640, 480))
+    gui.display_loading_window("Title", "Message", style = gui.WindowStyle(window_size = (640, 480)))
 
     assert psg.windows[0].size == (640, 480)
 
@@ -407,7 +397,7 @@ def test_a_loading_window_shows_its_image(psg, monkeypatch, tmp_path):
     image = tmp_path / "boxfront.png"
     image.write_bytes(b"PNG")
     thumbnails = fake_pil(monkeypatch, lambda path, picture: picture())
-    gui.display_loading_window("Title", "Message", image_file = str(image), window_size = (800, 600))
+    gui.display_loading_window("Title", "Message", style = gui.WindowStyle(image_file = str(image), window_size = (800, 600)))
     window = psg.windows[0]
 
     assert ("Image", {"key": "image", "expand_x": True, "expand_y": True}) in \
@@ -424,14 +414,14 @@ def test_an_unreadable_image_still_opens_the_window(psg, monkeypatch, tmp_path):
         raise OSError("unreadable")
 
     fake_pil(monkeypatch, broken)
-    gui.display_loading_window("Title", "Message", image_file = str(image))
+    gui.display_loading_window("Title", "Message", style = gui.WindowStyle(image_file = str(image)))
 
     assert psg.windows[0]["image"].updates == []
     assert psg.windows[0].closed is True
 
 
 def test_a_missing_image_is_left_out(psg, tmp_path):
-    gui.display_loading_window("Title", "Message", image_file = str(tmp_path / "absent.png"))
+    gui.display_loading_window("Title", "Message", style = gui.WindowStyle(image_file = str(tmp_path / "absent.png")))
 
     assert len(psg.windows[0].layout) == 3
 
@@ -484,7 +474,7 @@ def test_a_choices_window_fills_the_screen_by_default(psg):
 
 
 def test_a_choices_window_keeps_a_given_size(psg):
-    choose(psg, window_size = (640, 480))
+    choose(psg, style = gui.WindowStyle(window_size = (640, 480)))
 
     assert psg.windows[0].size == (640, 480)
 

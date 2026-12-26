@@ -37,10 +37,10 @@ def build_hash_files(
     success = hashing.hash_files(
         src = game_root,
         output_file = hash_file,
-        offset = hash_offset,
-        passphrase = locker_info.get_passphrase(),
+        options = hashing.HashOptions(
+            offset = hash_offset,
+            passphrase = locker_info.get_passphrase()),
         hash_format = config.HashFormatType.JSON,
-        include_enc_fields = True,
         flags = flags)
     return success
 
