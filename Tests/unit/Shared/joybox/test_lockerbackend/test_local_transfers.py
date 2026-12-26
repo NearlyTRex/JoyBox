@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import runoptions
 from joybox import config, lockerbackend
+from joybox.cryption import Conversion
 from lockerbackend_helpers import REMOTE_PATH, backend, called, make_locker, only
 
 
@@ -69,7 +70,7 @@ def test_an_unknown_cryption_type_transfers_nothing(tmp_path, cryption):
     dest = lockerbackend.LocalBackend.__new__(lockerbackend.LocalBackend)
     dest.root_path = str(tmp_path / "dest")
 
-    assert dest.sync_from(source, "Game.zip", "Game.zip", cryption_type = "Rot13") is False
+    assert dest.sync_from(source, "Game.zip", "Game.zip", conversion = Conversion(type = "Rot13")) is False
     assert not os.path.exists(dest.root_path)
     assert cryption["encrypted"] == [] and cryption["decrypted"] == []
 
@@ -83,7 +84,7 @@ def test_a_local_conversion_writes_the_destination(tmp_path, cryption, cryption_
     dest = lockerbackend.LocalBackend.__new__(lockerbackend.LocalBackend)
     dest.root_path = str(tmp_path / "dest")
 
-    assert dest.sync_from(source, "Game.zip", "Out.zip", cryption_type = cryption_type) is True
+    assert dest.sync_from(source, "Game.zip", "Out.zip", conversion = Conversion(type = cryption_type)) is True
     assert cryption[done] == [{
         "src": os.path.join(source.get_root_path(), "Game.zip"),
         "out": os.path.join(dest.root_path, "Out.zip")}]
@@ -106,7 +107,7 @@ def test_a_download_lands_at_its_destination_path(remote, dest):
     assert dest.sync_from(backend(), "Games/Game.zip", "Games/Renamed.zip") is True
 
     passed = only(remote, "download_files_from_remote")
-    assert passed["remote_path"] == os.path.join(REMOTE_PATH, "Games/Game.zip")
+    assert passed["remote"].path == os.path.join(REMOTE_PATH, "Games/Game.zip")
     assert passed["local_path"] == os.path.join(dest.root_path, "Games", "Renamed.zip")
 
 
@@ -126,23 +127,23 @@ def test_run_flags_reach_the_download(remote, dest):
 @pytest.mark.parametrize("cryption_type", [config.CryptionType.NONE, config.CryptionType.ENCRYPT])
 @pytest.mark.parametrize("show_progress", [True, False])
 def test_show_progress_reaches_the_download(remote, cryption, dest, cryption_type, show_progress):
-    dest.sync_from(backend(), "Game.zip", "Game.zip", cryption_type = cryption_type, show_progress = show_progress)
+    dest.sync_from(backend(), "Game.zip", "Game.zip", conversion = Conversion(type = cryption_type), show_progress = show_progress)
 
-    assert only(remote, "download_files_from_remote")["show_progress"] is show_progress
+    assert only(remote, "download_files_from_remote")["options"].show_progress is show_progress
 
 
 def test_a_download_shows_progress_by_default(remote, dest):
     dest.sync_from(backend(), "Game.zip", "Game.zip")
 
-    assert only(remote, "download_files_from_remote")["show_progress"] is True
+    assert only(remote, "download_files_from_remote")["options"].show_progress is True
 
 
 def test_a_download_is_encrypted_on_its_way_in(remote, cryption, dest):
     assert dest.sync_from(
         backend(), "Games/Game.zip", "Games/Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example") is True
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example")) is True
 
-    assert only(remote, "download_files_from_remote")["local_path"] == cryption["scratch"]
+    assert only(remote, "download_files_from_remote")["local_path"] == cryption["scratch"] + "/"
     assert cryption["encrypted"] == [{
         "src": os.path.join(cryption["scratch"], "Game.zip"),
         "out": os.path.join(dest.root_path, "Games", "Game.zip")}]
@@ -153,9 +154,9 @@ def test_a_decrypted_download_fetches_the_stored_name(remote, cryption, dest):
     # An encrypted locker holds the file under its encrypted name.
     assert dest.sync_from(
         backend(encrypted = True), "Games/Game.zip", "Games/Game.zip",
-        cryption_type = config.CryptionType.DECRYPT, passphrase = "example") is True
+        conversion = Conversion(type = config.CryptionType.DECRYPT, passphrase = "example")) is True
 
-    assert only(remote, "download_files_from_remote")["remote_path"] == \
+    assert only(remote, "download_files_from_remote")["remote"].path == \
         os.path.join(REMOTE_PATH, "Games", "Game.zip.enc")
     assert cryption["decrypted"] == [{
         "src": os.path.join(cryption["scratch"], "Game.zip.enc"),
@@ -166,7 +167,7 @@ def test_a_failed_converting_download_converts_nothing(remote, cryption, dest):
     remote["result"] = False
 
     assert dest.sync_from(
-        backend(), "Game.zip", "Game.zip", cryption_type = config.CryptionType.DECRYPT) is False
+        backend(), "Game.zip", "Game.zip", conversion = Conversion(type = config.CryptionType.DECRYPT)) is False
     assert cryption["decrypted"] == []
     assert cryption["removed"] == [cryption["scratch"]]
 
@@ -175,7 +176,7 @@ def test_a_failed_conversion_reports_failure(remote, cryption, dest):
     cryption["result"] = False
 
     assert dest.sync_from(
-        backend(), "Game.zip", "Game.zip", cryption_type = config.CryptionType.DECRYPT) is False
+        backend(), "Game.zip", "Game.zip", conversion = Conversion(type = config.CryptionType.DECRYPT)) is False
     assert cryption["removed"] == [cryption["scratch"]]
 
 
@@ -184,5 +185,5 @@ def test_a_converting_download_without_a_scratch_directory_fails(remote, dest, m
         lockerbackend.fileops, "create_temporary_directory", lambda **kwargs: (False, ""))
 
     assert dest.sync_from(
-        backend(), "Game.zip", "Game.zip", cryption_type = config.CryptionType.DECRYPT) is False
+        backend(), "Game.zip", "Game.zip", conversion = Conversion(type = config.CryptionType.DECRYPT)) is False
     assert called(remote, "download_files_from_remote") == []

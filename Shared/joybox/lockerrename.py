@@ -65,19 +65,15 @@ def _is_locker_file(backend, rel_path):
 def _does_locker_path_exist(backend, stored_rel_path):
     if isinstance(backend, lockerbackend.RemoteBackend):
         return sync.does_path_exist(
-            remote_name = backend.remote_name,
-            remote_type = backend.remote_type,
-            remote_path = paths.join_paths(backend.remote_path, stored_rel_path))
+            remote = backend.remote.join(stored_rel_path))
     return paths.does_path_exist(paths.join_paths(backend.get_root_path(), stored_rel_path))
 
 # Move the stored source to the stored destination within one locker
 def _move_locker_path(backend, stored_src, stored_dest, flags):
     if isinstance(backend, lockerbackend.RemoteBackend):
         return sync.move_path_on_remote(
-            remote_name = backend.remote_name,
-            remote_type = backend.remote_type,
-            src_path = paths.join_paths(backend.remote_path, stored_src),
-            dest_path = paths.join_paths(backend.remote_path, stored_dest),
+            remote = backend.remote.join(stored_src),
+            dest_path = paths.join_paths(backend.remote.path, stored_dest),
             flags = flags)
     dest_full_path = paths.join_paths(backend.get_root_path(), stored_dest)
     if not fileops.make_directory(
@@ -94,9 +90,7 @@ def _rename_sidecar_entries(backend, stored_src, stored_dest, flags):
     if not isinstance(backend, lockerbackend.RemoteBackend):
         return True
     return synctransfers.rename_hash_sidecar_entries(
-        remote_name = backend.remote_name,
-        remote_type = backend.remote_type,
-        remote_path = backend.remote_path,
+        remote = backend.remote,
         src_subpath = stored_src,
         dest_subpath = stored_dest,
         flags = flags)

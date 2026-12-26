@@ -1,7 +1,9 @@
 # Imports
+import dataclasses
 
 # Local imports
 from joybox import config
+from joybox import cryption
 from joybox import logger
 from joybox import paths
 from joybox import fileops
@@ -103,7 +105,7 @@ def load_cached_hash_map(cache_file, locker_name, flags = runoptions.CallFlags()
 def is_sidecar_only_backend(backend):
     if not isinstance(backend, lockerbackend.RemoteBackend):
         return False
-    return config.RemoteType.from_string(backend.remote_type) in SIDECAR_ONLY_REMOTE_TYPES
+    return config.RemoteType.from_string(backend.remote.type) in SIDECAR_ONLY_REMOTE_TYPES
 
 # List a backend's files with hashes, falling back to a remote's sidecar when its server gives none
 def list_backend_hashes(backend, locker_name, excludes, flags = runoptions.CallFlags()):
@@ -132,7 +134,7 @@ def get_backend_hash_map(backend, locker_name, excludes, flags = runoptions.Call
     if not is_sidecar_only_backend(backend):
         return list_backend_hashes(backend, locker_name, excludes, flags)
     if flags.verbose:
-        remote_type = config.RemoteType.from_string(backend.remote_type)
+        remote_type = config.RemoteType.from_string(backend.remote.type)
         logger.log_info("Remote type '%s' doesn't support server-side hashing, using sidecar" % remote_type)
         logger.log_info("Building hash map from sidecar for %s..." % locker_name)
     return backend.list_files_with_hashes_from_sidecar(
@@ -360,8 +362,7 @@ def execute_sync_action(
         src_backend = primary_backend,
         src_rel_path = src_path,
         dest_rel_path = dest_path,
-        cryption_type = ACTION_CRYPTION_TYPES[action_type],
-        passphrase = passphrase,
+        conversion = cryption.Conversion(type = ACTION_CRYPTION_TYPES[action_type], passphrase = passphrase),
         show_progress = show_progress,
         flags = flags)
 
@@ -417,8 +418,7 @@ def execute_batched_transfers(actions, primary_backend, secondary_backend, passp
         ok_paths, fail_paths = secondary_backend.sync_batch_from(
             src_backend = primary_backend,
             actions = group,
-            cryption_type = cryption_type,
-            passphrase = passphrase,
+            conversion = cryption.Conversion(type = cryption_type, passphrase = passphrase),
             show_progress = show_progress,
             flags = flags)
         succeeded_paths.extend(ok_paths)
@@ -456,8 +456,8 @@ def is_backend_accessible(backend, role):
             logger.log_error("%s locker path not accessible: %s" % (role, root_path))
             return False
     elif isinstance(backend, lockerbackend.RemoteBackend):
-        if not syncremotes.is_remote_configured(backend.remote_name, backend.remote_type):
-            logger.log_error("%s remote not configured: %s" % (role, backend.remote_name))
+        if not syncremotes.is_remote_configured(backend.remote.name, backend.remote.type):
+            logger.log_error("%s remote not configured: %s" % (role, backend.remote.name))
             return False
     return True
 
@@ -503,10 +503,19 @@ def build_secondary_hash_map(sec_name, sec_backend, sec_excludes, skip_cache = F
     logger.log_info("Secondary hash map for %s: %d files" % (sec_name, len(secondary_hashes)))
     return secondary_hashes
 
+# How lockers are synced: ignoring the hash map cache, asking through the editor, recycling files the
+# primary lacks when not asking, and refreshing the hash sidecars afterwards
+@dataclasses.dataclass(frozen = True)
+class LockerSyncOptions:
+    skip_cache: bool = False
+    interactive: bool = True
+    recycle_orphans: bool = False
+    rebuild_sidecars: bool = True
+
 # Approve sync actions: through the editor when interactive, else the transfers, and the
 # recycles too when recycling orphans. A cancelled editor approves none.
-def approve_sync_actions(actions, sec_name, interactive = True, recycle_orphans = False, flags = runoptions.CallFlags()):
-    if interactive:
+def approve_sync_actions(actions, sec_name, options = LockerSyncOptions(), flags = runoptions.CallFlags()):
+    if options.interactive:
         approved_actions = open_editor_for_sync_actions(
             actions = actions,
             target_name = sec_name,
@@ -516,7 +525,7 @@ def approve_sync_actions(actions, sec_name, interactive = True, recycle_orphans 
             return []
     else:
         approved_actions = [a for a in actions if a["type"] in TRANSFER_ACTION_TYPES]
-        if recycle_orphans:
+        if options.recycle_orphans:
             approved_actions += [a for a in actions if a["type"] == config.SyncActionType.RECYCLE]
     if not approved_actions:
         logger.log_info("No actions approved for %s" % sec_name)
@@ -571,7 +580,7 @@ def refresh_secondary_sidecar(primary_backend, sec_backend, sec_name, excludes, 
 
 # Plan a sync onto a secondary: the actions its hash map differs from the primary's by, as approved;
 # primary is the primary's (info, backend, hash map)
-def plan_secondary_sync(primary, sec_info, secondary_hashes, interactive = True, recycle_orphans = False, flags = runoptions.CallFlags()):
+def plan_secondary_sync(primary, sec_info, secondary_hashes, options = LockerSyncOptions(), flags = runoptions.CallFlags()):
     primary_info, _, primary_hashes = primary
     sec_name = sec_info.get_locker_name()
     actions = build_sync_actions(
@@ -584,15 +593,15 @@ def plan_secondary_sync(primary, sec_info, secondary_hashes, interactive = True,
         logger.log_info("No sync actions needed for %s" % sec_name)
         return []
     logger.log_info("Found %d sync actions for %s" % (len(actions), sec_name))
-    return approve_sync_actions(actions, sec_name, interactive, recycle_orphans, flags)
+    return approve_sync_actions(actions, sec_name, options, flags)
 
 # A secondary's excluded dirs plus its recycle folder, which syncs and its hash map leave out
 def get_secondary_sync_excludes(sec_info):
     return sec_info.get_excluded_dirs() + [RECYCLE_FOLDER + "/**"]
 
-# Run the approved actions onto a secondary in batches, then update its cached hash map and,
-# when asked and every action held, its sidecar; whether every step held
-def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, approved_actions, rebuild_sidecars = True, flags = runoptions.CallFlags()):
+# Run the approved actions onto a secondary in batches, then update its cached hash map;
+# whether every action held
+def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, approved_actions, flags = runoptions.CallFlags()):
     primary_info, primary_backend, primary_hashes = primary
     sec_name = sec_info.get_locker_name()
     logger.log_info("Executing %d approved actions for %s" % (len(approved_actions), sec_name))
@@ -611,35 +620,34 @@ def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, appro
         update_cached_secondary_hashes(
             secondary_hashes, primary_hashes, succeeded, approved_actions,
             get_cache_file(sec_name, get_secondary_sync_excludes(sec_info)), flags)
-    if rebuild_sidecars and success:
-        return refresh_secondary_sidecar(
-            primary_backend, sec_backend, sec_name, sec_info.get_excluded_dirs(), flags)
     return success
 
 # Sync the primary onto one secondary, returning whether every step held. A failed transfer
 # leaves the sidecar alone, so the next run re-detects and retries the missing files.
-def sync_secondary(primary, sec_info, sec_backend, skip_cache = False, interactive = True, recycle_orphans = False, rebuild_sidecars = True, flags = runoptions.CallFlags()):
+def sync_secondary(primary, sec_info, sec_backend, options = LockerSyncOptions(), flags = runoptions.CallFlags()):
     sec_name = sec_info.get_locker_name()
     sec_excludes = get_secondary_sync_excludes(sec_info)
     logger.log_info("Processing secondary: %s (excludes=%d patterns)" % (sec_name, len(sec_info.get_excluded_dirs())))
-    secondary_hashes = build_secondary_hash_map(sec_name, sec_backend, sec_excludes, skip_cache, flags)
+    secondary_hashes = build_secondary_hash_map(sec_name, sec_backend, sec_excludes, options.skip_cache, flags)
     if secondary_hashes is None:
         return False
     approved_actions = plan_secondary_sync(
-        primary, sec_info, secondary_hashes, interactive, recycle_orphans, flags)
+        primary, sec_info, secondary_hashes, options, flags)
     if not approved_actions:
         return True
-    return apply_secondary_sync(
-        primary, sec_info, sec_backend, secondary_hashes, approved_actions, rebuild_sidecars, flags)
+    if not apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, approved_actions, flags):
+        return False
+    return not options.rebuild_sidecars or refresh_secondary_sidecar(
+        primary[1], sec_backend, sec_name, sec_info.get_excluded_dirs(), flags)
 
 # Sync the primary, as (info, backend, hash map), onto each secondary in turn, stopping at the
 # first failure when exit_on_failure; True when every secondary synced
-def sync_secondaries(primary, secondary_infos, secondary_backends, skip_cache, interactive, recycle_orphans, rebuild_sidecars, flags):
+def sync_secondaries(primary, secondary_infos, secondary_backends, options, flags):
     all_success = True
     for sec_info, sec_backend in zip(secondary_infos, secondary_backends, strict = True):
         if not sync_secondary(
             primary, sec_info, sec_backend,
-            skip_cache, interactive, recycle_orphans, rebuild_sidecars, flags):
+            options, flags):
             all_success = False
             if flags.exit_on_failure:
                 return False
@@ -649,10 +657,7 @@ def sync_secondaries(primary, secondary_infos, secondary_backends, skip_cache, i
 def sync_lockers(
     primary_locker_type,
     secondary_locker_types,
-    skip_cache = False,
-    interactive = True,
-    recycle_orphans = False,
-    rebuild_sidecars = True,
+    options = LockerSyncOptions(),
     flags = runoptions.CallFlags()):
 
     # Get locker info objects and their backends
@@ -662,12 +667,12 @@ def sync_lockers(
     secondary_backends = [lockerbackend.get_backend_for_locker(info) for info in secondary_infos]
     if not verify_prerequisites(primary_backend, secondary_backends):
         return False
-    primary_hashes = build_primary_hash_map(primary_info, primary_backend, skip_cache, flags)
+    primary_hashes = build_primary_hash_map(primary_info, primary_backend, options.skip_cache, flags)
     if not primary_hashes:
         return False
     return sync_secondaries(
         (primary_info, primary_backend, primary_hashes), secondary_infos, secondary_backends,
-        skip_cache, interactive, recycle_orphans, rebuild_sidecars, flags)
+        options, flags)
 
 ###########################################################
 
@@ -699,7 +704,7 @@ def run_locker_sync(primary_locker_type, secondary_locker_names, skip_cache = Fa
     success = sync_lockers(
         primary_locker_type = primary_locker_type,
         secondary_locker_types = secondary_locker_types,
-        skip_cache = skip_cache,
+        options = LockerSyncOptions(skip_cache = skip_cache),
         flags = flags)
     if success:
         logger.log_info("Locker sync completed successfully")

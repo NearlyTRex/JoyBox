@@ -7,6 +7,7 @@ import pathlib
 import pytest
 
 # Local imports
+from joybox import fileops
 from joybox import syncremotes
 from joybox import lockerbackend
 
@@ -301,7 +302,7 @@ def test_copying_in_can_skip_an_existing_file(tmp_path, locker):
     with open(target, "wb") as handle:
         handle.write(b"old")
 
-    locker.copy_from(str(source), "incoming.bin", skip_existing = True)
+    locker.copy_from(str(source), "incoming.bin", transfer_options = fileops.TransferOptions(skip_existing = True))
     assert pathlib.Path(target).read_bytes() == b"old"
 
 

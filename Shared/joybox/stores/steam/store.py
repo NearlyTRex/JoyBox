@@ -454,13 +454,9 @@ class Steam(appinfo.SteamAppInfo):
     def download(
         self,
         identifier,
-        output_dir,
-        output_name = None,
+        output,
         branch = None,
-        clean_output = False,
-        show_progress = False,
-        skip_existing = False,
-        skip_identical = False,
+        transfer_options = fileops.TransferOptions(),
         flags = runoptions.CallFlags()):
 
         # Check identifier
@@ -478,39 +474,21 @@ class Steam(appinfo.SteamAppInfo):
             if not tmp_dir_result:
                 return False
 
-            # Download and archive files
-            if not self._fetch_and_archive_depot(
-                steamdepot_tool, identifier, branch, tmp_dir_result, output_dir, output_name,
-                clean_output = clean_output, show_progress = show_progress, skip_existing = skip_existing, skip_identical = skip_identical,
+            # Download files
+            if not self._run_depot_download(steamdepot_tool, identifier, branch, tmp_dir_result, flags = flags):
+                return False
+
+            # Archive them without DepotDownloader's state folder
+            if not backup.archive_folder(
+                tree = backup.TreePaths(tmp_dir_result, output.folder, [".DepotDownloader"]),
+                output_name = output.name,
+                clean_output = output.clean,
+                transfer_options = transfer_options,
                 flags = flags):
                 return False
 
         # Check results
-        return paths.does_directory_contain_files(output_dir)
-
-    # Fetch the app into download_dir, then archive it into output_dir without DepotDownloader's state folder
-    def _fetch_and_archive_depot(
-        self, steamdepot_tool, identifier, branch, download_dir, output_dir, output_name,
-        clean_output = False, show_progress = False, skip_existing = False, skip_identical = False,
-        flags = runoptions.CallFlags()):
-
-        # Run download command
-        if not self._run_depot_download(
-            steamdepot_tool, identifier, branch, download_dir,
-            flags = flags):
-            return False
-
-        # Archive downloaded files
-        return backup.archive_folder(
-            input_path = download_dir,
-            output_path = output_dir,
-            output_name = output_name,
-            exclude_paths = [".DepotDownloader"],
-            clean_output = clean_output,
-            show_progress = show_progress,
-            skip_existing = skip_existing,
-            skip_identical = skip_identical,
-            flags = flags)
+        return paths.does_directory_contain_files(output.folder)
 
     # The DepotDownloader program; quits the run when it is not installed
     def _find_depot_downloader(self):

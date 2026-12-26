@@ -95,7 +95,7 @@ def test_an_existing_destination_can_be_skipped(tmp_path):
     source = write(tmp_path / "src.txt", "new")
     target = write(tmp_path / "dest.txt", "old")
 
-    assert fileops.transfer_file(source, target, skip_existing = True) is True
+    assert fileops.transfer_file(source, target, transfer_options = fileops.TransferOptions(skip_existing = True)) is True
     assert read(target) == "old"
 
 
@@ -113,7 +113,7 @@ def test_skipping_an_existing_destination_keeps_the_source(tmp_path):
     source = write(tmp_path / "src.txt", "new")
     target = write(tmp_path / "dest.txt", "old")
 
-    fileops.transfer_file(source, target, skip_existing = True, delete_afterwards = True)
+    fileops.transfer_file(source, target, transfer_options = fileops.TransferOptions(skip_existing = True), delete_afterwards = True)
 
     assert read(source) == "new"
 
@@ -123,7 +123,7 @@ def test_an_identical_destination_is_skipped(tmp_path):
     target = write(tmp_path / "dest.txt", "same")
     before = os.stat(target).st_mtime_ns
 
-    assert fileops.transfer_file(source, target, skip_identical = True) is True
+    assert fileops.transfer_file(source, target, transfer_options = fileops.TransferOptions(skip_identical = True)) is True
     assert os.stat(target).st_mtime_ns == before
 
 
@@ -131,7 +131,7 @@ def test_a_differing_destination_is_not_skipped_as_identical(tmp_path):
     source = write(tmp_path / "src.txt", "new")
     target = write(tmp_path / "dest.txt", "old")
 
-    assert fileops.transfer_file(source, target, skip_identical = True) is True
+    assert fileops.transfer_file(source, target, transfer_options = fileops.TransferOptions(skip_identical = True)) is True
     assert read(target) == "new"
 
 
@@ -176,7 +176,7 @@ def test_skipping_on_error_takes_precedence_over_quitting(tmp_path):
     assert fileops.transfer_file(
         str(tmp_path / "absent.txt"),
         str(tmp_path / "dest.txt"),
-        skip_on_error = True,
+        transfer_options = fileops.TransferOptions(skip_on_error = True),
         flags = runoptions.CallFlags(exit_on_failure = True)) is False
 
 
@@ -186,8 +186,7 @@ def test_a_skipped_transfer_is_written_to_the_error_log(tmp_path):
     fileops.transfer_file(
         str(tmp_path / "absent.txt"),
         str(tmp_path / "dest.txt"),
-        skip_on_error = True,
-        error_log_path = log)
+        transfer_options = fileops.TransferOptions(skip_on_error = True, error_log_path = log))
 
     assert str(tmp_path / "absent.txt") in read(log)
 

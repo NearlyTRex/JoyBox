@@ -6,7 +6,9 @@ import os
 import pytest
 
 # Local imports
+from joybox import fileops
 from joybox import runoptions
+from joybox import sync
 from joybox import syncdiff, syncremotes
 from joybox import config, cryption, hashutil, locker
 
@@ -313,9 +315,9 @@ def test_every_copy_option_reaches_the_backend(backends, tmp_path, option):
     source = tmp_path / "Game.zip"
     source.write_text("data")
 
-    locker.copy_to_locker(str(source), "Games/Game.zip", REMOTE, **{option: True})
+    locker.copy_to_locker(str(source), "Games/Game.zip", REMOTE, transfer_options = fileops.TransferOptions(**{option: True}))
 
-    assert remote_backend(backends).copied[0]["options"][option] is True
+    assert remote_backend(backends).copied[0]["options"]["transfer_options"] == fileops.TransferOptions(**{option: True})
 
 
 ###########################################################
@@ -550,14 +552,14 @@ def test_a_failed_backup_stops_early_when_asked(backends, monkeypatch, tmp_path)
     assert local_backend(backends).copied == []
 
 
-@pytest.mark.parametrize("option", ["skip_existing", "skip_identical", "show_progress"])
-def test_a_backup_if_absent_skips_copies_already_there(backends, tmp_path, option):
+def test_a_backup_if_absent_skips_copies_already_there(backends, tmp_path):
     source = tmp_path / "Game.zip"
     source.write_text("data")
 
     assert locker.backup_if_absent(str(source), "Games/Game.zip", REMOTE) is True
     assert remote_backend(backends).copied[0]["dest"] == "Games/Game.zip"
-    assert remote_backend(backends).copied[0]["options"][option] is True
+    assert remote_backend(backends).copied[0]["options"]["transfer_options"] == fileops.TransferOptions(
+        show_progress = True, skip_existing = True, skip_identical = True)
 
 
 ###########################################################
@@ -610,8 +612,8 @@ def test_a_decrypted_download_asks_for_decryption(backends, sync_phrase):
     assert success is True
     assert path == os.path.join(LOCAL_ROOT, "Games/Game.zip")
     assert transfer["src_backend"] is remote_backend(backends)
-    assert transfer["options"]["cryption_type"] == config.CryptionType.DECRYPT
-    assert transfer["options"]["passphrase"] == SYNC_PHRASE
+    assert transfer["options"]["conversion"].type == config.CryptionType.DECRYPT
+    assert transfer["options"]["conversion"].passphrase == SYNC_PHRASE
 
 
 def test_a_decrypted_download_can_be_redirected(backends, sync_phrase):
@@ -636,8 +638,8 @@ def test_an_encrypted_upload_asks_for_encryption(backends, sync_phrase, tmp_path
     assert locker.sync_to_remote_encrypted(str(source)) is True
     transfer = remote_backend(backends).synced[0]
     assert transfer["src_backend"] is local_backend(backends)
-    assert transfer["options"]["cryption_type"] == config.CryptionType.ENCRYPT
-    assert transfer["options"]["passphrase"] == SYNC_PHRASE
+    assert transfer["options"]["conversion"].type == config.CryptionType.ENCRYPT
+    assert transfer["options"]["conversion"].passphrase == SYNC_PHRASE
 
 
 def test_an_encrypted_upload_can_be_redirected(backends, sync_phrase, tmp_path):
@@ -771,10 +773,11 @@ def test_a_diff_action_calls_its_handler_with_arguments_it_takes(monkeypatch, ac
     seen = []
     monkeypatch.setattr(syncdiff, name, lambda **kwargs: seen.append(kwargs) or True)
     target = {
-        "remote_name": "hetzner", "remote_type": "sftp", "remote_path": "/Locker",
+        "remote": sync.Remote("hetzner", "sftp", "/Locker"),
         "local_path": "/locker", "excludes": []}
-    diff_paths = ("combined", "intersected", "missing_src", "missing_dest", "error")
+    diff_paths = syncdiff.DiffPaths("combined", "intersected", "missing_src", "missing_dest", "error")
 
     assert locker.run_remote_action(action, target, diff_paths) is True
     inspect.signature(real).bind(**seen[0])
-    assert "combined" in seen[0].get("diff_file_names", (seen[0].get("diff_combined_path"),))
+    used = seen[0]["options"].diff_file_names if "options" in seen[0] else seen[0]["diff_paths"]
+    assert used.combined == "combined"

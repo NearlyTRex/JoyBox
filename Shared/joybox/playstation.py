@@ -400,7 +400,7 @@ def rename_psn_package_file(
     return fileops.move_file_or_directory(
         src = pkg_file,
         dest = paths.join_paths(paths.get_filename_directory(pkg_file), content_id + ".pkg"),
-        skip_existing = True,
+        transfer_options = fileops.TransferOptions(skip_existing = True),
         flags = flags)
 
 # Rename a rap to <content id>.rap using the pkg of the same base name beside it; False without that pkg
@@ -416,7 +416,7 @@ def rename_psn_rap_file(
     return fileops.move_file_or_directory(
         src = rap_file,
         dest = paths.join_paths(paths.get_filename_directory(rap_file), content_id + ".rap"),
-        skip_existing = True,
+        transfer_options = fileops.TransferOptions(skip_existing = True),
         flags = flags)
 
 # Rename psn work.bin file
@@ -429,7 +429,7 @@ def rename_psn_workbin_file(
     return fileops.move_file_or_directory(
         src = workbin_file,
         dest = paths.join_paths(paths.get_filename_directory(workbin_file), content_id + ".work.bin"),
-        skip_existing = True,
+        transfer_options = fileops.TransferOptions(skip_existing = True),
         flags = flags)
 
 # Rename psn fake.rif file
@@ -442,7 +442,7 @@ def rename_psn_fakerif_file(
     return fileops.move_file_or_directory(
         src = fakerif_file,
         dest = paths.join_paths(paths.get_filename_directory(fakerif_file), content_id + ".fake.rif"),
-        skip_existing = True,
+        transfer_options = fileops.TransferOptions(skip_existing = True),
         flags = flags)
 
 ######################################################

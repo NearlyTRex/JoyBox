@@ -208,8 +208,8 @@ def test_run_flags_reach_the_batch(messages):
         [transfer_action()], FakeBackend(), secondary,
         passphrase = "example", show_progress = True, flags = runoptions.CallFlags(pretend_run = True, exit_on_failure = True))
 
+    assert secondary.batched[0]["passphrase"] == "example"
     passed = secondary.batched[0]["kwargs"]
-    assert passed["passphrase"] == "example"
     assert passed["show_progress"] is True
     assert passed["flags"].pretend_run is True
     assert passed["flags"].exit_on_failure is True

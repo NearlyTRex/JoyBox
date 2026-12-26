@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import types
 import os
 import os.path
@@ -36,6 +37,14 @@ NAME_IDENTIFIER_KEYS = types.MappingProxyType({
     config.StoreIdentifierType.METADATA: config.JSON_KEY_STORE_NAME,
     config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_NAME,
 })
+
+# Where a store's download goes: a folder, the name of the archive made there, and whether
+# the folder is emptied first
+@dataclasses.dataclass(frozen = True)
+class DownloadOutput:
+    folder: str
+    name: str | None = None
+    clean: bool = False
 
 # Replace the general save folders, store install dir and user id in a path with their tokens
 def convert_to_tokenized_path(
@@ -431,13 +440,9 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     def download(
         self,
         identifier,
-        output_dir,
-        output_name = None,
+        output,
         branch = None,
-        clean_output = False,
-        show_progress = False,
-        skip_existing = False,
-        skip_identical = False,
+        transfer_options = fileops.TransferOptions(),
         flags = runoptions.CallFlags()):
         del branch
 
@@ -455,12 +460,8 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         return self.download_and_archive(
             fetch_func = lambda download_dir: self.run_download_command(
                 tool_cmd, identifier, download_dir, flags = flags),
-            output_dir = output_dir,
-            output_name = output_name,
-            clean_output = clean_output,
-            show_progress = show_progress,
-            skip_existing = skip_existing,
-            skip_identical = skip_identical,
+            output = output,
+            transfer_options = transfer_options,
             flags = flags)
 
     # Run fetch_func(download_dir) in a temporary directory and archive what it fetched
@@ -468,12 +469,8 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     def download_and_archive(
         self,
         fetch_func,
-        output_dir,
-        output_name = None,
-        clean_output = False,
-        show_progress = False,
-        skip_existing = False,
-        skip_identical = False,
+        output,
+        transfer_options = fileops.TransferOptions(),
         flags = runoptions.CallFlags()):
 
         # Download into a temporary directory and archive it
@@ -483,19 +480,16 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
             if not fetch_func(tmp_dir_result):
                 return False
             success = backup.archive_folder(
-                input_path = tmp_dir_result,
-                output_path = output_dir,
-                output_name = output_name,
-                clean_output = clean_output,
-                show_progress = show_progress,
-                skip_existing = skip_existing,
-                skip_identical = skip_identical,
+                tree = backup.TreePaths(tmp_dir_result, output.folder),
+                output_name = output.name,
+                clean_output = output.clean,
+                transfer_options = transfer_options,
                 flags = flags)
             if not success:
                 return False
 
         # Check results
-        return paths.does_directory_contain_files(output_dir)
+        return paths.does_directory_contain_files(output.folder)
 
     ############################################################
     # Paths

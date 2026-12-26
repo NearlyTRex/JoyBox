@@ -97,9 +97,10 @@ def lockers(monkeypatch, tmp_path, cache_dir, messages):
     return Lockers(monkeypatch, tmp_path)
 
 
-def run(primary, secondaries, **kwargs):
-    kwargs.setdefault("interactive", False)
-    return lockersync.sync_lockers(primary, secondaries, **kwargs)
+def run(primary, secondaries, flags = runoptions.CallFlags(), **options):
+    options.setdefault("interactive", False)
+    return lockersync.sync_lockers(
+        primary, secondaries, options = lockersync.LockerSyncOptions(**options), flags = flags)
 
 
 def cached(name, excludes):
@@ -240,7 +241,7 @@ def test_the_passphrase_follows_the_direction_of_encryption(
     secondary = lockers.remote("Gdrive", encrypted = secondary_encrypted, passphrase = SECONDARY_PHRASE)
     run("Local", ["Gdrive"])
 
-    assert secondary.batched[0]["kwargs"]["passphrase"] == expected
+    assert secondary.batched[0]["passphrase"] == expected
 
 
 ###########################################################

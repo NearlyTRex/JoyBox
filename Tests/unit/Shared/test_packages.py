@@ -1,6 +1,9 @@
 # Imports
+import ast
 import importlib
+import pathlib
 import pkgutil
+import subprocess
 import sys
 import types
 
@@ -75,17 +78,31 @@ def test_a_submodule_name_is_not_taken_by_another_module(package, submodule):
     assert attribute.__name__ == full_name
 
 
-@pytest.mark.parametrize("package", PACKAGES)
-def test_every_submodule_is_reachable_from_its_package(package):
-    # A submodule the package __init__ never imports is invisible to callers
-    # that only import the package.
-    module = importlib.import_module(package)
-    missing = [
-        submodule for submodule in submodules_of(package)
-        if not hasattr(module, submodule)
-    ]
+# Submodules a package leaves out of its exports on purpose
+HELD_BACK = {"joybox.emulators": {"ryujinx"}}
 
-    assert not missing, f"{package} does not export: {missing}"
+
+# Packages whose __init__ imports submodules, so callers expect to find all of them there
+def exporting_packages():
+    exporting = []
+    for package in PACKAGES:
+        tree = ast.parse(pathlib.Path(importlib.import_module(package).__file__).read_text(encoding = "utf-8"))
+        imported = [node.module or "" for node in tree.body if isinstance(node, ast.ImportFrom) and node.level]
+        absolute = [node.module or "" for node in tree.body if isinstance(node, ast.ImportFrom) and not node.level]
+        if imported or any(module.startswith(package) for module in absolute):
+            exporting.append(package)
+    return exporting
+
+
+@pytest.mark.parametrize("package", exporting_packages())
+def test_every_submodule_is_reachable_from_its_package(package):
+    # A submodule the package __init__ never imports is invisible to callers that only import
+    # the package. A fresh interpreter is used, as any earlier import would make it visible.
+    code = "import importlib, sys; print(*dir(importlib.import_module(sys.argv[1])))"
+    names = subprocess.run(
+        [sys.executable, "-c", code, package], capture_output = True, text = True, check = True).stdout.split()
+
+    assert set(submodules_of(package)) - set(names) == HELD_BACK.get(package, set())
 
 
 ###########################################################
@@ -171,7 +188,6 @@ NAMESPACE_PACKAGES = [
 
 
 def defined_names(module):
-    import ast
     import inspect
     with open(inspect.getsourcefile(module), "r", encoding = "utf-8") as source:
         tree = ast.parse(source.read())

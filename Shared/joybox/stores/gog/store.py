@@ -60,7 +60,7 @@ def _merge_dlc_extras(download_dir, flags = runoptions.CallFlags()):
         filebulk.move_contents(
             src = tmp_dir_dlc_extra,
             dest = tmp_dir_extra,
-            skip_existing = True,
+            transfer_options = fileops.TransferOptions(skip_existing = True),
             flags = flags)
         fileops.remove_directory(
             src = tmp_dir_dlc_extra,
@@ -68,23 +68,20 @@ def _merge_dlc_extras(download_dir, flags = runoptions.CallFlags()):
 
 # Move the downloaded files into output_dir, emptying it first when clean_output is set
 def _move_to_output(
-    download_dir, output_dir,
-    clean_output = False, show_progress = False, skip_existing = False, skip_identical = False,
+    download_dir, output, transfer_options = fileops.TransferOptions(),
     flags = runoptions.CallFlags()):
 
     # Clean output
-    if clean_output:
+    if output.clean:
         fileops.remove_directory_contents(
-            src = output_dir,
+            src = output.folder,
             flags = flags)
 
     # Move downloaded files
     return filebulk.move_contents(
         src = download_dir,
-        dest = output_dir,
-        show_progress = show_progress,
-        skip_existing = skip_existing,
-        skip_identical = skip_identical,
+        dest = output.folder,
+        transfer_options = transfer_options,
         flags = flags)
 
 # GOG store
@@ -430,13 +427,9 @@ class GOG(login.GogLogin):
     def download(
         self,
         identifier,
-        output_dir,
-        output_name = None,
+        output,
         branch = None,
-        clean_output = False,
-        show_progress = False,
-        skip_existing = False,
-        skip_identical = False,
+        transfer_options = fileops.TransferOptions(),
         flags = runoptions.CallFlags()):
 
         # Check identifier
@@ -459,12 +452,12 @@ class GOG(login.GogLogin):
                 return False
 
             # Move downloaded files
-            if not _move_to_output(tmp_dir_result, output_dir, clean_output = clean_output, show_progress = show_progress, skip_existing = skip_existing, skip_identical = skip_identical,
+            if not _move_to_output(tmp_dir_result, output, transfer_options = transfer_options,
                 flags = flags):
                 return False
 
         # Check result
-        return paths.does_directory_contain_files(output_dir)
+        return paths.does_directory_contain_files(output.folder)
 
     # Fetch installers, extras and DLC into download_dir with LGOGDownloader, then fold DLC extras into extra
     def _fetch_lgog_download(self, gog_tool, identifier, download_dir, flags = runoptions.CallFlags()):

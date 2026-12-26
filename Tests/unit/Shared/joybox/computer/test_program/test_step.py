@@ -133,9 +133,9 @@ def test_a_transfer_step_resolves_both_ends(actions, kind, action):
     assert name == action
     assert kwargs["src"] == "/prefix/drive_c/Game/a"
     assert kwargs["dest"] == "/prefix/saves/b"
-    assert kwargs["skip_existing"] is True
-    assert kwargs["skip_identical"] is True
-    assert kwargs["case_sensitive_paths"] is False
+    assert kwargs["transfer_options"].skip_existing is True
+    assert kwargs["transfer_options"].skip_identical is True
+    assert kwargs["transfer_options"].case_sensitive_paths is False
     assert kwargs["flags"].verbose is True
 
 

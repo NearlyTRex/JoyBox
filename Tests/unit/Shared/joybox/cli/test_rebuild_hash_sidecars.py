@@ -75,11 +75,11 @@ def test_whole_locker_is_hashed_into_the_destination_root(tool, tmp_path):
 
     assert tool.cleared == []
     upload = tool.uploaded[0]
-    assert upload["remote_name"] == "hetzner"
-    assert upload["remote_path"] == "/Locker"
+    assert upload["remote"].name == "hetzner"
+    assert upload["remote"].path == "/Locker"
     assert upload["local_path"] == str(tmp_path)
     assert upload["local_root"] == "/Locker"
-    assert upload["skip_existing"] is False
+    assert upload["hashing"].skip_existing is False
     assert tool.errors == []
 
 
@@ -90,10 +90,10 @@ def test_subpath_narrows_both_sides_but_keeps_the_root_database(tool, tmp_path):
 
     upload = tool.uploaded[0]
     assert upload["local_path"] == str(tmp_path / "Gaming" / "Roms")
-    assert upload["remote_path"] == "/Locker/Gaming/Roms"
+    assert upload["remote"].path == "/Locker/Gaming/Roms"
     assert upload["local_root"] == "/Locker"
-    assert upload["skip_existing"] is True
-    assert (upload["parallel_dirs"], upload["parallel_files"]) == (2, 3)
+    assert upload["hashing"].skip_existing is True
+    assert (upload["hashing"].parallel_dirs, upload["hashing"].parallel_files) == (2, 3)
 
 
 def test_a_remote_without_a_path_uses_its_top_level(tool):
@@ -109,9 +109,9 @@ def test_clear_targets_the_root_database_scoped_to_the_subpath(tool, tmp_path):
 
     tool.run("--no-preview", "-c", "--path", "Music")
 
-    assert tool.cleared[0]["remote_path"] == "/Locker"
+    assert tool.cleared[0]["remote"].path == "/Locker"
     assert tool.cleared[0]["subpath"] == "Music"
-    assert tool.uploaded[0]["remote_path"] == "/Locker/Music"
+    assert tool.uploaded[0]["remote"].path == "/Locker/Music"
 
 
 def test_clear_without_a_subpath_clears_the_whole_database(tool):
@@ -127,7 +127,7 @@ def test_a_single_file_is_hashed_into_its_directory(tool, tmp_path):
     tool.run("--no-preview", "--path", "Music/a.mp3")
 
     assert tool.uploaded[0]["local_path"] == str(tmp_path / "Music" / "a.mp3")
-    assert tool.uploaded[0]["remote_path"] == "/Locker/Music"
+    assert tool.uploaded[0]["remote"].path == "/Locker/Music"
 
 
 @pytest.mark.parametrize("path", ["..", "../Other", "Music/../.."])
@@ -143,7 +143,7 @@ def test_a_root_path_rebuilds_the_whole_locker(tool, tmp_path, path):
 
     assert tool.cleared[0]["subpath"] == ""
     assert tool.uploaded[0]["local_path"] == str(tmp_path)
-    assert tool.uploaded[0]["remote_path"] == "/Locker"
+    assert tool.uploaded[0]["remote"].path == "/Locker"
 
 
 def test_a_rooted_path_stays_inside_the_locker(tool, tmp_path):

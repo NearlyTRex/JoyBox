@@ -98,7 +98,7 @@ def convert_image_to_jpeg(
         return filebulk.smart_transfer(
             src = image_src,
             dest = image_dest,
-            skip_existing = True,
+            transfer_options = fileops.TransferOptions(skip_existing = True),
             flags = flags)
     return convert_image(
         image_src = image_src,
@@ -115,7 +115,7 @@ def convert_image_to_png(
         return filebulk.smart_transfer(
             src = image_src,
             dest = image_dest,
-            skip_existing = True,
+            transfer_options = fileops.TransferOptions(skip_existing = True),
             flags = flags)
     return convert_image(
         image_src = image_src,

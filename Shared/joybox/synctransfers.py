@@ -8,6 +8,7 @@ import posixpath
 import sqlite3
 import concurrent.futures
 import contextlib
+import dataclasses
 import functools
 
 # Local imports
@@ -32,80 +33,62 @@ HASH_DATABASE_FILE = ".locker_hashes.db"
 LARGE_DIRECTORY_FILE_COUNT = 500
 LARGE_DIRECTORY_SIZE = 10 * 1024 * 1024 * 1024
 
+# How a sidecar upload hashes files: whether files already listed are left alone, and how many
+# directories, and files in each, are hashed at once
+@dataclasses.dataclass(frozen = True)
+class SidecarHashing:
+    skip_existing: bool = False
+    parallel_dirs: int = 4
+    parallel_files: int = 4
+
 # Copy remote files into local_path, or onto it with copyto when it names a single file
 def download_files_from_remote(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     local_path,
-    excludes = None,
-    files_from = None,
-    interactive = False,
-    show_progress = True,
+    options = sync.SyncOptions(),
     flags = runoptions.CallFlags()):
 
     # A single file is copied onto its destination, without the directory flags
-    remote_full = sync.get_remote_connection_path(remote_name, remote_type, remote_path)
     if not local_path.endswith("/") and not paths.is_path_directory(local_path):
-        return sync.is_file_list_readable(files_from) and sync.run_transfer(
+        return sync.is_file_list_readable(options.files_from) and sync.run_transfer(
             subcommand = "copyto",
-            transfer_paths = [remote_full, local_path],
-            remote_names = [remote_name],
-            progress = show_progress,
+            endpoints = [remote, local_path],
+            options = sync.SyncOptions(show_progress = options.show_progress),
             flags = flags)
     return sync.run_transfer(
         subcommand = "copy",
-        transfer_paths = [remote_full, local_path],
-        remote_names = [remote_name],
-        remote_type = remote_type,
-        remote_action_type = config.RemoteActionType.DOWNLOAD,
-        excludes = excludes,
-        files_from = files_from,
-        interactive = interactive,
-        progress = show_progress,
+        endpoints = [remote, local_path],
+        action_type = config.RemoteActionType.DOWNLOAD,
+        options = options,
         flags = flags)
 
 # Copy local files to the remote, optionally skipping existing ones, then add them to the hash sidecar under local_root
 # A sidecar that cannot be updated only warns
 def upload_files_to_remote(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     local_path,
     local_root = None,
-    excludes = None,
-    files_from = None,
-    skip_existing = False,
-    interactive = False,
     update_sidecar = True,
-    show_progress = True,
+    options = sync.SyncOptions(),
     flags = runoptions.CallFlags()):
     if not sync.run_transfer(
         subcommand = "copy",
-        transfer_paths = [local_path, sync.get_remote_connection_path(remote_name, remote_type, remote_path)],
-        remote_names = [remote_name],
-        remote_type = remote_type,
-        remote_action_type = config.RemoteActionType.UPLOAD,
-        excludes = excludes,
-        files_from = files_from,
-        extra_flags = ["--ignore-existing"] if skip_existing else [],
-        interactive = interactive,
-        progress = show_progress,
+        endpoints = [local_path, remote],
+        action_type = config.RemoteActionType.UPLOAD,
+        options = options,
         flags = flags):
         return False
 
     # Upload hash sidecars to local root if specified
     if local_root is not None and update_sidecar:
-        update_uploaded_sidecar(remote_name, remote_type, remote_path, local_path, local_root, flags)
+        update_uploaded_sidecar(remote, local_path, local_root, flags)
     return True
 
 # Add files just uploaded to the hash sidecar under their local root. The upload itself
 # succeeded, so a sidecar that cannot be updated is only warned about.
-def update_uploaded_sidecar(remote_name, remote_type, remote_path, local_path, local_root, flags):
+def update_uploaded_sidecar(remote, local_path, local_root, flags):
     if not upload_hash_sidecar_files(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         local_path = local_path,
         local_root = local_root,
         flags = flags.having(exit_on_failure = False)):
@@ -149,17 +132,15 @@ def read_hash_database(db_path, remote_db_path):
 
 # List files with hashes from hash database
 def list_files_with_hashes_from_sidecar(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
     with temporary_hash_database() as temp_db_path:
         if not temp_db_path:
             return None
 
         # A remote without a sidecar has no hashes, which is not a failure
-        remote_db_path = get_hash_database_path(remote_path)
-        if not sync.does_file_exist(remote_name, remote_type, remote_db_path, flags = flags):
+        remote_db_path = get_hash_database_path(remote.path)
+        if not sync.does_file_exist(remote.at(remote_db_path), flags = flags):
             if flags.verbose:
                 logger.log_info("No hash database found")
             return {}
@@ -169,9 +150,7 @@ def list_files_with_hashes_from_sidecar(
         if flags.verbose:
             logger.log_info("Downloading hash database from: %s" % remote_db_path)
         downloaded = download_files_from_remote(
-            remote_name = remote_name,
-            remote_type = remote_type,
-            remote_path = remote_db_path,
+            remote = remote.at(remote_db_path),
             local_path = temp_db_path,
             flags = flags.having(pretend_run = False))
         if not downloaded or not paths.is_path_file(temp_db_path):
@@ -284,31 +263,27 @@ def get_remote_relative_path(remote_path, remote_root):
 # Delete the hash sidecar database at the remote root, or with subpath only the entries
 # for that file or the files under it, keeping the rest of the database
 def clear_hash_sidecar_files(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     subpath = "",
     flags = runoptions.CallFlags()):
 
     # A subpath keeps the entries outside it
-    db_path = get_hash_database_path(remote_path)
+    db_path = get_hash_database_path(remote.path)
     subpath = (subpath or "").replace("\\", "/").strip("/")
     if subpath:
-        return clear_hash_sidecar_entries(remote_name, remote_type, db_path, subpath, flags)
+        return clear_hash_sidecar_entries(remote.at(db_path), subpath, flags)
 
     # Delete the hash database file
     return sync.delete_file_on_remote(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = db_path,
+        remote = remote.at(db_path),
         flags = flags)
 
 # Remove the entries for subpath and the files under it from the remote hash database,
 # uploading it back; nothing to do when the remote has no database
-def clear_hash_sidecar_entries(remote_name, remote_type, remote_db_path, subpath, flags):
+def clear_hash_sidecar_entries(remote, subpath, flags):
     with temporary_hash_database(flags = flags) as temp_db_path:
         if not temp_db_path or not fetch_existing_hash_database(
-            remote_name, remote_type, remote_db_path, temp_db_path, flags):
+            remote, temp_db_path, flags):
             return False
         if not paths.is_path_file(temp_db_path):
             return True
@@ -316,21 +291,19 @@ def clear_hash_sidecar_entries(remote_name, remote_type, remote_db_path, subpath
         with opened_hash_database(temp_db_path) as hash_db:
             hash_db.delete_hash(subpath)
             hash_db.delete_hashes_by_prefix(subpath + "/")
-        return store_hash_database(remote_name, remote_type, remote_db_path, temp_db_path, [], flags)
+        return store_hash_database(remote, temp_db_path, [], flags)
 
 # Rename the remote hash database's entries for src_subpath and the files under it to
 # dest_subpath, uploading it back only when it held any; nothing to do without a database
 def rename_hash_sidecar_entries(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     src_subpath,
     dest_subpath,
     flags = runoptions.CallFlags()):
-    remote_db_path = get_hash_database_path(remote_path)
+    remote_db_path = get_hash_database_path(remote.path)
     with temporary_hash_database(flags = flags) as temp_db_path:
         if not temp_db_path or not fetch_existing_hash_database(
-            remote_name, remote_type, remote_db_path, temp_db_path, flags):
+            remote.at(remote_db_path), temp_db_path, flags):
             return False
         if not paths.is_path_file(temp_db_path):
             return True
@@ -345,19 +318,17 @@ def rename_hash_sidecar_entries(
             hash_db.delete_hash(src_subpath)
             hash_db.delete_hashes_by_prefix(src_subpath + "/")
             renamed = [dict(entry, file_path = dest_subpath + entry["file_path"][len(src_subpath):]) for entry in entries]
-        return store_hash_database(remote_name, remote_type, remote_db_path, temp_db_path, renamed, flags)
+        return store_hash_database(remote.at(remote_db_path), temp_db_path, renamed, flags)
 
 # Download the existing hash database before adding to it. Carrying on without it would
 # upload a database holding only the new files over the full one.
-def fetch_existing_hash_database(remote_name, remote_type, remote_db_path, temp_db_path, flags):
-    if not sync.does_file_exist(remote_name, remote_type, remote_db_path, flags = flags):
+def fetch_existing_hash_database(remote, temp_db_path, flags):
+    if not sync.does_file_exist(remote, flags = flags):
         logger.log_info("No existing hash database found, creating new one...")
         return True
     logger.log_info("Downloading hash database from remote...")
     downloaded = download_files_from_remote(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_db_path,
+        remote = remote,
         local_path = temp_db_path,
         flags = flags)
     if not downloaded or (not flags.pretend_run and not paths.is_path_file(temp_db_path)):
@@ -453,98 +424,68 @@ def collect_sidecar_entries(results, flags):
     return all_success, all_entries
 
 # Add hash entries to the database file and upload it back to its remote directory
-def store_hash_database(remote_name, remote_type, remote_db_path, temp_db_path, entries, flags):
+def store_hash_database(remote, temp_db_path, entries, flags):
     with opened_hash_database(temp_db_path, initialize = True) as hash_db:
         if entries and not flags.pretend_run:
             logger.log_info("Inserting %d hash entries into database..." % len(entries))
             hash_db.set_hashes(entries)
     logger.log_info("Uploading hash database to remote...")
     return upload_files_to_remote(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = paths.get_filename_directory(remote_db_path),
+        remote = remote.at(paths.get_filename_directory(remote.path)),
         local_path = temp_db_path,
         flags = flags)
 
-# Hash the units of local_path with hash_unit and add their entries to the fetched database
-# at temp_db_path, uploading it to remote_db_path; True with nothing uploaded when there are no units
-def hash_into_sidecar_database(
-    remote_name,
-    remote_type,
-    remote_db_path,
-    temp_db_path,
-    local_path,
-    remote_path,
-    excludes,
-    hash_unit,
-    parallel_dirs,
-    flags):
-    small_units, large_units = get_hash_sidecar_units(local_path, remote_path, excludes)
-    if not small_units and not large_units:
-        return True
-    result = collect_sidecar_entries(hash_sidecar_units(large_units, small_units, hash_unit, parallel_dirs), flags)
-    if result is None:
-        return False
-    return store_hash_database(
-        remote_name, remote_type, remote_db_path, temp_db_path, result[1], flags) and result[0]
-
-# Hash the files under local_path and merge them into the sidecar database at the local_root remote root
-# skip_existing leaves already-listed files unhashed; False when the database cannot be fetched or stored
+# Hash the files under local_path and merge them into the sidecar database at the local_root remote root;
+# True with nothing uploaded when there are none, False when the database cannot be fetched or stored
 def upload_hash_sidecar_files(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     local_path,
     local_root,
     excludes = None,
-    skip_existing = False,
-    parallel_dirs = 4,
-    parallel_files = 4,
+    hashing = SidecarHashing(),
     flags = runoptions.CallFlags()):
-    remote_db_path = get_hash_database_path(local_root)
+    database = remote.at(get_hash_database_path(local_root))
     with temporary_hash_database(flags = flags) as temp_db_path:
-        if not temp_db_path or not fetch_existing_hash_database(
-            remote_name, remote_type, remote_db_path, temp_db_path, flags):
+        if not temp_db_path or not fetch_existing_hash_database(database, temp_db_path, flags):
             return False
         hash_unit = functools.partial(
             hash_sidecar_unit,
             local_root = local_root,
-            existing_paths = read_hash_database_paths(temp_db_path) if skip_existing else set(),
-            parallel_files = parallel_files,
+            existing_paths = read_hash_database_paths(temp_db_path) if hashing.skip_existing else set(),
+            parallel_files = hashing.parallel_files,
             flags = flags)
-        return hash_into_sidecar_database(
-            remote_name, remote_type, remote_db_path, temp_db_path, local_path, remote_path,
-            excludes or [], hash_unit, parallel_dirs, flags)
+        small_units, large_units = get_hash_sidecar_units(local_path, remote.path, excludes or [])
+        if not small_units and not large_units:
+            return True
+        result = collect_sidecar_entries(
+            hash_sidecar_units(large_units, small_units, hash_unit, hashing.parallel_dirs), flags)
+        if result is None:
+            return False
+        return store_hash_database(database, temp_db_path, result[1], flags) and result[0]
 
 ###########################################################
 # Missing hash sidecar entries
 ###########################################################
 
 # The remote files under the path, quitting when they cannot be listed
-def _list_remote_files_for_sidecar_check(remote_name, remote_type, remote_path, flags = runoptions.CallFlags()):
+def _list_remote_files_for_sidecar_check(remote, flags = runoptions.CallFlags()):
     logger.log_info("Listing remote files...")
     remote_files = synclisting.list_files_with_hashes(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         excludes = [HASH_DATABASE_FILE],
         flags = flags)
     if remote_files is None:
-        logger.log_error("Could not list files on %s" % remote_name, quit_program = True)
+        logger.log_error("Could not list files on %s" % remote.name, quit_program = True)
     logger.log_info("Found %d files on remote" % len(remote_files))
     return remote_files
 
 # The files the locker's hash sidecar covers, always read from the locker root; quits when it
 # cannot be read
-def _list_sidecar_files_for_sidecar_check(remote_name, remote_type, locker_root, flags = runoptions.CallFlags()):
+def _list_sidecar_files_for_sidecar_check(locker_root, flags = runoptions.CallFlags()):
     logger.log_info("Listing hash sidecars...")
-    sidecar_files = list_files_with_hashes_from_sidecar(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = locker_root,
-        flags = flags)
+    sidecar_files = list_files_with_hashes_from_sidecar(locker_root, flags = flags)
     if sidecar_files is None:
-        logger.log_error("Could not read the hash sidecar on %s" % remote_name, quit_program = True)
+        logger.log_error("Could not read the hash sidecar on %s" % locker_root.name, quit_program = True)
     logger.log_info("Found %d files in sidecars" % len(sidecar_files))
     return sidecar_files
 
@@ -574,21 +515,19 @@ def get_files_missing_from_sidecar(remote_files, sidecar_files, subpath):
 # no entry in its hash sidecar database; quits when the remote is not configured
 def find_missing_hash_sidecars(locker_type, subpath = "", report_file = None, flags = runoptions.CallFlags()):
     remote_info = lockerinfo.LockerInfo(locker_type)
-    remote_name = remote_info.get_name()
-    remote_type = remote_info.get_type()
-    locker_root = remote_info.get_remote_path() or ""
-    remote_path = locker_root
+    locker_root = sync.Remote(remote_info.get_name(), remote_info.get_type(), remote_info.get_remote_path() or "")
+    remote = locker_root
     subpath = subpath or ""
     if subpath:
-        remote_path = paths.join_paths(locker_root, subpath).replace("\\", "/")
-    if not syncremotes.is_remote_configured(remote_name, remote_type):
-        logger.log_error("Remote '%s' is not configured" % remote_name, quit_program = True)
+        remote = locker_root.at(paths.join_paths(locker_root.path, subpath).replace("\\", "/"))
+    if not syncremotes.is_remote_configured(remote.name, remote.type):
+        logger.log_error("Remote '%s' is not configured" % remote.name, quit_program = True)
     logger.log_info("Checking for missing hash sidecars on %s" % locker_type)
-    logger.log_info("Remote path: %s:%s" % (remote_name, remote_path))
+    logger.log_info("Remote path: %s:%s" % (remote.name, remote.path))
 
     # Compare the listing against the sidecar, prefixing listed paths with the subpath
-    remote_files = _list_remote_files_for_sidecar_check(remote_name, remote_type, remote_path, flags = flags)
-    sidecar_files = _list_sidecar_files_for_sidecar_check(remote_name, remote_type, locker_root, flags = flags)
+    remote_files = _list_remote_files_for_sidecar_check(remote, flags = flags)
+    sidecar_files = _list_sidecar_files_for_sidecar_check(locker_root, flags = flags)
     missing = get_files_missing_from_sidecar(remote_files, sidecar_files, subpath)
     _report_missing_sidecar_files(missing, report_file = report_file, flags = flags)
 
@@ -607,45 +546,41 @@ def get_sidecar_rebuild_target(source_locker, dest_locker, subpath = None):
     source_info = lockerinfo.LockerInfo(source_locker)
     dest_info = lockerinfo.LockerInfo(dest_locker)
     source_root = source_info.get_mount_path()
-    dest_name = dest_info.get_name()
-    dest_type = dest_info.get_type()
-    dest_root = dest_info.get_remote_path() or ""
+    dest_root = sync.Remote(dest_info.get_name(), dest_info.get_type(), dest_info.get_remote_path() or "")
     target = {
         "source_path": source_root,
-        "dest_name": dest_name,
-        "dest_type": dest_type,
         "dest_root": dest_root,
         "dest_path": dest_root,
         "subpath": subpath,
         "excludes": dest_info.get_excluded_dirs()}
     if subpath:
         target["source_path"] = paths.join_paths(source_root, subpath)
-        target["dest_path"] = paths.join_paths(dest_root, subpath).replace("\\", "/")
+        target["dest_path"] = dest_root.at(paths.join_paths(dest_root.path, subpath).replace("\\", "/"))
     if not paths.does_path_exist(target["source_path"]):
         logger.log_error("Source path not accessible: %s" % target["source_path"], quit_program = True)
-    if not syncremotes.is_remote_configured(dest_name, dest_type):
-        logger.log_error("Remote '%s' is not configured" % dest_name, quit_program = True)
+    if not syncremotes.is_remote_configured(dest_root.name, dest_root.type):
+        logger.log_error("Remote '%s' is not configured" % dest_root.name, quit_program = True)
     return target
 
 # Preview lines for a sidecar rebuild: its source and sidecar database, parallelism and
 # the memory it can use, then its excludes and options when set
-def get_sidecar_rebuild_preview(target, parallel_dirs, parallel_files, clear = False, skip_existing = False):
-    db_path = get_hash_database_path(target["dest_root"])
-    max_memory_bytes = parallel_dirs * parallel_files * config.HASH_CHUNK_SIZE
+def get_sidecar_rebuild_preview(target, hashing, clear = False):
+    db_path = get_hash_database_path(target["dest_root"].path)
+    max_memory_bytes = hashing.parallel_dirs * hashing.parallel_files * config.HASH_CHUNK_SIZE
     max_memory_mb = max_memory_bytes / (1024 * 1024)
     details = [
         "Source: %s" % target["source_path"],
-        "Destination: %s:%s" % (target["dest_name"], db_path),
-        "Parallel dirs: %d, Parallel files: %d" % (parallel_dirs, parallel_files),
+        "Destination: %s:%s" % (target["dest_root"].name, db_path),
+        "Parallel dirs: %d, Parallel files: %d" % (hashing.parallel_dirs, hashing.parallel_files),
         "Max memory usage: %.0f MB (%d × %d × %d MB chunk)" % (
-            max_memory_mb, parallel_dirs, parallel_files,
+            max_memory_mb, hashing.parallel_dirs, hashing.parallel_files,
             config.HASH_CHUNK_SIZE // (1024 * 1024))
     ]
     if target["excludes"]:
         details.append("Excluded dirs: %s" % ", ".join(target["excludes"]))
     if clear:
         details.append("Clear existing sidecars: Yes")
-    if skip_existing:
+    if hashing.skip_existing:
         details.append("Skip existing sidecars: Yes")
     return details
 
@@ -653,9 +588,7 @@ def get_sidecar_rebuild_preview(target, parallel_dirs, parallel_files, clear = F
 def _clear_target_sidecars(target, flags):
     logger.log_info("Clearing existing sidecars...")
     if not clear_hash_sidecar_files(
-        remote_name = target["dest_name"],
-        remote_type = target["dest_type"],
-        remote_path = target["dest_root"],
+        remote = target["dest_root"],
         subpath = target["subpath"],
         flags = flags):
         logger.log_error("Failed to clear sidecars")
@@ -663,30 +596,20 @@ def _clear_target_sidecars(target, flags):
 
 # Hash a target's source into fresh sidecars on its destination, first clearing the
 # existing ones when asked, logging the outcome; quits with status 1 when either step fails
-def rebuild_hash_sidecars(
-    target,
-    parallel_dirs,
-    parallel_files,
-    clear = False,
-    skip_existing = False,
-    flags = runoptions.CallFlags()):
+def rebuild_hash_sidecars(target, hashing, clear = False, flags = runoptions.CallFlags()):
     if clear:
         _clear_target_sidecars(target, flags)
 
     # A single file is hashed into the directory that holds it
-    remote_path = target["dest_path"]
+    remote = target["dest_path"]
     if paths.is_path_file(target["source_path"]):
-        remote_path = remote_path.rpartition("/")[0]
+        remote = remote.at(remote.path.rpartition("/")[0])
     success = upload_hash_sidecar_files(
-        remote_name = target["dest_name"],
-        remote_type = target["dest_type"],
-        remote_path = remote_path,
+        remote = remote,
         local_path = target["source_path"],
-        local_root = target["dest_root"],
+        local_root = target["dest_root"].path,
         excludes = target["excludes"],
-        skip_existing = skip_existing,
-        parallel_dirs = parallel_dirs,
-        parallel_files = parallel_files,
+        hashing = hashing,
         flags = flags)
     if success:
         logger.log_info("Rebuild complete")

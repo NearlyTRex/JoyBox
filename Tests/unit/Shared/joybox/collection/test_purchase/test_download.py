@@ -64,7 +64,7 @@ def downloads(monkeypatch, tmp_path):
 def test_a_purchase_is_downloaded_into_the_locker(downloads, tmp_path):
     assert purchase.download_game_store_purchase(FakeGameInfo()) is True
 
-    assert downloads["store"].downloads[0]["output_dir"] == \
+    assert downloads["store"].downloads[0]["output"].folder == \
         str(tmp_path / "locker" / "Half-Life 2")
 
 
@@ -74,7 +74,7 @@ def test_a_download_is_named_with_its_version(downloads):
 
     purchase.download_game_store_purchase(FakeGameInfo())
 
-    assert downloads["store"].downloads[0]["output_name"] == "Half-Life 2 (2.5)"
+    assert downloads["store"].downloads[0]["output"].name == "Half-Life 2 (2.5)"
 
 
 def test_a_download_can_be_redirected_outside_the_locker(downloads, tmp_path):
@@ -83,7 +83,7 @@ def test_a_download_can_be_redirected_outside_the_locker(downloads, tmp_path):
 
     purchase.download_game_store_purchase(FakeGameInfo(), output_dir = str(target))
 
-    assert downloads["store"].downloads[0]["output_dir"].startswith(str(target))
+    assert downloads["store"].downloads[0]["output"].folder.startswith(str(target))
 
 
 def test_a_redirected_download_keeps_its_collection_layout(downloads, tmp_path):
@@ -92,7 +92,7 @@ def test_a_redirected_download_keeps_its_collection_layout(downloads, tmp_path):
 
     purchase.download_game_store_purchase(FakeGameInfo(), output_dir = str(target))
 
-    assert downloads["store"].downloads[0]["output_dir"].endswith("Half-Life 2")
+    assert downloads["store"].downloads[0]["output"].folder.endswith("Half-Life 2")
 
 
 def test_a_game_whose_platform_has_no_store_is_not_downloaded(downloads):
@@ -129,7 +129,7 @@ def test_a_download_clears_what_was_there_before(downloads):
     # A partial previous download left in place would be mixed with the new.
     purchase.download_game_store_purchase(FakeGameInfo())
 
-    assert downloads["store"].downloads[0]["clean_output"] is True
+    assert downloads["store"].downloads[0]["output"].clean is True
 
 
 ###########################################################
@@ -191,8 +191,8 @@ def test_the_latest_store_build_is_downloaded_with_its_version(downloads, tmp_pa
     store = FakeStore(latest_version = "3.1")
 
     assert purchase.download_latest_store_build(store, FakeGameInfo(), str(tmp_path / "out")) is True
-    assert store.downloads[0]["output_dir"] == str(tmp_path / "out")
-    assert store.downloads[0]["output_name"] == "Half-Life 2 (3.1)"
+    assert store.downloads[0]["output"].folder == str(tmp_path / "out")
+    assert store.downloads[0]["output"].name == "Half-Life 2 (3.1)"
 
 
 @pytest.mark.parametrize("found, can_import, importable", [(True, True, True), (True, False, False), (False, True, False)])

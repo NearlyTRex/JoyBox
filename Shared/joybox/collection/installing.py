@@ -172,7 +172,7 @@ def install_local_untransformed_game(
     success = filebulk.copy_contents(
         src = source_dir,
         dest = game_info.get_local_cache_dir(),
-        show_progress = True,
+        transfer_options = fileops.TransferOptions(show_progress = True),
         flags = flags)
     if not success:
         return False

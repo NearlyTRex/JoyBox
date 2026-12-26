@@ -67,7 +67,7 @@ def test_bulk_transfer_skips_failures_and_logs_them(tmp_path, monkeypatch, funct
             return False
         return real_transfer(**kwargs)
     monkeypatch.setattr(fileops, "transfer_file", flaky_transfer)
-    assert getattr(filebulk, function)(src, str(tmp_path / "dest"), skip_on_error = True, error_log_path = str(log))
+    assert getattr(filebulk, function)(src, str(tmp_path / "dest"), transfer_options = fileops.TransferOptions(skip_on_error = True, error_log_path = str(log)))
     assert read(log) == os.path.join(src, "a.txt") + "\n"
     assert read(tmp_path / "dest" / "sub" / "b.txt") == "b"
 
@@ -76,7 +76,7 @@ def test_bulk_transfer_skips_failures_and_logs_them(tmp_path, monkeypatch, funct
 def test_bulk_transfer_skips_failed_directories(tmp_path, monkeypatch, function, moves):
     src = make_source(tmp_path / "src")
     monkeypatch.setattr(fileops, "make_directory", lambda **kwargs: False)
-    assert getattr(filebulk, function)(src, str(tmp_path / "dest"), skip_on_error = True)
+    assert getattr(filebulk, function)(src, str(tmp_path / "dest"), transfer_options = fileops.TransferOptions(skip_on_error = True))
 
 
 @pytest.mark.parametrize("function,moves", GLOBBED)
@@ -105,9 +105,9 @@ def test_globbed_transfer_skips_failures_and_logs_them(tmp_path, monkeypatch, fu
     pattern = str(tmp_path / "src" / "*.txt")
     log = tmp_path / "errors.txt"
     monkeypatch.setattr(fileops, "transfer_file", lambda **kwargs: False)
-    assert getattr(filebulk, function)(pattern, str(tmp_path / "dest"), skip_on_error = True, error_log_path = str(log))
+    assert getattr(filebulk, function)(pattern, str(tmp_path / "dest"), transfer_options = fileops.TransferOptions(skip_on_error = True, error_log_path = str(log)))
     monkeypatch.setattr(fileops, "make_directory", lambda **kwargs: False)
-    assert getattr(filebulk, function)(pattern, str(tmp_path / "dest"), skip_on_error = True, error_log_path = str(log))
+    assert getattr(filebulk, function)(pattern, str(tmp_path / "dest"), transfer_options = fileops.TransferOptions(skip_on_error = True, error_log_path = str(log)))
     assert read(log) == src + "\n" + src + "\n"
 
 

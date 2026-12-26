@@ -165,7 +165,7 @@ def install_switch_nca(nca_file, nand_dir, flags = runoptions.CallFlags()):
     return fileops.copy_file_or_directory(
         src = nca_file,
         dest = paths.join_paths(nca_output_dir, nca_id + ".nca"),
-        skip_identical = True,
+        transfer_options = fileops.TransferOptions(skip_identical = True),
         flags = flags)
 
 # Install Switch NSP file

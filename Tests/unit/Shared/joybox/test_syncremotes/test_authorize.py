@@ -5,7 +5,7 @@ import pytest
 from joybox import config
 from joybox import runoptions
 from joybox import syncremotes
-from sync_helpers import REMOTE, REMOTE_TYPE, REMOTE_PATH, connection_path, record
+from sync_helpers import LOCATION, connection_path, record
 
 
 ###########################################################
@@ -102,7 +102,7 @@ def test_no_output_holds_no_token():
 def test_the_top_level_entries_are_counted(rclone, monkeypatch):
     recorder = record(monkeypatch, output = "Games/\nnotes.txt\n\n")
 
-    assert syncremotes.count_remote_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH) == 2
+    assert syncremotes.count_remote_entries(LOCATION) == 2
     cmd = recorder.calls[0]["cmd"]
     assert cmd[1:4] == ["lsf", "--max-depth", "1"]
     assert cmd[-1] == connection_path()
@@ -111,14 +111,14 @@ def test_the_top_level_entries_are_counted(rclone, monkeypatch):
 def test_an_empty_remote_has_no_entries(rclone, monkeypatch):
     record(monkeypatch, output = "")
 
-    assert syncremotes.count_remote_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH) == 0
+    assert syncremotes.count_remote_entries(LOCATION) == 0
 
 
 def test_a_failed_listing_counts_nothing(rclone, monkeypatch):
     record(monkeypatch, returncode = 1, output = "")
 
-    assert syncremotes.count_remote_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH) is None
+    assert syncremotes.count_remote_entries(LOCATION) is None
 
 
 def test_counting_without_rclone_counts_nothing(no_rclone, quiet):
-    assert syncremotes.count_remote_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH) is None
+    assert syncremotes.count_remote_entries(LOCATION) is None

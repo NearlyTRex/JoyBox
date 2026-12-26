@@ -5,9 +5,11 @@ import os
 import pytest
 
 # Local imports
+from joybox import fileops
 from joybox import runoptions
 from joybox import syncremotes
 from joybox import config, lockerbackend
+from joybox.cryption import Conversion
 from lockerbackend_helpers import REMOTE_NAME, REMOTE_PATH, FakeLockerInfo, FakeLocalBackend, backend, called, only
 
 
@@ -27,12 +29,12 @@ def test_the_root_is_the_remote_connection_path():
     from joybox import sync
 
     assert backend().get_root_path() == \
-        sync.get_remote_connection_path(REMOTE_NAME, config.RemoteType.SFTP, REMOTE_PATH)
+        sync.get_remote_connection_path(sync.Remote(REMOTE_NAME, config.RemoteType.SFTP, REMOTE_PATH))
 
 
 def test_a_remote_without_a_path_uses_its_root():
     assert lockerbackend.RemoteBackend(
-        FakeLockerInfo(remote_path = None)).remote_path == ""
+        FakeLockerInfo(remote_path = None)).remote.path == ""
 
 
 def test_a_listing_is_asked_for_with_checksums(remote):
@@ -53,7 +55,7 @@ def test_a_listing_passes_its_excludes(remote):
 def test_an_existence_check_addresses_the_full_remote_path(remote, method, call):
     getattr(backend(), method)("Games/Game.zip")
 
-    assert only(remote, call)["remote_path"] == os.path.join(REMOTE_PATH, "Games/Game.zip")
+    assert only(remote, call)["remote"].path == os.path.join(REMOTE_PATH, "Games/Game.zip")
 
 
 def test_a_missing_remote_path_is_reported_missing(remote):
@@ -67,11 +69,11 @@ def stat(monkeypatch):
     # Answers rclone lsjson --stat with the entry set for each remote path.
     state = {"entries": {}, "queries": []}
 
-    def run_remote_query(remote_name, remote_type, remote_path, subcommand, flags = runoptions.CallFlags()):
-        state["queries"].append({"remote_path": remote_path, "subcommand": subcommand})
-        if remote_path not in state["entries"]:
+    def run_remote_query(remote, subcommand, flags = runoptions.CallFlags()):
+        state["queries"].append({"remote_path": remote.path, "subcommand": subcommand})
+        if remote.path not in state["entries"]:
             return ("", 3)
-        return (state["entries"][remote_path], 0)
+        return (state["entries"][remote.path], 0)
 
     monkeypatch.setattr(lockerbackend.sync, "run_remote_query", run_remote_query)
     return state
@@ -102,7 +104,7 @@ def test_a_missing_file_does_not_exist(stat):
 
 
 def test_a_file_check_without_rclone_finds_nothing(monkeypatch):
-    def run_remote_query(remote_name, remote_type, remote_path, subcommand, flags = runoptions.CallFlags()):
+    def run_remote_query(remote, subcommand, flags = runoptions.CallFlags()):
         return None
 
     monkeypatch.setattr(lockerbackend.sync, "run_remote_query", run_remote_query)
@@ -118,7 +120,7 @@ def test_an_encrypted_locker_finds_a_file_by_its_stored_name(stat, cryption):
 
 def test_an_encrypted_locker_finds_a_folder_by_its_own_name(remote, stat, cryption):
     assert backend(encrypted = True).path_exists("Games") is True
-    assert only(remote, "does_path_exist")["remote_path"] == os.path.join(REMOTE_PATH, "Games")
+    assert only(remote, "does_path_exist")["remote"].path == os.path.join(REMOTE_PATH, "Games")
 
 
 ###########################################################
@@ -137,7 +139,7 @@ def test_a_file_is_uploaded_into_its_remote_directory(remote, tmp_path):
 
     passed = only(remote, "upload_files_to_remote")
     assert passed["local_path"] == str(source / "Games" / "Game.zip")
-    assert passed["remote_path"] == os.path.join(REMOTE_PATH, "Games")
+    assert passed["remote"].path == os.path.join(REMOTE_PATH, "Games")
 
 
 def test_a_directory_is_uploaded_as_itself(remote, tmp_path):
@@ -148,7 +150,7 @@ def test_a_directory_is_uploaded_as_itself(remote, tmp_path):
 
     backend().sync_from(FakeLocalBackend(str(source)), "Games", "Games")
 
-    assert only(remote, "upload_files_to_remote")["remote_path"] == \
+    assert only(remote, "upload_files_to_remote")["remote"].path == \
         os.path.join(REMOTE_PATH, "Games")
 
 
@@ -160,8 +162,8 @@ def test_an_upload_names_the_remote_it_goes_to(remote, tmp_path):
     backend().sync_from(FakeLocalBackend(str(source)), "Game.zip", "Game.zip")
 
     passed = only(remote, "upload_files_to_remote")
-    assert passed["remote_name"] == REMOTE_NAME
-    assert passed["remote_type"] == config.RemoteType.SFTP
+    assert passed["remote"].name == REMOTE_NAME
+    assert passed["remote"].type == config.RemoteType.SFTP
 
 
 def test_a_failed_upload_reports_failure(remote, tmp_path):
@@ -179,7 +181,7 @@ def test_copying_a_loose_file_in_targets_its_directory(remote):
 
     passed = only(remote, "upload_files_to_remote")
     assert passed["local_path"] == "/staging/Game.zip"
-    assert passed["remote_path"] == os.path.join(REMOTE_PATH, "Games")
+    assert passed["remote"].path == os.path.join(REMOTE_PATH, "Games")
 
 
 def test_copying_in_a_directory_makes_it_the_destination(remote, tmp_path):
@@ -190,7 +192,7 @@ def test_copying_in_a_directory_makes_it_the_destination(remote, tmp_path):
 
     backend().copy_from(str(source), "Music/Album")
 
-    assert only(remote, "upload_files_to_remote")["remote_path"] == os.path.join(REMOTE_PATH, "Music", "Album")
+    assert only(remote, "upload_files_to_remote")["remote"].path == os.path.join(REMOTE_PATH, "Music", "Album")
 
 
 def test_copying_in_under_a_new_name_keeps_the_new_name(remote, cryption, tmp_path):
@@ -202,7 +204,7 @@ def test_copying_in_under_a_new_name_keeps_the_new_name(remote, cryption, tmp_pa
 
     passed = only(remote, "upload_files_to_remote")
     assert passed["local_path"] == os.path.join(cryption["scratch"], "Game.zip")
-    assert passed["remote_path"] == os.path.join(REMOTE_PATH, "Saves")
+    assert passed["remote"].path == os.path.join(REMOTE_PATH, "Saves")
     assert cryption["removed"] == [cryption["scratch"]]
 
 
@@ -223,9 +225,9 @@ def test_copying_in_under_a_new_name_without_a_scratch_directory_fails(remote, m
 
 
 def test_copying_in_can_skip_what_is_already_there(remote):
-    backend().copy_from("/staging/Game.zip", "Games/Game.zip", skip_existing = True)
+    backend().copy_from("/staging/Game.zip", "Games/Game.zip", transfer_options = fileops.TransferOptions(skip_existing = True))
 
-    assert only(remote, "upload_files_to_remote")["skip_existing"] is True
+    assert only(remote, "upload_files_to_remote")["options"].skip_existing is True
 
 
 ###########################################################
@@ -240,7 +242,7 @@ def test_an_encrypted_upload_encrypts_before_it_leaves(remote, cryption, tmp_pat
 
     assert backend().sync_from(
         FakeLocalBackend(str(source)), "Game.zip", "Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example") is True
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example")) is True
 
     assert cryption["encrypted"][0]["src"] == str(source / "Game.zip")
     assert only(remote, "upload_files_to_remote")["local_path"] == \
@@ -254,7 +256,7 @@ def test_an_encrypted_upload_is_staged_under_its_encrypted_name(remote, cryption
 
     backend().sync_from(
         FakeLocalBackend(str(source)), "Game.zip", "Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example")
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example"))
 
     assert cryption["encrypted"][0]["out"].endswith("Game.zip.enc")
 
@@ -267,7 +269,7 @@ def test_a_failed_encryption_uploads_nothing(remote, cryption, tmp_path):
 
     assert backend().sync_from(
         FakeLocalBackend(str(source)), "Game.zip", "Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example") is False
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example")) is False
     assert remote["calls"] == []
 
 
@@ -278,7 +280,7 @@ def test_the_staged_copy_is_cleaned_up(remote, cryption, tmp_path):
 
     backend().sync_from(
         FakeLocalBackend(str(source)), "Game.zip", "Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example")
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example"))
 
     assert cryption["removed"] == [cryption["scratch"]]
 
@@ -292,7 +294,7 @@ def test_an_upload_without_a_scratch_directory_reports_failure(remote, monkeypat
 
     assert backend().sync_from(
         FakeLocalBackend(str(source)), "Game.zip", "Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example") is False
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example")) is False
 
 
 ###########################################################
@@ -306,8 +308,8 @@ def test_a_plain_remote_to_remote_copy_never_lands_locally(remote):
     assert backend().sync_from(source, "Game.zip", "Game.zip") is True
 
     passed = only(remote, "copy_remote_to_remote")
-    assert passed["src_remote_path"] == os.path.join("/Other", "Game.zip")
-    assert passed["dest_remote_path"] == os.path.join(REMOTE_PATH, "Game.zip")
+    assert passed["src_remote"].path == os.path.join("/Other", "Game.zip")
+    assert passed["dest_remote"].path == os.path.join(REMOTE_PATH, "Game.zip")
 
 
 def test_a_remote_to_remote_copy_that_fails_reports_failure(remote):
@@ -324,7 +326,7 @@ def test_a_converting_remote_to_remote_copy_comes_through_this_machine(remote, c
 
     backend().sync_from(
         source, "Game.zip", "Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example")
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example"))
 
     assert any(call["name"] == "download_files_from_remote" for call in remote["calls"])
     assert any(call["name"] == "upload_files_to_remote" for call in remote["calls"])
@@ -336,7 +338,7 @@ def test_a_failed_download_stops_a_converting_copy(remote, cryption):
 
     assert backend().sync_from(
         source, "Game.zip", "Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example") is False
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example")) is False
     assert not any(call["name"] == "upload_files_to_remote" for call in remote["calls"])
 
 
@@ -419,7 +421,7 @@ def test_the_sidecar_is_rebuilt_from_local_content(remote):
 
     passed = only(remote, "upload_hash_sidecar_files")
     assert passed["local_path"] == "/locker"
-    assert passed["remote_path"] == REMOTE_PATH
+    assert passed["remote"].path == REMOTE_PATH
     assert passed["local_root"] == REMOTE_PATH
     assert passed["excludes"] == ["Cache/**"]
     assert passed["flags"].pretend_run is True

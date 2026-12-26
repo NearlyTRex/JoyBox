@@ -22,11 +22,17 @@ LISTED_HASH_NAMES = {
     config.HashType.SHA256: ("SHA-256", "sha256")
 }
 
+# The rclone argument each mount flag a locker can set adds; no_cache sets the cache mode instead
+MOUNT_ARGUMENTS = {
+    "no_checksum": "--no-checksum",
+    "no_modtime": "--no-modtime",
+    "no_seek": "--no-seek",
+    "read_only": "--read-only"
+}
+
 # Show a remote listing with rclone: files one level deep, or directories with lsd; recursive goes all the way
 def list_files(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     recursive = False,
     only_directories = False,
     flags = runoptions.CallFlags()):
@@ -40,8 +46,8 @@ def list_files(
     if not rclone_tool:
         return False
     return sync.run_rclone_command(
-        cmd = [rclone_tool] + subcommand + [sync.get_remote_connection_path(remote_name, remote_type, remote_path)],
-        remote_names = [remote_name],
+        cmd = [rclone_tool] + subcommand + [sync.get_remote_connection_path(remote)],
+        remote_names = [remote.name],
         flags = flags)
 
 # Make the mount point on unix, where rclone mounts onto an existing directory, returning
@@ -59,30 +65,18 @@ def prepare_mount_point(mount_path, flags = runoptions.CallFlags()):
 
 # Get the flags a mount runs with after its paths: as a daemon on unix, the asked for
 # checks left off, and logging to a file when verbose
-def get_mount_flags(no_checksum = False, no_modtime = False, no_seek = False, read_only = False, flags = runoptions.CallFlags()):
+def get_mount_flags(mount_flags = (), flags = runoptions.CallFlags()):
     arguments = ["--daemon"] if platform_info.is_unix_platform() else []
-    for enabled, flag in [
-        (no_checksum, "--no-checksum"),
-        (no_modtime, "--no-modtime"),
-        (no_seek, "--no-seek"),
-        (read_only, "--read-only")]:
-        if enabled:
-            arguments.append(flag)
+    arguments += [argument for name, argument in MOUNT_ARGUMENTS.items() if name in mount_flags]
     if flags.verbose:
         arguments += ["--log-file", "/tmp/rclone.log", "--log-level", "INFO"]
     return arguments
 
-# Mount a remote path at mount_path with rclone, as a daemon on unix; True when the mount point is already non-empty
+# Mount a remote path at mount_path with rclone, as a daemon on unix, with flags such as read_only; True when the mount point is already non-empty
 def mount_files(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     mount_path,
-    no_cache = False,
-    no_checksum = False,
-    no_modtime = False,
-    no_seek = False,
-    read_only = False,
+    mount_flags = (),
     flags = runoptions.CallFlags()):
 
     # Ignore already mounted
@@ -95,12 +89,12 @@ def mount_files(
         return False
 
     # Run mount, which stays running as a daemon on unix
-    mount_cmd = [rclone_tool, "mount", "--vfs-cache-mode", "off" if no_cache else "full"]
-    mount_cmd += [sync.get_remote_connection_path(remote_name, remote_type, remote_path), mount_path]
-    mount_cmd += get_mount_flags(no_checksum, no_modtime, no_seek, read_only, flags)
+    mount_cmd = [rclone_tool, "mount", "--vfs-cache-mode", "off" if "no_cache" in mount_flags else "full"]
+    mount_cmd += [sync.get_remote_connection_path(remote), mount_path]
+    mount_cmd += get_mount_flags(mount_flags, flags)
     return sync.run_rclone_command(
         cmd = mount_cmd,
-        remote_names = [remote_name],
+        remote_names = [remote.name],
         options = commandbase.create_command_options(is_daemon = platform_info.is_unix_platform()),
         flags = flags)
 
@@ -140,9 +134,7 @@ def build_listed_hash_map(files_list, hash_type):
 # Map of relative path to hash entry from rclone lsjson, MD5 unless hash_type says otherwise
 # None when rclone is missing or the listing fails, since a partial one would look like missing files
 def list_files_with_hashes(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     hash_type = None,
     excludes = None,
     flags = runoptions.CallFlags()):
@@ -150,26 +142,26 @@ def list_files_with_hashes(
     if not rclone_tool:
         return None
     if flags.verbose:
-        logger.log_info("Listing files with hashes from remote: %s" % remote_name)
+        logger.log_info("Listing files with hashes from remote: %s" % remote.name)
 
     # Capture the JSON on stdout while logging rclone's stats from stderr, so a long listing
     # shows it is alive. --fast-list lists recursively in one call where the backend can.
     # Listing only reads, so it runs on a pretend run too, which would otherwise see nothing.
     lsjson_output, lsjson_code = command.run_command(
         cmd = [rclone_tool, "lsjson", "--recursive", "--fast-list", "--hash", "--files-only", "-v", "--stats", "5s",
-            sync.get_remote_connection_path(remote_name, remote_type, remote_path)] + sync.get_exclude_flags(excludes or []),
-        options = rcloneremotes.get_rclone_options([remote_name]),
+            sync.get_remote_connection_path(remote)] + sync.get_exclude_flags(excludes or []),
+        options = rcloneremotes.get_rclone_options([remote.name]),
         capture_output = True,
         log_stderr = True,
         flags = flags.having(pretend_run = False))
 
     # A failed listing may be partial, which would read as files missing from the remote
     if lsjson_code != 0:
-        logger.log_error("Unable to list files with hashes from remote: %s" % remote_name)
+        logger.log_error("Unable to list files with hashes from remote: %s" % remote.name)
         return None
     files_list = parse_file_listing(lsjson_output)
     if files_list is None:
-        logger.log_error("Unreadable file listing from remote: %s" % remote_name)
+        logger.log_error("Unreadable file listing from remote: %s" % remote.name)
         return None
     hash_map = build_listed_hash_map(files_list, hash_type or config.HashType.MD5)
     if flags.verbose:

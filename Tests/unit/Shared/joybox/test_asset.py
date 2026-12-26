@@ -248,7 +248,7 @@ def test_an_existing_asset_is_not_overwritten_by_the_transfer(conversions):
         "/tmp/in.png", "/assets/out.jpg", config.AssetImageType.members()[0])
     transfer = [kwargs for name, kwargs in conversions if name == "transfer"][0]
 
-    assert transfer["skip_existing"] is True
+    assert transfer["transfer_options"].skip_existing is True
 
 
 @pytest.mark.parametrize("url, expected", [

@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 import os.path
 import posixpath
@@ -15,6 +16,30 @@ from joybox import strings
 from joybox import logger
 from joybox import paths
 
+# A path on an rclone remote: the remote's name and type, and the path under it
+@dataclasses.dataclass(frozen = True)
+class Remote:
+    name: str | None
+    type: str | config.RemoteType | None
+    path: str | None = ""
+
+    # Another path on the same remote
+    def at(self, path):
+        return dataclasses.replace(self, path = path)
+
+    # A path under this one
+    def join(self, rel_path):
+        return self.at(paths.join_paths(self.path, rel_path))
+
+# What a transfer with a remote leaves out or is limited to, and whether it asks and shows progress
+@dataclasses.dataclass(frozen = True)
+class SyncOptions:
+    excludes: list | tuple | str | None = None
+    files_from: str | None = None
+    skip_existing: bool = False
+    interactive: bool = False
+    show_progress: bool = True
+
 # Check if tool is installed
 def is_tool_installed():
     return programs.is_tool_installed("RClone")
@@ -30,10 +55,10 @@ def get_remote_raw_type(remote_type):
     return config.RemoteType.to_lower_string(remote_type)
 
 # rclone path for a remote location; B2 paths are prefixed with the bucket named after the unencrypted remote
-def get_remote_connection_path(remote_name, remote_type, remote_path):
-    if remote_type == config.RemoteType.B2:
-        return "%s:%s%s" % (remote_name, get_unencrypted_remote_name(remote_name), remote_path)
-    return "%s:%s" % (remote_name, remote_path)
+def get_remote_connection_path(remote):
+    if remote.type == config.RemoteType.B2:
+        return "%s:%s%s" % (remote.name, get_unencrypted_remote_name(remote.name), remote.path)
+    return "%s:%s" % (remote.name, remote.path)
 
 # rclone flags every transfer uses: fast list, rate and transfer limits, smallest first
 # plus rename tracking for syncs, empty dirs for changes and Drive quota flags
@@ -124,52 +149,49 @@ def run_rclone_command(cmd, remote_names, options = None, flags = runoptions.Cal
         flags = flags)
     return code == 0
 
-# Run an rclone transfer over the given paths. The common remote flags are added for an
-# action type, then excludes, the file list and extra flags, then the run flags.
+# Run an rclone transfer between local paths and Remotes, one path or two. The common remote
+# flags are added for an action type, then the options, any extra flags and the run flags
 def run_transfer(
     subcommand,
-    transfer_paths,
-    remote_names,
-    remote_type = None,
-    remote_action_type = None,
-    excludes = None,
-    files_from = None,
+    endpoints,
+    action_type = None,
+    options = SyncOptions(),
     extra_flags = (),
-    interactive = False,
-    progress = True,
     flags = runoptions.CallFlags()):
     rclone_tool = programs.find_tool_program("RClone")
-    if not rclone_tool or not is_file_list_readable(files_from):
+    if not rclone_tool or not is_file_list_readable(options.files_from):
         return False
-    cmd = [rclone_tool, subcommand] + list(transfer_paths)
-    if remote_action_type:
+    remotes = [endpoint for endpoint in endpoints if isinstance(endpoint, Remote)]
+    cmd = [rclone_tool, subcommand]
+    cmd += [get_remote_connection_path(endpoint) if isinstance(endpoint, Remote) else endpoint for endpoint in endpoints]
+    if action_type:
         cmd += get_common_remote_flags(
-            remote_type = remote_type,
-            remote_action_type = remote_action_type)
-    cmd += get_exclude_flags(excludes)
-    if files_from:
-        cmd += ["--files-from", files_from]
+            remote_type = remotes[0].type,
+            remote_action_type = action_type)
+    cmd += get_exclude_flags(options.excludes)
+    if options.files_from:
+        cmd += ["--files-from", options.files_from]
+    if options.skip_existing:
+        cmd += ["--ignore-existing"]
     cmd += list(extra_flags)
-    cmd += get_run_flags(flags = flags, interactive = interactive, progress = progress)
+    cmd += get_run_flags(flags = flags, interactive = options.interactive, progress = options.show_progress)
     return run_rclone_command(
         cmd = cmd,
-        remote_names = remote_names,
+        remote_names = list(dict.fromkeys(remote.name for remote in remotes)),
         flags = flags)
 
 # Run an rclone query on a path of a remote, returning its decoded output and exit code,
 # or None when rclone is missing
 def run_remote_query(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     subcommand,
     flags = runoptions.CallFlags()):
     rclone_tool = programs.find_tool_program("RClone")
     if not rclone_tool:
         return None
     return run_query_command(
-        cmd = [rclone_tool] + subcommand + [get_remote_connection_path(remote_name, remote_type, remote_path)],
-        options = rcloneremotes.get_rclone_options([remote_name]),
+        cmd = [rclone_tool] + subcommand + [get_remote_connection_path(remote)],
+        options = rcloneremotes.get_rclone_options([remote.name]),
         flags = flags)
 
 # Get the entry a hash listing keeps for a file
@@ -184,16 +206,12 @@ def get_hash_entry(file_path, file_hash, size, mtime):
 
 # MD5 hex digest of a remote file from rclone md5sum; None when the query fails or prints none
 def get_path_md5(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
 
     # Run md5sum
     result = run_remote_query(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         subcommand = ["md5sum"],
         flags = flags)
     if result is None or result[1] != 0:
@@ -207,16 +225,12 @@ def get_path_md5(
 
 # Get path modification time as timestamp
 def get_path_mod_time(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
 
     # Run lsl (outputs: size modtime filename)
     result = run_remote_query(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         subcommand = ["lsl"],
         flags = flags)
     if result is None or result[1] != 0:
@@ -230,17 +244,13 @@ def get_path_mod_time(
 
 # Check if path matches md5
 def does_path_match_md5(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     expected_md5,
     flags = runoptions.CallFlags()):
 
     # Get MD5 checksum from remote path
     remote_md5 = get_path_md5(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         flags = flags)
 
     # Check match
@@ -250,14 +260,10 @@ def does_path_match_md5(
 
 # Check if directory exists on remote
 def does_directory_exist(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
     result = run_remote_query(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         subcommand = ["lsf"],
         flags = flags)
     if result is None or result[1] != 0:
@@ -266,9 +272,7 @@ def does_directory_exist(
 
 # Check if file exists on remote
 def does_file_exist(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
 
     # Get tool
@@ -280,43 +284,33 @@ def does_file_exist(
     options = commandbase.create_command_options()
     options.set_suppress_output(True)
     return run_rclone_command(
-        cmd = [rclone_tool, "lsjson", get_remote_connection_path(remote_name, remote_type, remote_path)],
-        remote_names = [remote_name],
+        cmd = [rclone_tool, "lsjson", get_remote_connection_path(remote)],
+        remote_names = [remote.name],
         options = options,
         flags = runoptions.CallFlags(verbose = flags.verbose))
 
 # Check if path (file or directory) exists on remote
 def does_path_exist(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
 
     # Check if file exists
     if does_file_exist(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         flags = flags):
         return True
 
     # Check if directory exists
     return does_directory_exist(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         flags = flags)
 
 # Check if path contains files
 def does_path_contain_files(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
     result = run_remote_query(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = remote_path,
+        remote = remote,
         subcommand = ["lsf", "--files-only"],
         flags = flags)
     if result is None or result[1] != 0:
@@ -325,9 +319,7 @@ def does_path_contain_files(
 
 # Make a directory on the remote with rclone mkdir; True when it already exists, False without rclone
 def create_remote_directory(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
 
     # Get tool
@@ -339,7 +331,7 @@ def create_remote_directory(
     mkdir_cmd = [
         rclone_tool,
         "mkdir",
-        get_remote_connection_path(remote_name, remote_type, remote_path)
+        get_remote_connection_path(remote)
     ]
     if flags.verbose:
         mkdir_cmd += ["--verbose"]
@@ -347,85 +339,31 @@ def create_remote_directory(
     # Run command, keeping stderr to tell an existing directory from a failure
     output, code = run_query_command(
         cmd = mkdir_cmd,
-        options = rcloneremotes.get_rclone_options([remote_name], commandbase.create_command_options(include_stderr = True)),
+        options = rcloneremotes.get_rclone_options([remote.name], commandbase.create_command_options(include_stderr = True)),
         flags = flags.having(exit_on_failure = False))
     if code == 0:
         return True
     return "already exist" in output.lower()
 
 # Make the remote path match the local path with rclone sync, deleting remote extras
-def sync_files_to_remote(
-    remote_name,
-    remote_type,
-    remote_path,
-    local_path,
-    flags = runoptions.CallFlags()):
-    return run_transfer(
-        subcommand = "sync",
-        transfer_paths = [local_path, get_remote_connection_path(remote_name, remote_type, remote_path)],
-        remote_names = [remote_name],
-        remote_type = remote_type,
-        remote_action_type = config.RemoteActionType.UPLOAD,
-        flags = flags)
+def sync_files_to_remote(remote, local_path, flags = runoptions.CallFlags()):
+    return run_transfer("sync", [local_path, remote], config.RemoteActionType.UPLOAD, flags = flags)
 
-# Move files between two paths on the same remote, limited to files_from when given
-def move_files_on_remote(
-    remote_name,
-    remote_type,
-    src_path,
-    dest_path,
-    files_from = None,
-    flags = runoptions.CallFlags()):
-    return run_transfer(
-        subcommand = "move",
-        transfer_paths = [
-            get_remote_connection_path(remote_name, remote_type, src_path),
-            get_remote_connection_path(remote_name, remote_type, dest_path)
-        ],
-        remote_names = [remote_name],
-        files_from = files_from,
-        flags = flags)
+# Move files from a remote path to another on the same remote, limited to files_from when given
+def move_files_on_remote(remote, dest_path, files_from = None, flags = runoptions.CallFlags()):
+    return run_transfer("move", [remote, remote.at(dest_path)], options = SyncOptions(files_from = files_from), flags = flags)
 
 # Move one file or folder to a new path on the same remote with rclone moveto
-def move_path_on_remote(
-    remote_name,
-    remote_type,
-    src_path,
-    dest_path,
-    flags = runoptions.CallFlags()):
-    return run_transfer(
-        subcommand = "moveto",
-        transfer_paths = [
-            get_remote_connection_path(remote_name, remote_type, src_path),
-            get_remote_connection_path(remote_name, remote_type, dest_path)
-        ],
-        remote_names = [remote_name],
-        flags = flags)
+def move_path_on_remote(remote, dest_path, flags = runoptions.CallFlags()):
+    return run_transfer("moveto", [remote, remote.at(dest_path)], flags = flags)
 
 # Delete a remote path and everything under it with rclone purge
-def purge_path_on_remote(
-    remote_name,
-    remote_type,
-    remote_path,
-    flags = runoptions.CallFlags()):
-    return run_transfer(
-        subcommand = "purge",
-        transfer_paths = [get_remote_connection_path(remote_name, remote_type, remote_path)],
-        remote_names = [remote_name],
-        flags = flags)
+def purge_path_on_remote(remote, flags = runoptions.CallFlags()):
+    return run_transfer("purge", [remote], flags = flags)
 
 # Delete single file on remote
-def delete_file_on_remote(
-    remote_name,
-    remote_type,
-    remote_path,
-    flags = runoptions.CallFlags()):
-    return run_transfer(
-        subcommand = "deletefile",
-        transfer_paths = [get_remote_connection_path(remote_name, remote_type, remote_path)],
-        remote_names = [remote_name],
-        progress = False,
-        flags = flags)
+def delete_file_on_remote(remote, flags = runoptions.CallFlags()):
+    return run_transfer("deletefile", [remote], options = SyncOptions(show_progress = False), flags = flags)
 
 # The recycle bin path under remote_path, or None, logging an error, when the recycle folder
 # is empty or does not name a folder inside remote_path
@@ -438,9 +376,7 @@ def get_recycle_bin_path(remote_path, recycle_folder):
 
 # Move files to recycle bin on remote
 def recycle_files_on_remote(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     files_from,
     recycle_folder = ".recycle_bin",
     flags = runoptions.CallFlags()):
@@ -451,114 +387,51 @@ def recycle_files_on_remote(
         return False
 
     # Get recycle bin path on remote
-    recycle_bin_path = get_recycle_bin_path(remote_path, recycle_folder)
+    recycle_bin_path = get_recycle_bin_path(remote.path, recycle_folder)
     if not recycle_bin_path:
         return False
 
     # Move files to recycle bin
     return move_files_on_remote(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        src_path = remote_path,
+        remote = remote,
         dest_path = recycle_bin_path,
         files_from = files_from,
         flags = flags)
 
 # Empty recycle bin on remote
 def empty_recycle_bin(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     recycle_folder = ".recycle_bin",
     flags = runoptions.CallFlags()):
 
     # Get recycle bin path on remote
-    recycle_bin_path = get_recycle_bin_path(remote_path, recycle_folder)
+    recycle_bin_path = get_recycle_bin_path(remote.path, recycle_folder)
     if not recycle_bin_path:
         return False
 
     # Purge recycle bin
     return purge_path_on_remote(
-        remote_name = remote_name,
-        remote_type = remote_type,
-        remote_path = recycle_bin_path,
+        remote = remote.at(recycle_bin_path),
         flags = flags)
 
 # Make the local path match the remote with rclone sync, deleting local extras
-def pull_files_from_remote(
-    remote_name,
-    remote_type,
-    remote_path,
-    local_path,
-    excludes = None,
-    interactive = False,
-    flags = runoptions.CallFlags()):
-    return run_transfer(
-        subcommand = "sync",
-        transfer_paths = [get_remote_connection_path(remote_name, remote_type, remote_path), local_path],
-        remote_names = [remote_name],
-        remote_type = remote_type,
-        remote_action_type = config.RemoteActionType.PULL,
-        excludes = excludes,
-        interactive = interactive,
-        flags = flags)
+def pull_files_from_remote(remote, local_path, options = SyncOptions(), flags = runoptions.CallFlags()):
+    return run_transfer("sync", [remote, local_path], config.RemoteActionType.PULL, options, flags = flags)
 
 # Make the remote match the local path with rclone sync, deleting remote extras
-def push_files_to_remote(
-    remote_name,
-    remote_type,
-    remote_path,
-    local_path,
-    excludes = None,
-    interactive = False,
-    flags = runoptions.CallFlags()):
-    return run_transfer(
-        subcommand = "sync",
-        transfer_paths = [local_path, get_remote_connection_path(remote_name, remote_type, remote_path)],
-        remote_names = [remote_name],
-        remote_type = remote_type,
-        remote_action_type = config.RemoteActionType.PUSH,
-        excludes = excludes,
-        interactive = interactive,
-        flags = flags)
+def push_files_to_remote(remote, local_path, options = SyncOptions(), flags = runoptions.CallFlags()):
+    return run_transfer("sync", [local_path, remote], config.RemoteActionType.PUSH, options, flags = flags)
 
 # Two-way rclone bisync between local and remote, requiring check-access files; resync rebuilds its state
-def merge_files_both_ways(
-    remote_name,
-    remote_type,
-    remote_path,
-    local_path,
-    excludes = None,
-    resync = False,
-    interactive = False,
-    flags = runoptions.CallFlags()):
+def merge_files_both_ways(remote, local_path, resync = False, options = SyncOptions(), flags = runoptions.CallFlags()):
     return run_transfer(
         subcommand = "bisync",
-        transfer_paths = [local_path, get_remote_connection_path(remote_name, remote_type, remote_path)],
-        remote_names = [remote_name],
-        remote_type = remote_type,
-        remote_action_type = config.RemoteActionType.MERGE,
-        excludes = excludes,
+        endpoints = [local_path, remote],
+        action_type = config.RemoteActionType.MERGE,
+        options = options,
         extra_flags = ["--check-access"] + (["--resync"] if resync else []),
-        interactive = interactive,
         flags = flags)
 
 # Copy a file from one remote to another; verbose runs show rclone progress unless show_progress is off
-def copy_remote_to_remote(
-    src_remote_name,
-    src_remote_type,
-    src_remote_path,
-    dest_remote_name,
-    dest_remote_type,
-    dest_remote_path,
-    show_progress = True,
-    flags = runoptions.CallFlags()):
-    return run_transfer(
-        subcommand = "copyto",
-        transfer_paths = [
-            get_remote_connection_path(src_remote_name, src_remote_type, src_remote_path),
-            get_remote_connection_path(dest_remote_name, dest_remote_type, dest_remote_path)
-        ],
-        remote_names = [src_remote_name, dest_remote_name],
-        progress = show_progress,
-        flags = flags)
+def copy_remote_to_remote(src_remote, dest_remote, show_progress = True, flags = runoptions.CallFlags()):
+    return run_transfer("copyto", [src_remote, dest_remote], options = SyncOptions(show_progress = show_progress), flags = flags)

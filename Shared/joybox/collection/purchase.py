@@ -520,9 +520,10 @@ def download_latest_store_build(
     success = store_obj.download(
         identifier = store_download_identifier,
         branch = store_branchid,
-        output_dir = output_dir,
-        output_name = "%s (%s)" % (game_info.get_name(), latest_version),
-        clean_output = True,
+        output = storebase.DownloadOutput(
+            folder = output_dir,
+            name = "%s (%s)" % (game_info.get_name(), latest_version),
+            clean = True),
         flags = flags)
     return success
 

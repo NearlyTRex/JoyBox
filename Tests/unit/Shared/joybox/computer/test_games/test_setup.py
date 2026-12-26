@@ -174,7 +174,7 @@ def test_a_setup_copies_the_download_beside_it(world):
 
     assert copied["src"] == "/downloads/Game"
     assert copied["dest"] == world.setup_dir
-    assert copied["skip_existing"] is True
+    assert copied["transfer_options"].skip_existing is True
 
 
 def test_a_setup_makes_the_emulator_drives(world):

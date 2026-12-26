@@ -90,10 +90,7 @@ def move_save_files(
         success = filebulk.smart_move(
             src = save_file,
             dest = save_file.replace(search_path, replace_path),
-            show_progress = True,
-            skip_existing = False,
-            skip_identical = False,
-            case_sensitive_paths = True,
+            transfer_options = fileops.TransferOptions(show_progress = True),
             flags = flags)
         if not success:
             return False

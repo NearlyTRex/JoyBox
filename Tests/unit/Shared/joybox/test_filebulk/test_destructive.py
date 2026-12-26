@@ -157,7 +157,7 @@ def test_identical_files_are_skipped_across_a_whole_tree(tmp_path):
     write(dest / "same.txt", "same")
     write(dest / "differs.txt", "old")
 
-    filebulk.copy_contents(str(source), str(dest), skip_identical = True)
+    filebulk.copy_contents(str(source), str(dest), transfer_options = fileops.TransferOptions(skip_identical = True))
 
     assert read(dest / "differs.txt") == "new"
 
@@ -411,7 +411,7 @@ def test_a_smart_copy_can_skip_an_existing_target(tmp_path):
     source.write_text("new")
     target = tmp_path / "target.txt"
     target.write_text("old")
-    filebulk.smart_copy(str(source), str(target), skip_existing = True)
+    filebulk.smart_copy(str(source), str(target), transfer_options = fileops.TransferOptions(skip_existing = True))
 
     assert target.read_text() == "old"
 
@@ -422,7 +422,7 @@ def test_a_smart_copy_skips_an_identical_target(tmp_path):
     target = tmp_path / "target.txt"
     target.write_text("same")
 
-    assert filebulk.smart_copy(str(source), str(target), skip_identical = True) is True
+    assert filebulk.smart_copy(str(source), str(target), transfer_options = fileops.TransferOptions(skip_identical = True)) is True
     assert target.read_text() == "same"
 
 

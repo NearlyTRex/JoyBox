@@ -137,9 +137,7 @@ def authorize_remote(
 # Check a remote can be signed in to and listed, returning how many entries
 # are at its top level, or None
 def count_remote_entries(
-    remote_name,
-    remote_type,
-    remote_path,
+    remote,
     flags = runoptions.CallFlags()):
 
     # Get tool
@@ -152,13 +150,13 @@ def count_remote_entries(
         rclone_tool,
         "lsf",
         "--max-depth", "1",
-        sync.get_remote_connection_path(remote_name, remote_type, remote_path)
+        sync.get_remote_connection_path(remote)
     ]
 
     # Run lsf command
     lsf_text, code = sync.run_query_command(
         cmd = lsf_cmd,
-        options = rcloneremotes.get_rclone_options([remote_name]),
+        options = rcloneremotes.get_rclone_options([remote.name]),
         flags = flags)
     if code != 0:
         return None

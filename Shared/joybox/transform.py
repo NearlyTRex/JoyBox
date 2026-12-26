@@ -149,7 +149,7 @@ def _create_cached_install_image(game_info, source_file, output_install_file, ca
         src = output_install_file,
         dest = cached_install_file,
         delete_afterwards = True,
-        show_progress = True,
+        transfer_options = fileops.TransferOptions(show_progress = True),
         flags = flags)
     if not success:
         return "Unable to backup computer game install"

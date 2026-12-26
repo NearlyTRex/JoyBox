@@ -47,22 +47,22 @@ class FakeRemote:
         settings.set_value("UserData.Share", "locker_hetzner_remote_path", "/Locker")
         settings.set_value("UserData.Share", "locker_hetzner_encrypted", str(encrypted))
         monkeypatch.setattr(syncremotes, "is_remote_configured", lambda remote_name, remote_type: True)
-        monkeypatch.setattr(sync, "does_path_exist", lambda remote_name, remote_type, remote_path: remote_path in self.files | self.dirs)
+        monkeypatch.setattr(sync, "does_path_exist", lambda remote: remote.path in self.files | self.dirs)
         monkeypatch.setattr(sync, "run_remote_query", self.query)
         monkeypatch.setattr(sync, "move_path_on_remote", self.move)
         monkeypatch.setattr(synctransfers, "rename_hash_sidecar_entries", self.rename_sidecar)
 
-    def query(self, remote_name, remote_type, remote_path, subcommand):
-        if remote_path not in self.files | self.dirs:
+    def query(self, remote, subcommand):
+        if remote.path not in self.files | self.dirs:
             return ("", 3)
-        return (json.dumps({"IsDir": remote_path in self.dirs}), 0)
+        return (json.dumps({"IsDir": remote.path in self.dirs}), 0)
 
     def move(self, **kwargs):
-        self.moves.append((kwargs["src_path"], kwargs["dest_path"], kwargs["flags"].pretend_run))
+        self.moves.append((kwargs["remote"].path, kwargs["dest_path"], kwargs["flags"].pretend_run))
         return self.move_result
 
     def rename_sidecar(self, **kwargs):
-        self.sidecar_renames.append((kwargs["remote_path"], kwargs["src_subpath"], kwargs["dest_subpath"]))
+        self.sidecar_renames.append((kwargs["remote"].path, kwargs["src_subpath"], kwargs["dest_subpath"]))
         return True
 
 

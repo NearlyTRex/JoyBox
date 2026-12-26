@@ -50,9 +50,10 @@ def _run_file_step(step_type, src, dest, skip_existing, skip_identical, flags):
     return transfer(
         src = src,
         dest = dest,
-        skip_existing = skip_existing,
-        skip_identical = skip_identical,
-        case_sensitive_paths = False,
+        transfer_options = fileops.TransferOptions(
+            skip_existing = skip_existing,
+            skip_identical = skip_identical,
+            case_sensitive_paths = False),
         flags = flags)
 
 # A launchable or setup program from a computer game's JSON: executable, working directory, Wine settings

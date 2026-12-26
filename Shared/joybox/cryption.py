@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 import os.path
 
@@ -161,7 +162,7 @@ def _copy_unchanged(src, output_file, flags):
     return filebulk.smart_copy(
         src = src,
         dest = output_file,
-        skip_existing = True,
+        transfer_options = fileops.TransferOptions(skip_existing = True),
         flags = flags)
 
 # Run a gpg command reading the passphrase from stdin; True when it exits 0
@@ -347,6 +348,12 @@ CRYPTION_TYPES = (
     config.CryptionType.ENCRYPT,
     config.CryptionType.DECRYPT,
 )
+
+# Whether a file is encrypted, decrypted or left as it is on its way somewhere, and the passphrase for it
+@dataclasses.dataclass(frozen = True)
+class Conversion:
+    type: config.CryptionType = config.CryptionType.NONE
+    passphrase: str | None = dataclasses.field(default = None, repr = False)
 
 # The function that carries out an encrypt or decrypt
 def get_cryption_function(cryption_type):

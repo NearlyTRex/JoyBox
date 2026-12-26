@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import runoptions
+from joybox import sync
 from joybox import syncremotes
 from joybox import lockerauth
 
@@ -192,7 +193,7 @@ def test_signing_in_checks_the_new_options_then_stores_them(remote_calls):
     assert remote_calls["authorized"] == [{"remote_type": "Drive", "client_id": CLIENT[0],
         "client_secret": CLIENT[1], "open_browser": False, "flags": runoptions.CallFlags()}]
     assert remote_calls["listed"] == [(
-        {"remote_name": "Gdrive", "remote_type": "Drive", "remote_path": "/Games", "flags": runoptions.CallFlags()}, expected)]
+        {"remote": sync.Remote("Gdrive", "Drive", "/Games"), "flags": runoptions.CallFlags()}, expected)]
     assert remote_calls["saved"] == [(REFERENCE, expected)]
 
 

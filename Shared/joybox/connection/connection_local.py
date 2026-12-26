@@ -173,7 +173,7 @@ class ConnectionLocal(connection.Connection):
             return fileops.copy_file_or_directory(
                 src, dest,
                 excludes = excludes,
-                skip_existing = self.flags.skip_existing,
+                transfer_options = fileops.TransferOptions(skip_existing = self.flags.skip_existing),
                 flags = self._io_flags())
         return self._transfer_files_as_root(src, dest, excludes)
 

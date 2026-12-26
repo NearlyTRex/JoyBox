@@ -5,6 +5,7 @@ import re
 # Local imports
 from joybox import config
 from joybox import runoptions
+from joybox import sync
 from joybox import syncremotes
 from joybox import logger
 from joybox import paths
@@ -153,7 +154,9 @@ def sign_in_locker(
     # setting them in memory has the check use the new ones
     new_options = build_options(options, client, folder_id, token)
     settings.set_value(SHARE_SECTION, get_locker_key(locker_type) + "_config", json.dumps(new_options))
-    entries = syncremotes.count_remote_entries(remote_name = remote_name, remote_type = remote_type, remote_path = remote_path, flags = runoptions.CallFlags(verbose = flags.verbose))
+    entries = syncremotes.count_remote_entries(
+        remote = sync.Remote(remote_name, remote_type, remote_path),
+        flags = runoptions.CallFlags(verbose = flags.verbose))
     if entries is None:
         logger.log_error("The new token cannot list %s:%s; nothing was stored" % (remote_name, remote_path))
         return False

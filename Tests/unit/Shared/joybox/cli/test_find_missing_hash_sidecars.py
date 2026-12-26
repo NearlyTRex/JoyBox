@@ -43,7 +43,7 @@ def tool(monkeypatch, isolated_settings):
     monkeypatch.setattr(tool_module.synctransfers.lockerinfo, "LockerInfo", FakeLockerInfo)
     monkeypatch.setattr(syncremotes, "is_remote_configured", lambda name, remote_type: True)
     monkeypatch.setattr(synclisting, "list_files_with_hashes", lambda **kwargs: harness.remote)
-    monkeypatch.setattr(synctransfers, "list_files_with_hashes_from_sidecar", lambda **kwargs: harness.sidecar)
+    monkeypatch.setattr(synctransfers, "list_files_with_hashes_from_sidecar", lambda remote, **kwargs: harness.sidecar)
     monkeypatch.setattr(tool_module.synctransfers.reports, "write_list_report", lambda items, **kwargs: harness.reported.extend(items))
     return harness
 
@@ -83,7 +83,7 @@ def test_a_remote_without_a_sidecar_reports_every_file(tool):
 def test_a_subtree_is_listed_but_looked_up_from_the_locker_root(tool, monkeypatch):
     listed = []
     monkeypatch.setattr(synclisting, "list_files_with_hashes",
-        lambda **kwargs: listed.append(kwargs["remote_path"]) or {"Game.zip": {}, "New.zip": {}})
+        lambda **kwargs: listed.append(kwargs["remote"].path) or {"Game.zip": {}, "New.zip": {}})
     tool.sidecar = {"Gaming/Roms/Game.zip": {}}
 
     tool.run("--path", "Gaming/Roms")

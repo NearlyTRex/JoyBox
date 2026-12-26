@@ -64,7 +64,7 @@ def test_audio_is_collected_and_uploaded(tmp_path, backups):
     assert contents == ["Episode.mp3"]
     assert kwargs["src"] == str(tmp_path / "audio_only")
     assert kwargs["dest_rel_path"] == "Music/Some Channel"
-    assert kwargs["skip_existing"] is True
+    assert kwargs["transfer_options"].skip_existing is True
 
 
 def test_uploaded_audio_is_removed_and_the_rest_kept(tmp_path, backups):

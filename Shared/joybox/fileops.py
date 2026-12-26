@@ -3,6 +3,7 @@ import importlib
 import os
 import contextlib
 import codecs
+import dataclasses
 import stat
 import time
 import shutil
@@ -16,6 +17,21 @@ from joybox import hashutil
 from joybox import logger
 from joybox import paths
 from joybox import runoptions
+
+# How a copy or move treats files already at the destination, failures and progress.
+# It cannot be changed, so one passes safely from call to call
+@dataclasses.dataclass(frozen = True)
+class TransferOptions:
+    show_progress: bool = False
+    skip_existing: bool = False
+    skip_identical: bool = False
+    skip_on_error: bool = False
+    error_log_path: str | None = None
+    case_sensitive_paths: bool = True
+
+    # These options with some of them changed
+    def having(self, **changes):
+        return dataclasses.replace(self, **changes)
 
 # Get tqdm, imported on first use
 def _get_tqdm():
@@ -181,7 +197,7 @@ def sanitize_filenames(path, extension = None, flags = runoptions.CallFlags()):
             success = move_file_or_directory(
                 src = obj_path,
                 dest = paths.join_paths(path, paths.replace_invalid_path_characters(obj)),
-                skip_existing = True,
+                transfer_options = TransferOptions(skip_existing = True),
                 flags = flags)
             if not success:
                 return False
@@ -369,21 +385,21 @@ def remove_existing_path(path):
 
 # Get why a copy or move can skip its destination: "exists" when skipping existing ones,
 # "identical" when skipping ones with the same contents, or None to go ahead
-def get_skip_reason(src, dest, skip_existing = False, skip_identical = False, case_sensitive_paths = True, flags = runoptions.CallFlags()):
-    if skip_existing and paths.does_path_exist(dest, case_sensitive_paths):
+def get_skip_reason(src, dest, transfer_options = TransferOptions(), flags = runoptions.CallFlags()):
+    if transfer_options.skip_existing and paths.does_path_exist(dest, transfer_options.case_sensitive_paths):
         return "exists"
-    if skip_identical and hashutil.are_files_identical(
+    if transfer_options.skip_identical and hashutil.are_files_identical(
         first = src,
         second = dest,
-        case_sensitive_paths = case_sensitive_paths,
+        case_sensitive_paths = transfer_options.case_sensitive_paths,
         flags = flags.having(pretend_run = False)):
         return "identical"
     return None
 
 # Report a copy or move that failed: as a skipped file when skipping on errors, else as a failure
-def report_transfer_failure(message, error, src, dest, skip_on_error, error_log_path, flags):
-    if skip_on_error:
-        report_fileio_error(src, dest, error_log_path, flags)
+def report_transfer_failure(message, error, src, dest, transfer_options, flags):
+    if transfer_options.skip_on_error:
+        report_fileio_error(src, dest, transfer_options.error_log_path, flags)
         return False
     return report_failure(message, error, flags)
 
@@ -404,15 +420,11 @@ def copy_file_or_directory(
     src,
     dest,
     excludes = (),
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
+    transfer_options = TransferOptions(),
     flags = runoptions.CallFlags()):
     try:
         skip_reason = get_skip_reason(
-            src, dest, skip_existing, skip_identical, case_sensitive_paths, flags.having(exit_on_failure = flags.exit_on_failure and not skip_on_error))
+            src, dest, transfer_options, flags.having(exit_on_failure = flags.exit_on_failure and not transfer_options.skip_on_error))
         if skip_reason:
             if flags.verbose:
                 logger.log_info("Skipping (%s): '%s'" % (skip_reason, dest))
@@ -429,21 +441,17 @@ def copy_file_or_directory(
     except OSError as e:
         return report_transfer_failure(
             "Unable to copy %s to %s" % (src, dest), e,
-            src, dest, skip_on_error, error_log_path, flags)
+            src, dest, transfer_options, flags)
 
 # Move src to dest with shutil.move, unless skipping an existing or identical destination
 def move_file_or_directory(
     src,
     dest,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
+    transfer_options = TransferOptions(),
     flags = runoptions.CallFlags()):
     try:
         if get_skip_reason(
-            src, dest, skip_existing, skip_identical, case_sensitive_paths, flags.having(exit_on_failure = flags.exit_on_failure and not skip_on_error)):
+            src, dest, transfer_options, flags.having(exit_on_failure = flags.exit_on_failure and not transfer_options.skip_on_error)):
             return True
         if flags.verbose:
             logger.log_info("Moving %s to %s" % (src, dest))
@@ -453,7 +461,7 @@ def move_file_or_directory(
     except OSError as e:
         return report_transfer_failure(
             "Unable to move %s to %s" % (src, dest), e,
-            src, dest, skip_on_error, error_log_path, flags)
+            src, dest, transfer_options, flags)
 
 # Copy a file's contents from one open file to another in chunks, updating a progress bar when there is one
 def copy_file_chunks(fsrc, fdest, progress_bar = None):
@@ -481,21 +489,16 @@ def transfer_file(
     src,
     dest,
     delete_afterwards = False,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
+    transfer_options = TransferOptions(),
     flags = runoptions.CallFlags()):
     try:
         if os.path.abspath(src) == os.path.abspath(dest) or get_skip_reason(
-            src, dest, skip_existing, skip_identical, case_sensitive_paths, flags.having(exit_on_failure = flags.exit_on_failure and not skip_on_error)):
+            src, dest, transfer_options, flags.having(exit_on_failure = flags.exit_on_failure and not transfer_options.skip_on_error)):
             return True
         if flags.verbose:
             logger.log_info("Transferring %s to %s" % (src, dest))
         if not flags.pretend_run:
-            copy_file_contents(src, dest, show_progress)
+            copy_file_contents(src, dest, transfer_options.show_progress)
             shutil.copymode(src, dest)
             if delete_afterwards:
                 os.remove(src)
@@ -503,7 +506,7 @@ def transfer_file(
     except OSError as e:
         return report_transfer_failure(
             "Unable to transfer %s to %s" % (src, dest), e,
-            src, dest, skip_on_error, error_log_path, flags)
+            src, dest, transfer_options, flags)
 
 ###########################################################
 # Directory creation/removal utilities

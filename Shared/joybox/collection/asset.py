@@ -139,8 +139,7 @@ def _clean_and_backup_asset(
         src = asset_file,
         dest_rel_path = dest_rel_path,
         locker_type = locker_type,
-        show_progress = True,
-        skip_existing = skip_existing,
+        transfer_options = fileops.TransferOptions(show_progress = True, skip_existing = skip_existing),
         flags = flags)
     if not success:
         gamecollection.log_game_error(game_info, "Backup failed for asset %s " % (asset_type))

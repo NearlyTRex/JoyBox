@@ -305,8 +305,7 @@ def copy_store_save_files(store_path_entries, dest_dir, flags = runoptions.CallF
         success = filebulk.smart_copy(
             src = path_full,
             dest = paths.join_paths(dest_dir, store_path_entry.get("relative")),
-            show_progress = True,
-            skip_existing = True,
+            transfer_options = fileops.TransferOptions(show_progress = True, skip_existing = True),
             ignore_symlinks = True,
             flags = flags)
         if not success:

@@ -60,8 +60,7 @@ class LockerBackend(ABC):
         src_backend,
         src_rel_path,
         dest_rel_path,
-        cryption_type = None,
-        passphrase = None,
+        conversion = cryption.Conversion(),
         show_progress = True,
         flags = runoptions.CallFlags()) -> bool:
         """Sync a file from another backend to this one, optionally encrypting/decrypting"""
@@ -72,9 +71,7 @@ class LockerBackend(ABC):
         self,
         src_abs_path,
         dest_rel_path,
-        skip_existing = False,
-        skip_identical = False,
-        show_progress = False,
+        transfer_options = fileops.TransferOptions(),
         flags = runoptions.CallFlags()) -> bool:
         """Copy from an absolute source path to this backend"""
 
@@ -110,8 +107,7 @@ class LockerBackend(ABC):
         self,
         src_backend,
         actions,
-        cryption_type = None,
-        passphrase = None,
+        conversion = cryption.Conversion(),
         show_progress = False,
         flags = runoptions.CallFlags()):
         succeeded = []
@@ -123,8 +119,7 @@ class LockerBackend(ABC):
                 src_backend = src_backend,
                 src_rel_path = src_rel,
                 dest_rel_path = dest_rel,
-                cryption_type = cryption_type,
-                passphrase = passphrase,
+                conversion = conversion,
                 show_progress = show_progress,
                 flags = flags)
             (succeeded if ok else failed).append(dest_rel)
@@ -174,38 +169,34 @@ def _run_on_threads(func, items, parallel_files):
             func(item)
 
 # Encrypt or decrypt src into output_file with the cryption type's function
-def _convert_file(cryption_type, src, output_file, passphrase, flags = runoptions.CallFlags()):
-    return cryption.get_cryption_function(cryption_type)(
+def _convert_file(conversion, src, output_file, flags = runoptions.CallFlags()):
+    return cryption.get_cryption_function(conversion.type)(
         src = src,
-        passphrase = passphrase,
+        passphrase = conversion.passphrase,
         output_file = output_file,
         flags = flags)
 
-# Download a remote locker's file, by its encrypted name when decrypting, to local_path; its path in download_dir, or None on failure
-def _download_stored_file(src_backend, src_rel_path, cryption_type, download_dir, local_path, show_progress = True, flags = runoptions.CallFlags()):
+# Download a remote locker's file, by its encrypted name when decrypting, into download_dir; its path there, or None on failure
+def _download_stored_file(src_backend, src_rel_path, cryption_type, download_dir, show_progress = True, flags = runoptions.CallFlags()):
     stored_rel_path = src_backend.get_stored_rel_path(src_rel_path) if cryption_type == config.CryptionType.DECRYPT else src_rel_path
     source_file = paths.join_paths(download_dir, paths.get_filename_file(stored_rel_path))
     if not synctransfers.download_files_from_remote(
-        remote_name = src_backend.remote_name,
-        remote_type = src_backend.remote_type,
-        remote_path = paths.join_paths(src_backend.remote_path, stored_rel_path),
-        local_path = local_path,
-        show_progress = show_progress,
+        remote = src_backend.remote.join(stored_rel_path),
+        local_path = download_dir + os.sep,
+        options = sync.SyncOptions(show_progress = show_progress),
         flags = flags):
         return None
     return source_file
 
 # Download a remote locker's file to dest_full_path, by way of a temp copy that is encrypted or decrypted when converting
-def _download_from_remote_locker(src_backend, src_rel_path, dest_full_path, cryption_type, passphrase, show_progress = True, flags = runoptions.CallFlags()):
+def _download_from_remote_locker(src_backend, src_rel_path, dest_full_path, conversion, show_progress = True, flags = runoptions.CallFlags()):
 
     # If no cryption needed, download straight to the destination path
-    if cryption_type == config.CryptionType.NONE:
+    if conversion.type == config.CryptionType.NONE:
         return synctransfers.download_files_from_remote(
-            remote_name = src_backend.remote_name,
-            remote_type = src_backend.remote_type,
-            remote_path = paths.join_paths(src_backend.remote_path, src_rel_path),
+            remote = src_backend.remote.join(src_rel_path),
             local_path = dest_full_path,
-            show_progress = show_progress,
+            options = sync.SyncOptions(show_progress = show_progress),
             flags = flags)
 
     # Download to temp, then encrypt/decrypt
@@ -214,11 +205,11 @@ def _download_from_remote_locker(src_backend, src_rel_path, dest_full_path, cryp
             logger.log_error("Failed to create temp directory for sync")
             return False
         temp_file = _download_stored_file(
-            src_backend, src_rel_path, cryption_type, temp_dir, temp_dir,
+            src_backend, src_rel_path, conversion.type, temp_dir,
             show_progress = show_progress, flags = flags)
         if temp_file is None:
             return False
-        return _convert_file(cryption_type, temp_file, dest_full_path, passphrase, flags = flags)
+        return _convert_file(conversion, temp_file, dest_full_path, flags = flags)
 
 # Most source bytes staged for one encrypted batch upload, about 4 GiB
 ENCRYPTED_BATCH_MAX_BYTES = 4 * 1024 * 1024 * 1024
@@ -244,7 +235,7 @@ def get_local_source_file(src_backend, src_rel_path, cryption_type, temp_dir, sh
         return paths.join_paths(src_backend.get_root_path(), src_rel_path)
     download_dir = paths.join_paths(temp_dir, "download")
     return _download_stored_file(
-        src_backend, src_rel_path, cryption_type, download_dir, download_dir + os.sep,
+        src_backend, src_rel_path, cryption_type, download_dir,
         show_progress = show_progress, flags = flags)
 
 # Batches of actions holding at most max_batch_bytes of source files each, and the destinations whose source is missing
@@ -340,16 +331,11 @@ class LocalBackend(LockerBackend):
         src_backend,
         src_rel_path,
         dest_rel_path,
-        cryption_type = None,
-        passphrase = None,
+        conversion = cryption.Conversion(),
         show_progress = True,
         flags = runoptions.CallFlags()):
-
-        # Default cryption type
-        if cryption_type is None:
-            cryption_type = config.CryptionType.NONE
-        if cryption_type not in cryption.CRYPTION_TYPES:
-            logger.log_error("Unknown cryption type: %s" % cryption_type)
+        if conversion.type not in cryption.CRYPTION_TYPES:
+            logger.log_error("Unknown cryption type: %s" % conversion.type)
             return False
 
         # Get destination path
@@ -358,35 +344,31 @@ class LocalBackend(LockerBackend):
         # Handle remote source
         if isinstance(src_backend, RemoteBackend):
             return _download_from_remote_locker(
-                src_backend, src_rel_path, dest_full_path, cryption_type, passphrase,
+                src_backend, src_rel_path, dest_full_path, conversion,
                 show_progress = show_progress, flags = flags)
 
         # Handle local source: copy directly when no cryption is needed, else encrypt or decrypt
         src_full_path = paths.join_paths(src_backend.get_root_path(), src_rel_path)
-        if cryption_type == config.CryptionType.NONE:
+        if conversion.type == config.CryptionType.NONE:
             return filebulk.smart_copy(
                 src = src_full_path,
                 dest = dest_full_path,
-                show_progress = show_progress,
+                transfer_options = fileops.TransferOptions(show_progress = show_progress),
                 flags = flags)
-        return _convert_file(cryption_type, src_full_path, dest_full_path, passphrase, flags = flags)
+        return _convert_file(conversion, src_full_path, dest_full_path, flags = flags)
 
     # Copy a local file or folder into the locker folder, optionally skipping existing or identical files
     def copy_from(
         self,
         src_abs_path,
         dest_rel_path,
-        skip_existing = False,
-        skip_identical = False,
-        show_progress = False,
+        transfer_options = fileops.TransferOptions(),
         flags = runoptions.CallFlags()):
         dest_full_path = paths.join_paths(self.root_path, dest_rel_path)
         return filebulk.smart_copy(
             src = src_abs_path,
             dest = dest_full_path,
-            skip_existing = skip_existing,
-            skip_identical = skip_identical,
-            show_progress = show_progress,
+            transfer_options = transfer_options,
             flags = flags)
 
     # Whether a regular file is at the relative path under the root
@@ -415,16 +397,12 @@ class LocalBackend(LockerBackend):
 class RemoteBackend(LockerBackend):
     def __init__(self, locker_info):
         super().__init__(locker_info)
-        self.remote_name = locker_info.get_name()
-        self.remote_type = locker_info.get_type()
-        self.remote_path = locker_info.get_remote_path() or ""
+        self.remote = sync.Remote(
+            locker_info.get_name(), locker_info.get_type(), locker_info.get_remote_path() or "")
 
     # The rclone connection path of the locker's remote path
     def get_root_path(self):
-        return sync.get_remote_connection_path(
-            self.remote_name,
-            self.remote_type,
-            self.remote_path)
+        return sync.get_remote_connection_path(self.remote)
 
     # The relative path a file is stored under: its encrypted name on an encrypted locker
     def get_stored_rel_path(self, rel_path):
@@ -440,9 +418,7 @@ class RemoteBackend(LockerBackend):
         excludes = None,
         flags = runoptions.CallFlags()):
         return synclisting.list_files_with_hashes(
-            remote_name = self.remote_name,
-            remote_type = self.remote_type,
-            remote_path = self.remote_path,
+            remote = self.remote,
             hash_type = config.HashType.MD5,
             excludes = excludes,
             flags = flags)
@@ -452,16 +428,14 @@ class RemoteBackend(LockerBackend):
         self,
         flags = runoptions.CallFlags()):
         return synctransfers.list_files_with_hashes_from_sidecar(
-            remote_name = self.remote_name,
-            remote_type = self.remote_type,
-            remote_path = self.remote_path,
+            remote = self.remote,
             flags = flags)
 
     # Copy a file under its destination name into a temp dir that stack keeps open; the staged path, or None on failure
     def stage_renamed_upload(self, stack, src_full_path, dest_name, flags = runoptions.CallFlags()):
         temp_dir = stack.enter_context(fileops.temporary_directory(flags = flags.having(pretend_run = False)))
         if not temp_dir:
-            logger.log_error("Failed to create temp directory for upload to %s" % self.remote_name)
+            logger.log_error("Failed to create temp directory for upload to %s" % self.remote.name)
             return None
         upload_path = paths.join_paths(temp_dir, dest_name)
         if not filebulk.smart_copy(
@@ -477,13 +451,12 @@ class RemoteBackend(LockerBackend):
         src_full_path,
         dest_rel_path,
         local_root = None,
-        skip_existing = False,
-        show_progress = True,
+        transfer_options = fileops.TransferOptions(show_progress = True),
         flags = runoptions.CallFlags()):
 
         # A directory becomes the destination directory, and a file keeping its name
         # goes into the destination's parent, since rclone copies into a directory
-        dest_remote_path = paths.join_paths(self.remote_path, dest_rel_path)
+        dest_remote = self.remote.join(dest_rel_path)
         is_directory = paths.is_path_directory(src_full_path)
         dest_name = paths.get_filename_file(dest_rel_path)
         upload_path = src_full_path
@@ -493,13 +466,10 @@ class RemoteBackend(LockerBackend):
                 if upload_path is None:
                     return False
             return synctransfers.upload_files_to_remote(
-                remote_name = self.remote_name,
-                remote_type = self.remote_type,
-                remote_path = dest_remote_path if is_directory else paths.get_filename_directory(dest_remote_path),
+                remote = dest_remote if is_directory else dest_remote.at(paths.get_filename_directory(dest_remote.path)),
                 local_path = upload_path,
                 local_root = local_root,
-                skip_existing = skip_existing,
-                show_progress = show_progress,
+                options = sync.SyncOptions(skip_existing = transfer_options.skip_existing, show_progress = transfer_options.show_progress),
                 flags = flags)
 
     # Batch uploads from a local locker: one files-from copy for plain files, about 4 GiB staged batches for encrypted ones; other cases go file by file
@@ -507,32 +477,27 @@ class RemoteBackend(LockerBackend):
         self,
         src_backend,
         actions,
-        cryption_type = None,
-        passphrase = None,
+        conversion = cryption.Conversion(),
         show_progress = False,
         flags = runoptions.CallFlags()):
 
-        # Default cryption type
-        if cryption_type is None:
-            cryption_type = config.CryptionType.NONE
 
         # Only local-source plain or encrypted batching is optimized; other cases (e.g. decrypt) go file by file
-        is_batched_cryption = cryption_type in (config.CryptionType.NONE, config.CryptionType.ENCRYPT)
+        is_batched_cryption = conversion.type in (config.CryptionType.NONE, config.CryptionType.ENCRYPT)
         if not isinstance(src_backend, LocalBackend) or not actions or not is_batched_cryption:
             return super().sync_batch_from(
                 src_backend = src_backend,
                 actions = actions,
-                cryption_type = cryption_type,
-                passphrase = passphrase,
+                conversion = conversion,
                 show_progress = show_progress,
                 flags = flags)
 
         # Plain (unencrypted) batch upload via a single --files-from copy
-        if cryption_type == config.CryptionType.NONE:
-            return self.upload_plain_batch(src_backend, actions, passphrase, show_progress = show_progress, flags = flags)
+        if conversion.type == config.CryptionType.NONE:
+            return self.upload_plain_batch(src_backend, actions, conversion.passphrase, show_progress = show_progress, flags = flags)
 
         # Encrypted batch upload
-        return self.upload_encrypted_batches(src_backend.get_root_path(), actions, passphrase, show_progress = show_progress, flags = flags)
+        return self.upload_encrypted_batches(src_backend.get_root_path(), actions, conversion.passphrase, show_progress = show_progress, flags = flags)
 
     # Upload same-named files in one --files-from copy (it keeps source paths) and renamed ones singly; (succeeded, failed)
     def upload_plain_batch(self, src_backend, actions, passphrase = None, show_progress = False, flags = runoptions.CallFlags()):
@@ -540,14 +505,13 @@ class RemoteBackend(LockerBackend):
         succeeded, failed = super().sync_batch_from(
             src_backend = src_backend,
             actions = renamed,
-            cryption_type = config.CryptionType.NONE,
-            passphrase = passphrase,
+            conversion = cryption.Conversion(passphrase = passphrase),
             show_progress = show_progress,
             flags = flags)
         if not same_name:
             return (succeeded, failed)
         src_rels = [a.get("src", "") for a in same_name]
-        logger.log_info("Uploading %d files to %s (batched)..." % (len(src_rels), self.remote_name))
+        logger.log_info("Uploading %d files to %s (batched)..." % (len(src_rels), self.remote.name))
         if flags.pretend_run:
             for rel in src_rels:
                 logger.log_info("Would upload: %s" % rel)
@@ -568,20 +532,17 @@ class RemoteBackend(LockerBackend):
                 logger.log_error("Failed to write file list %s" % files_from)
                 return ok
             return synctransfers.upload_files_to_remote(
-                remote_name = self.remote_name,
-                remote_type = self.remote_type,
-                remote_path = self.remote_path,
+                remote = self.remote,
                 local_path = src_root,
-                files_from = files_from,
+                options = sync.SyncOptions(files_from = files_from, show_progress = show_progress),
                 update_sidecar = False,
-                show_progress = show_progress,
                 flags = flags.having(pretend_run = False))
         finally:
             fileops.remove_file(files_from, flags = runoptions.CallFlags())
 
     # Encrypt and upload in size-bounded batches staged on the roomy cache volume, not a small /tmp; (succeeded, failed)
     def upload_encrypted_batches(self, src_root, actions, passphrase, show_progress = False, flags = runoptions.CallFlags()):
-        logger.log_info("Encrypting and uploading %d files to %s (batched)..." % (len(actions), self.remote_name))
+        logger.log_info("Encrypting and uploading %d files to %s (batched)..." % (len(actions), self.remote.name))
         if flags.pretend_run:
             return (preview_encrypted_uploads(actions), [])
         stage_parent = environment.get_cache_root_dir()
@@ -609,12 +570,10 @@ class RemoteBackend(LockerBackend):
             if not staged:
                 return [], failed
             if synctransfers.upload_files_to_remote(
-                remote_name = self.remote_name,
-                remote_type = self.remote_type,
-                remote_path = self.remote_path,
+                remote = self.remote,
                 local_path = staging,
                 update_sidecar = False,
-                show_progress = show_progress,
+                options = sync.SyncOptions(show_progress = show_progress),
                 flags = flags):
                 return staged, failed
             return [], failed + staged
@@ -630,23 +589,19 @@ class RemoteBackend(LockerBackend):
         # Optionally clear the existing sidecar first (one-time purge of stale entries).
         # Rebuilding on top of a sidecar that could not be cleared would keep the stale ones.
         if clear_first:
-            db_path = synctransfers.get_hash_database_path(self.remote_path)
-            if sync.does_file_exist(self.remote_name, self.remote_type, db_path, flags = flags):
+            db_path = synctransfers.get_hash_database_path(self.remote.path or "")
+            if sync.does_file_exist(self.remote.at(db_path), flags = flags):
                 if not synctransfers.clear_hash_sidecar_files(
-                    remote_name = self.remote_name,
-                    remote_type = self.remote_type,
-                    remote_path = self.remote_path,
+                    remote = self.remote,
                     flags = flags):
-                    logger.log_error("Failed to clear the hash sidecar on %s" % self.remote_name)
+                    logger.log_error("Failed to clear the hash sidecar on %s" % self.remote.name)
                     return False
 
         # Rebuild the sidecar from authoritative local (plaintext) content
         return synctransfers.upload_hash_sidecar_files(
-            remote_name = self.remote_name,
-            remote_type = self.remote_type,
-            remote_path = self.remote_path,
+            remote = self.remote,
             local_path = local_root_path,
-            local_root = self.remote_path,
+            local_root = self.remote.path,
             excludes = excludes,
             flags = flags)
 
@@ -667,9 +622,7 @@ class RemoteBackend(LockerBackend):
                 logger.log_error("Failed to write file list %s" % temp_file)
                 return False
             return sync.recycle_files_on_remote(
-                remote_name = self.remote_name,
-                remote_type = self.remote_type,
-                remote_path = self.remote_path,
+                remote = self.remote,
                 files_from = temp_file,
                 recycle_folder = recycle_folder,
                 flags = flags)
@@ -682,57 +635,48 @@ class RemoteBackend(LockerBackend):
         src_backend,
         src_rel_path,
         dest_rel_path,
-        cryption_type = None,
-        passphrase = None,
+        conversion = cryption.Conversion(),
         show_progress = True,
         flags = runoptions.CallFlags()):
-
-        # Default cryption type
-        if cryption_type is None:
-            cryption_type = config.CryptionType.NONE
-        if cryption_type not in cryption.CRYPTION_TYPES:
-            logger.log_error("Unknown cryption type: %s" % cryption_type)
+        if conversion.type not in cryption.CRYPTION_TYPES:
+            logger.log_error("Unknown cryption type: %s" % conversion.type)
             return False
         if not isinstance(src_backend, (LocalBackend, RemoteBackend)):
             logger.log_error("Unsupported source locker: %s" % type(src_backend).__name__)
             return False
 
         # Plain copies go straight from the source
-        if cryption_type == config.CryptionType.NONE:
+        if conversion.type == config.CryptionType.NONE:
             return self.copy_plain_from(src_backend, src_rel_path, dest_rel_path, show_progress = show_progress, flags = flags)
 
         # Conversions are staged locally first
         return self.upload_converted_from(
-            src_backend, src_rel_path, dest_rel_path, cryption_type, passphrase,
+            src_backend, src_rel_path, dest_rel_path, conversion,
             show_progress = show_progress, flags = flags)
 
     # Copy a file unconverted: remote to remote without landing locally, or uploaded from a local locker
     def copy_plain_from(self, src_backend, src_rel_path, dest_rel_path, show_progress = True, flags = runoptions.CallFlags()):
         if isinstance(src_backend, RemoteBackend):
             return sync.copy_remote_to_remote(
-                src_remote_name = src_backend.remote_name,
-                src_remote_type = src_backend.remote_type,
-                src_remote_path = paths.join_paths(src_backend.remote_path, src_rel_path),
-                dest_remote_name = self.remote_name,
-                dest_remote_type = self.remote_type,
-                dest_remote_path = paths.join_paths(self.remote_path, dest_rel_path),
+                src_remote = src_backend.remote.join(src_rel_path),
+                dest_remote = self.remote.join(dest_rel_path),
                 show_progress = show_progress,
                 flags = flags)
         return self.upload_local_path(
             src_full_path = paths.join_paths(src_backend.get_root_path(), src_rel_path),
             dest_rel_path = dest_rel_path,
-            local_root = self.remote_path,
-            show_progress = show_progress,
+            local_root = self.remote.path,
+            transfer_options = fileops.TransferOptions(show_progress = show_progress),
             flags = flags)
 
     # Encrypt or decrypt a local or downloaded copy into a staged file under the destination name, encrypted when encrypting, and upload it
-    def upload_converted_from(self, src_backend, src_rel_path, dest_rel_path, cryption_type, passphrase, show_progress = True, flags = runoptions.CallFlags()):
+    def upload_converted_from(self, src_backend, src_rel_path, dest_rel_path, conversion, show_progress = True, flags = runoptions.CallFlags()):
         dest_name = paths.get_filename_file(dest_rel_path)
-        if cryption_type == config.CryptionType.ENCRYPT:
+        if conversion.type == config.CryptionType.ENCRYPT:
             dest_name = cryption.generate_encrypted_filename(dest_name)
         with fileops.temporary_directory(flags = flags.having(pretend_run = False)) as temp_dir:
             if not temp_dir:
-                logger.log_error("Failed to create temp directory for sync to %s" % self.remote_name)
+                logger.log_error("Failed to create temp directory for sync to %s" % self.remote.name)
                 return False
             staged_dir = paths.join_paths(temp_dir, "staged")
             staged_file = paths.join_paths(staged_dir, dest_name)
@@ -740,23 +684,21 @@ class RemoteBackend(LockerBackend):
 
             # Get a local copy of the source
             source_file = get_local_source_file(
-                src_backend, src_rel_path, cryption_type, temp_dir,
+                src_backend, src_rel_path, conversion.type, temp_dir,
                 show_progress = show_progress, flags = flags)
             if source_file is None:
                 return False
 
             # Stage it under the destination name, converting it on the way
-            if not _convert_file(cryption_type, source_file, staged_file, passphrase, flags = flags):
+            if not _convert_file(conversion, source_file, staged_file, flags = flags):
                 return False
 
             # Upload the staged file
             return synctransfers.upload_files_to_remote(
-                remote_name = self.remote_name,
-                remote_type = self.remote_type,
-                remote_path = paths.get_filename_directory(paths.join_paths(self.remote_path, dest_rel_path)),
+                remote = self.remote.at(paths.get_filename_directory(paths.join_paths(self.remote.path, dest_rel_path))),
                 local_path = staged_file,
-                local_root = self.remote_path,
-                show_progress = show_progress,
+                local_root = self.remote.path,
+                options = sync.SyncOptions(show_progress = show_progress),
                 flags = flags)
 
     # Upload a local file or folder to a relative path; rclone already skips identical files, so skip_identical adds nothing
@@ -764,23 +706,18 @@ class RemoteBackend(LockerBackend):
         self,
         src_abs_path,
         dest_rel_path,
-        skip_existing = False,
-        skip_identical = False,
-        show_progress = False,
+        transfer_options = fileops.TransferOptions(),
         flags = runoptions.CallFlags()):
         return self.upload_local_path(
             src_full_path = src_abs_path,
             dest_rel_path = dest_rel_path,
-            skip_existing = skip_existing,
-            show_progress = show_progress,
+            transfer_options = transfer_options,
             flags = flags)
 
     # Whether a regular file is stored at the relative path on the remote, under its encrypted name on an encrypted locker
     def file_exists(self, rel_path):
         result = sync.run_remote_query(
-            remote_name = self.remote_name,
-            remote_type = self.remote_type,
-            remote_path = paths.join_paths(self.remote_path, self.get_stored_rel_path(rel_path)),
+            remote = self.remote.join(self.get_stored_rel_path(rel_path)),
             subcommand = ["lsjson", "--stat"])
         if result is None or result[1] != 0:
             return False
@@ -791,19 +728,11 @@ class RemoteBackend(LockerBackend):
     def path_exists(self, rel_path):
         if self.locker_info.is_encrypted() and self.file_exists(rel_path):
             return True
-        full_path = paths.join_paths(self.remote_path, rel_path)
-        return sync.does_path_exist(
-            remote_name = self.remote_name,
-            remote_type = self.remote_type,
-            remote_path = full_path)
+        return sync.does_path_exist(remote = self.remote.join(rel_path))
 
     # Whether the relative path on the remote holds any files
     def path_contains_files(self, rel_path):
-        full_path = paths.join_paths(self.remote_path, rel_path)
-        return sync.does_path_contain_files(
-            remote_name = self.remote_name,
-            remote_type = self.remote_type,
-            remote_path = full_path)
+        return sync.does_path_contain_files(remote = self.remote.join(rel_path))
 
 ###########################################################
 # Factory Function

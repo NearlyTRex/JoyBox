@@ -38,10 +38,11 @@ def run_master_backup(
     return lockersync.sync_lockers(
         primary_locker_type = local_locker_type,
         secondary_locker_types = remote_locker_types,
-        skip_cache = skip_cache,
-        interactive = False,
-        recycle_orphans = recycle_orphans,
-        rebuild_sidecars = rebuild_sidecars,
+        options = lockersync.LockerSyncOptions(
+            skip_cache = skip_cache,
+            interactive = False,
+            recycle_orphans = recycle_orphans,
+            rebuild_sidecars = rebuild_sidecars),
         flags = flags)
 
 ###########################################################

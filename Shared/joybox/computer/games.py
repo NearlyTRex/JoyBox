@@ -52,8 +52,7 @@ def _prepare_setup_prefix(game_setup_dir, source_file, flags):
     success = filebulk.copy_contents(
         src = paths.get_filename_directory(source_file),
         dest = game_setup_dir,
-        show_progress = True,
-        skip_existing = True,
+        transfer_options = fileops.TransferOptions(show_progress = True, skip_existing = True),
         flags = flags)
     if not success:
         return None

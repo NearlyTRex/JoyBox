@@ -20,6 +20,7 @@ REMOTE = "hetzner"
 REMOTE_TYPE = config.RemoteType.members()[0]
 LOCAL = "/locker/Gaming/Roms"
 REMOTE_PATH = "/Gaming/Roms"
+LOCATION = sync.Remote(REMOTE, REMOTE_TYPE, REMOTE_PATH)
 SYNC_MODULES = (sync, syncremotes, synctransfers, syncdiff, synclisting)
 
 
@@ -30,7 +31,7 @@ def sync_owner(name):
 
 # The rclone path of REMOTE_PATH on REMOTE
 def connection_path():
-    return sync.get_remote_connection_path(REMOTE, REMOTE_TYPE, REMOTE_PATH)
+    return sync.get_remote_connection_path(sync.Remote(REMOTE, REMOTE_TYPE, REMOTE_PATH))
 
 
 # Everything up to the first flag: the subcommand and the paths it acts on

@@ -519,27 +519,27 @@ def test_a_fetch_is_archived_into_the_output(archiving):
     fetched = []
 
     assert SampleStore().download_and_archive(
-        lambda download_dir: fetched.append(download_dir) or True, str(archiving["output"]), output_name = "Game") is True
-    assert archiving["archived"][0]["input_path"] == fetched[0]
+        lambda download_dir: fetched.append(download_dir) or True, storebase.DownloadOutput(folder = str(archiving["output"]), name = "Game")) is True
+    assert archiving["archived"][0]["tree"].input_path == fetched[0]
     assert archiving["archived"][0]["output_name"] == "Game"
 
 
 def test_a_failed_fetch_archives_nothing(archiving):
-    assert SampleStore().download_and_archive(lambda download_dir: False, str(archiving["output"])) is False
+    assert SampleStore().download_and_archive(lambda download_dir: False, storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert archiving["archived"] == []
 
 
 def test_a_failed_archive_fails_the_download(archiving):
     archiving["archive_ok"] = False
 
-    assert SampleStore().download_and_archive(lambda download_dir: True, str(archiving["output"])) is False
+    assert SampleStore().download_and_archive(lambda download_dir: True, storebase.DownloadOutput(folder = str(archiving["output"]))) is False
 
 
 def test_a_download_without_a_temporary_directory_fetches_nothing(archiving, monkeypatch):
     monkeypatch.setattr(storebase.store.fileops, "create_temporary_directory", lambda **kwargs: (False, "no"))
     fetched = []
 
-    assert SampleStore().download_and_archive(fetched.append, str(archiving["output"])) is False
+    assert SampleStore().download_and_archive(fetched.append, storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert fetched == []
 
 
@@ -565,16 +565,16 @@ def tool_runs(monkeypatch):
 
 
 def test_a_tool_download_fetches_with_the_built_command_and_archives(archiving, tool_runs):
-    assert ToolStore().download("download_id", str(archiving["output"]), output_name = "Game") is True
+    assert ToolStore().download("download_id", storebase.DownloadOutput(folder = str(archiving["output"]), name = "Game")) is True
     assert tool_runs["cmds"][0][:3] == ["tool", "--get", "download_id"]
-    assert archiving["archived"][0]["input_path"] == tool_runs["cmds"][0][-1]
+    assert archiving["archived"][0]["tree"].input_path == tool_runs["cmds"][0][-1]
     assert archiving["archived"][0]["output_name"] == "Game"
 
 
 def test_a_failed_tool_download_archives_nothing(archiving, tool_runs):
     tool_runs["code"] = 1
 
-    assert ToolStore().download("download_id", str(archiving["output"])) is False
+    assert ToolStore().download("download_id", storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert archiving["archived"] == []
 
 
@@ -582,12 +582,12 @@ def test_a_failed_tool_download_archives_nothing(archiving, tool_runs):
 def test_an_invalid_download_identifier_runs_no_tool(archiving, tool_runs, monkeypatch, identifier):
     monkeypatch.setattr(storebase.store.logger, "log_warning", lambda message: None)
 
-    assert ToolStore().download(identifier, str(archiving["output"])) is False
+    assert ToolStore().download(identifier, storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert tool_runs["cmds"] == []
 
 
 def test_a_store_without_a_download_tool_runs_nothing(archiving, tool_runs):
-    assert SampleStore().download("download_id", str(archiving["output"])) is False
+    assert SampleStore().download("download_id", storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert tool_runs["cmds"] == []
     assert SampleStore().build_download_cmd(["tool"], "download_id", "/tmp") is None
 

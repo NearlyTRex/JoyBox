@@ -6,6 +6,7 @@ from joybox import config
 from joybox import filebulk
 from joybox import command
 from joybox import commandbase
+from joybox import fileops
 from joybox import programs
 from joybox import network
 from joybox import image
@@ -105,6 +106,6 @@ def convert_asset(
     success = filebulk.smart_transfer(
         src = asset_src,
         dest = asset_dest,
-        skip_existing = True,
+        transfer_options = fileops.TransferOptions(skip_existing = True),
         flags = flags)
     return success

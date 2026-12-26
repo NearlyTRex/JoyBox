@@ -5,8 +5,10 @@ import os
 import pytest
 
 # Local imports
+from joybox import fileops
 from joybox import runoptions
 from joybox import config, lockerbackend
+from joybox.cryption import Conversion
 from lockerbackend_helpers import REMOTE_PATH, FakeLockerInfo, backend, called, make_locker, only
 
 
@@ -21,7 +23,7 @@ def test_a_sidecar_listing_is_passed_through(remote, listing):
 
     assert backend().list_files_with_hashes_from_sidecar(flags = runoptions.CallFlags(pretend_run = True)) == listing
     passed = only(remote, "list_files_with_hashes_from_sidecar")
-    assert passed["remote_path"] == REMOTE_PATH
+    assert passed["remote"].path == REMOTE_PATH
 
 
 def test_a_failed_listing_is_passed_through(remote):
@@ -59,9 +61,9 @@ def test_a_batch_goes_out_as_one_upload_of_a_file_list(remote, tmp_path):
     passed = only(remote, "upload_files_to_remote")
     assert passed["files_listed"] == "One.zip\nGames/Two.zip"
     assert passed["local_path"] == source.get_root_path()
-    assert passed["remote_path"] == REMOTE_PATH
+    assert passed["remote"].path == REMOTE_PATH
     assert passed["update_sidecar"] is False
-    assert not os.path.exists(passed["files_from"])
+    assert not os.path.exists(passed["options"].files_from)
 
 
 def test_a_failed_batch_upload_fails_every_file(remote, tmp_path):
@@ -111,7 +113,7 @@ def test_a_renamed_file_in_a_batch_lands_under_its_new_name(remote, cryption, tm
     assert sorted(result[0]) == ["Games/Renamed.zip", "One.zip"]
     uploads = called(remote, "upload_files_to_remote")
     assert uploads[0]["local_path"] == os.path.join(cryption["scratch"], "Renamed.zip")
-    assert uploads[0]["remote_path"] == os.path.join(REMOTE_PATH, "Games")
+    assert uploads[0]["remote"].path == os.path.join(REMOTE_PATH, "Games")
     assert uploads[1]["files_listed"] == "One.zip"
 
 
@@ -147,7 +149,7 @@ def staging(monkeypatch, tmp_path):
 
 def encrypted_batch(source, actions, **kwargs):
     return backend().sync_batch_from(
-        source, actions, cryption_type = config.CryptionType.ENCRYPT, passphrase = "example", **kwargs)
+        source, actions, conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example"), **kwargs)
 
 
 def test_an_encrypted_batch_stages_under_encrypted_names(remote, cryption, staging, tmp_path):
@@ -222,7 +224,7 @@ def test_a_decrypting_batch_goes_file_by_file(remote, cryption, tmp_path):
     source = make_locker(tmp_path, {"One.zip": "1", "Two.zip": "2"})
 
     result = backend().sync_batch_from(
-        source, plain("One.zip", "Two.zip"), cryption_type = config.CryptionType.DECRYPT)
+        source, plain("One.zip", "Two.zip"), conversion = Conversion(type = config.CryptionType.DECRYPT))
 
     assert result == (["One.zip", "Two.zip"], [])
     assert len(cryption["decrypted"]) == 2
@@ -235,7 +237,7 @@ def test_a_decrypting_batch_goes_file_by_file(remote, cryption, tmp_path):
 def test_an_unknown_cryption_type_transfers_nothing(remote, tmp_path):
     source = make_locker(tmp_path, {"Game.zip": "data"})
 
-    assert backend().sync_from(source, "Game.zip", "Game.zip", cryption_type = "Rot13") is False
+    assert backend().sync_from(source, "Game.zip", "Game.zip", conversion = Conversion(type = "Rot13")) is False
     assert remote["calls"] == []
 
 
@@ -252,7 +254,7 @@ def test_a_renamed_upload_lands_under_its_new_name(remote, cryption, tmp_path):
     staged = os.path.join(cryption["scratch"], "Renamed.zip")
     passed = only(remote, "upload_files_to_remote")
     assert passed["local_path"] == staged
-    assert passed["remote_path"] == os.path.join(REMOTE_PATH, "Games")
+    assert passed["remote"].path == os.path.join(REMOTE_PATH, "Games")
     with open(staged, encoding = "utf-8") as handle:
         assert handle.read() == "data"
 
@@ -269,10 +271,10 @@ def test_a_decrypted_upload_is_named_for_its_destination(remote, cryption, tmp_p
 
     assert backend().sync_from(
         source, "Games/abc123.enc", "Games/Game.zip",
-        cryption_type = config.CryptionType.DECRYPT, passphrase = "example") is True
+        conversion = Conversion(type = config.CryptionType.DECRYPT, passphrase = "example")) is True
 
     assert cryption["decrypted"][0]["out"] == os.path.join(cryption["scratch"], "staged", "Game.zip")
-    assert only(remote, "upload_files_to_remote")["remote_path"] == os.path.join(REMOTE_PATH, "Games")
+    assert only(remote, "upload_files_to_remote")["remote"].path == os.path.join(REMOTE_PATH, "Games")
 
 
 def test_run_flags_reach_a_single_upload(remote, tmp_path):
@@ -289,16 +291,16 @@ def test_a_remote_to_remote_encryption_uses_the_destination_name(remote, cryptio
 
     assert backend().sync_from(
         source, "Games/Game.zip", "Games/Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example") is True
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example")) is True
 
     download = only(remote, "download_files_from_remote")
-    assert download["remote_path"] == os.path.join("/Other", "Games", "Game.zip")
+    assert download["remote"].path == os.path.join("/Other", "Games", "Game.zip")
     assert cryption["encrypted"] == [{
         "src": os.path.join(cryption["scratch"], "download", "Game.zip"),
         "out": os.path.join(cryption["scratch"], "staged", "Game.zip.enc")}]
     upload = only(remote, "upload_files_to_remote")
     assert upload["local_path"] == os.path.join(cryption["scratch"], "staged", "Game.zip.enc")
-    assert upload["remote_path"] == os.path.join(REMOTE_PATH, "Games")
+    assert upload["remote"].path == os.path.join(REMOTE_PATH, "Games")
 
 
 def test_a_remote_to_remote_decryption_keeps_the_plain_name(remote, cryption):
@@ -307,9 +309,9 @@ def test_a_remote_to_remote_decryption_keeps_the_plain_name(remote, cryption):
 
     assert backend().sync_from(
         source, "Games/Game.zip", "Games/Game.zip",
-        cryption_type = config.CryptionType.DECRYPT, passphrase = "example") is True
+        conversion = Conversion(type = config.CryptionType.DECRYPT, passphrase = "example")) is True
 
-    assert only(remote, "download_files_from_remote")["remote_path"] == \
+    assert only(remote, "download_files_from_remote")["remote"].path == \
         os.path.join("/Other", "Games", "Game.zip.enc")
     assert cryption["decrypted"][0]["out"] == os.path.join(cryption["scratch"], "staged", "Game.zip")
     assert only(remote, "upload_files_to_remote")["local_path"] == \
@@ -321,7 +323,7 @@ def test_a_failed_remote_to_remote_conversion_uploads_nothing(remote, cryption):
     source = lockerbackend.RemoteBackend(FakeLockerInfo(remote_path = "/Other"))
 
     assert backend().sync_from(
-        source, "Game.zip", "Game.zip", cryption_type = config.CryptionType.DECRYPT) is False
+        source, "Game.zip", "Game.zip", conversion = Conversion(type = config.CryptionType.DECRYPT)) is False
     assert called(remote, "upload_files_to_remote") == []
     assert cryption["removed"] == [cryption["scratch"]]
 
@@ -341,7 +343,7 @@ def upload_from_local(tmp_path, **kwargs):
 def encrypt_from_local(tmp_path, **kwargs):
     backend().sync_from(
         make_locker(tmp_path, {"Game.zip": "data"}), "Game.zip", "Game.zip",
-        cryption_type = config.CryptionType.ENCRYPT, passphrase = "example", **kwargs)
+        conversion = Conversion(type = config.CryptionType.ENCRYPT, passphrase = "example"), **kwargs)
 
 
 def copy_from_other_remote(tmp_path, **kwargs):
@@ -352,12 +354,13 @@ def copy_from_other_remote(tmp_path, **kwargs):
 def convert_from_other_remote(tmp_path, **kwargs):
     del tmp_path
     backend().sync_from(
-        other_remote(), "Game.zip", "Game.zip", cryption_type = config.CryptionType.DECRYPT, **kwargs)
+        other_remote(), "Game.zip", "Game.zip", conversion = Conversion(type = config.CryptionType.DECRYPT), **kwargs)
 
 
-def copy_in(tmp_path, **kwargs):
+def copy_in(tmp_path, show_progress):
     del tmp_path
-    backend().copy_from("/staging/Game.zip", "Games/Game.zip", **kwargs)
+    backend().copy_from(
+        "/staging/Game.zip", "Games/Game.zip", transfer_options = fileops.TransferOptions(show_progress = show_progress))
 
 
 def plain_batch(tmp_path, **kwargs):
@@ -366,6 +369,11 @@ def plain_batch(tmp_path, **kwargs):
 
 def encrypt_batch(tmp_path, **kwargs):
     encrypted_batch(make_locker(tmp_path, {"One.zip": "1"}), plain("One.zip"), **kwargs)
+
+
+# Whether a recorded transfer was asked to show progress
+def shows_progress(kwargs):
+    return kwargs["options"].show_progress if "options" in kwargs else kwargs["show_progress"]
 
 
 TRANSFERS = [
@@ -384,7 +392,7 @@ TRANSFERS = [
 def test_show_progress_reaches_every_transfer(remote, cryption, staging, tmp_path, transfer, names, show_progress):
     transfer(tmp_path, show_progress = show_progress)
 
-    assert [only(remote, name)["show_progress"] for name in names] == [show_progress] * len(names)
+    assert [shows_progress(only(remote, name)) for name in names] == [show_progress] * len(names)
 
 
 @pytest.mark.parametrize("transfer,names", [
@@ -395,7 +403,7 @@ def test_show_progress_reaches_every_transfer(remote, cryption, staging, tmp_pat
 def test_a_sync_shows_progress_by_default(remote, cryption, tmp_path, transfer, names):
     transfer(tmp_path)
 
-    assert [only(remote, name)["show_progress"] for name in names] == [True] * len(names)
+    assert [shows_progress(only(remote, name)) for name in names] == [True] * len(names)
 
 
 ###########################################################
