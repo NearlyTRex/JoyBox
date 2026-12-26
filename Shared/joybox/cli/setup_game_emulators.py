@@ -23,11 +23,12 @@ def main():
 
     # Setup the selected emulators, after checking their names
     success = packagesetup.setup_emulators(
-        offline = args.offline,
-        configure = args.configure,
-        clean = args.clean,
-        force = args.force,
-        packages = parser.get_selected_packages([package.get_name() for package in emulators.get_emulator_list()], "emulator"),
+        options = packagesetup.InstallOptions(
+            offline = args.offline,
+            configure = args.configure,
+            clean = args.clean,
+            force = args.force,
+            packages = parser.get_selected_packages([package.get_name() for package in emulators.get_emulator_list()], "emulator")),
         setup_params = config.SetupParams.from_args(args))
     if not success:
         logger.log_error("Setup of emulators failed", quit_program = True)

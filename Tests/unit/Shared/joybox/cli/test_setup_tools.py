@@ -31,7 +31,7 @@ def tool(monkeypatch, isolated_settings):
     monkeypatch.setattr(setup_tools.tools, "get_tool_list", lambda: [FakePackage("Alpha"), FakePackage("Beta")])
 
     def install(**kwargs):
-        harness.installed.append(kwargs["packages"])
+        harness.installed.append(kwargs["options"].packages)
         return harness.result
 
     monkeypatch.setattr(packagesetup, "setup_tools", install)

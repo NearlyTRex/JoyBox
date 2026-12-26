@@ -1,3 +1,6 @@
+# Imports
+import dataclasses
+
 # Local imports
 from joybox import config
 from joybox import emulators
@@ -8,17 +11,23 @@ from joybox import paths
 from joybox import release
 from joybox import tools
 
-# Install each package (or only those named), optionally online/offline, configured, cleaned or forced
+# How packages are installed: from the lockers when offline, configured after, over a cleaned
+# root folder, reinstalled by force, and only those named when packages is given
+@dataclasses.dataclass(frozen = True)
+class InstallOptions:
+    offline: bool = False
+    configure: bool = False
+    clean: bool = False
+    force: bool = False
+    packages: object = None
+
+# Install each package, or only those the options name, the way the options say
 # Stops with False at the first failure; warns about downloads the lockers could not back up
 def setup_packages(
     package_list,
     package_type,
     root_dir,
-    offline = False,
-    configure = False,
-    clean = False,
-    force = False,
-    packages = None,
+    options = InstallOptions(),
     setup_params = None):
 
     # Create default setup params if not provided
@@ -26,13 +35,13 @@ def setup_packages(
         setup_params = config.SetupParams()
 
     # Clean root directory
-    if clean and paths.does_path_exist(root_dir):
+    if options.clean and paths.does_path_exist(root_dir):
         logger.log_info("Cleaning %s directory %s ..." % (package_type, root_dir))
         _remove_install_directory(root_dir, setup_params)
 
     # Install packages
     release.failed_backups.clear()
-    success = _install_selected_packages(package_list, package_type, root_dir, offline, configure, force, packages, setup_params)
+    success = _install_selected_packages(package_list, package_type, root_dir, options, setup_params)
     if not success:
         return False
 
@@ -40,22 +49,23 @@ def setup_packages(
     _report_failed_backups(package_type)
     return True
 
-# Install each package, or only those named in packages; False at the first that fails
-def _install_selected_packages(package_list, package_type, root_dir, offline, configure, force, packages, setup_params):
+# Install each package, or only those named in the options; False at the first that fails
+def _install_selected_packages(package_list, package_type, root_dir, options, setup_params):
     for package in package_list:
         package_name = package.get_name()
 
         # Skip if not in package list (when specified)
-        if packages is not None and package_name not in packages:
+        if options.packages is not None and package_name not in options.packages:
             continue
 
         # Force reinstall by cleaning each of the package's install directories
-        if force:
+        if options.force:
             _remove_package_install_dirs(package, root_dir, setup_params)
 
         # Install package
         logger.log_info("Installing %s %s ..." % (package_type, package_name))
-        success = install_package(package, offline = offline, configure = configure, setup_params = setup_params)
+        success = install_package(
+            package, offline = options.offline, configure = options.configure, setup_params = setup_params)
         if not success:
             return False
     return True
@@ -98,38 +108,22 @@ def _report_failed_backups(package_type):
 
 # Install every tool into the tools root directory through setup_packages
 def setup_tools(
-    offline = False,
-    configure = False,
-    clean = False,
-    force = False,
-    packages = None,
+    options = InstallOptions(),
     setup_params = None):
     return setup_packages(
         package_list = tools.get_tool_list(),
         package_type = "tool",
         root_dir = environment.get_tools_root_dir(),
-        offline = offline,
-        configure = configure,
-        clean = clean,
-        force = force,
-        packages = packages,
+        options = options,
         setup_params = setup_params)
 
 # Install every emulator into the emulators root directory through setup_packages
 def setup_emulators(
-    offline = False,
-    configure = False,
-    clean = False,
-    force = False,
-    packages = None,
+    options = InstallOptions(),
     setup_params = None):
     return setup_packages(
         package_list = emulators.get_emulator_list(),
         package_type = "emulator",
         root_dir = environment.get_emulators_root_dir(),
-        offline = offline,
-        configure = configure,
-        clean = clean,
-        force = force,
-        packages = packages,
+        options = options,
         setup_params = setup_params)

@@ -64,7 +64,7 @@ def test_packages_are_set_up_in_order(tmp_path):
 def test_offline_restores_instead_of_downloading(tmp_path):
     package = Package("Only")
 
-    packagesetup.setup_packages([package], "tool", str(tmp_path), offline = True)
+    packagesetup.setup_packages([package], "tool", str(tmp_path), options = packagesetup.InstallOptions(offline = True))
 
     assert actions(package) == ["setup_offline"]
 
@@ -73,7 +73,7 @@ def test_configure_runs_after_each_setup(tmp_path):
     first, second = Package("First"), Package("Second")
     params = config.SetupParams(flags = runoptions.CallFlags(verbose = True))
 
-    packagesetup.setup_packages([first, second], "tool", str(tmp_path), configure = True, setup_params = params)
+    packagesetup.setup_packages([first, second], "tool", str(tmp_path), options = packagesetup.InstallOptions(configure = True), setup_params = params)
 
     assert actions(first) == actions(second) == ["setup", "configure"]
     assert {passed for package in (first, second) for _, passed in package.calls} == {params}
@@ -119,21 +119,21 @@ def test_failed_backups_from_an_earlier_run_are_not_listed_again(tmp_path, monke
 def test_a_failed_setup_stops_the_run(tmp_path):
     first, second = Package("First", setup_ok = False), Package("Second")
 
-    assert packagesetup.setup_packages([first, second], "tool", str(tmp_path), configure = True) is False
+    assert packagesetup.setup_packages([first, second], "tool", str(tmp_path), options = packagesetup.InstallOptions(configure = True)) is False
     assert (actions(first), actions(second)) == (["setup"], [])
 
 
 def test_a_failed_configure_stops_the_run(tmp_path):
     first, second = Package("First", configure_ok = False), Package("Second")
 
-    assert packagesetup.setup_packages([first, second], "tool", str(tmp_path), configure = True) is False
+    assert packagesetup.setup_packages([first, second], "tool", str(tmp_path), options = packagesetup.InstallOptions(configure = True)) is False
     assert actions(second) == []
 
 
 def test_only_the_selected_packages_are_set_up(tmp_path):
     first, second = Package("First"), Package("Second")
 
-    assert packagesetup.setup_packages([first, second], "tool", str(tmp_path), packages = ["Second"]) is True
+    assert packagesetup.setup_packages([first, second], "tool", str(tmp_path), options = packagesetup.InstallOptions(packages = ["Second"])) is True
     assert (actions(first), actions(second)) == ([], ["setup"])
 
 
@@ -141,7 +141,7 @@ def test_clean_wipes_the_whole_root(tmp_path):
     root = tmp_path / "tools"
     make_dirs(str(root), "First", "Other")
 
-    packagesetup.setup_packages([Package("First")], "tool", str(root), clean = True)
+    packagesetup.setup_packages([Package("First")], "tool", str(root), options = packagesetup.InstallOptions(clean = True))
 
     assert not root.exists()
 
@@ -149,7 +149,7 @@ def test_clean_wipes_the_whole_root(tmp_path):
 def test_clean_with_no_root_is_harmless(tmp_path):
     package = Package("First")
 
-    assert packagesetup.setup_packages([package], "tool", str(tmp_path / "missing"), clean = True) is True
+    assert packagesetup.setup_packages([package], "tool", str(tmp_path / "missing"), options = packagesetup.InstallOptions(clean = True)) is True
     assert actions(package) == ["setup"]
 
 
@@ -158,7 +158,7 @@ def test_force_wipes_each_program_dir_of_the_selected_package(tmp_path):
     make_dirs(str(tmp_path), "DosBoxX", "ScummVM", "Other")
     package = Package("Computer", programs = ["DosBoxX", "ScummVM"])
 
-    assert packagesetup.setup_packages([package], "emulator", str(tmp_path), force = True) is True
+    assert packagesetup.setup_packages([package], "emulator", str(tmp_path), options = packagesetup.InstallOptions(force = True)) is True
     assert sorted(os.listdir(tmp_path)) == ["Other"]
     assert actions(package) == ["setup"]
 
@@ -166,7 +166,7 @@ def test_force_wipes_each_program_dir_of_the_selected_package(tmp_path):
 def test_force_falls_back_to_the_package_name(tmp_path):
     make_dirs(str(tmp_path), "Plain", "Other")
 
-    packagesetup.setup_packages([Package("Plain", programs = [])], "tool", str(tmp_path), force = True)
+    packagesetup.setup_packages([Package("Plain", programs = [])], "tool", str(tmp_path), options = packagesetup.InstallOptions(force = True))
 
     assert sorted(os.listdir(tmp_path)) == ["Other"]
 
@@ -175,7 +175,7 @@ def test_force_spares_unselected_packages(tmp_path):
     make_dirs(str(tmp_path), "First", "Second")
 
     packagesetup.setup_packages(
-        [Package("First"), Package("Second")], "tool", str(tmp_path), force = True, packages = ["First"])
+        [Package("First"), Package("Second")], "tool", str(tmp_path), options = packagesetup.InstallOptions(force = True, packages = ["First"]))
 
     assert sorted(os.listdir(tmp_path)) == ["Second"]
 
@@ -183,7 +183,7 @@ def test_force_spares_unselected_packages(tmp_path):
 def test_force_with_nothing_installed_still_sets_up(tmp_path):
     package = Package("First")
 
-    assert packagesetup.setup_packages([package], "tool", str(tmp_path), force = True) is True
+    assert packagesetup.setup_packages([package], "tool", str(tmp_path), options = packagesetup.InstallOptions(force = True)) is True
     assert actions(package) == ["setup"]
 
 
@@ -205,8 +205,9 @@ def test_tools_and_emulators_use_their_own_list_and_root(monkeypatch, entry, lis
     monkeypatch.setattr(packagesetup, "setup_packages", setup_packages)
 
     assert getattr(packagesetup, entry)(
-        offline = True, configure = True, clean = True, force = True, packages = ["One"], setup_params = params) is True
+        options = packagesetup.InstallOptions(offline = True, configure = True, clean = True, force = True, packages = ["One"]), setup_params = params) is True
     assert received == {
         "package_list": package_list, "package_type": package_type, "root_dir": "/root/" + package_type,
-        "offline": True, "configure": True, "clean": True, "force": True, "packages": ["One"],
+        "options": packagesetup.InstallOptions(
+            offline = True, configure = True, clean = True, force = True, packages = ["One"]),
         "setup_params": params}

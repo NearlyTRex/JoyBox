@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import importlib
 import os
 import os.path
@@ -20,15 +21,35 @@ from joybox import background
 from joybox import process
 from joybox import platform_info
 
+# The part of the screen to capture: its top left corner, and its width and height; the whole
+# screen when empty
+@dataclasses.dataclass(frozen = True)
+class CaptureRegion:
+    origin: tuple = ()
+    resolution: tuple = ()
+
+# How long to keep taking screenshots, in the given units, and the seconds between them
+@dataclasses.dataclass(frozen = True)
+class ScreenshotTiming:
+    duration: int
+    interval: int
+    units_type: object = config.UnitType.SECONDS
+
+# What a video records: the region, the frames per second and the length in seconds
+@dataclasses.dataclass(frozen = True)
+class RecordingOptions:
+    region: CaptureRegion
+    framerate: int
+    duration: int
+
 # Get PIL.ImageGrab, imported on first use
 def _get_image_grab():
     return importlib.import_module("PIL.ImageGrab")
 
-# Grab the screen, or the region at origin of the given resolution, into an image file with Pillow; False when it fails
+# Grab the screen, or the region when it has an origin and resolution, into an image file with Pillow; False when it fails
 def capture_screenshot(
     output_file,
-    capture_origin = None,
-    capture_resolution = None,
+    region = CaptureRegion(),
     flags = runoptions.CallFlags()):
 
     # Check params
@@ -36,12 +57,12 @@ def capture_screenshot(
 
     # Get capture region
     capture_region = None
-    if capture_origin and capture_resolution:
+    if region.origin and region.resolution:
         capture_region = (
-            capture_origin[0],
-            capture_origin[1],
-            capture_origin[0] + capture_resolution[0],
-            capture_origin[1] + capture_resolution[1])
+            region.origin[0],
+            region.origin[1],
+            region.origin[0] + region.resolution[0],
+            region.origin[1] + region.resolution[1])
 
     # Capture screenshot
     if flags.verbose:
@@ -81,11 +102,8 @@ def _check_capture_result(run_success, output_file, flags):
 def capture_screenshot_while_running(
     run_func,
     output_file,
-    time_duration,
-    time_interval,
-    time_units_type,
-    capture_origin = None,
-    capture_resolution = None,
+    timing,
+    region = CaptureRegion(),
     flags = runoptions.CallFlags()):
 
     # Check params
@@ -95,16 +113,15 @@ def capture_screenshot_while_running(
     def capture_func():
         capture_screenshot(
             output_file = output_file,
-            capture_origin = capture_origin,
-            capture_resolution = capture_resolution,
+            region = region,
             flags = flags)
 
     # Create background job for capturing
     background_job = background.BackgroundJob(
         job_func = capture_func,
-        units_exact = time_duration,
-        units_type = time_units_type,
-        sleep_interval = time_interval)
+        units_exact = timing.duration,
+        units_type = timing.units_type,
+        sleep_interval = timing.interval)
 
     # Run given function while capturing
     run_success = _run_with_background_job(run_func, background_job)
@@ -157,21 +174,21 @@ def _get_windows_capture_sources(capture_origin):
     ]
 
 # The FFMpeg screen recording command, or None after logging that the platform has no video source
-def _build_capture_command(ffmpeg_tool, output_file, capture_origin, capture_resolution, capture_framerate, capture_duration, flags):
+def _build_capture_command(ffmpeg_tool, output_file, recording, flags):
 
     # Get capture command
     capture_cmd = [ffmpeg_tool]
     capture_cmd += [
         "-y",
-        "-video_size", "%sx%s" % (capture_resolution[0], capture_resolution[1]),
-        "-framerate", str(capture_framerate),
+        "-video_size", "%sx%s" % recording.region.resolution,
+        "-framerate", str(recording.framerate),
     ]
 
     # Add video/audio sources
     if platform_info.is_linux_platform():
-        capture_cmd += _get_linux_capture_sources(capture_origin, flags)
+        capture_cmd += _get_linux_capture_sources(recording.region.origin, flags)
     elif platform_info.is_windows_platform():
-        capture_cmd += _get_windows_capture_sources(capture_origin)
+        capture_cmd += _get_windows_capture_sources(recording.region.origin)
     else:
         logger.log_error("Video capture is not supported on this platform")
         return None
@@ -180,7 +197,7 @@ def _build_capture_command(ffmpeg_tool, output_file, capture_origin, capture_res
     capture_cmd += [
         "-c:v", "h264_nvenc",
         "-cq:v", "20",
-        "-t", str(capture_duration),
+        "-t", str(recording.duration),
         output_file
     ]
     return capture_cmd
@@ -199,10 +216,7 @@ def _get_capture_options(ffmpeg_tool, output_file):
 # Record the screen region, plus desktop audio on Linux, to an NVENC H.264 file with FFMpeg for the duration in seconds
 def capture_video(
     output_file,
-    capture_origin,
-    capture_resolution,
-    capture_framerate,
-    capture_duration,
+    recording,
     flags = runoptions.CallFlags()):
 
     # Check params
@@ -214,8 +228,7 @@ def capture_video(
         return False
 
     # Get capture command
-    capture_cmd = _build_capture_command(
-        ffmpeg_tool, output_file, capture_origin, capture_resolution, capture_framerate, capture_duration, flags)
+    capture_cmd = _build_capture_command(ffmpeg_tool, output_file, recording, flags)
     if not capture_cmd:
         return False
 
@@ -246,10 +259,7 @@ def _run_with_capture_thread(run_func, background_thread, ffmpeg_tool, flags):
 def capture_video_while_running(
     run_func,
     output_file,
-    capture_origin,
-    capture_resolution,
-    capture_framerate,
-    capture_duration,
+    recording,
     flags = runoptions.CallFlags()):
 
     # Check params
@@ -264,10 +274,7 @@ def capture_video_while_running(
     def capture_func():
         capture_video(
             output_file = output_file,
-            capture_origin = capture_origin,
-            capture_resolution = capture_resolution,
-            capture_framerate = capture_framerate,
-            capture_duration = capture_duration,
+            recording = recording,
             flags = flags)
 
     # Run given function while capturing on a background thread
@@ -299,11 +306,8 @@ def _run_with_screenshots(run_start, capture_file, capture_settings, flags):
     return capture_screenshot_while_running(
         run_func = run_start,
         output_file = capture_file,
-        time_duration = capture_settings["duration"],
-        time_interval = capture_settings["interval"],
-        time_units_type = config.UnitType.SECONDS,
-        capture_origin = capture_settings["origin"],
-        capture_resolution = capture_settings["resolution"],
+        timing = ScreenshotTiming(capture_settings["duration"], capture_settings["interval"]),
+        region = CaptureRegion(capture_settings["origin"], capture_settings["resolution"]),
         flags = flags)
 
 # Run while capturing video, or just run when the video exists and is not to be overwritten
@@ -313,10 +317,10 @@ def _run_with_video(run_start, capture_file, capture_settings, flags):
     return capture_video_while_running(
         run_func = run_start,
         output_file = capture_file,
-        capture_origin = capture_settings["origin"],
-        capture_resolution = capture_settings["resolution"],
-        capture_framerate = capture_settings["framerate"],
-        capture_duration = capture_settings["duration"],
+        recording = RecordingOptions(
+            region = CaptureRegion(capture_settings["origin"], capture_settings["resolution"]),
+            framerate = capture_settings["framerate"],
+            duration = capture_settings["duration"]),
         flags = flags)
 
 # Run a command while taking screenshots or video per the capture settings; existing captures are kept unless overwrite is set

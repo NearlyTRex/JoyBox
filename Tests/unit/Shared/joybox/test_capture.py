@@ -74,8 +74,7 @@ def test_a_screenshot_without_a_region_is_the_whole_screen(grabber, tmp_path):
 def test_a_screenshot_region_runs_from_the_origin_by_the_resolution(grabber, tmp_path):
     capture.capture_screenshot(
         str(tmp_path / "shot.png"),
-        capture_origin = (10, 20),
-        capture_resolution = (640, 480))
+        region = capture.CaptureRegion((10, 20), (640, 480)))
 
     assert grabber["regions"] == [(10, 20, 650, 500)]
 
@@ -152,9 +151,7 @@ def capture_while_running(output, run_func = None, **kwargs):
     return capture.capture_screenshot_while_running(
         run_func = run_func or (lambda: True),
         output_file = str(output),
-        time_duration = 30,
-        time_interval = 1,
-        time_units_type = config.UnitType.SECONDS,
+        timing = capture.ScreenshotTiming(30, 1),
         **kwargs)
 
 
@@ -183,7 +180,7 @@ def test_the_schedule_stops_even_when_the_game_fails(scheduler, tmp_path):
 
 def test_each_scheduled_capture_grabs_the_region(scheduler, grabber, tmp_path):
     output = tmp_path / "shot.png"
-    capture_while_running(output, capture_origin = (1, 2), capture_resolution = (3, 4))
+    capture_while_running(output, region = capture.CaptureRegion((1, 2), (3, 4)))
 
     scheduler["jobs"][0].job_func()
 
@@ -218,9 +215,7 @@ def test_a_screenshot_run_needs_something_to_run(scheduler, tmp_path):
         capture.capture_screenshot_while_running(
             run_func = None,
             output_file = str(tmp_path / "shot.png"),
-            time_duration = 30,
-            time_interval = 1,
-            time_units_type = config.UnitType.SECONDS)
+            timing = capture.ScreenshotTiming(30, 1))
 
 
 ###########################################################
@@ -255,10 +250,7 @@ def ffmpeg(monkeypatch, recording_command):
 def record_video(output, **kwargs):
     return capture.capture_video(
         output_file = str(output),
-        capture_origin = (10, 20),
-        capture_resolution = (640, 480),
-        capture_framerate = 30,
-        capture_duration = 60,
+        recording = capture.RecordingOptions(capture.CaptureRegion((10, 20), (640, 480)), framerate = 30, duration = 60),
         **kwargs)
 
 
@@ -399,10 +391,7 @@ def record_while_running(output, run_func = None, **kwargs):
     return capture.capture_video_while_running(
         run_func = run_func or (lambda: True),
         output_file = str(output),
-        capture_origin = (10, 20),
-        capture_resolution = (640, 480),
-        capture_framerate = 30,
-        capture_duration = 60,
+        recording = capture.RecordingOptions(capture.CaptureRegion((10, 20), (640, 480)), framerate = 30, duration = 60),
         **kwargs)
 
 
@@ -420,10 +409,8 @@ def test_the_recording_gets_the_capture_settings(recorder, tmp_path):
 
     video = recorder["videos"][0]
     assert video["output_file"] == str(tmp_path / "run.mp4")
-    assert video["capture_origin"] == (10, 20)
-    assert video["capture_resolution"] == (640, 480)
-    assert video["capture_framerate"] == 30
-    assert video["capture_duration"] == 60
+    assert video["recording"] == capture.RecordingOptions(
+        capture.CaptureRegion((10, 20), (640, 480)), framerate = 30, duration = 60)
     assert video["flags"].verbose is True
 
 
@@ -478,10 +465,7 @@ def test_a_video_run_needs_something_to_run(recorder, tmp_path):
         capture.capture_video_while_running(
             run_func = None,
             output_file = str(tmp_path / "run.mp4"),
-            capture_origin = (0, 0),
-            capture_resolution = (1, 1),
-            capture_framerate = 1,
-            capture_duration = 1)
+            recording = capture.RecordingOptions(capture.CaptureRegion((0, 0), (1, 1)), framerate = 1, duration = 1))
 
 
 ###########################################################
@@ -585,9 +569,8 @@ def test_a_screenshot_capture_uses_the_configured_region(capturing, tmp_path):
 
     call = capturing["screenshot"][0]
     assert call["output_file"] == str(tmp_path / "shot.png")
-    assert call["capture_origin"] == (10, 20)
-    assert call["capture_resolution"] == (640, 480)
-    assert call["time_units_type"] == config.UnitType.SECONDS
+    assert call["region"] == capture.CaptureRegion((10, 20), (640, 480))
+    assert call["timing"].units_type == config.UnitType.SECONDS
     assert len(capturing["runs"].calls) == 1
 
 
@@ -597,8 +580,8 @@ def test_a_screenshot_capture_uses_the_configured_timing(capturing, tmp_path):
 
     run(capture_type = config.CaptureType.SCREENSHOT, capture_file = str(tmp_path / "shot.png"))
 
-    assert capturing["screenshot"][0]["time_duration"] == 60
-    assert capturing["screenshot"][0]["time_interval"] == 2
+    assert capturing["screenshot"][0]["timing"].duration == 60
+    assert capturing["screenshot"][0]["timing"].interval == 2
 
 
 def test_an_existing_screenshot_is_kept_by_default(capturing, tmp_path):
@@ -631,10 +614,8 @@ def test_a_video_capture_uses_the_configured_region_and_rate(capturing, tmp_path
 
     call = capturing["video"][0]
     assert call["output_file"] == str(tmp_path / "run.mp4")
-    assert call["capture_origin"] == (0, 0)
-    assert call["capture_resolution"] == (1920, 1080)
-    assert call["capture_framerate"] == 60
-    assert call["capture_duration"] == 90
+    assert call["recording"] == capture.RecordingOptions(
+        capture.CaptureRegion((0, 0), (1920, 1080)), framerate = 60, duration = 90)
 
 
 def test_an_existing_video_is_kept_by_default(capturing, tmp_path):

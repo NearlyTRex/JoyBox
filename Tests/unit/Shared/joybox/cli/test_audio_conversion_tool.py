@@ -46,8 +46,8 @@ def test_a_file_is_converted_to_the_chosen_output(tool, tmp_path):
     [call] = tool.files
     assert call["input_file"] == str(book)
     assert call["output_file"] == "out.m4a"
-    assert call["activation_bytes"] == "1a2b3c4d"
-    assert call["overwrite"] is True
+    assert call["options"].activation_bytes == "1a2b3c4d"
+    assert call["options"].overwrite is True
 
 
 def test_a_directory_is_converted_book_by_book(tool, tmp_path):
@@ -58,7 +58,7 @@ def test_a_directory_is_converted_book_by_book(tool, tmp_path):
     assert call["input_dir"] == str(tmp_path)
     assert call["output_dir"] is None
     assert call["recursive"] is True
-    assert call["authcode_file"] == "authcode"
+    assert call["options"].authcode_file == "authcode"
 
 
 def test_a_failed_conversion_exits_with_an_error(tool, tmp_path):
