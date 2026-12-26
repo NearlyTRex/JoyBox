@@ -2,7 +2,7 @@
 import inspect
 
 # Local imports
-from joybox import ollamaactions
+from joybox.ollama import actions
 
 
 ###########################################################
@@ -16,13 +16,13 @@ def test_the_documented_actions_exist():
     # These names are the tool's positional argument.
     missing = [
         action for action in ["list", "available", "best", "pull", "delete", "info", "harness"]
-        if action not in ollamaactions.get_action_keys()]
+        if action not in actions.get_action_keys()]
 
     assert not missing, missing
 
 
 def test_every_action_is_callable():
-    uncallable = [action for action, handler in ollamaactions.ACTIONS.items() if not callable(handler)]
+    uncallable = [action for action, handler in actions.ACTIONS.items() if not callable(handler)]
 
     assert not uncallable, uncallable
 
@@ -30,7 +30,7 @@ def test_every_action_is_callable():
 def test_every_action_names_only_options_dispatch_offers():
     # Dispatch passes each action the options it names, so one it never offers raises at call time.
     unknown = [
-        (action, name) for action, handler in ollamaactions.ACTIONS.items()
+        (action, name) for action, handler in actions.ACTIONS.items()
         for name in inspect.signature(handler).parameters
         if name not in {"model_name", "purpose", "harness", "show_all"}]
 
@@ -38,7 +38,7 @@ def test_every_action_names_only_options_dispatch_offers():
 
 
 def test_an_unknown_action_fails_rather_than_raising():
-    assert ollamaactions.run_action("nonsense") is False
+    assert actions.run_action("nonsense") is False
 
 
 def test_dispatch_forwards_every_option(monkeypatch):
@@ -53,9 +53,9 @@ def test_dispatch_forwards_every_option(monkeypatch):
         })
         return True
 
-    monkeypatch.setitem(ollamaactions.ACTIONS, "list", fake_action)
+    monkeypatch.setitem(actions.ACTIONS, "list", fake_action)
 
-    assert ollamaactions.run_action(
+    assert actions.run_action(
         "list",
         model_name = "llama3",
         purpose = "tools",
@@ -71,5 +71,5 @@ def test_dispatch_forwards_every_option(monkeypatch):
 
 
 def test_dispatch_returns_what_the_action_returns(monkeypatch):
-    monkeypatch.setitem(ollamaactions.ACTIONS, "list", lambda **kwargs: False)
-    assert ollamaactions.run_action("list") is False
+    monkeypatch.setitem(actions.ACTIONS, "list", lambda **kwargs: False)
+    assert actions.run_action("list") is False

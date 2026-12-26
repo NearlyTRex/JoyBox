@@ -1,5 +1,5 @@
 # Local imports
-from joybox import ollamacatalog
+from joybox.ollama import catalog
 
 
 ###########################################################
@@ -7,14 +7,14 @@ from joybox import ollamacatalog
 ###########################################################
 
 def catalog_of(monkeypatch, models):
-    monkeypatch.setattr(ollamacatalog, "get_model_catalog", lambda purpose = None: models)
+    monkeypatch.setattr(catalog, "get_model_catalog", lambda purpose = None: models)
 
 
 def model(name = "model:8b", purpose = None, vram_mb = 5000, **extra):
     entry = {
         "name": name,
         "display": name,
-        "purpose": purpose or ollamacatalog.PURPOSE_CHAT,
+        "purpose": purpose or catalog.PURPOSE_CHAT,
         "params": "8B",
         "vram_mb": vram_mb,
         "description": "A model",

@@ -2,9 +2,9 @@
 import pytest
 
 # Local imports
-from joybox import ollama
-from joybox import ollamacatalog
-from joybox import ollamaactions
+from joybox.ollama import server
+from joybox.ollama import catalog
+from joybox.ollama import actions
 from fakes import RecordingCommand
 
 
@@ -17,19 +17,19 @@ from fakes import RecordingCommand
 
 def test_the_api_base_defaults_to_the_local_server(monkeypatch):
     monkeypatch.setattr(
-        ollama.settings, "get_value",
+        server.settings, "get_value",
         lambda section, field, default_value = None, throw_exception = True: default_value)
 
-    assert ollama.get_api_base() == ollama.OLLAMA_API_BASE_DEFAULT
+    assert server.get_api_base() == server.OLLAMA_API_BASE_DEFAULT
 
 
 def test_the_server_is_probed_at_the_configured_base(monkeypatch):
     probed = []
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "http://box:1234")
+    monkeypatch.setattr(server, "get_api_base", lambda: "http://box:1234")
     monkeypatch.setattr(
-        ollama.webrequests, "is_url_reachable", lambda url: probed.append(url) or True)
+        server.webrequests, "is_url_reachable", lambda url: probed.append(url) or True)
 
-    assert ollama.is_running() is True
+    assert server.is_running() is True
     assert probed == ["http://box:1234"]
 
 
@@ -41,10 +41,10 @@ def test_the_server_is_probed_at_the_configured_base(monkeypatch):
     ("http://llm:11434", False),
 ])
 def test_only_a_server_on_this_machine_is_local(monkeypatch, api_base, local):
-    monkeypatch.setattr(ollama, "get_ssh_host", lambda: "")
-    monkeypatch.setattr(ollama, "get_api_base", lambda: api_base)
+    monkeypatch.setattr(server, "get_ssh_host", lambda: "")
+    monkeypatch.setattr(server, "get_api_base", lambda: api_base)
 
-    assert ollama.is_local_server() is local
+    assert server.is_local_server() is local
 
 
 ###########################################################
@@ -55,21 +55,21 @@ def test_only_a_server_on_this_machine_is_local(monkeypatch, api_base, local):
 ###########################################################
 
 def test_a_tunnel_end_on_localhost_is_not_a_local_server(tunneled):
-    assert ollama.is_tunneled() is True
-    assert ollama.is_local_server() is False
+    assert server.is_tunneled() is True
+    assert server.is_local_server() is False
 
 
 def test_no_ssh_host_means_no_tunnel(tunneled):
     tunneled["ollama_ssh_host"] = ""
 
-    assert ollama.is_tunneled() is False
-    assert ollama.is_local_server() is True
+    assert server.is_tunneled() is False
+    assert server.is_local_server() is True
 
 
 def test_a_tunnel_that_is_down_starts_nothing_locally(tunneled, monkeypatch, recording_command):
-    monkeypatch.setattr(ollama, "is_running", lambda: False)
+    monkeypatch.setattr(server, "is_running", lambda: False)
 
-    assert ollama.start_serve() is False
+    assert server.start_serve() is False
     assert recording_command.ran() is False
 
 
@@ -82,7 +82,7 @@ def test_a_tunnel_that_is_down_starts_nothing_locally(tunneled, monkeypatch, rec
 
 def settings_of(monkeypatch, values):
     monkeypatch.setattr(
-        ollama.settings, "get_value",
+        server.settings, "get_value",
         lambda section, field, default_value = None, throw_exception = True:
             values.get(field, default_value))
 
@@ -91,31 +91,31 @@ def settings_of(monkeypatch, values):
 def test_a_size_setting_is_read_in_megabytes(monkeypatch, value, expected):
     settings_of(monkeypatch, {"ollama_gpu_vram_mb": value})
 
-    assert ollama.get_setting_mb("ollama_gpu_vram_mb") == expected
+    assert server.get_setting_mb("ollama_gpu_vram_mb") == expected
 
 
 @pytest.mark.parametrize("value", ["32GB", "-1", "1.5"])
 def test_a_size_setting_that_is_not_megabytes_is_ignored(monkeypatch, value):
     settings_of(monkeypatch, {"ollama_gpu_vram_mb": value})
 
-    assert ollama.get_setting_mb("ollama_gpu_vram_mb") is None
+    assert server.get_setting_mb("ollama_gpu_vram_mb") is None
 
 
 @pytest.fixture
 def machine(monkeypatch):
     state = {"warnings": []}
-    monkeypatch.setattr(ollama.hardware, "get_hardware_summary", lambda: {
+    monkeypatch.setattr(server.hardware, "get_hardware_summary", lambda: {
         "gpu_name": "Local card", "gpu_vram_total_mb": 4096, "gpu_vram_free_mb": 4000,
         "system_ram_mb": 16000, "system_ram_available_mb": 12000})
-    monkeypatch.setattr(ollama.logger, "log_warning", state["warnings"].append)
-    monkeypatch.setattr(ollama, "read_helper_report", lambda: state.get("report"))
+    monkeypatch.setattr(server.logger, "log_warning", state["warnings"].append)
+    monkeypatch.setattr(server, "read_helper_report", lambda: state.get("report"))
     return state
 
 
 def test_a_local_server_is_this_machine(monkeypatch, machine):
     settings_of(monkeypatch, {"ollama_api_base": "http://localhost:11434"})
 
-    hw = ollama.get_server_hardware()
+    hw = server.get_server_hardware()
 
     assert hw["gpu_vram_total_mb"] == 4096
     assert hw["gpu_count"] == 1
@@ -129,7 +129,7 @@ def test_configured_sizes_replace_what_this_machine_has(monkeypatch, machine):
         "ollama_gpu_vram_mb": "32768",
         "ollama_system_ram_mb": "65536"})
 
-    hw = ollama.get_server_hardware()
+    hw = server.get_server_hardware()
 
     assert hw["gpu_vram_total_mb"] == 32768
     assert hw["gpu_vram_free_mb"] == 32768
@@ -141,7 +141,7 @@ def test_configured_sizes_replace_what_this_machine_has(monkeypatch, machine):
 def test_a_remote_server_without_sizes_warns_it_is_judged_locally(monkeypatch, machine):
     settings_of(monkeypatch, {"ollama_api_base": "http://box:11434"})
 
-    hw = ollama.get_server_hardware()
+    hw = server.get_server_hardware()
 
     assert hw["gpu_vram_total_mb"] == 4096
     assert len(machine["warnings"]) == 1
@@ -165,7 +165,7 @@ def test_the_helper_report_describes_a_remote_server(monkeypatch, machine):
     settings_of(monkeypatch, {"ollama_api_base": "http://box:11434"})
     machine["report"] = REPORT
 
-    hw = ollama.get_server_hardware()
+    hw = server.get_server_hardware()
 
     assert hw["gpu_name"] == "Tesla PG500-216, Tesla V100"
     assert hw["gpu_vram_total_mb"] == 65536
@@ -180,7 +180,7 @@ def test_configured_sizes_win_over_the_helper_report(monkeypatch, machine):
     settings_of(monkeypatch, {"ollama_api_base": "http://box:11434", "ollama_gpu_vram_mb": "8192"})
     machine["report"] = REPORT
 
-    hw = ollama.get_server_hardware()
+    hw = server.get_server_hardware()
 
     assert hw["gpu_vram_total_mb"] == 8192
     assert hw["gpu_count"] == 2
@@ -191,7 +191,7 @@ def test_configured_sizes_win_over_the_helper_report(monkeypatch, machine):
 def helper_request(monkeypatch):
     state = {"urls": [], "reply": REPORT}
     monkeypatch.setattr(
-        ollama.webrequests, "get_remote_json", lambda url: state["urls"].append(url) or state["reply"])
+        server.webrequests, "get_remote_json", lambda url: state["urls"].append(url) or state["reply"])
     return state
 
 
@@ -201,95 +201,95 @@ def helper_request(monkeypatch):
     ("http://[fd00::15]:11434", "http://[fd00::15]:11435/hardware"),
 ])
 def test_the_helper_is_asked_on_the_server_host(monkeypatch, helper_request, api_base, url):
-    monkeypatch.setattr(ollama, "get_api_base", lambda: api_base)
+    monkeypatch.setattr(server, "get_api_base", lambda: api_base)
 
-    assert ollama.read_helper_report() == REPORT
+    assert server.read_helper_report() == REPORT
     assert helper_request["urls"] == [url]
 
 
 @pytest.mark.parametrize("reply", [None, [], {"gpus": []}])
 def test_a_server_without_a_helper_has_no_report(monkeypatch, helper_request, reply):
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "http://box:11434")
+    monkeypatch.setattr(server, "get_api_base", lambda: "http://box:11434")
     helper_request["reply"] = reply
 
-    assert ollama.read_helper_report() is None
+    assert server.read_helper_report() is None
 
 
 def test_an_api_base_without_a_host_has_no_report(monkeypatch, helper_request):
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "not a url")
+    monkeypatch.setattr(server, "get_api_base", lambda: "not a url")
 
-    assert ollama.read_helper_report() is None
+    assert server.read_helper_report() is None
     assert helper_request["urls"] == []
 
 
 def test_the_listing_prints_the_server_hardware(monkeypatch):
     printed = []
-    monkeypatch.setattr(ollama, "get_server_hardware", lambda: {
+    monkeypatch.setattr(server, "get_server_hardware", lambda: {
         "gpu_vram_total_mb": 32768, "system_ram_mb": 65536})
-    monkeypatch.setattr(ollama.hardware, "print_hardware_summary", lambda hw = None: printed.append(hw))
-    monkeypatch.setattr(ollamacatalog, "get_recommended_models", lambda **kwargs: [])
+    monkeypatch.setattr(server.hardware, "print_hardware_summary", lambda hw = None: printed.append(hw))
+    monkeypatch.setattr(catalog, "get_recommended_models", lambda **kwargs: [])
 
-    ollamaactions.action_available(purpose = ollamacatalog.PURPOSE_CHAT)
+    actions.action_available(purpose = catalog.PURPOSE_CHAT)
 
     assert printed == [{"gpu_vram_total_mb": 32768, "system_ram_mb": 65536}]
 
 
 @pytest.fixture
-def server(monkeypatch):
+def started(monkeypatch):
     state = {"probes": [], "sleeps": 0}
-    monkeypatch.setattr(ollama, "get_ssh_host", lambda: "")
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "http://localhost:11434")
-    monkeypatch.setattr(ollama, "is_running", lambda: state["probes"].pop(0))
+    monkeypatch.setattr(server, "get_ssh_host", lambda: "")
+    monkeypatch.setattr(server, "get_api_base", lambda: "http://localhost:11434")
+    monkeypatch.setattr(server, "is_running", lambda: state["probes"].pop(0))
     monkeypatch.setattr(
-        ollama.runtime, "sleep_program",
+        server.runtime, "sleep_program",
         lambda seconds: state.__setitem__("sleeps", state["sleeps"] + 1))
     state["command"] = RecordingCommand(monkeypatch)
     return state
 
 
-def test_a_running_server_is_not_started_again(server):
-    server["probes"] = [True]
+def test_a_running_server_is_not_started_again(started):
+    started["probes"] = [True]
 
-    assert ollama.start_serve() is True
-    assert server["command"].ran() is False
-
-
-def test_a_stopped_server_is_started_as_a_daemon(server):
-    server["probes"] = [False, False, True]
-
-    assert ollama.start_serve() is True
-    assert server["command"].only() == ["ollama", "serve"]
-    assert server["command"].options().is_daemon() is True
-    assert server["sleeps"] == 2
+    assert server.start_serve() is True
+    assert started["command"].ran() is False
 
 
-def test_a_server_that_never_answers_fails_to_start(server):
-    server["probes"] = [False] * 11
+def test_a_stopped_server_is_started_as_a_daemon(started):
+    started["probes"] = [False, False, True]
 
-    assert ollama.start_serve() is False
-    assert server["sleeps"] == 10
-
-
-def test_a_remote_server_that_is_not_answering_is_not_started(monkeypatch, server):
-    server["probes"] = [False]
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "http://box:11434")
-
-    assert ollama.start_serve() is False
-    assert server["command"].ran() is False
+    assert server.start_serve() is True
+    assert started["command"].only() == ["ollama", "serve"]
+    assert started["command"].options().is_daemon() is True
+    assert started["sleeps"] == 2
 
 
-def test_ensure_running_leaves_a_running_server_alone(monkeypatch, server):
-    server["probes"] = [True]
-    monkeypatch.setattr(ollama, "start_serve", lambda: pytest.fail("started"))
+def test_a_server_that_never_answers_fails_to_start(started):
+    started["probes"] = [False] * 11
 
-    assert ollama.ensure_running() is True
+    assert server.start_serve() is False
+    assert started["sleeps"] == 10
 
 
-def test_ensure_running_starts_a_stopped_server(monkeypatch, server):
-    server["probes"] = [False]
-    monkeypatch.setattr(ollama, "start_serve", lambda: True)
+def test_a_remote_server_that_is_not_answering_is_not_started(monkeypatch, started):
+    started["probes"] = [False]
+    monkeypatch.setattr(server, "get_api_base", lambda: "http://box:11434")
 
-    assert ollama.ensure_running() is True
+    assert server.start_serve() is False
+    assert started["command"].ran() is False
+
+
+def test_ensure_running_leaves_a_running_server_alone(monkeypatch, started):
+    started["probes"] = [True]
+    monkeypatch.setattr(server, "start_serve", lambda: pytest.fail("started"))
+
+    assert server.ensure_running() is True
+
+
+def test_ensure_running_starts_a_stopped_server(monkeypatch, started):
+    started["probes"] = [False]
+    monkeypatch.setattr(server, "start_serve", lambda: True)
+
+    assert server.ensure_running() is True
 
 
 ###########################################################
@@ -298,7 +298,7 @@ def test_ensure_running_starts_a_stopped_server(monkeypatch, server):
 
 def test_installed_models_are_read_from_the_tags_endpoint(monkeypatch):
     requested = []
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "http://box")
+    monkeypatch.setattr(server, "get_api_base", lambda: "http://box")
 
     def get_remote_json(url):
         requested.append(url)
@@ -308,9 +308,9 @@ def test_installed_models_are_read_from_the_tags_endpoint(monkeypatch):
                 "quantization_level": "Q4_0", "format": "gguf"}},
             {"name": "alpha:7b"},
         ]}
-    monkeypatch.setattr(ollama.webrequests, "get_remote_json", get_remote_json)
+    monkeypatch.setattr(server.webrequests, "get_remote_json", get_remote_json)
 
-    models = ollama.list_installed_models()
+    models = server.list_installed_models()
 
     assert requested == ["http://box/api/tags"]
     assert [m["name"] for m in models] == ["alpha:7b", "zeta:1b"]
@@ -323,14 +323,14 @@ def test_installed_models_are_read_from_the_tags_endpoint(monkeypatch):
 
 @pytest.mark.parametrize("reply", [None, {}, {"error": "x"}])
 def test_an_unusable_tags_reply_lists_nothing(monkeypatch, reply):
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "http://box")
-    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: reply)
+    monkeypatch.setattr(server, "get_api_base", lambda: "http://box")
+    monkeypatch.setattr(server.webrequests, "get_remote_json", lambda url: reply)
 
-    assert ollama.list_installed_models() == []
+    assert server.list_installed_models() == []
 
 
 def test_installed_models_are_listed_with_their_details(monkeypatch):
-    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: {"models": [{
+    monkeypatch.setattr(server.webrequests, "get_remote_json", lambda url: {"models": [{
         "name": "qwen3:8b",
         "size": 5 * (1024 ** 3),
         "details": {
@@ -341,7 +341,7 @@ def test_installed_models_are_listed_with_their_details(monkeypatch):
         },
     }]})
 
-    models = ollama.list_installed_models()
+    models = server.list_installed_models()
 
     assert models[0]["name"] == "qwen3:8b"
     assert models[0]["size_gb"] == 5.0
@@ -349,19 +349,19 @@ def test_installed_models_are_listed_with_their_details(monkeypatch):
 
 
 def test_installed_models_are_listed_in_order(monkeypatch):
-    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: {"models": [
+    monkeypatch.setattr(server.webrequests, "get_remote_json", lambda url: {"models": [
         {"name": "qwen3:8b"},
         {"name": "gemma3:12b"},
     ]})
 
-    assert [entry["name"] for entry in ollama.list_installed_models()] == \
+    assert [entry["name"] for entry in server.list_installed_models()] == \
         ["gemma3:12b", "qwen3:8b"]
 
 
 def test_a_model_without_details_still_lists(monkeypatch):
-    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: {"models": [{"name": "bare"}]})
+    monkeypatch.setattr(server.webrequests, "get_remote_json", lambda url: {"models": [{"name": "bare"}]})
 
-    assert ollama.list_installed_models()[0] == {
+    assert server.list_installed_models()[0] == {
         "name": "bare",
         "size_bytes": 0,
         "size_gb": 0.0,
@@ -374,9 +374,9 @@ def test_a_model_without_details_still_lists(monkeypatch):
 
 @pytest.mark.parametrize("response", [None, {}, {"error": "nope"}])
 def test_an_unusable_response_lists_nothing(monkeypatch, response):
-    monkeypatch.setattr(ollama.webrequests, "get_remote_json", lambda url: response)
+    monkeypatch.setattr(server.webrequests, "get_remote_json", lambda url: response)
 
-    assert ollama.list_installed_models() == []
+    assert server.list_installed_models() == []
 
 
 ###########################################################
@@ -386,20 +386,20 @@ def test_an_unusable_response_lists_nothing(monkeypatch, response):
 def test_a_pull_streams_its_progress(monkeypatch):
     recorder = RecordingCommand(monkeypatch)
 
-    assert ollama.pull_model("qwen3:8b") is True
+    assert server.pull_model("qwen3:8b") is True
     assert recorder.only() == ["ollama", "pull", "qwen3:8b"]
     assert recorder.options().is_passthrough() is True
 
 
 @pytest.mark.parametrize("action", [
-    lambda: ollama.pull_model("qwen3:8b"),
-    lambda: ollama.delete_model("qwen3:8b"),
-    lambda: ollama.show_model("qwen3:8b"),
+    lambda: server.pull_model("qwen3:8b"),
+    lambda: server.delete_model("qwen3:8b"),
+    lambda: server.show_model("qwen3:8b"),
 ])
 def test_model_commands_act_on_the_configured_server(monkeypatch, action):
     # The ollama command ignores the setting and reads OLLAMA_HOST
     recorder = RecordingCommand(monkeypatch, output = "details")
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "http://box:11434")
+    monkeypatch.setattr(server, "get_api_base", lambda: "http://box:11434")
 
     action()
 
@@ -409,25 +409,25 @@ def test_model_commands_act_on_the_configured_server(monkeypatch, action):
 def test_a_failed_pull_reports_failure(monkeypatch):
     RecordingCommand(monkeypatch, returncode = 1)
 
-    assert ollama.pull_model("qwen3:8b") is False
+    assert server.pull_model("qwen3:8b") is False
 
 
 @pytest.mark.parametrize("returncode, expected", [(0, True), (1, False)])
 def test_a_delete_reports_its_outcome(monkeypatch, returncode, expected):
     recorder = RecordingCommand(monkeypatch, returncode = returncode)
 
-    assert ollama.delete_model("qwen3:8b") is expected
+    assert server.delete_model("qwen3:8b") is expected
     assert recorder.only() == ["ollama", "rm", "qwen3:8b"]
 
 
 def test_model_information_is_the_command_output(monkeypatch):
     recorder = RecordingCommand(monkeypatch, output = "details")
 
-    assert ollama.show_model("qwen3:8b") == "details"
+    assert server.show_model("qwen3:8b") == "details"
     assert recorder.only() == ["ollama", "show", "qwen3:8b"]
 
 
 def test_no_output_is_no_information(monkeypatch):
     RecordingCommand(monkeypatch, output = "")
 
-    assert ollama.show_model("qwen3:8b") is None
+    assert server.show_model("qwen3:8b") is None

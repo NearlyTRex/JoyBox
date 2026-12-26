@@ -14,8 +14,8 @@ from joybox import dispatch
 from joybox import environment
 from joybox import logger
 from joybox import webrequests
-from joybox import ollama
-from joybox import ollamacatalog
+from joybox.ollama import server
+from joybox.ollama import catalog
 from joybox import programs
 from joybox import prompts
 from joybox import serialization
@@ -212,12 +212,12 @@ def check_context_window(model_name, requirement):
     req = HARNESSES[requirement] if isinstance(requirement, str) else requirement
     name = req["name"]
     min_tokens = req["min_tokens"]
-    quant_options = ollamacatalog.get_quantization_options(model_name)
+    quant_options = catalog.get_quantization_options(model_name)
     if not quant_options:
         logger.log_info("Context info unavailable, proceeding.")
         return True
     context_str = quant_options[0].get("context", "")
-    context_tokens = ollamacatalog.parse_context_tokens(context_str)
+    context_tokens = catalog.parse_context_tokens(context_str)
     if context_tokens <= 0:
         logger.log_info("Context info unavailable, proceeding.")
         return True
@@ -238,7 +238,7 @@ def launch_harness(model_name, harness = DEFAULT_HARNESS):
         return False
 
     # Fill templates ({api_base} without trailing slash so "{api_base}/v1" is clean)
-    api_base = ollama.get_api_base().rstrip("/")
+    api_base = server.get_api_base().rstrip("/")
     context_tokens = get_variant_context_tokens(model_name)
     def fill(value):
         return value.replace("{api_base}", api_base).replace("{model}", model_name) \
@@ -327,11 +327,11 @@ def get_coding_candidates(vram_mb, context_tokens = CODING_CONTEXT_TOKENS, gpu_c
     for rank, entry in enumerate(CODING_MODELS):
         family = entry["name"].split(":", 1)[0]
         if family not in tags_by_family:
-            tags_by_family[family] = ollamacatalog.get_model_tags(family)
+            tags_by_family[family] = catalog.get_model_tags(family)
         tag = next((t for t in tags_by_family[family] if t["full_name"] == entry["name"]), None)
         if not tag:
             continue
-        if ollamacatalog.parse_context_tokens(tag["context"]) < context_tokens:
+        if catalog.parse_context_tokens(tag["context"]) < context_tokens:
             continue
         loaded_mb = estimate_loaded_mb(tag["size_mb"], entry["kv_kb_per_token"], context_tokens, gpu_count)
         if loaded_mb > vram_mb:
@@ -341,7 +341,7 @@ def get_coding_candidates(vram_mb, context_tokens = CODING_CONTEXT_TOKENS, gpu_c
 
 # Read the context window a model was trained for, or None when unknown
 def get_trained_context_tokens(model_name):
-    shown = webrequests.post_remote_json(ollama.get_api_base() + "/api/show", data = {"model": model_name}, timeout = 30)
+    shown = webrequests.post_remote_json(server.get_api_base() + "/api/show", data = {"model": model_name}, timeout = 30)
     info = (shown or {}).get("model_info") or {}
     trained = info.get("%s.context_length" % info.get("general.architecture"))
     return trained if isinstance(trained, int) and trained > 0 else None
@@ -357,7 +357,7 @@ def create_context_variant(model_name, context_tokens):
             model_name, trained, context_tokens // 1024))
         return None
     result = webrequests.post_remote_json(
-        ollama.get_api_base() + "/api/create",
+        server.get_api_base() + "/api/create",
         data = {"model": variant, "from": model_name,
             "parameters": {"num_ctx": context_tokens}, "stream": False},
         timeout = 120)
@@ -370,13 +370,13 @@ def create_context_variant(model_name, context_tokens):
 # How long it then stays loaded is left to the server's own setting.
 def is_loaded_on_gpu(model_name):
     loaded = webrequests.post_remote_json(
-        ollama.get_api_base() + "/api/generate",
+        server.get_api_base() + "/api/generate",
         data = {"model": model_name, "prompt": "", "stream": False},
         timeout = 900)
     if loaded is None:
         logger.log_error("%s did not load" % model_name)
         return False
-    running = webrequests.get_remote_json(ollama.get_api_base() + "/api/ps") or {}
+    running = webrequests.get_remote_json(server.get_api_base() + "/api/ps") or {}
     for entry in running.get("models", []):
         if entry.get("name") == model_name or entry.get("model") == model_name:
             size = entry.get("size", 0)
@@ -385,13 +385,13 @@ def is_loaded_on_gpu(model_name):
 
 # Prepare a named model for coding: pulled, its context built in, and on the GPUs
 def prepare_coding_variant(model_name, context_tokens = CODING_CONTEXT_TOKENS, ask = True):
-    installed = {m["name"] for m in ollama.list_installed_models()}
+    installed = {m["name"] for m in server.list_installed_models()}
     variant = get_context_variant_name(model_name, context_tokens)
     if variant not in installed:
         if model_name not in installed:
             if ask and not prompts.prompt_for_confirmation("Pull %s now?" % model_name, default_yes = True):
                 return None
-            if not ollama.pull_model(model_name):
+            if not server.pull_model(model_name):
                 return None
         if not create_context_variant(model_name, context_tokens):
             return None
@@ -404,9 +404,9 @@ def prepare_coding_variant(model_name, context_tokens = CODING_CONTEXT_TOKENS, a
 # Find the best coding model for the server and prepare it, most capable first; a
 # declined pull falls back to the next, and one prepared earlier is only loaded
 def prepare_coding_model(context_tokens = CODING_CONTEXT_TOKENS, ask = True):
-    if not ollama.ensure_running():
+    if not server.ensure_running():
         return None
-    hw = ollama.get_server_hardware()
+    hw = server.get_server_hardware()
     candidates = get_coding_candidates(hw["gpu_vram_total_mb"], context_tokens, hw["gpu_count"])
     if not candidates:
         logger.log_error("No coding model fits %d MB of VRAM with a %dK context" % (

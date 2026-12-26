@@ -11,7 +11,7 @@ from joybox import config
 from joybox import environment
 from joybox import locker
 from joybox import lockerinfo
-from joybox import ollama
+from joybox.ollama import server
 from joybox import commandoptions
 from joybox import sandbox
 from joybox import webfetch
@@ -92,9 +92,9 @@ def game_tree(tmp_path, monkeypatch):
 def tunneled(monkeypatch):
     values = {"ollama_ssh_host": "testuser@llm"}
     monkeypatch.setattr(
-        ollama.settings, "get_value",
+        server.settings, "get_value",
         lambda section, field, default_value = None, throw_exception = True: values.get(field, default_value))
-    monkeypatch.setattr(ollama, "get_api_base", lambda: "http://localhost:11444")
+    monkeypatch.setattr(server, "get_api_base", lambda: "http://localhost:11444")
     return values
 
 

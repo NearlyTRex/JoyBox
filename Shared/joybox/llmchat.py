@@ -12,8 +12,8 @@ import urllib.request
 from joybox import chunkers
 from joybox import dispatch
 from joybox import logger
-from joybox import ollama
-from joybox import ollamaagents
+from joybox.ollama import server
+from joybox.ollama import agents
 from joybox import serialization
 from joybox import claude
 from joybox import terminal
@@ -41,7 +41,7 @@ class OllamaBackend:
     kind = BACKEND_OLLAMA
 
     def __init__(self, endpoint = None):
-        self.endpoint = endpoint or ollama.get_api_base()
+        self.endpoint = endpoint or server.get_api_base()
 
     # Model ids the Ollama server lists on its OpenAI-compatible route; empty when unreachable
     def models(self):
@@ -237,7 +237,7 @@ CODING_CONTEXT_TOKENS = 32768
 # Choose the model for the coding preset: the one named, or the best coding
 # model the Ollama server can hold, prepared as ollama_tool's code action does
 def get_coding_model(model = None):
-    return model or ollamaagents.prepare_coding_model(CODING_CONTEXT_TOKENS)
+    return model or agents.prepare_coding_model(CODING_CONTEXT_TOKENS)
 
 ###########################################################
 # Session

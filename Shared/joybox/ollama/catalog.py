@@ -7,7 +7,7 @@ import re
 # Local imports
 from joybox import logger
 from joybox import webrequests
-from joybox import ollama
+from joybox.ollama import server
 
 ###########################################################
 # Model catalog
@@ -322,7 +322,7 @@ def classify_model_fit(model, vram_mb, ram_mb):
 def _resolve_memory_sizes(vram_mb, ram_mb):
     if vram_mb is not None and ram_mb is not None:
         return vram_mb, ram_mb
-    hw = ollama.get_server_hardware()
+    hw = server.get_server_hardware()
     return (
         hw["gpu_vram_total_mb"] if vram_mb is None else vram_mb,
         hw["system_ram_mb"] if ram_mb is None else ram_mb)
