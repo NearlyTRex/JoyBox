@@ -178,6 +178,6 @@ def extractors(monkeypatch):
     (None, None, "archive"),
 ])
 def test_a_disc_image_is_extracted_by_its_filesystem_and_method(extractors, filesystem, extract_method, expected):
-    iso.extract_disc_image("/in/Game.iso", "/out", filesystem, extract_method)
+    iso.extract_disc_image("/in/Game.iso", "/out", iso.DiscExtraction(filesystem, extract_method))
 
     assert extractors == [(expected, "/in/Game.iso")]

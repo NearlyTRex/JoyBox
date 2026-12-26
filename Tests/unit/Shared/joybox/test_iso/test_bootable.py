@@ -115,10 +115,10 @@ def test_packing_runs_the_bootable_command(installed, recording_command, tmp_pat
 
     assert iso.create_bootable_iso(
         str(image), "/tree", volume_name = "A Volume",
-        efi_boot_image = "/work/efi.img") is True
+        boot_images = iso.BootImages(efi_boot_image = "/work/efi.img")) is True
     assert recording_command.only() == iso.get_bootable_iso_command(
         iso_tool = "/tools/xorriso", iso_file = str(image), source_dir = "/tree",
-        volume_name = "A Volume", efi_boot_image = "/work/efi.img")
+        volume_name = "A Volume", boot_images = iso.BootImages(efi_boot_image = "/work/efi.img"))
     assert str(image) in recording_command.options().get_output_paths()
 
 

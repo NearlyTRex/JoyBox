@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 import os.path
 import re
@@ -14,6 +15,21 @@ from joybox import paths
 from joybox import fileops
 from joybox import runoptions
 from joybox import sandboxpaths
+
+# How an archive is made: its password, and the size to split it into volumes at, such as 4g
+@dataclasses.dataclass(frozen = True)
+class CompressionOptions:
+    password: str | None = dataclasses.field(default = None, repr = False)
+    volume_size: str | None = None
+
+# What goes into an archive: the paths given to 7-Zip, the directory they are added from, and
+# the original file or directory to remove afterwards, if any
+@dataclasses.dataclass(frozen = True)
+class ArchiveSource:
+    paths_to_add: list
+    cwd: str
+    original: str | None = None
+    original_is_directory: bool = False
 
 # 7-Zip flags for a zip or 7z archive, plus password and volume-split flags when given
 def get_archive_compression_flags(archive_type, password, volume_size):
@@ -109,15 +125,13 @@ def _get_create_tool_and_type(archive_file):
         return None, None
     return archive_tool, archive_type
 
-# Run 7-Zip's add command for the given paths from cwd; True when it exits 0
+# Run 7-Zip's add command for the source's paths; True when it exits 0
 def _run_create_command(
     archive_tool,
     archive_type,
     archive_file,
-    paths_to_add,
-    cwd,
-    password,
-    volume_size,
+    source,
+    compression,
     flags):
 
     # Get create command
@@ -127,18 +141,18 @@ def _run_create_command(
     ]
     create_command += get_archive_compression_flags(
         archive_type = archive_type,
-        password = password,
-        volume_size = volume_size)
+        password = compression.password,
+        volume_size = compression.volume_size)
     create_command += [
         archive_file
     ]
-    create_command += paths_to_add
+    create_command += source.paths_to_add
 
     # Run create command
     code = command.run_returncode_command(
         cmd = create_command,
         options = commandbase.create_command_options(
-            cwd = cwd,
+            cwd = source.cwd,
             output_paths = [archive_file],
             blocking_processes = [archive_tool]),
         flags = flags)
@@ -155,17 +169,13 @@ def _remove_original(original, original_is_directory, flags):
             src = original,
             flags = flags)
 
-# Run the add command, remove the original file or directory when given, then check the output
+# Run the add command, remove the source's original when it has one, then check the output
 def _create_archive(
     archive_tool,
     archive_type,
     archive_file,
-    paths_to_add,
-    cwd,
-    password,
-    volume_size,
-    original,
-    original_is_directory,
+    source,
+    compression,
     flags):
 
     # Run create command
@@ -173,29 +183,26 @@ def _create_archive(
         archive_tool = archive_tool,
         archive_type = archive_type,
         archive_file = archive_file,
-        paths_to_add = paths_to_add,
-        cwd = cwd,
-        password = password,
-        volume_size = volume_size,
+        source = source,
+        compression = compression,
         flags = flags)
     if not created:
         return False
 
     # Clean up
-    _remove_original(original, original_is_directory, flags)
+    _remove_original(source.original, source.original_is_directory, flags)
 
     # Check output files
     return check_archive_compression_output_files(
         archive_file = archive_file,
-        volume_size = volume_size,
+        volume_size = compression.volume_size,
         flags = flags)
 
 # Compress one file into an archive with 7-Zip, optionally deleting the source; False on any failure
 def create_archive_from_file(
     archive_file,
     source_file,
-    password = None,
-    volume_size = None,
+    compression = CompressionOptions(),
     delete_original = False,
     flags = runoptions.CallFlags()):
 
@@ -215,12 +222,11 @@ def create_archive_from_file(
         archive_tool = archive_tool,
         archive_type = archive_type,
         archive_file = archive_file,
-        paths_to_add = [path_to_add],
-        cwd = paths.get_filename_directory(source_file),
-        password = password,
-        volume_size = volume_size,
-        original = source_file if delete_original else None,
-        original_is_directory = False,
+        source = ArchiveSource(
+            paths_to_add = [path_to_add],
+            cwd = paths.get_filename_directory(source_file),
+            original = source_file if delete_original else None),
+        compression = compression,
         flags = flags)
 
 # The folder's top-level entries minus excludes, as paths 7-Zip can read
@@ -241,8 +247,7 @@ def create_archive_from_folder(
     archive_file,
     source_dir,
     excludes = (),
-    password = None,
-    volume_size = None,
+    compression = CompressionOptions(),
     delete_original = False,
     flags = runoptions.CallFlags()):
 
@@ -259,12 +264,12 @@ def create_archive_from_folder(
         archive_tool = archive_tool,
         archive_type = archive_type,
         archive_file = archive_file,
-        paths_to_add = objs_to_add,
-        cwd = source_dir,
-        password = password,
-        volume_size = volume_size,
-        original = source_dir if delete_original else None,
-        original_is_directory = True,
+        source = ArchiveSource(
+            paths_to_add = objs_to_add,
+            cwd = source_dir,
+            original = source_dir if delete_original else None,
+            original_is_directory = True),
+        compression = compression,
         flags = flags)
 
 # The tool that unpacks this archive: tar, unrar, unar, or 7-Zip for the rest
@@ -565,8 +570,7 @@ def archive_files_in_directory(
     input_dir,
     archive_type,
     file_types,
-    password = None,
-    volume_size = None,
+    compression = CompressionOptions(),
     delete_originals = False,
     flags = runoptions.CallFlags()):
     for obj in paths.get_directory_contents(input_dir):
@@ -581,8 +585,7 @@ def archive_files_in_directory(
         create_archive_from_file(
             archive_file = output_file,
             source_file = obj_path,
-            password = password,
-            volume_size = volume_size,
+            compression = compression,
             delete_original = delete_originals,
             flags = flags)
 
@@ -591,8 +594,7 @@ def archive_files_in_directory(
 def archive_folders_in_directory(
     input_dir,
     archive_type,
-    password = None,
-    volume_size = None,
+    compression = CompressionOptions(),
     delete_originals = False,
     flags = runoptions.CallFlags()):
     for obj in paths.get_directory_contents(input_dir):
@@ -605,8 +607,7 @@ def archive_folders_in_directory(
         create_archive_from_folder(
             archive_file = output_file,
             source_dir = obj_path,
-            password = password,
-            volume_size = volume_size,
+            compression = compression,
             delete_original = delete_originals,
             flags = flags)
 

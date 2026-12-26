@@ -230,12 +230,14 @@ def stock(monkeypatch, tmp_path):
 
 
 def build(stock, tmp_path, **kwargs):
-    defaults = dict(
+    image = {"source_file": stock["source_file"]}
+    image.update({name: kwargs.pop(name) for name in ("source_file", "download_file") if name in kwargs})
+    profile = kwargs.pop("profile", complete_profile())
+    return autoinstall.build_autoinstall_image(
         output_file = str(tmp_path / "out" / "autoinstall.iso"),
-        source_file = stock["source_file"],
-        profile = complete_profile())
-    defaults.update(kwargs)
-    return autoinstall.build_autoinstall_image(**defaults)
+        profile = profile,
+        stock = autoinstall.StockImage(**image),
+        seed = autoinstall.SeedFiles(**kwargs))
 
 
 def test_an_image_is_built_from_the_stock_one(stock, tmp_path):
@@ -245,9 +247,9 @@ def test_an_image_is_built_from_the_stock_one(stock, tmp_path):
     work_dir = str(stock["work_dir"])
     assert created["iso_file"] == str(tmp_path / "out" / "autoinstall.iso")
     assert created["volume_name"] == "Ubuntu-Server 24.04"
-    assert created["bios_boot_image"] == autoinstall.BIOS_BOOT_IMAGE
-    assert created["efi_boot_image"] == os.path.join(work_dir, "efi.img")
-    assert created["mbr_image"] == os.path.join(work_dir, "mbr.img")
+    assert created["boot_images"].bios_boot_image == autoinstall.BIOS_BOOT_IMAGE
+    assert created["boot_images"].efi_boot_image == os.path.join(work_dir, "efi.img")
+    assert created["boot_images"].mbr_image == os.path.join(work_dir, "mbr.img")
     assert created["user_data"].startswith("#cloud-config\n")
     assert "autoinstall ds=nocloud" in created["grub"]
     assert (tmp_path / "out").is_dir()

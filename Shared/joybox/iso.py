@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 import os.path
 
@@ -15,6 +16,23 @@ from joybox import programs
 from joybox import archive
 from joybox import hfs
 from joybox import platform_info
+
+# The boot images that make an iso bootable: the bios one, by its path inside the iso, the efi
+# system partition, and the boot code for the system area
+@dataclasses.dataclass(frozen = True)
+class BootImages:
+    bios_boot_image: str | None = None
+    efi_boot_image: str | None = None
+    mbr_image: str | None = None
+
+# How disc images are extracted: the filesystem to read, as an ISO or an archive, and what
+# happens to files already extracted and to the image afterwards
+@dataclasses.dataclass(frozen = True)
+class DiscExtraction:
+    filesystem: config.DiscFilesystemType | None = None
+    extract_method: config.DiscExtractType | None = None
+    skip_existing: bool = False
+    delete_original: bool = False
 
 # Check if iso is mounted
 def is_iso_mounted(iso_file, mount_dir):
@@ -397,9 +415,7 @@ def get_bootable_iso_command(
     iso_file,
     source_dir,
     volume_name = None,
-    bios_boot_image = None,
-    efi_boot_image = None,
-    mbr_image = None):
+    boot_images = BootImages()):
     create_cmd = [
         iso_tool,
         "-as", "mkisofs",
@@ -408,8 +424,8 @@ def get_bootable_iso_command(
     ]
     if volume_name:
         create_cmd += ["-V", volume_name]
-    create_cmd += _get_bootable_partition_args(mbr_image, efi_boot_image)
-    create_cmd += _get_bootable_eltorito_args(bios_boot_image, efi_boot_image)
+    create_cmd += _get_bootable_partition_args(boot_images.mbr_image, boot_images.efi_boot_image)
+    create_cmd += _get_bootable_eltorito_args(boot_images.bios_boot_image, boot_images.efi_boot_image)
     create_cmd += ["-o", iso_file, source_dir]
     return create_cmd
 
@@ -418,9 +434,7 @@ def create_bootable_iso(
     iso_file,
     source_dir,
     volume_name = None,
-    bios_boot_image = None,
-    efi_boot_image = None,
-    mbr_image = None,
+    boot_images = BootImages(),
     flags = runoptions.CallFlags()):
 
     # Get tool
@@ -435,9 +449,7 @@ def create_bootable_iso(
             iso_file = iso_file,
             source_dir = source_dir,
             volume_name = volume_name,
-            bios_boot_image = bios_boot_image,
-            efi_boot_image = efi_boot_image,
-            mbr_image = mbr_image),
+            boot_images = boot_images),
         options = commandbase.create_command_options(
             output_paths = [iso_file],
             blocking_processes = [iso_tool]),
@@ -622,30 +634,30 @@ def unmount_iso(
 ###########################################################
 
 # Extract one disc image: the Mac side for HFS, otherwise as an ISO or as a 7-Zip archive
-def extract_disc_image(image_file, output_dir, filesystem, extract_method, skip_existing = False, delete_original = False, flags = runoptions.CallFlags()):
-    if filesystem == config.DiscFilesystemType.HFS:
+def extract_disc_image(image_file, output_dir, extraction = DiscExtraction(), flags = runoptions.CallFlags()):
+    if extraction.filesystem == config.DiscFilesystemType.HFS:
         hfs.extract_hfs(
             image_file = image_file,
             extract_dir = output_dir,
-            delete_original = delete_original,
+            delete_original = extraction.delete_original,
             flags = flags)
-    elif extract_method == config.DiscExtractType.ISO:
+    elif extraction.extract_method == config.DiscExtractType.ISO:
         extract_iso(
             iso_file = image_file,
             extract_dir = output_dir,
-            delete_original = delete_original,
+            delete_original = extraction.delete_original,
             flags = flags)
     else:
         archive.extract_archive(
             archive_file = image_file,
             extract_dir = output_dir,
-            skip_existing = skip_existing,
-            delete_original = delete_original,
+            skip_existing = extraction.skip_existing,
+            delete_original = extraction.delete_original,
             flags = flags)
 
 # Extract each ISO and Toast image under the input path into a folder beside it, skipping
 # images whose folder already exists
-def extract_disc_images(input_path, filesystem, extract_method, skip_existing = False, delete_originals = False, flags = runoptions.CallFlags()):
+def extract_disc_images(input_path, extraction = DiscExtraction(), flags = runoptions.CallFlags()):
     disc_image_extensions = [config.DiscImageFileType.ISO.cval(), config.DiscImageFileType.TOAST.cval()]
     for file in paths.build_file_list_by_extensions(input_path, extensions = disc_image_extensions):
         current_dir = paths.get_filename_directory(file)
@@ -653,11 +665,7 @@ def extract_disc_images(input_path, filesystem, extract_method, skip_existing = 
         output_dir = paths.join_paths(current_dir, current_basename)
         if paths.is_path_directory(output_dir):
             continue
-        extract_disc_image(
-            file, output_dir, filesystem, extract_method,
-            skip_existing = skip_existing,
-            delete_original = delete_originals,
-            flags = flags)
+        extract_disc_image(file, output_dir, extraction, flags = flags)
 
 # Build an ISO from each top-level folder in the input directory, skipping existing ISOs; each
 # image takes its folder's name as its volume name when auto_volume_name is set

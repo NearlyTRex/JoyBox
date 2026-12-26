@@ -622,7 +622,7 @@ def test_an_archive_is_split_into_volumes(source, archiving, tmp_path):
     # Remote lockers reject single files past a few gigabytes.
     backup.archive_folder(backup.TreePaths(str(source), str(tmp_path / "out")), "Backup")
 
-    assert archiving["archived"][0]["options"]["volume_size"] == "4092m"
+    assert archiving["archived"][0]["options"]["compression"].volume_size == "4092m"
 
 
 def test_excluded_paths_are_kept_out_of_the_archive(source, archiving, tmp_path):

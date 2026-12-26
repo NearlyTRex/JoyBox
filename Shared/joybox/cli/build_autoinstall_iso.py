@@ -72,11 +72,11 @@ def main():
         output_dir = parser.get_output_path(check_exists = False),
         output_name = args.output_name,
         profile = profile,
-        source_file = args.source_iso,
-        overlay_file = args.overlay,
-        user_data_file = args.user_data,
-        verify = not args.skip_verify,
-        verify_signature = not args.skip_signature,
+        stock = autoinstall.StockImage(
+            source_file = args.source_iso,
+            verify = not args.skip_verify,
+            verify_signature = not args.skip_signature),
+        seed = autoinstall.SeedFiles(overlay_file = args.overlay, user_data_file = args.user_data),
         flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling

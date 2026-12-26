@@ -2,17 +2,18 @@
 from joybox import iso
 
 
-def bootable_command(**kwargs):
-    defaults = dict(
+def bootable_command(volume_name = "A Volume", **kwargs):
+    boot_images = {
+        "bios_boot_image": "boot/grub/i386-pc/eltorito.img",
+        "efi_boot_image": "/work/efi.img",
+        "mbr_image": "/work/mbr.img",
+        **kwargs}
+    return iso.get_bootable_iso_command(
         iso_tool = "/tools/xorriso",
         iso_file = "/out.iso",
         source_dir = "/tree",
-        volume_name = "A Volume",
-        bios_boot_image = "boot/grub/i386-pc/eltorito.img",
-        efi_boot_image = "/work/efi.img",
-        mbr_image = "/work/mbr.img")
-    defaults.update(kwargs)
-    return iso.get_bootable_iso_command(**defaults)
+        volume_name = volume_name,
+        boot_images = iso.BootImages(**boot_images))
 
 
 # As xorriso prints it, including the colon in its own label

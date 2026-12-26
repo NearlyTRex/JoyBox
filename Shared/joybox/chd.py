@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 import os.path
 import re
@@ -198,21 +199,28 @@ def get_cue_track_types(cue_file):
     cue_text = serialization.read_text_file(cue_file) or ""
     return re.findall(r"^\s*TRACK\s+\d+\s+(\S+)", cue_text, flags = re.MULTILINE | re.IGNORECASE)
 
+# A chd's contents unpacked into a binary image and its cue sheet
+@dataclasses.dataclass(frozen = True)
+class UnpackedDisc:
+    chd_file: str
+    bin_file: str
+    cue_file: str
+
 # Split a cue/bin's tracks into a directory. bchunk cannot read a lone 2048-byte data track,
 # so that is moved as the iso itself; any others bchunk splits into numbered tracks.
-def split_cue_bin_tracks(bchunk_tool, chd_file, bin_file, cue_file, tracks_dir, iso_file, flags = runoptions.CallFlags()):
-    track_types = get_cue_track_types(cue_file)
+def split_cue_bin_tracks(bchunk_tool, disc, tracks_dir, iso_file, flags = runoptions.CallFlags()):
+    track_types = get_cue_track_types(disc.cue_file)
     if len(track_types) == 1 and track_types[0] in iso_track_types:
         return fileops.move_file_or_directory(
-            src = bin_file,
+            src = disc.bin_file,
             dest = paths.join_paths(tracks_dir, paths.get_filename_file(iso_file)),
             flags = flags.having(pretend_run = False))
     unsupported_types = sorted(set(track_types) - set(bchunk_track_types))
     if not track_types or unsupported_types:
-        logger.log_error("Bchunk cannot split the tracks of %s (%s)" % (chd_file, ", ".join(unsupported_types) or "no tracks"))
+        logger.log_error("Bchunk cannot split the tracks of %s (%s)" % (disc.chd_file, ", ".join(unsupported_types) or "no tracks"))
         return False
     code = command.run_returncode_command(
-        cmd = [bchunk_tool, bin_file, cue_file, paths.join_paths(tracks_dir, paths.get_filename_basename(iso_file))],
+        cmd = [bchunk_tool, disc.bin_file, disc.cue_file, paths.join_paths(tracks_dir, paths.get_filename_basename(iso_file))],
         options = commandbase.create_command_options(
             blocking_processes = [bchunk_tool]),
         flags = flags.having(pretend_run = False))
@@ -238,12 +246,12 @@ def move_split_tracks(chd_file, tracks_dir, iso_file, flags = runoptions.CallFla
 
 # Split an unpacked cue/bin through a tracks directory under tmp_dir into the iso, or
 # numbered tracks beside it; False when bchunk cannot split it or writes nothing
-def split_cue_bin_to_iso(bchunk_tool, chd_file, bin_file, cue_file, tmp_dir, iso_file, flags = runoptions.CallFlags()):
+def split_cue_bin_to_iso(bchunk_tool, disc, tmp_dir, iso_file, flags = runoptions.CallFlags()):
     tracks_dir = paths.join_paths(tmp_dir, "tracks")
     fileops.make_directory(src = tracks_dir, flags = runoptions.CallFlags(verbose = flags.verbose))
-    if not split_cue_bin_tracks(bchunk_tool, chd_file, bin_file, cue_file, tracks_dir, iso_file, flags):
+    if not split_cue_bin_tracks(bchunk_tool, disc, tracks_dir, iso_file, flags):
         return False
-    return move_split_tracks(chd_file, tracks_dir, iso_file, flags)
+    return move_split_tracks(disc.chd_file, tracks_dir, iso_file, flags)
 
 # Unpack a chd to cue/bin and split it into an iso, or numbered tracks beside it for multi-track discs, with bchunk
 def extract_disc_chd_to_iso(
@@ -272,7 +280,7 @@ def extract_disc_chd_to_iso(
         # A pretend run has no cue to read
         if flags.pretend_run:
             return True
-        if not split_cue_bin_to_iso(bchunk_tool, chd_file, tmp_bin, tmp_cue, tmp_dir, iso_file, flags):
+        if not split_cue_bin_to_iso(bchunk_tool, UnpackedDisc(chd_file, tmp_bin, tmp_cue), tmp_dir, iso_file, flags):
             return False
     if delete_original:
         fileops.remove_file(src = chd_file, flags = flags.having(pretend_run = False))

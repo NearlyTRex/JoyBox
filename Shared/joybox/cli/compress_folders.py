@@ -34,7 +34,9 @@ def main():
     # Compress folders
     archive.archive_folders_in_directory(
         input_dir = input_path,
-        **options,
+        archive_type = options["archive_type"],
+        compression = archive.CompressionOptions(options["password"], options["volume_size"]),
+        delete_originals = options["delete_originals"],
         flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling

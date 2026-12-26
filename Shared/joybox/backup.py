@@ -329,7 +329,7 @@ def archive_folder_into(tree, archive_file_name, clean_output, transfer_options,
             archive_file = tmp_archive_file,
             source_dir = tree.input_path,
             excludes = tree.exclude_paths or (),
-            volume_size = "4092m",
+            compression = archive.CompressionOptions(volume_size = "4092m"),
             flags = flags):
             logger.log_error("Unable to archive backup files from %s to %s" % (tree.input_path, tree.output_path))
             return False

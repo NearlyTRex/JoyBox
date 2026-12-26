@@ -1,6 +1,7 @@
 # Imports
 import importlib
 import copy
+import dataclasses
 import re
 
 # Local imports
@@ -611,9 +612,10 @@ def _repack_image(stock_image, output_file, profile, overlay, user_data, flags):
             iso_file = output_file,
             source_dir = iso_dir,
             volume_name = ubunturelease.get_volume_name(profile.get("version")),
-            bios_boot_image = BIOS_BOOT_IMAGE,
-            efi_boot_image = iso.get_iso_efi_boot_image(work_dir),
-            mbr_image = iso.get_iso_mbr_image(work_dir),
+            boot_images = iso.BootImages(
+                bios_boot_image = BIOS_BOOT_IMAGE,
+                efi_boot_image = iso.get_iso_efi_boot_image(work_dir),
+                mbr_image = iso.get_iso_mbr_image(work_dir)),
             flags = flags)
 
 # The output file's directory, made if missing; None after logging when it cannot be.
@@ -629,45 +631,54 @@ def _make_output_directory(output_file, flags):
         return None
     return output_dir
 
-# The given or downloaded stock image once the output's directory is made; the download goes
-# to download_file, by default beside the output; None when either step fails
-def _get_stock_image(output_file, download_file, version, source_file, verify, verify_signature, flags):
+# Where the stock image comes from: a given file, or a download to download_file, by default
+# beside the output, checked against its published checksum and that checksum's signature
+@dataclasses.dataclass(frozen = True)
+class StockImage:
+    source_file: str | None = None
+    download_file: str | None = None
+    verify: bool = True
+    verify_signature: bool = True
+
+# Files that change the generated seed: an overlay merged into it, or a whole user-data file used instead
+@dataclasses.dataclass(frozen = True)
+class SeedFiles:
+    overlay_file: str | None = None
+    user_data_file: str | None = None
+
+# The given or downloaded stock image once the output's directory is made; None when
+# either step fails
+def _get_stock_image(output_file, version, stock, flags):
     output_dir = _make_output_directory(output_file, flags)
     if output_dir is None:
         return None
-    if not download_file:
-        download_file = paths.join_paths(output_dir, "ubuntu-server-%s.iso" % version)
+    download_file = stock.download_file or paths.join_paths(output_dir, "ubuntu-server-%s.iso" % version)
     return obtain_source_image(
         output_file = download_file,
         version = version,
-        source_file = source_file,
-        verify = verify,
-        verify_signature = verify_signature,
+        source_file = stock.source_file,
+        verify = stock.verify,
+        verify_signature = stock.verify_signature,
         flags = flags)
 
 # Repack a stock Ubuntu Server ISO, downloaded unless given, with a seed from the install profile or a user-data file
 # and a bootloader patched to use it, staying BIOS and EFI bootable; False on any failure
 def build_autoinstall_image(
     output_file,
-    source_file = None,
-    download_file = None,
     profile = None,
-    overlay_file = None,
-    user_data_file = None,
-    verify = True,
-    verify_signature = True,
+    stock = StockImage(),
+    seed = SeedFiles(),
     flags = runoptions.CallFlags()):
 
     # Check everything the build needs before anything is downloaded
     if profile is None:
         profile = get_install_profile()
-    ok, user_data, overlay = _gather_build_inputs(profile, user_data_file, overlay_file, flags)
+    ok, user_data, overlay = _gather_build_inputs(profile, seed.user_data_file, seed.overlay_file, flags)
     if not ok:
         return False
 
     # Get the stock image, beside the output unless told otherwise
-    stock_image = _get_stock_image(
-        output_file, download_file, profile.get("version"), source_file, verify, verify_signature, flags)
+    stock_image = _get_stock_image(output_file, profile.get("version"), stock, flags)
     if not stock_image:
         return False
 
@@ -718,23 +729,17 @@ def build_autoinstall_image_in_directory(
     output_dir,
     output_name,
     profile,
-    source_file = None,
-    overlay_file = None,
-    user_data_file = None,
-    verify = True,
-    verify_signature = True,
+    stock = StockImage(),
+    seed = SeedFiles(),
     flags = runoptions.CallFlags()):
     if not paths.is_path_valid(output_dir):
         output_dir = fileops.get_working_directory()
     output_file = paths.join_paths(output_dir, output_name)
     success = build_autoinstall_image(
         output_file = output_file,
-        source_file = source_file,
         profile = profile,
-        overlay_file = overlay_file,
-        user_data_file = user_data_file,
-        verify = verify,
-        verify_signature = verify_signature,
+        stock = stock,
+        seed = seed,
         flags = flags)
     if not success:
         logger.log_error("Unable to build autoinstall image")
