@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
+from joybox import runoptions
 from joybox.cli import psv_rom_tool
 
 
@@ -44,7 +45,7 @@ def test_verify_only_checks_the_dump(tool, tmp_path):
 
     assert tool.previews == [("PSV ROM tool", ["Path: %s" % tmp_path, "Action: Verify"])]
     assert tool.calls == [("verify_psv", {"psv_file": str(tmp_path / "Game.psv"),
-        "verbose": False, "pretend_run": False, "exit_on_failure": False})]
+        "flags": runoptions.CallFlags()})]
 
 
 def test_without_an_action_nothing_is_called(tool, tmp_path):

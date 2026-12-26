@@ -6,6 +6,7 @@ import types
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import webpage
 from joybox import webfetch
 from webpage_helpers import FakeDriver
@@ -96,7 +97,7 @@ def test_a_plain_request_carries_its_params_and_a_timeout(fetches):
 def test_the_driver_loads_the_url_with_its_params(fetches, monkeypatch, url, params, expected):
     loaded = []
 
-    def get_page_source(driver, url = None, verbose = False, pretend_run = False, exit_on_failure = False):
+    def get_page_source(driver, url = None, flags = runoptions.CallFlags()):
         loaded.append(url)
         return "<html>driver</html>"
     monkeypatch.setattr(webpage, "get_page_source", get_page_source)
@@ -118,7 +119,7 @@ def test_the_driver_is_shut_down_when_reading_the_page_quits(fetches):
     fetches["source_error"] = SystemExit(1)
 
     with pytest.raises(SystemExit):
-        webfetch.get_website_text("https://store.example", exit_on_failure = True)
+        webfetch.get_website_text("https://store.example", flags = runoptions.CallFlags(exit_on_failure = True))
     assert fetches["destroyed"] == [fetches["driver"]]
 
 
@@ -127,14 +128,14 @@ def test_a_page_nothing_can_fetch_can_quit_the_program(fetches):
     fetches["error"] = real_requests.ConnectionError("no route to host")
 
     with pytest.raises(SystemExit):
-        webfetch.get_website_text("https://store.example", exit_on_failure = True)
+        webfetch.get_website_text("https://store.example", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_fetched_page_does_not_quit_the_program(fetches):
     fetches["driver"] = None
 
     assert webfetch.get_website_text(
-        "https://store.example", exit_on_failure = True) == "<html>requests</html>"
+        "https://store.example", flags = runoptions.CallFlags(exit_on_failure = True)) == "<html>requests</html>"
 
 
 @pytest.mark.parametrize("driver,source,error,expected", [
@@ -147,8 +148,8 @@ def test_verbose_fetching_returns_the_same_text(fetches, driver, source, error, 
     fetches.update(driver = driver, source = source, error = error)
 
     assert webfetch.get_website_text(
-        "https://store.example", params = {"q": "x"}, verbose = True) == expected
-    assert webfetch.get_website_text("https://store.example", verbose = True) == expected
+        "https://store.example", params = {"q": "x"}, flags = runoptions.CallFlags(verbose = True)) == expected
+    assert webfetch.get_website_text("https://store.example", flags = runoptions.CallFlags(verbose = True)) == expected
 
 
 ###########################################################
@@ -188,25 +189,24 @@ def test_an_empty_href_is_skipped(page):
 
 
 def test_fetch_options_are_passed_through(page):
-    matching(page, "", params = {"q": 1}, verbose = True, pretend_run = True,
-             exit_on_failure = True)
+    matching(page, "", params = {"q": 1}, flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     assert page["calls"] == [{
         "url": "https://releases.example/list", "params": {"q": 1},
-        "verbose": True, "pretend_run": True, "exit_on_failure": True}]
+        "flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}]
 
 
 @pytest.mark.parametrize("verbose", [False, True])
 def test_an_unparseable_page_matches_nothing(page, monkeypatch, verbose):
     monkeypatch.setattr(webpage, "parse_html_page_source", lambda text: None)
 
-    assert matching(page, "<html></html>", verbose = verbose) == []
+    assert matching(page, "<html></html>", flags = runoptions.CallFlags(verbose = verbose)) == []
 
 
 def test_verbose_matching_returns_the_same_urls(page):
     html = '<a href="https://cdn.example/app.zip">x</a><a href="/other">y</a>'
 
-    assert matching(page, html, starts_with = "https://cdn", verbose = True) == \
+    assert matching(page, html, starts_with = "https://cdn", flags = runoptions.CallFlags(verbose = True)) == \
         matching(page, html, starts_with = "https://cdn")
 
 
@@ -214,13 +214,12 @@ def test_verbose_matching_returns_the_same_urls(page):
 # Picking one url
 ###########################################################
 
-def pick(page, html, **kwargs):
+def pick(page, html, get_latest = False, **kwargs):
     page["html"] = html
     return webfetch.get_matching_url(
         url = "https://releases.example/list",
         base_url = "https://releases.example",
-        starts_with = "https://cdn",
-        ends_with = r"\.zip",
+        match = webfetch.UrlMatch("https://cdn", r"\.zip", get_latest = get_latest),
         **kwargs)
 
 
@@ -236,17 +235,17 @@ def test_the_latest_release_is_ordered_by_number_not_by_digit(page):
 
 def test_the_latest_of_one_release_is_that_release(page):
     assert pick(page, '<a href="https://cdn.example/app.zip">x</a>',
-                get_latest = True, verbose = True) == "https://cdn.example/app.zip"
+                get_latest = True, flags = runoptions.CallFlags(verbose = True)) == "https://cdn.example/app.zip"
 
 
 def test_verbose_picking_returns_the_same_url(page):
     html = '<a href="https://cdn.example/a.zip">a</a><a href="https://cdn.example/b.zip">b</a>'
 
-    assert pick(page, html, params = {"q": 1}, verbose = True) == "https://cdn.example/a.zip"
+    assert pick(page, html, params = {"q": 1}, flags = runoptions.CallFlags(verbose = True)) == "https://cdn.example/a.zip"
 
 
 def test_verbose_picking_with_no_match_yields_nothing(page):
-    assert pick(page, "<p>none</p>", verbose = True) is None
+    assert pick(page, "<p>none</p>", flags = runoptions.CallFlags(verbose = True)) is None
 
 
 @pytest.mark.parametrize("names,latest", [
@@ -261,7 +260,7 @@ def test_natural_ordering_picks_the_highest_name(names, latest):
 def test_the_latest_url_is_the_one_whose_name_sorts_highest():
     urls = ["https://cdn.example/1.2/app-1.2.zip", "https://cdn.example/1.10/app-1.10.zip"]
 
-    assert webfetch.select_latest_url(urls, verbose = True) == "https://cdn.example/1.10/app-1.10.zip"
+    assert webfetch.select_latest_url(urls, flags = runoptions.CallFlags(verbose = True)) == "https://cdn.example/1.10/app-1.10.zip"
 
 
 def test_of_urls_sharing_a_name_the_last_listed_is_latest():
@@ -418,8 +417,7 @@ def test_the_first_match_is_taken_by_default(page):
     found = webfetch.get_matching_url(
         url = "https://releases.example/list",
         base_url = "https://releases.example",
-        starts_with = "https://cdn",
-        ends_with = r"\.zip")
+        match = webfetch.UrlMatch("https://cdn", r"\.zip"))
 
     assert found == "https://cdn.example/app-1.0.zip"
 
@@ -436,9 +434,7 @@ def test_the_latest_release_can_be_asked_for(page):
     found = webfetch.get_matching_url(
         url = "https://releases.example/list",
         base_url = "https://releases.example",
-        starts_with = "https://cdn",
-        ends_with = r"\.zip",
-        get_latest = True)
+        match = webfetch.UrlMatch("https://cdn", r"\.zip", get_latest = True))
 
     assert found == "https://cdn.example/app-3.0.zip"
 
@@ -449,5 +445,4 @@ def test_nothing_matching_yields_nothing(page):
     assert webfetch.get_matching_url(
         url = "https://releases.example/list",
         base_url = "https://releases.example",
-        starts_with = "https://cdn",
-        ends_with = r"\.zip") is None
+        match = webfetch.UrlMatch("https://cdn", r"\.zip")) is None

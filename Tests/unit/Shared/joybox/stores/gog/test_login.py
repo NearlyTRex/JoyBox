@@ -6,6 +6,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox.stores import gog
 
 
@@ -169,7 +170,7 @@ def test_a_saved_password_login_that_leaves_it_signed_out_falls_back_to_the_brow
 
 
 def test_a_pretend_login_does_not_check_the_status(gog_store, tools, logins, login_status):
-    assert gog_store.login_lgog_downloader(pretend_run = True) is True
+    assert gog_store.login_lgog_downloader(flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert login_status["calls"] == []
 
@@ -263,7 +264,7 @@ def test_without_usable_tokens_heroic_gogdl_signs_in_through_its_browser(gog_sto
 def test_a_pretend_login_writes_no_auth_file(gog_store, auth_json):
     write_tokens(gog_store, TOKENS)
 
-    assert gog_store.login_heroic_gogdl(pretend_run = True) is True
+    assert gog_store.login_heroic_gogdl(flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not auth_json.exists()
 
 

@@ -8,6 +8,9 @@ from joybox import programs
 from joybox import release
 from joybox import sourcebuild
 from joybox.tools import pegasus
+from joybox import desktopentry
+from joybox import fileops
+from fakes import flat_options
 
 
 ###########################################################
@@ -20,7 +23,7 @@ class Recorder:
         self.results = list(results or [])
 
     def __call__(self, **kwargs):
-        self.calls.append(kwargs)
+        self.calls.append(flat_options(kwargs))
         return self.results.pop(0) if self.results else True
 
 
@@ -193,7 +196,7 @@ def test_configure_without_metadata_writes_empty_game_dirs(tools_root):
 
 def test_configure_stops_when_a_file_cannot_be_written(monkeypatch, tools_root):
     touched = Recorder([False])
-    monkeypatch.setattr(pegasus.toolbase.fileops, "touch_file", touched)
+    monkeypatch.setattr(fileops, "touch_file", touched)
 
     assert not pegasus.Pegasus().configure()
     assert len(touched.calls) == 1
@@ -201,7 +204,7 @@ def test_configure_stops_when_a_file_cannot_be_written(monkeypatch, tools_root):
 
 def test_configure_puts_pegasus_in_the_menu(monkeypatch, tools_root):
     launchers = Recorder([True])
-    monkeypatch.setattr(pegasus.toolbase.desktopentry, "set_launcher", launchers)
+    monkeypatch.setattr(desktopentry, "set_launcher", launchers)
 
     assert pegasus.Pegasus().configure()
 
@@ -210,6 +213,6 @@ def test_configure_puts_pegasus_in_the_menu(monkeypatch, tools_root):
 
 
 def test_a_failed_pegasus_launcher_fails_the_configure(monkeypatch, tools_root):
-    monkeypatch.setattr(pegasus.toolbase.desktopentry, "set_launcher", Recorder([False]))
+    monkeypatch.setattr(desktopentry, "set_launcher", Recorder([False]))
 
     assert not pegasus.Pegasus().configure()

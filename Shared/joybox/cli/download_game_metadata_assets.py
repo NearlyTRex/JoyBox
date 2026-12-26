@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import environment
 from joybox import collection
@@ -44,8 +45,7 @@ def main():
     for game_info in gamecollection.iterate_selected_game_infos(
         parser = parser,
         generation_mode = args.generation_mode,
-        verbose = args.verbose,
-        exit_on_failure = args.exit_on_failure):
+        flags = runoptions.CallFlags.of(args)):
         games_to_process.append(game_info)
 
     # Show preview
@@ -59,9 +59,7 @@ def main():
         asset_type = args.asset_type,
         skip_existing = args.skip_existing,
         locker_type = args.locker_type,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

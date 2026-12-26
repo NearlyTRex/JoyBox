@@ -7,6 +7,7 @@ import time
 from joybox import command
 from joybox import commandbase
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 from joybox import logger
 from joybox import fileops
@@ -48,9 +49,7 @@ class GogLogin(storebase.StoreBase):
     # user logs in and pastes back the page it lands on; GOG often refuses scripted logins
     def login_lgog_downloader(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get tool
         gog_tool = programs.find_tool_program("LGOGDownloader")
@@ -58,46 +57,44 @@ class GogLogin(storebase.StoreBase):
             return False
 
         # Try the saved password first
-        with self.lgog_login_file(verbose = verbose, pretend_run = pretend_run) as has_password:
+        with self.lgog_login_file(flags = flags) as has_password:
             if has_password:
-                if self.run_lgog_login(gog_tool, "--login", verbose, pretend_run):
+                if self.run_lgog_login(gog_tool, "--login", flags.having(exit_on_failure = False)):
                     return True
                 logger.log_info("GOG refused the saved password login, so signing in through the browser instead")
 
         # Sign in through the browser
-        return self.run_lgog_login(gog_tool, "--browser-login", verbose, pretend_run, exit_on_failure)
+        return self.run_lgog_login(gog_tool, "--browser-login", flags)
 
     # Run one LGOGDownloader login mode interactively; True when it exits cleanly and is then
     # signed in, since a login can exit cleanly with only its Galaxy half signed in
-    def run_lgog_login(self, gog_tool, login_flag, verbose = False, pretend_run = False, exit_on_failure = False):
+    def run_lgog_login(self, gog_tool, login_flag, flags = runoptions.CallFlags()):
         code = command.run_interactive_command(
             cmd = [gog_tool, login_flag],
             options = commandbase.create_command_options(
                 blocking_processes = [gog_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
             return False
-        if pretend_run or self.is_lgog_signed_in(gog_tool, verbose = verbose):
+        if flags.pretend_run or self.is_lgog_signed_in(gog_tool, flags = flags):
             return True
         logger.log_warning("LGOGDownloader %s finished, but it is not signed in to both GOG Galaxy and the gog.com website, which the game list needs" % login_flag)
         return False
 
     # Whether LGOGDownloader's Galaxy tokens and gog.com website session both work, asked
     # with stdin closed so it cannot stop at a sign-in prompt
-    def is_lgog_signed_in(self, gog_tool, verbose = False):
+    def is_lgog_signed_in(self, gog_tool, flags = runoptions.CallFlags()):
         code = command.run_returncode_command(
             cmd = [gog_tool, "--check-login-status"],
             options = commandbase.create_command_options(
                 stdin_input = ""),
-            verbose = verbose)
+            flags = runoptions.CallFlags(verbose = flags.verbose))
         return code == 0
 
     # Hand LGOGDownloader the saved password through its login file for the length of the
     # block, removing it after; yields whether there was a password to hand it
     @contextlib.contextmanager
-    def lgog_login_file(self, verbose = False, pretend_run = False):
+    def lgog_login_file(self, flags = runoptions.CallFlags()):
         login_file = paths.join_paths(self.get_lgog_config_dir(), "login.txt")
         password = settings.get_value("UserData.GOG", "gog_password", throw_exception = False)
         if not password:
@@ -108,12 +105,11 @@ class GogLogin(storebase.StoreBase):
             src = login_file,
             contents = "%s\n%s\n" % (self.get_email(), password),
             private = True,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags.having(exit_on_failure = False))
         try:
             yield True
         finally:
-            fileops.remove_file(login_file, verbose = verbose, pretend_run = pretend_run)
+            fileops.remove_file(login_file, flags = flags.having(exit_on_failure = False))
 
     # HeroicGogDL's auth json entry built from LGOGDownloader's Galaxy tokens, which come
     # from the same GOG client; None when there are no usable tokens
@@ -138,9 +134,7 @@ class GogLogin(storebase.StoreBase):
     # Login HeroicGogDL
     def login_heroic_gogdl(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get tool
         python_tool = programs.find_tool_program("PythonVenvPython")
@@ -158,9 +152,7 @@ class GogLogin(storebase.StoreBase):
             return serialization.write_json_file(
                 src = auth_json,
                 json_data = heroic_auth,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
 
         # Get login command
         login_cmd = [
@@ -172,17 +164,13 @@ class GogLogin(storebase.StoreBase):
         # Run login command
         code = command.run_interactive_command(
             cmd = login_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         return code == 0
 
     # Sign in to both LGOGDownloader and HeroicGogDL interactively; True only when both succeed
     def login(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check if already logged in
         if self.is_logged_in():
@@ -190,17 +178,13 @@ class GogLogin(storebase.StoreBase):
 
         # Login LGOGDownloader
         success = self.login_lgog_downloader(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
 
         # Login HeroicGogDL
         success = self.login_heroic_gogdl(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
 

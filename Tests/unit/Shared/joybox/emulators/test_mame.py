@@ -1,11 +1,13 @@
-# Imports
+# Third-party imports
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import sourcebuild
 from joybox import release
 from joybox import config
 from joybox.emulators import mame
+from joybox import emulatorcommon
 from emulator_helpers import ConfigureSeams, Release
 
 
@@ -55,7 +57,7 @@ def test_identity():
 ###########################################################
 
 def test_setup_downloads_windows_and_builds_linux(online):
-    params = config.SetupParams(locker_type = "local", verbose = True)
+    params = config.SetupParams(locker_type = "local", flags = runoptions.CallFlags(verbose = True))
 
     assert mame.Mame().setup(params) is True
 
@@ -149,7 +151,7 @@ def test_configure_fails_when_a_system_file_cannot_be_copied(configure):
 
 
 def test_a_pretend_configure_succeeds_without_real_hashes(configure):
-    assert mame.Mame().configure(config.SetupParams(pretend_run = True)) is True
+    assert mame.Mame().configure(config.SetupParams(flags = runoptions.CallFlags(pretend_run = True))) is True
     assert len(configure.copied) == 2 * len(mame.Mame().get_system_files())
 
 
@@ -186,7 +188,7 @@ def launcher(monkeypatch):
         lambda name, key, platform = None: "/emu/%s" % key)
     monkeypatch.setattr(mame.programs, "get_emulator_program", lambda name: "/bin/mame")
     monkeypatch.setattr(mame.gui, "display_error_popup", popup)
-    monkeypatch.setattr(mame.emulatorbase.emulatorcommon, "simple_launch", simple_launch)
+    monkeypatch.setattr(emulatorcommon, "simple_launch", simple_launch)
     return {"launched": launched, "popups": popups}
 
 

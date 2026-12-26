@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox.collection import uploading
@@ -45,8 +46,7 @@ def main():
         generation_mode = args.generation_mode,
         source_locker = args.source_locker,
         input_path = custom_input_path,
-        verbose = args.verbose,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
     # Show preview
     details = [game_root for _, game_root in games_to_process]
@@ -57,9 +57,7 @@ def main():
     uploading.upload_game_roots(
         games_to_process,
         locker_type = args.dest_locker,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

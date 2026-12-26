@@ -11,6 +11,10 @@ from joybox import prefixlayout
 from joybox import cmdline
 from joybox import platform_info
 from joybox import gui
+from joybox import commandkinds
+from joybox import runoptions
+from joybox import shortcuts
+from joybox import symlinks
 
 ###########################################################
 
@@ -22,16 +26,16 @@ def should_be_run_via_wine(cmd):
         return False
 
     # Already using wine
-    if commandbase.get_starter_command(cmd) == get_wine_command():
+    if commandkinds.get_starter_command(cmd) == get_wine_command():
         return False
 
     # Wine runs windows executable formats only
-    if not commandbase.is_windows_executable_command(cmd):
+    if not commandkinds.is_windows_executable_command(cmd):
         return False
 
     # Cached game commands or sandboxed local programs should use wine
-    is_cached_game_cmd = commandbase.is_cached_game_command(cmd)
-    is_sandboxed_program_cmd = commandbase.is_local_sandboxed_program_command(cmd)
+    is_cached_game_cmd = commandkinds.is_cached_game_command(cmd)
+    is_sandboxed_program_cmd = commandkinds.is_local_sandboxed_program_command(cmd)
     return (
         is_cached_game_cmd or
         is_sandboxed_program_cmd
@@ -45,16 +49,16 @@ def should_be_run_via_sandboxie(cmd):
         return False
 
     # Already using sandboxie
-    if commandbase.get_starter_command(cmd) == get_sandboxie_command():
+    if commandkinds.get_starter_command(cmd) == get_sandboxie_command():
         return False
 
     # Sandboxie runs windows executable formats only
-    if not commandbase.is_windows_executable_command(cmd):
+    if not commandkinds.is_windows_executable_command(cmd):
         return False
 
     # Cached game commands or sandboxed local programs should use sandboxie
-    is_cached_game_cmd = commandbase.is_cached_game_command(cmd)
-    is_sandboxed_program_cmd = commandbase.is_local_sandboxed_program_command(cmd)
+    is_cached_game_cmd = commandkinds.is_cached_game_command(cmd)
+    is_sandboxed_program_cmd = commandkinds.is_local_sandboxed_program_command(cmd)
     return (
         is_cached_game_cmd or
         is_sandboxed_program_cmd
@@ -104,9 +108,7 @@ def install_wine_dlls(
     options,
     dlls_32 = (),
     dlls_64 = (),
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     wine_c_drive = prefixlayout.get_wine_real_drive_path(options, "c")
     wine_system32_dir = paths.join_paths(wine_c_drive, "windows", "system32")
     wine_syswow64_dir = paths.join_paths(wine_c_drive, "windows", "syswow64")
@@ -115,33 +117,25 @@ def install_wine_dlls(
             fileops.copy_file_or_directory(
                 src = lib32,
                 dest = wine_system32_dir,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
     else:
         for lib64 in dlls_64:
             fileops.copy_file_or_directory(
                 src = lib64,
                 dest = paths.join_paths(wine_c_drive, "windows", "system32"),
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
         for lib32 in dlls_32:
             fileops.copy_file_or_directory(
                 src = lib32,
                 dest = wine_syswow64_dir,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
 
 # Copy DLLs into the options' prefix; only Wine prefixes take them, Sandboxie is a no-op
 def install_dlls(
     options,
     dlls_32 = None,
     dlls_64 = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     dlls_32 = [] if dlls_32 is None else dlls_32
     dlls_64 = [] if dlls_64 is None else dlls_64
 
@@ -151,18 +145,14 @@ def install_dlls(
             options = options,
             dlls_32 = dlls_32,
             dlls_64 = dlls_64,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 ###########################################################
 
 # Set Wine's blocking processes and env vars on the options, and link the cwd into the prefix when mapped
 def setup_wine_prefix_environment(
     new_options,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Add blocking processes
     new_options.add_blocking_processes(get_wine_blocking_processes())
@@ -188,23 +178,19 @@ def setup_wine_prefix_environment(
 
     # Map the current working directory to the prefix
     if new_options.is_prefix_mapped_cwd() and new_options.has_valid_cwd() and new_options.has_valid_prefix_dir():
-        fileops.create_symlink(
+        symlinks.create_symlink(
             src = new_options.get_cwd(),
             dest = prefixlayout.get_real_drive_path(
                 options = new_options,
                 drive = config.DRIVE_PREFIX_CWD),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Copies of cmd and options with Wine env vars, cwd drive mapping and blocking processes set for the prefix
 # Unchanged when the options are not a prefix
 def setup_prefix_environment(
     cmd,
     options = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check options
     if not options:
@@ -220,7 +206,7 @@ def setup_prefix_environment(
 
     # Modify for wine
     if new_options.is_wine_prefix():
-        setup_wine_prefix_environment(new_options, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
+        setup_wine_prefix_environment(new_options, flags = flags)
 
     # Modify for sandboxie
     else:
@@ -248,7 +234,7 @@ def get_prefix_command_starter(options):
 
 # Target and args of a .lnk, setting the options' cwd to its own; shows an error popup when either does not exist
 def get_link_target_command(lnk_path, options):
-    info = fileops.get_link_info(
+    info = shortcuts.get_link_info(
         lnk_path = lnk_path,
         lnk_base_path = options.get_lnk_base_path())
     has_valid_target = paths.does_path_exist(info["target"])
@@ -275,7 +261,7 @@ def setup_prefix_command(
         return (cmd, options)
 
     # Get original command info
-    orig_cmd_starter = commandbase.get_starter_command(cmd)
+    orig_cmd_starter = commandkinds.get_starter_command(cmd)
     orig_cmd_list = cmdline.create_command_list(cmd)
     if len(orig_cmd_list) == 0:
         return (cmd, options)

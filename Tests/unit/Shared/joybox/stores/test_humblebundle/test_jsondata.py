@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from humble_helpers import MANAGER_CMD, download, game, show_cmd
 
 APPNAME = "tombraider_windows"
@@ -104,9 +105,9 @@ def test_details_need_python_and_the_manager(humble_store, tools, recording_comm
 
 def test_details_pass_their_flags_through(humble_store, tools, recording_command, no_manifest):
     details(humble_store, recording_command, game("Tomb Raider"))
-    humble_store.get_latest_jsondata(APPNAME, verbose = True, pretend_run = True, exit_on_failure = True)
+    humble_store.get_latest_jsondata(APPNAME, flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
-    assert recording_command.calls[1]["kwargs"] == {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+    assert recording_command.calls[1]["kwargs"] == {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
 
 
 def test_the_latest_version_is_the_buildid(humble_store, tools, recording_command, no_manifest):

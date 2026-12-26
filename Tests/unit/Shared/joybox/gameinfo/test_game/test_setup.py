@@ -4,6 +4,7 @@ import pytest
 
 # Local imports
 from joybox import config, gameinfo
+from joybox import gameid
 from gameinfo_helpers import CATEGORY, GAME, SUBCATEGORY, SUPERCATEGORY, write_game
 from storegame_helpers import IDENTIFIERS
 
@@ -32,10 +33,7 @@ def test_the_platform_is_derived_from_the_categories(game):
 def test_a_game_can_be_built_from_its_categories(game_tree):
     write_game(game_tree)
     built = gameinfo.GameInfo(
-        game_supercategory = SUPERCATEGORY,
-        game_category = CATEGORY,
-        game_subcategory = SUBCATEGORY,
-        game_name = GAME)
+        game = gameid.GameId(SUPERCATEGORY, CATEGORY, SUBCATEGORY, GAME))
 
     assert built.get_name() == GAME
 
@@ -44,10 +42,7 @@ def test_a_missing_json_file_is_refused(game_tree):
     # Every command starts here, so failing loudly beats a half built object.
     with pytest.raises(FileNotFoundError):
         gameinfo.GameInfo(
-            game_supercategory = SUPERCATEGORY,
-            game_category = CATEGORY,
-            game_subcategory = SUBCATEGORY,
-            game_name = "Absent Game")
+            game = gameid.GameId(SUPERCATEGORY, CATEGORY, SUBCATEGORY, "Absent Game"))
 
 
 ###########################################################

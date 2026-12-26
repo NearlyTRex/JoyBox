@@ -1,7 +1,9 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import audio
+from joybox import audiometadata
 from joybox import arguments
 from joybox import setup
 
@@ -54,17 +56,15 @@ def main():
     # Run the action on one genre, or on every genre when it is omitted
     return audio.run_metadata_action_for_genres(
         action = args.action,
-        genre_type = args.genre,
-        album_name = args.album,
-        artist_name = args.artist,
+        selection = audio.AlbumSelection(args.genre, args.album, args.artist),
         set_values = args.set,
-        exclude_comments = args.exclude_comments,
-        use_index_for_track_number = args.use_index_for_track_number,
-        preserve_artwork = args.preserve_artwork,
-        clear_existing = args.clear_existing,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        options = audio.MetadataOptions(
+            tag_reading = audiometadata.TagReadOptions(
+                exclude_comments = args.exclude_comments,
+                use_index_for_track_number = args.use_index_for_track_number),
+            preserve_artwork = args.preserve_artwork,
+            clear_existing = args.clear_existing),
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

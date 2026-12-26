@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox.tools import sunshine
 from joybox import arguments
@@ -18,7 +19,7 @@ def main():
     args = setup.start_command(parser)
 
     # Launch Sunshine
-    sunshine.Sunshine().launch(verbose = args.verbose, pretend_run = args.pretend_run, exit_on_failure = args.exit_on_failure)
+    sunshine.Sunshine().launch(flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

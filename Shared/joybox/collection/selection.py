@@ -1,8 +1,9 @@
 # Local imports
 from joybox import config
 from joybox import gamecollection
+from joybox import gameid
 
-# Every ROM (supercategory, category, subcategory) in the chosen categories, kept to the chosen
+# The GameCategories of every ROM platform in the chosen categories, kept to the chosen
 # subcategories when any are given; all categories when none are
 def iterate_selected_subcategories(categories = None, subcategories = None):
     game_supercategory = config.Supercategory.ROMS
@@ -13,16 +14,16 @@ def iterate_selected_subcategories(categories = None, subcategories = None):
         if selected_subcategories:
             category_subcategories = [sc for sc in category_subcategories if sc in selected_subcategories]
         for game_subcategory in category_subcategories:
-            yield game_supercategory, game_category, game_subcategory
+            yield gameid.GameCategories(game_supercategory, game_category, game_subcategory)
 
-# Every json game in the selected categories, as (supercategory, category, subcategory, name)
+# The GameId of every json game in the selected categories
 def iterate_selected_json_games(categories = None, subcategories = None, locker_type = None):
-    for game_supercategory, game_category, game_subcategory in iterate_selected_subcategories(categories, subcategories):
-        for game_name in gamecollection.find_json_game_names(game_supercategory, game_category, game_subcategory, locker_type):
-            yield game_supercategory, game_category, game_subcategory, game_name
+    for game_categories in iterate_selected_subcategories(categories, subcategories):
+        for game_name in gamecollection.find_json_game_names(*game_categories, locker_type):
+            yield game_categories.named(game_name)
 
-# Every locker game in the selected categories, as (supercategory, category, subcategory, name)
+# The GameId of every locker game in the selected categories
 def iterate_selected_locker_games(categories = None, subcategories = None, locker_type = None):
-    for game_supercategory, game_category, game_subcategory in iterate_selected_subcategories(categories, subcategories):
-        for game_name in gamecollection.find_locker_game_names(game_supercategory, game_category, game_subcategory, locker_type):
-            yield game_supercategory, game_category, game_subcategory, game_name
+    for game_categories in iterate_selected_subcategories(categories, subcategories):
+        for game_name in gamecollection.find_locker_game_names(*game_categories, locker_type):
+            yield game_categories.named(game_name)

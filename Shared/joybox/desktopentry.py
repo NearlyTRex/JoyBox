@@ -8,10 +8,11 @@
 import os
 
 # Local imports
-from joybox import environment
 from joybox import fileops
 from joybox import paths
 from joybox import platform_info
+from joybox import commandpaths
+from joybox import runoptions
 
 # Build the text of a desktop entry that runs a JoyBox command
 def build_desktop_entry(name, description, command, extra_lines = ()):
@@ -20,7 +21,7 @@ def build_desktop_entry(name, description, command, extra_lines = ()):
         "Type=Application",
         "Name=%s" % name,
         "Comment=%s" % description,
-        "Exec=%s" % environment.get_command_path(command),
+        "Exec=%s" % commandpaths.get_command_path(command),
     ] + list(extra_lines)
     return "\n".join(lines) + "\n"
 
@@ -42,9 +43,7 @@ def set_launcher(
     description,
     command,
     icon,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if not platform_info.is_linux_platform():
         return True
     launcher_path = get_launcher_path(filename)
@@ -53,13 +52,9 @@ def set_launcher(
             return True
         return fileops.remove_file(
             src = launcher_path,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return fileops.touch_file(
         src = launcher_path,
         contents = build_desktop_entry(name, description, command,
             ["Icon=%s" % icon, "Categories=Game;", "Terminal=false"]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

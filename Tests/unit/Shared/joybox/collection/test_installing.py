@@ -4,6 +4,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import installing
 from joybox import filebulk
 
@@ -280,7 +281,7 @@ def test_the_remote_cache_is_not_removed_after_a_local_failure(installed_game, m
 
 
 def test_pretending_removes_nothing(installed_game):
-    installing.uninstall_local_game(installed_game, pretend_run = True)
+    installing.uninstall_local_game(installed_game, flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.exists(installed_game.get_local_cache_dir())
 
@@ -567,7 +568,7 @@ def test_a_game_that_did_not_reach_the_cache_fails_the_install(local):
 def test_a_pretend_install_is_not_reported_as_failed(local):
     local["populate"] = False
 
-    assert installing.install_local_game(a_local_game(local), pretend_run = True) is True
+    assert installing.install_local_game(a_local_game(local), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert local["popups"] == []
 
 

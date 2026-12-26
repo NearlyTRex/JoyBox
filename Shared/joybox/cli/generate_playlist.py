@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import playlist
 from joybox import arguments
@@ -45,9 +46,7 @@ def main():
             extensions = args.file_types.split(","),
             allow_empty_lists = args.allow_empty_lists,
             allow_single_lists = args.allow_single_lists,
-            verbose = args.verbose,
-            pretend_run = args.pretend_run,
-            exit_on_failure = args.exit_on_failure)
+            flags = runoptions.CallFlags.of(args))
 
     # Generate local playlists
     else:
@@ -56,9 +55,7 @@ def main():
             extensions = args.file_types.split(","),
             allow_empty_lists = args.allow_empty_lists,
             allow_single_lists = args.allow_single_lists,
-            verbose = args.verbose,
-            pretend_run = args.pretend_run,
-            exit_on_failure = args.exit_on_failure)
+            flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

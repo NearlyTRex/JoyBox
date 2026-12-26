@@ -4,6 +4,7 @@ import types
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox.collection import backup
 
 
@@ -259,7 +260,7 @@ def test_a_failed_upload_fails_and_cleans_up(pipeline):
 def every_game(monkeypatch):
     state = {"backed_up": [], "result": True}
 
-    def iterate_rom_game_infos(verbose = False, pretend_run = False, exit_on_failure = False):
+    def iterate_rom_game_infos(flags = runoptions.CallFlags()):
         return iter([types.SimpleNamespace(name = "Alpha"), types.SimpleNamespace(name = "Beta")])
 
     def backup_game_files(game_info, locker_type, **kwargs):

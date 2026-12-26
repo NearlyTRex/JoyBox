@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import logger
+from joybox import runoptions
 from audiometadata_helpers import PNG_PIXEL, artwork
 
 
@@ -100,14 +101,14 @@ def test_mp4_tags_can_be_removed(metadata, m4a_file):
 def test_a_pretend_write_leaves_the_file_alone(metadata, m4a_file):
     metadata.set_mp4_tags(m4a_file, {"title": "Real"})
 
-    assert metadata.set_mp4_tags(m4a_file, {"title": "Pretend"}, pretend_run = True) is True
+    assert metadata.set_mp4_tags(m4a_file, {"title": "Pretend"}, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata.get_mp4_tags(m4a_file)["title"] == "Real"
 
 
 def test_a_pretend_removal_leaves_the_file_alone(metadata, m4a_file):
     metadata.set_mp4_tags(m4a_file, {"title": "Real"})
 
-    assert metadata.remove_mp4_tags(m4a_file, pretend_run = True) is True
+    assert metadata.remove_mp4_tags(m4a_file, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata.get_mp4_tags(m4a_file)["title"] == "Real"
 
 
@@ -238,7 +239,7 @@ CALLS = [
 def test_a_verbose_run_names_the_file(metadata, m4a_file, monkeypatch, call):
     logged = []
     monkeypatch.setattr(logger, "log_info", logged.append)
-    call(metadata, m4a_file, verbose = True)
+    call(metadata, m4a_file, flags = runoptions.CallFlags(verbose = True))
 
     assert len(logged) == 1
     assert m4a_file in logged[0]

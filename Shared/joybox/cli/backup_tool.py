@@ -1,5 +1,7 @@
 # Imports
 from joybox import config
+from joybox import fileops
+from joybox import runoptions
 from joybox import system
 from joybox import backup
 from joybox import arguments
@@ -54,36 +56,26 @@ def main():
     args = setup.start_command(parser)
 
     # Resolve the source and destination roots
+    flags = runoptions.CallFlags.of(args)
     source_file_root, dest_file_root = backup.resolve_backup_roots(
-        input_path = args.input_path,
-        output_path = args.output_path,
-        source_locker = args.source_locker,
-        dest_locker = args.dest_locker,
-        input_locker_base = args.input_locker_base,
-        output_locker_base = args.output_locker_base,
-        game_supercategory = args.game_supercategory,
-        game_category = args.game_category,
-        game_subcategory = args.game_subcategory,
-        game_offset = args.game_offset,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run)
+        source = backup.BackupSide(args.input_path, args.source_locker, args.input_locker_base),
+        dest = backup.BackupSide(args.output_path, args.dest_locker, args.output_locker_base),
+        game_folders = (args.game_supercategory, args.game_category, args.game_subcategory, args.game_offset),
+        flags = flags)
 
     # Back up the source tree into the destination, after a preview
+    exclude_paths = [path for path in args.exclude_paths.split(",") if path]
     backup.backup_tree(
-        source_file_root = source_file_root,
-        dest_file_root = dest_file_root,
-        source_locker = args.source_locker,
-        dest_locker = args.dest_locker,
-        backup_type = args.backup_type,
-        cryption_type = args.cryption_type,
-        exclude_paths = args.exclude_paths,
-        delete_original = args.delete_original,
-        skip_existing = args.skip_existing,
-        skip_identical = args.skip_identical,
+        tree = backup.TreePaths(source_file_root, dest_file_root, exclude_paths),
+        method = backup.BackupMethod(
+            backup_type = args.backup_type,
+            cryption_type = args.cryption_type,
+            source_locker = args.source_locker,
+            dest_locker = args.dest_locker,
+            delete_original = args.delete_original),
         show_preview = not args.no_preview,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        transfer_options = fileops.TransferOptions(skip_existing = args.skip_existing, skip_identical = args.skip_identical),
+        flags = flags)
 
 # Run through the shared error handling
 def run():

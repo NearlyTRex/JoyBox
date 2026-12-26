@@ -37,7 +37,7 @@ def test_options_reach_the_action(tool):
     assert call["action"] == "run"
     assert (call["module"], call["limit"], call["output_file"]) == ("cli/backup_tool.py", 5, "report.md")
     assert (call["show_source"], call["include_integration"]) == (True, True)
-    assert (call["verbose"], call["pretend_run"], call["exit_on_failure"]) == (True, True, True)
+    assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
 
 
 def test_a_failed_action_exits_with_an_error(tool):

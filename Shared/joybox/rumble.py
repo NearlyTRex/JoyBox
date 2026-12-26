@@ -6,6 +6,7 @@ from joybox import logger
 from joybox import command
 from joybox import commandbase
 from joybox import programs
+from joybox import runoptions
 
 # Browser user agent. Rumble fingerprint-blocks some HTTP clients (python
 # requests gets a 403); curl with a browser user agent is served normally.
@@ -35,7 +36,7 @@ def is_rumble_channel_url(url):
 
 # Fetch a channel page's html via curl. Rumble blocks python requests, so we use
 # curl (which the network layer already relies on) with a browser user agent.
-def fetch_channel_page(page_url, verbose = False, pretend_run = False, exit_on_failure = False):
+def fetch_channel_page(page_url, flags = runoptions.CallFlags()):
 
     # Get tool
     curl_tool = programs.find_tool_program("Curl")
@@ -47,14 +48,12 @@ def fetch_channel_page(page_url, verbose = False, pretend_run = False, exit_on_f
     return command.run_output_command(
         cmd = fetch_cmd,
         options = commandbase.create_command_options(blocking_processes = [curl_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # A Rumble channel's videos as (id, url) pairs, paging until one adds none; the id is
 # the url slug, not yt-dlp's archive id, so skipping downloaded videos is left to
 # --download-archive
-def get_channel_video_urls(channel_url, verbose = False, pretend_run = False, exit_on_failure = False):
+def get_channel_video_urls(channel_url, flags = runoptions.CallFlags()):
 
     # Normalize to the base channel url (strip any query/trailing slash)
     base_url = channel_url.strip().split("?", 1)[0].rstrip("/")
@@ -66,9 +65,7 @@ def get_channel_video_urls(channel_url, verbose = False, pretend_run = False, ex
         page_url = f"{base_url}?page={page}"
         html = fetch_channel_page(
             page_url,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not html:
             break
 
@@ -85,6 +82,6 @@ def get_channel_video_urls(channel_url, verbose = False, pretend_run = False, ex
         # Stop once a page adds nothing new (end of the channel)
         if page_new == 0:
             break
-    if verbose:
+    if flags.verbose:
         logger.log_info(f"Enumerated {len(videos)} videos from Rumble channel: {base_url}")
     return videos

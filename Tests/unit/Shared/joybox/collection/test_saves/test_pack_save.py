@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import saves
 from saves_helpers import FakeGameInfo, make_catalog
 
@@ -93,7 +94,7 @@ def test_an_explicit_save_directory_is_packed_instead(game, fake_archive, tmp_pa
 def test_an_empty_save_directory_packs_nothing(game, fake_archive, temp_dirs, verbose):
     os.remove(os.path.join(game.get_save_dir(), "slot1.sav"))
 
-    assert saves.pack_save(game, verbose = verbose) is False
+    assert saves.pack_save(game, flags = runoptions.CallFlags(verbose = verbose)) is False
     assert fake_archive.created == []
     assert temp_dirs == []
 
@@ -181,17 +182,17 @@ def test_the_temporary_directory_is_removed_when_archiving_raises(game, fake_arc
 ###########################################################
 
 def test_a_pretend_run_reports_success_without_writing(game, fake_archive, fake_locker):
-    assert saves.pack_save(game, pretend_run = True) is True
+    assert saves.pack_save(game, flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert not os.path.exists(game.get_local_save_dir())
-    assert fake_archive.created[0]["pretend_run"] is True
-    assert fake_locker.backups[0]["pretend_run"] is True
+    assert fake_archive.created[0]["flags"].pretend_run is True
+    assert fake_locker.backups[0]["flags"].pretend_run is True
 
 
 def test_flags_reach_the_archiver_and_the_locker(game, fake_archive, fake_locker):
-    saves.pack_save(game, verbose = True, exit_on_failure = True)
+    saves.pack_save(game, flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))
 
-    flags = [(call["verbose"], call["exit_on_failure"], call["pretend_run"])
+    flags = [(call["flags"].verbose, call["flags"].exit_on_failure, call["flags"].pretend_run)
              for call in [fake_archive.created[0], fake_locker.backups[0]]]
 
     assert flags == [(True, True, False)] * 2
@@ -222,11 +223,11 @@ def test_every_game_with_a_save_is_packed(tmp_path, game, monkeypatch):
         return True
     monkeypatch.setattr(saves, "pack_save", pack_save)
 
-    assert saves.pack_all_saves(locker_type = config.LockerType.LOCAL, verbose = True) is True
+    assert saves.pack_all_saves(locker_type = config.LockerType.LOCAL, flags = runoptions.CallFlags(verbose = True)) is True
     assert [name for name, _ in packed] == ["First", "Third"]
     assert packed[0][1]["locker_type"] == config.LockerType.LOCAL
-    assert packed[0][1]["verbose"] is True
-    assert walks[0]["verbose"] is True
+    assert packed[0][1]["flags"].verbose is True
+    assert walks[0]["flags"].verbose is True
 
 
 def test_a_game_without_a_save_does_not_stop_packing(tmp_path, game, fake_locker, monkeypatch):

@@ -13,7 +13,7 @@ from sync_helpers import REMOTE, REMOTE_TYPE, positional_arguments, record
 def test_a_move_names_both_remote_paths(rclone, monkeypatch):
     recorder = record(monkeypatch)
     sync.move_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Old", "/Gaming/New")
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Old"), "/Gaming/New")
     arguments = positional_arguments(recorder.only())
 
     assert arguments[0] == "move"
@@ -24,7 +24,7 @@ def test_a_move_names_both_remote_paths(rclone, monkeypatch):
 def test_a_path_move_renames_one_file_or_folder(rclone, monkeypatch):
     recorder = record(monkeypatch)
     sync.move_path_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Old", "/Gaming/New")
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Old"), "/Gaming/New")
     arguments = positional_arguments(recorder.only())
 
     assert arguments[0] == "moveto"
@@ -35,7 +35,7 @@ def test_a_path_move_renames_one_file_or_folder(rclone, monkeypatch):
 def test_a_move_keeps_source_and_destination_apart(rclone, monkeypatch):
     recorder = record(monkeypatch)
     sync.move_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Old", "/Gaming/New")
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Old"), "/Gaming/New")
     arguments = positional_arguments(recorder.only())
 
     assert arguments[1] != arguments[2]
@@ -43,7 +43,7 @@ def test_a_move_keeps_source_and_destination_apart(rclone, monkeypatch):
 
 def test_a_purge_removes_a_whole_path(rclone, monkeypatch):
     recorder = record(monkeypatch)
-    sync.purge_path_on_remote(REMOTE, REMOTE_TYPE, "/Gaming/Old")
+    sync.purge_path_on_remote(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Old"))
     arguments = positional_arguments(recorder.only())
 
     assert arguments[0] == "purge"
@@ -53,14 +53,14 @@ def test_a_purge_removes_a_whole_path(rclone, monkeypatch):
 def test_a_purge_names_exactly_one_path(rclone, monkeypatch):
     # A second path would be purged too.
     recorder = record(monkeypatch)
-    sync.purge_path_on_remote(REMOTE, REMOTE_TYPE, "/Gaming/Old")
+    sync.purge_path_on_remote(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Old"))
 
     assert len(positional_arguments(recorder.only())) == 2
 
 
 def test_a_delete_removes_one_file(rclone, monkeypatch):
     recorder = record(monkeypatch)
-    sync.delete_file_on_remote(REMOTE, REMOTE_TYPE, "/Gaming/game.zip")
+    sync.delete_file_on_remote(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/game.zip"))
     arguments = positional_arguments(recorder.only())
 
     assert arguments[0] == "deletefile"
@@ -70,14 +70,14 @@ def test_a_delete_removes_one_file(rclone, monkeypatch):
 def test_a_delete_does_not_purge(rclone, monkeypatch):
     # deletefile refuses a directory; purge would take the whole tree.
     recorder = record(monkeypatch)
-    sync.delete_file_on_remote(REMOTE, REMOTE_TYPE, "/Gaming/game.zip")
+    sync.delete_file_on_remote(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/game.zip"))
 
     assert "purge" not in recorder.only()
 
 
 def test_a_directory_is_created(rclone, monkeypatch):
     recorder = record(monkeypatch)
-    sync.create_remote_directory(REMOTE, REMOTE_TYPE, "/Gaming/New")
+    sync.create_remote_directory(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/New"))
     arguments = positional_arguments(recorder.only())
 
     assert arguments[0] == "mkdir"
@@ -89,14 +89,14 @@ def test_a_directory_is_created(rclone, monkeypatch):
 def test_a_failed_destructive_command_is_reported(rclone, monkeypatch, call):
     record(monkeypatch, returncode = 1)
 
-    assert getattr(sync, call)(REMOTE, REMOTE_TYPE, "/Gaming/x") is False
+    assert getattr(sync, call)(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/x")) is False
 
 
 @pytest.mark.parametrize("call", [
     "purge_path_on_remote", "delete_file_on_remote", "create_remote_directory"])
 def test_a_destructive_command_without_rclone_is_refused(
         no_rclone, recording_command, call):
-    assert getattr(sync, call)(REMOTE, REMOTE_TYPE, "/Gaming/x") is False
+    assert getattr(sync, call)(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/x")) is False
     assert recording_command.ran() is False
 
 
@@ -133,22 +133,22 @@ def test_recycling_needs_a_file_list():
 @pytest.mark.parametrize("files_from", [None, ""])
 def test_recycling_without_a_file_list_is_refused(rclone, quiet, recorded_move, files_from):
     assert sync.recycle_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Roms", files_from) is False
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), files_from) is False
     assert recorded_move == []
 
 
 def test_recycling_moves_into_the_bin(rclone, recorded_move, file_list):
     sync.recycle_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Roms", file_list)
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), file_list)
 
-    assert recorded_move[0]["src_path"] == "/Gaming/Roms"
+    assert recorded_move[0]["remote"].path == "/Gaming/Roms"
     assert recorded_move[0]["dest_path"] == "/Gaming/Roms/.recycle_bin"
 
 
 def test_recycling_passes_its_file_list_on(rclone, recorded_move, file_list):
     # This is what keeps the move to the named files.
     sync.recycle_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Roms", file_list)
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), file_list)
 
     assert recorded_move[0]["files_from"] == file_list
 
@@ -160,29 +160,29 @@ def test_recycling_never_purges(rclone, monkeypatch, file_list):
     monkeypatch.setattr(sync, "purge_path_on_remote", lambda **kwargs: purged.append(kwargs))
 
     assert sync.recycle_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Roms", file_list) is True
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), file_list) is True
     assert purged == []
 
 
 def test_a_custom_recycle_folder_is_used(rclone, recorded_move, file_list):
     sync.recycle_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Roms", file_list, recycle_folder = ".trash")
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), file_list, recycle_folder = ".trash")
 
     assert recorded_move[0]["dest_path"] == "/Gaming/Roms/.trash"
 
 
 def test_a_recycle_path_uses_forward_slashes(rclone, recorded_move, file_list):
     sync.recycle_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Roms", file_list)
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), file_list)
 
     assert "\\" not in recorded_move[0]["dest_path"]
 
 
 def test_the_bin_is_inside_the_path_being_recycled(rclone, recorded_move, file_list):
     sync.recycle_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Roms", file_list)
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), file_list)
 
-    assert recorded_move[0]["dest_path"].startswith(recorded_move[0]["src_path"])
+    assert recorded_move[0]["dest_path"].startswith(recorded_move[0]["remote"].path)
 
 
 def test_a_move_with_an_unreadable_file_list_is_refused(rclone, quiet, monkeypatch, tmp_path):
@@ -190,14 +190,14 @@ def test_a_move_with_an_unreadable_file_list_is_refused(rclone, quiet, monkeypat
     recorder = record(monkeypatch)
 
     assert sync.move_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Old", "/Gaming/New",
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Old"), "/Gaming/New",
         files_from = str(tmp_path / "absent.txt")) is False
     assert recorder.ran() is False
 
 
 def test_a_move_without_a_file_list_moves_the_whole_path(rclone, monkeypatch):
     recorder = record(monkeypatch)
-    sync.move_files_on_remote(REMOTE, REMOTE_TYPE, "/Gaming/Old", "/Gaming/New")
+    sync.move_files_on_remote(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Old"), "/Gaming/New")
 
     assert "--files-from" not in recorder.only()
 
@@ -205,7 +205,7 @@ def test_a_move_without_a_file_list_moves_the_whole_path(rclone, monkeypatch):
 def test_a_move_with_a_file_list_passes_it(rclone, monkeypatch, file_list):
     recorder = record(monkeypatch)
     sync.move_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Old", "/Gaming/New", files_from = file_list)
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Old"), "/Gaming/New", files_from = file_list)
 
     assert recorder.value_after("--files-from") == file_list
 
@@ -219,14 +219,14 @@ def test_emptying_a_bin_outside_the_path_is_refused(rclone, quiet, monkeypatch, 
     purged = []
     monkeypatch.setattr(sync, "purge_path_on_remote", lambda **kwargs: purged.append(kwargs) or True)
 
-    assert sync.empty_recycle_bin(REMOTE, REMOTE_TYPE, "/Gaming/Roms", recycle_folder = recycle_folder) is False
+    assert sync.empty_recycle_bin(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), recycle_folder = recycle_folder) is False
     assert purged == []
 
 
 @pytest.mark.parametrize("recycle_folder", UNSAFE_RECYCLE_FOLDERS)
 def test_recycling_into_a_bin_outside_the_path_is_refused(rclone, quiet, recorded_move, file_list, recycle_folder):
     assert sync.recycle_files_on_remote(
-        REMOTE, REMOTE_TYPE, "/Gaming/Roms", file_list, recycle_folder = recycle_folder) is False
+        sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"), file_list, recycle_folder = recycle_folder) is False
     assert recorded_move == []
 
 
@@ -244,9 +244,9 @@ def test_emptying_the_bin_purges_only_the_bin(rclone, monkeypatch):
     monkeypatch.setattr(
         sync, "purge_path_on_remote",
         lambda **kwargs: purged.append(kwargs) or True)
-    sync.empty_recycle_bin(REMOTE, REMOTE_TYPE, "/Gaming/Roms")
+    sync.empty_recycle_bin(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"))
 
-    assert purged[0]["remote_path"] == "/Gaming/Roms/.recycle_bin"
+    assert purged[0]["remote"].path == "/Gaming/Roms/.recycle_bin"
 
 
 def test_emptying_the_bin_never_purges_its_parent(rclone, monkeypatch):
@@ -255,6 +255,6 @@ def test_emptying_the_bin_never_purges_its_parent(rclone, monkeypatch):
     monkeypatch.setattr(
         sync, "purge_path_on_remote",
         lambda **kwargs: purged.append(kwargs) or True)
-    sync.empty_recycle_bin(REMOTE, REMOTE_TYPE, "/Gaming/Roms")
+    sync.empty_recycle_bin(sync.Remote(REMOTE, REMOTE_TYPE, "/Gaming/Roms"))
 
-    assert purged[0]["remote_path"] != "/Gaming/Roms"
+    assert purged[0]["remote"].path != "/Gaming/Roms"

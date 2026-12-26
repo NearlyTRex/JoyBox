@@ -1,5 +1,7 @@
 # Imports
 from joybox import config
+from joybox import gameid
+from joybox import runoptions
 from joybox import system
 from joybox import collection
 from joybox import arguments
@@ -46,8 +48,9 @@ def main():
     args = setup.start_command(parser)
 
     # Show preview
-    old_paths = collection.get_game_locker_paths(args.game_supercategory, args.game_category, args.game_subcategory, args.game_name)
-    new_paths = collection.get_game_locker_paths(args.game_supercategory, args.game_category, args.game_subcategory, args.new_name)
+    game = gameid.GameId(args.game_supercategory, args.game_category, args.game_subcategory, args.game_name)
+    old_paths = collection.get_game_locker_paths(game)
+    new_paths = collection.get_game_locker_paths(game.categories.named(args.new_name))
     details = ["%s -> %s" % paths for paths in zip(old_paths, new_paths, strict = True)]
     details.append("Lockers: %s" % args.locker_type)
     if not prompts.confirm_preview(args.no_preview, "Rename game '%s' to '%s'" % (args.game_name, args.new_name), details):
@@ -55,15 +58,10 @@ def main():
 
     # Rename the game
     success = collection.rename_game(
-        game_supercategory = args.game_supercategory,
-        game_category = args.game_category,
-        game_subcategory = args.game_subcategory,
-        old_name = args.game_name,
+        game = game,
         new_name = args.new_name,
         locker_type = args.locker_type,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
     if not success:
         logger.log_error("Rename of '%s' failed" % args.game_name, quit_program = True)
 

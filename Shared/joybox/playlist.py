@@ -3,6 +3,7 @@ import re
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import strings
 from joybox import logger
 from joybox import paths
@@ -15,13 +16,11 @@ def is_playlist_file(path):
 # Read playlist file
 def read_playlist(
     input_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if verbose:
+    flags = runoptions.CallFlags()):
+    if flags.verbose:
         logger.log_info("Reading playlist file %s" % input_file)
-    if not pretend_run:
-        lines = serialization.read_text_lines(input_file, exit_on_failure = exit_on_failure)
+    if not flags.pretend_run:
+        lines = serialization.read_text_lines(input_file, flags = flags.having(verbose = False))
         return [line.strip() for line in lines] if lines is not None else []
     return []
 
@@ -29,14 +28,12 @@ def read_playlist(
 def write_playlist(
     output_file,
     playlist_contents = (),
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if verbose:
+    flags = runoptions.CallFlags()):
+    if flags.verbose:
         logger.log_info("Writing playlist file %s" % output_file)
-    if not pretend_run:
+    if not flags.pretend_run:
         contents = "".join(entry + "\n" for entry in playlist_contents)
-        return serialization.write_text_file(output_file, contents, exit_on_failure = exit_on_failure)
+        return serialization.write_text_file(output_file, contents, flags = runoptions.CallFlags(exit_on_failure = flags.exit_on_failure))
     return True
 
 # Matching files anywhere under source_dir, as paths or bare file names when only_keep_ends
@@ -73,9 +70,7 @@ def generate_playlist(
     allow_empty_lists = False,
     allow_single_lists = False,
     only_keep_ends = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get extensions
     extensions = [] if extensions is None else extensions
@@ -96,9 +91,7 @@ def generate_playlist(
     return write_playlist(
         output_file = output_file,
         playlist_contents = strings.sort_strings_with_length(playlist_contents),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Generate tree playlist file
 def generate_tree_playlist(
@@ -107,9 +100,7 @@ def generate_tree_playlist(
     extensions = None,
     allow_empty_lists = False,
     allow_single_lists = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return generate_playlist(
         source_dir = source_dir,
         output_file = output_file,
@@ -117,9 +108,7 @@ def generate_tree_playlist(
         recursive = True,
         allow_empty_lists = allow_empty_lists,
         allow_single_lists = allow_single_lists,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Write a <dirname>.m3u of bare file names into each directory under source_dir that directly holds matching files
 def generate_local_playlists(
@@ -127,9 +116,7 @@ def generate_local_playlists(
     extensions = None,
     allow_empty_lists = False,
     allow_single_lists = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check each directory for the requested files
     for input_dir in paths.build_directory_list(source_dir):
@@ -147,9 +134,7 @@ def generate_local_playlists(
                 allow_empty_lists = allow_empty_lists,
                 allow_single_lists = allow_single_lists,
                 only_keep_ends = True,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return False
 
@@ -221,9 +206,7 @@ def get_disc_playlist_contents(source_dir, game_name = None):
 def generate_disc_playlist(
     source_dir,
     playlist_name,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Keep an existing playlist
     if paths.does_directory_contain_files_by_extensions(path = source_dir, extensions = [".m3u"], recursive = False):
@@ -243,6 +226,4 @@ def generate_disc_playlist(
     return write_playlist(
         output_file = output_file,
         playlist_contents = disc_files,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

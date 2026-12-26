@@ -9,6 +9,7 @@ import pytest
 
 # Local imports
 from joybox import network
+from joybox import runoptions
 
 
 ###########################################################
@@ -186,7 +187,7 @@ def test_a_temp_dir_with_a_comma_is_not_used_for_credentials(linux, monkeypatch,
     monkeypatch.setattr(network.tempfile, "tempdir", str(comma_dir))
 
     assert network.get_cifs_credentials_dir() == "/tmp"
-    mount("/mnt/share", pretend_run = True)
+    mount("/mnt/share", flags = runoptions.CallFlags(pretend_run = True))
     assert mount_run["credentials_path"] == "/tmp/joybox-cifs-pretend.cred"
 
 
@@ -209,12 +210,12 @@ def test_the_credentials_file_is_removed_when_the_mount_raises(linux, monkeypatc
     monkeypatch.setattr(network.command, "run_output_command", lambda cmd, **kwargs: "")
 
     with pytest.raises(SystemExit):
-        mount("/mnt/share", exit_on_failure = True)
+        mount("/mnt/share", flags = runoptions.CallFlags(exit_on_failure = True))
     assert list(linux.iterdir()) == []
 
 
 def test_a_pretend_linux_mount_writes_no_credentials(linux, mount_run):
-    assert mount("/mnt/share", pretend_run = True) is True
+    assert mount("/mnt/share", flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert mount_run["calls"][-1][:2] == ["sudo", "mount"]
     assert mount_run["credentials"] is None
@@ -253,7 +254,7 @@ def test_credentials_with_a_line_break_are_refused(linux, mount_run, username, p
 def test_credentials_with_a_line_break_can_quit_the_program(linux, mount_run):
     with pytest.raises(SystemExit):
         network.mount_network_share(
-            "/mnt/share", "server", "share", "testuser", "pass\nword", exit_on_failure = True)
+            "/mnt/share", "server", "share", "testuser", "pass\nword", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 @pytest.fixture
@@ -271,7 +272,7 @@ def mapped(monkeypatch):
 
 
 def test_a_windows_share_is_mapped_to_its_drive(windows, mapped, recording_command):
-    assert mount("Z:\\", verbose = True) is True
+    assert mount("Z:\\", flags = runoptions.CallFlags(verbose = True)) is True
 
     assert mapped["calls"] == [("z:", "\\\\server\\share", "testuser", SHARE_SECRET)]
     assert recording_command.ran() is False
@@ -293,11 +294,11 @@ def test_a_failed_windows_mapping_can_quit_the_program(windows, mapped):
     mapped["code"] = 86
 
     with pytest.raises(SystemExit):
-        mount("Z:\\", exit_on_failure = True)
+        mount("Z:\\", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_pretend_windows_mapping_maps_nothing(windows, mapped):
-    assert mount("Z:\\", pretend_run = True) is True
+    assert mount("Z:\\", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert mapped["calls"] == []
 
 

@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import isoextract
 
 
@@ -29,7 +30,7 @@ def test_iso_method_extracts_each_image_not_yet_extracted(tool, tmp_path):
     tool.run("-i", str(tmp_path), "-d")
 
     assert tool.iso_calls.calls == [{"iso_file": str(tmp_path / "Game.iso"), "extract_dir": str(tmp_path / "Game"),
-        "delete_original": True, "verbose": False, "pretend_run": False, "exit_on_failure": False}]
+        "delete_original": True, "flags": runoptions.CallFlags()}]
     assert tool.archive_calls.calls == []
 
 
@@ -48,7 +49,7 @@ def test_hfs_filesystem_extracts_the_mac_side_with_either_method(tool, tmp_path,
     assert tool.iso_calls.calls == []
     assert tool.archive_calls.calls == []
     assert tool.hfs_calls.calls == [{"image_file": str(tmp_path / "Game.iso"), "extract_dir": str(tmp_path / "Game"),
-        "delete_original": True, "verbose": False, "pretend_run": False, "exit_on_failure": False}]
+        "delete_original": True, "flags": runoptions.CallFlags()}]
 
 
 def test_toast_images_are_extracted_like_isos(tool, tmp_path):

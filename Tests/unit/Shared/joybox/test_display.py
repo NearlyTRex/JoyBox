@@ -5,6 +5,7 @@ import pytest
 from joybox import command
 from joybox import display
 from joybox import programs
+from joybox import runoptions
 
 
 ###########################################################
@@ -36,9 +37,9 @@ def default_resolution(isolated_settings):
 
 
 def test_setting_the_resolution_runs_nircmd(nircmd_runs):
-    assert display.set_screen_resolution(1280, 720, 16, pretend_run = True)
+    assert display.set_screen_resolution(1280, 720, 16, flags = runoptions.CallFlags(pretend_run = True))
     assert nircmd_runs[0]["cmd"] == ["nircmd.exe", "setdisplay", "1280", "720", "16"]
-    assert nircmd_runs[0]["pretend_run"] is True
+    assert nircmd_runs[0]["flags"].pretend_run is True
     assert nircmd_runs[0]["options"].is_shell()
 
 
@@ -89,7 +90,7 @@ def test_a_nircmd_failure_fails_quietly(nircmd_exit):
 def test_a_nircmd_failure_is_reported_when_asked(nircmd_exit, verbose, exit_on_failure):
     nircmd_exit["code"] = 3
 
-    assert display.set_screen_resolution(1280, 720, 16, verbose = verbose, exit_on_failure = exit_on_failure) is False
+    assert display.set_screen_resolution(1280, 720, 16, flags = runoptions.CallFlags(verbose = verbose, exit_on_failure = exit_on_failure)) is False
     message, quit_program = nircmd_exit["errors"][0]
     assert "code 3" in message
     assert quit_program is exit_on_failure

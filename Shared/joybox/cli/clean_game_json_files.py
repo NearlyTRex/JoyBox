@@ -1,5 +1,6 @@
 # Imports
 from joybox import collection
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox import setup
@@ -28,9 +29,7 @@ def main():
     # Clean json files
     collection.jsondata.clean_game_json_files(
         json_files = json_files_to_process,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

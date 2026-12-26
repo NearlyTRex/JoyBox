@@ -9,6 +9,7 @@ from joybox import logger
 from joybox import paths
 from joybox import command
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 from joybox import jsondata
 from joybox import storebase
@@ -68,9 +69,7 @@ class Amazon(storebase.StoreBase):
     # Sign in through Nile interactively, then refresh its token; True at once when already signed in
     def login(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check if already logged in
         if self.is_logged_in():
@@ -86,9 +85,7 @@ class Amazon(storebase.StoreBase):
             code = self._run_interactive_auth(
                 script_cmd = script_cmd,
                 auth_flag = auth_flag,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if code != 0:
                 return False
 
@@ -101,9 +98,7 @@ class Amazon(storebase.StoreBase):
         self,
         script_cmd,
         auth_flag,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get auth command
         auth_cmd = script_cmd + [
@@ -115,9 +110,7 @@ class Amazon(storebase.StoreBase):
         # Run auth command
         return command.run_interactive_command(
             cmd = auth_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     ############################################################
     # Purchases
@@ -126,24 +119,20 @@ class Amazon(storebase.StoreBase):
     # Owned titles as appid/name entries, from a cache under a day old or else a Nile sync and library list
     def get_latest_purchases(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get cache file path
         cache_dir = self.get_purchases_cache_dir()
         cache_file_purchases = paths.join_paths(cache_dir, "amazon_purchases_cache.json")
 
         # Load from cache if recent
-        cached_data = self.read_purchases_cache(cache_file_purchases, "Amazon", verbose = verbose)
+        cached_data = self.read_purchases_cache(cache_file_purchases, "Amazon", flags = flags)
         if cached_data is not None:
             return self.make_purchases(cached_data)
 
         # Get library list
         list_output = self._fetch_library_list(
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not list_output:
             return None
 
@@ -154,16 +143,13 @@ class Amazon(storebase.StoreBase):
             cache_file = cache_file_purchases,
             purchases_data = purchases_data,
             store_label = "Amazon",
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
         return purchases
 
     # Nile's library list output after a token refresh and library sync; None on any failure
     def _fetch_library_list(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get script command
         script_cmd = programs.get_python_script_command("Nile")
@@ -174,9 +160,7 @@ class Amazon(storebase.StoreBase):
         for nile_args in (["auth", "--refresh"], ["library", "sync"]):
             code = command.run_returncode_command(
                 cmd = script_cmd + ["--quiet"] + nile_args,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if code != 0:
                 return None
 
@@ -189,9 +173,7 @@ class Amazon(storebase.StoreBase):
         # Run list command
         list_output = self.run_query_command(
             cmd = list_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if len(list_output) == 0:
             logger.log_error("Unable to find amazon purchases")
             return None
@@ -235,9 +217,7 @@ class Amazon(storebase.StoreBase):
         self,
         identifier,
         branch = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get script command
         del branch
@@ -249,9 +229,7 @@ class Amazon(storebase.StoreBase):
         amazon_json = self._fetch_details_json(
             script_cmd = script_cmd,
             identifier = identifier,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if amazon_json is None:
             return None
 
@@ -284,9 +262,7 @@ class Amazon(storebase.StoreBase):
         self,
         script_cmd,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get info command
         info_cmd = script_cmd + [
@@ -298,9 +274,7 @@ class Amazon(storebase.StoreBase):
         # Run info command
         info_output = self.run_query_command(
             cmd = info_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if len(info_output) == 0:
             logger.log_error("Unable to find amazon information for '%s'" % identifier)
             return None

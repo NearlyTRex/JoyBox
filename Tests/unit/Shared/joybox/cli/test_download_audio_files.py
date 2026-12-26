@@ -44,17 +44,17 @@ def test_order_flags_override_the_configured_default(tool, flags, oldest_first):
     tool.run("-g", "Story", *flags)
 
     [call] = tool.story
-    assert call["oldest_first"] is oldest_first
+    assert call["options"].oldest_first is oldest_first
 
 
 def test_story_downloads_pass_the_selection_through(tool):
     tool.run("-g", "Story", "-n", "Channel", "-c", "cookies.txt", "-l", "Hetzner", "-o", "out")
 
     [call] = tool.story
-    assert call["channel_name"] == "Channel"
-    assert call["cookie_source"] == "cookies.txt"
-    assert call["locker_type"] == config.LockerType.HETZNER
-    assert call["output_path"] == "out"
+    assert call["options"].channel_name == "Channel"
+    assert call["options"].cookie_source == "cookies.txt"
+    assert call["options"].locker_type == config.LockerType.HETZNER
+    assert call["options"].output_path == "out"
     assert tool.asmr == []
 
 
@@ -62,8 +62,8 @@ def test_asmr_downloads_use_the_asmr_channels(tool):
     tool.run("-g", "ASMR")
 
     [call] = tool.asmr
-    assert call["cookie_source"] == "firefox"
-    assert call["locker_type"] == config.LockerType.ALL
+    assert call["options"].cookie_source == "firefox"
+    assert call["options"].locker_type == config.LockerType.ALL
     assert tool.story == []
 
 

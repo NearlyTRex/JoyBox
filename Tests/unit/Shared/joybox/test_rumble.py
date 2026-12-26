@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import rumble
+from joybox import runoptions
 
 
 ###########################################################
@@ -113,5 +114,5 @@ def test_enumeration_stops_at_the_page_cap(pages, monkeypatch):
     served.extend([video_json("va1"), video_json("vb1"), video_json("vc1")])
 
     assert [video_id for video_id, _ in rumble.get_channel_video_urls(
-        "https://rumble.com/c/Name", verbose = True)] == ["va1", "vb1"]
+        "https://rumble.com/c/Name", flags = runoptions.CallFlags(verbose = True))] == ["va1", "vb1"]
     assert len(fetched) == 2

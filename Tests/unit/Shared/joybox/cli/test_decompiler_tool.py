@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
+from joybox import runoptions
 from joybox.cli import decompiler_tool
 
 
@@ -98,7 +99,7 @@ def test_launching_is_the_default_and_reports_its_result(tool, result):
 
     assert tool.main("-v", "-p") is result
     assert tool.calls == [("launch_program", {
-        "verbose": True, "pretend_run": True, "exit_on_failure": False})]
+        "flags": runoptions.CallFlags(verbose = True, pretend_run = True)})]
 
 
 ###########################################################
@@ -113,7 +114,7 @@ def test_a_preset_script_runs_and_reports_its_result(tool, result):
         "--script_args", "out dir") is result
     assert tool.calls == [("run_script_from_preset", {
         "preset_name": "Decomp", "script_name": "export", "script_args": "out dir",
-        "verbose": False, "pretend_run": False, "exit_on_failure": False})]
+        "flags": runoptions.CallFlags()})]
 
 
 def test_a_preset_without_a_script_is_refused(tool):
@@ -136,7 +137,7 @@ def test_a_manual_script_runs_and_reports_its_result(tool, manual, result):
         "project_name": "Project", "program_name": "game.exe",
         "script_path": os.path.realpath(manual["script_path"]),
         "script_name": "export.py", "script_args": None,
-        "verbose": False, "pretend_run": False, "exit_on_failure": False})]
+        "flags": runoptions.CallFlags()})]
 
 
 @pytest.mark.parametrize("flag", ["-r", "-n", "-g", "--script_path", "--script_name"])

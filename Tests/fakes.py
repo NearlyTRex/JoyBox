@@ -1,3 +1,6 @@
+# Imports
+import dataclasses
+
 # Local imports
 from joybox import runoptions
 from joybox.connection import connection
@@ -646,3 +649,17 @@ class StubConnection(connection.Connection):
 
 def failing(*args, **kwargs):
     return False
+
+
+# Recorded keyword arguments with each options object but the run flags spread into the
+# fields it was given, so a test can check one option by its name
+def flat_options(arguments):
+    flat = {}
+    for name, value in arguments.items():
+        if name == "flags" or not dataclasses.is_dataclass(value):
+            flat[name] = value
+            continue
+        flat.update({
+            field.name: getattr(value, field.name) for field in dataclasses.fields(value)
+            if getattr(value, field.name) != field.default})
+    return flat

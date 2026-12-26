@@ -3,9 +3,9 @@ import os
 import types
 
 # Local imports
-from joybox import fileops
 from joybox import modules
 from joybox import programs
+from joybox import shortcuts
 from file_helpers import write
 
 
@@ -40,32 +40,32 @@ def make_shortcut(tmp_path):
 
 def test_link_info_of_a_plain_shortcut(tmp_path, monkeypatch):
     fake_pylnk(monkeypatch)
-    info = fileops.get_link_info(make_shortcut(tmp_path), str(tmp_path))
+    info = shortcuts.get_link_info(make_shortcut(tmp_path), str(tmp_path))
     target = os.path.join(str(tmp_path), "Games", "Title", "game.exe")
     assert info == {"target": target, "cwd": os.path.dirname(target), "args": []}
 
 
 def test_link_info_with_an_absolute_working_directory_and_arguments(tmp_path, monkeypatch):
     fake_pylnk(monkeypatch, work_dir = "C:\\Games\\Data", arguments = "-fullscreen \"My Save\"\x00")
-    info = fileops.get_link_info(make_shortcut(tmp_path), str(tmp_path))
+    info = shortcuts.get_link_info(make_shortcut(tmp_path), str(tmp_path))
     assert info["cwd"] == os.path.join(str(tmp_path), "Games", "Data")
     assert info["args"] == ["-fullscreen", "My Save"]
 
 
 def test_link_info_with_a_relative_working_directory(tmp_path, monkeypatch):
     fake_pylnk(monkeypatch, work_dir = "bin")
-    info = fileops.get_link_info(make_shortcut(tmp_path), str(tmp_path))
+    info = shortcuts.get_link_info(make_shortcut(tmp_path), str(tmp_path))
     assert info["cwd"] == os.path.join(str(tmp_path), "Games", "Title", "bin")
 
 
 def test_link_info_without_a_target(tmp_path, monkeypatch):
     fake_pylnk(monkeypatch, link_path = None)
-    assert fileops.get_link_info(make_shortcut(tmp_path), str(tmp_path))["target"] == ""
+    assert shortcuts.get_link_info(make_shortcut(tmp_path), str(tmp_path))["target"] == ""
 
 
 def test_link_info_of_a_corrupt_shortcut(tmp_path, monkeypatch):
     fake_pylnk(monkeypatch, raises = True)
-    assert fileops.get_link_info(make_shortcut(tmp_path), str(tmp_path))["target"] == ""
+    assert shortcuts.get_link_info(make_shortcut(tmp_path), str(tmp_path))["target"] == ""
 
 
 def test_link_info_rejects_bad_inputs(tmp_path, monkeypatch):
@@ -73,6 +73,6 @@ def test_link_info_rejects_bad_inputs(tmp_path, monkeypatch):
     shortcut = make_shortcut(tmp_path)
     other = write(tmp_path / "game.txt")
     empty = {"target": "", "cwd": "", "args": []}
-    assert fileops.get_link_info(str(tmp_path / "missing.lnk"), str(tmp_path)) == empty
-    assert fileops.get_link_info(other, str(tmp_path)) == empty
-    assert fileops.get_link_info(shortcut, str(tmp_path / "missing")) == empty
+    assert shortcuts.get_link_info(str(tmp_path / "missing.lnk"), str(tmp_path)) == empty
+    assert shortcuts.get_link_info(other, str(tmp_path)) == empty
+    assert shortcuts.get_link_info(shortcut, str(tmp_path / "missing")) == empty

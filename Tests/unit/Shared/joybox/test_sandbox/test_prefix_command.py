@@ -8,6 +8,8 @@ import pytest
 import joybox.gui as gui
 from joybox import config, sandbox
 from joybox import prefixlayout
+from joybox import shortcuts
+from joybox import symlinks
 from sandbox_helpers import WINE, SANDBOXIE, NEITHER
 
 
@@ -103,7 +105,7 @@ def test_a_batch_file_runs_directly_under_wine(installed_runners):
 def test_a_shortcut_runs_its_target_from_its_directory(installed_runners, popups, tmp_path, monkeypatch):
     target = tmp_path / "Game.exe"
     target.write_text("")
-    monkeypatch.setattr(sandbox.fileops, "get_link_info", lambda lnk_path, lnk_base_path: {
+    monkeypatch.setattr(shortcuts, "get_link_info", lambda lnk_path, lnk_base_path: {
         "target": str(target), "cwd": str(tmp_path), "args": ["-fullscreen"]})
 
     cmd, built = sandbox.setup_prefix_command(["Game.lnk"], options = wine())
@@ -114,7 +116,7 @@ def test_a_shortcut_runs_its_target_from_its_directory(installed_runners, popups
 
 
 def test_a_shortcut_that_resolves_nowhere_is_reported(installed_runners, popups, monkeypatch):
-    monkeypatch.setattr(sandbox.fileops, "get_link_info", lambda lnk_path, lnk_base_path: {
+    monkeypatch.setattr(shortcuts, "get_link_info", lambda lnk_path, lnk_base_path: {
         "target": "", "cwd": "", "args": []})
 
     sandbox.setup_prefix_command(["Game.lnk"], options = wine())
@@ -149,7 +151,7 @@ def test_an_unmapped_working_directory_gets_no_drive(tmp_path):
 def test_a_mapped_working_directory_needs_a_prefix_to_map_into(tmp_path, monkeypatch):
     # There is no prefix drive to link.
     linked = []
-    monkeypatch.setattr(sandbox.fileops, "create_symlink", lambda **kwargs: linked.append(kwargs))
+    monkeypatch.setattr(symlinks, "create_symlink", lambda **kwargs: linked.append(kwargs))
     entry = WINE(prefix_dir = None)
     entry.set_is_prefix_mapped_cwd(True)
     entry.set_cwd(str(tmp_path))

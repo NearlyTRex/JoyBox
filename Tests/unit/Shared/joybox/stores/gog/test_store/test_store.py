@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.stores import gog
 from gog_helpers import GOG_SETTINGS
 
@@ -141,9 +142,9 @@ def test_install_uses_the_preferred_platform(gog_store, tools, recording_command
 
 
 def test_install_passes_pretend_run_through(gog_store, tools, recording_command):
-    gog_store.install("1207658924", pretend_run = True)
+    gog_store.install("1207658924", flags = runoptions.CallFlags(pretend_run = True))
 
-    assert recording_command.calls[0]["kwargs"]["pretend_run"] is True
+    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True
 
 
 def test_a_failed_install_is_reported(gog_store, tools, recording_command):

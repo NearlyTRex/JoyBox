@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import computer, config
 
 
@@ -108,13 +109,13 @@ def test_a_game_runs_its_selected_program(launch):
 
     assert computer.launch_computer_game(
         game, capture_type = "video", capture_file = "/out.mp4", fullscreen = True,
-        verbose = True) == "launched"
+        flags = runoptions.CallFlags(verbose = True)) == "launched"
     run = game.program.calls[0]
     assert run["options"] is options
     assert run["token_map"] == {"$TOKEN": "x"}
     assert (run["capture_type"], run["capture_file"], run["fullscreen"]) == \
         ("video", "/out.mp4", True)
-    assert run["verbose"] is True
+    assert run["flags"].verbose is True
     assert tokens == [{"hdd_base_dir": "/prefix/drive_c"}]
 
 

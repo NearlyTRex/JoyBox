@@ -9,6 +9,7 @@ import pytest
 # Local imports
 from joybox import command
 from joybox import config
+from joybox import runoptions
 from joybox.stores import humblebundle
 from humble_helpers import MANAGER_CMD, ManagerOutput, game, show_cmd
 from stores_helpers import names
@@ -147,12 +148,12 @@ def test_purchases_need_python_and_the_manager(humble_store, manager, tools, rec
 
 
 def test_purchases_pass_their_flags_through(humble_store, manager, recording_command):
-    humble_store.get_latest_purchases(verbose = True, pretend_run = True, exit_on_failure = True)
+    humble_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     # The listing, then one lookup per game
-    flags = {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+    flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)
     calls = [call["kwargs"] for call in recording_command.calls]
-    assert [{key: call[key] for key in flags} for call in calls] == [flags] * (1 + len(GAMES))
+    assert [call["flags"] for call in calls] == [flags] * (1 + len(GAMES))
 
 
 ###########################################################
@@ -160,10 +161,10 @@ def test_purchases_pass_their_flags_through(humble_store, manager, recording_com
 ###########################################################
 
 def test_purchases_are_cached_for_a_day(humble_store, manager, recording_command):
-    humble_store.get_latest_purchases(verbose = True)
+    humble_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
     manager.listing = ""
 
-    again = humble_store.get_latest_purchases(verbose = True)
+    again = humble_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
 
     assert len(recording_command.calls) == 3
     assert appnames(again) == ["deponia_windows", "tombraider_windows"]
@@ -213,7 +214,7 @@ def test_an_unreadable_cache_is_refetched(humble_store, manager, recording_comma
     manager.cache.parent.mkdir(parents = True)
     manager.cache.write_text(content if isinstance(content, str) else json.dumps(content))
 
-    assert len(humble_store.get_latest_purchases(verbose = verbose)) == 2
+    assert len(humble_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))) == 2
     assert len(recording_command.calls) == 3
 
 
@@ -221,4 +222,4 @@ def test_an_unreadable_cache_is_refetched(humble_store, manager, recording_comma
 def test_a_failed_cache_write_still_returns_purchases(humble_store, manager, monkeypatch, verbose):
     monkeypatch.setattr(humblebundle.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert len(humble_store.get_latest_purchases(verbose = verbose)) == 2
+    assert len(humble_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))) == 2

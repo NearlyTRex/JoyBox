@@ -1,8 +1,8 @@
 # Local imports
 import joybox.bootstrap.constants as constants
 import joybox.bootstrap.installers as installers
-from joybox.bootstrap.installers import installer
 from joybox.bootstrap.installers import installer_winget
+from joybox import platform_info
 from fakes import RecordingConnection
 
 
@@ -15,7 +15,7 @@ PACKAGES = ["Git.Git", "7zip.7zip"]
 
 # The Windows tool settings are only defaulted on Windows
 def on_windows(isolated_settings, monkeypatch):
-    monkeypatch.setattr(installer.platform_info, "is_windows_platform", lambda: True)
+    monkeypatch.setattr(platform_info, "is_windows_platform", lambda: True)
     isolated_settings.set_value("Tools.WinGet", "winget_exe", "winget.exe")
     isolated_settings.set_value("Tools.WinGet", "winget_install_dir", "C:/WindowsApps")
 

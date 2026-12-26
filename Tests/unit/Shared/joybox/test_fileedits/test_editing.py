@@ -5,6 +5,7 @@ import pytest
 
 # Local imports
 from joybox import fileedits
+from joybox import runoptions
 from file_helpers import write
 from fileops_helpers import read
 
@@ -52,24 +53,24 @@ def test_replacements_with_an_empty_side_are_skipped(tmp_path):
 
 def test_replacements_leave_the_file_alone_in_a_pretend_run(tmp_path):
     path = write(tmp_path / "config.ini", "a")
-    assert fileedits.replace_strings_in_file(path, [{"from": "a", "to": "b"}], verbose = True, pretend_run = True)
+    assert fileedits.replace_strings_in_file(path, [{"from": "a", "to": "b"}], flags = runoptions.CallFlags(verbose = True, pretend_run = True))
     assert read(path) == "a"
 
 
 def test_replacements_need_a_file(tmp_path):
-    assert not fileedits.replace_strings_in_file(str(tmp_path), [], verbose = True)
+    assert not fileedits.replace_strings_in_file(str(tmp_path), [], flags = runoptions.CallFlags(verbose = True))
 
 
 def test_replacements_report_a_malformed_entry(tmp_path):
     path = write(tmp_path / "config.ini")
     assert not fileedits.replace_strings_in_file(path, [{"from": "x"}])
     with pytest.raises(SystemExit):
-        fileedits.replace_strings_in_file(path, [{"from": "x"}], exit_on_failure = True)
+        fileedits.replace_strings_in_file(path, [{"from": "x"}], flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_append_line_adds_a_missing_line(tmp_path):
     path = write(tmp_path / "list.txt", "one\n")
-    assert fileedits.append_line_to_file(path, "two", verbose = True)
+    assert fileedits.append_line_to_file(path, "two", flags = runoptions.CallFlags(verbose = True))
     assert read(path) == "one\ntwo\n"
 
 
@@ -93,7 +94,7 @@ def test_append_line_to_an_empty_file(tmp_path):
 
 def test_append_line_in_a_pretend_run(tmp_path):
     path = write(tmp_path / "list.txt", "one\n")
-    assert fileedits.append_line_to_file(path, "two", pretend_run = True)
+    assert fileedits.append_line_to_file(path, "two", flags = runoptions.CallFlags(pretend_run = True))
     assert read(path) == "one\n"
 
 
@@ -111,7 +112,7 @@ def test_append_line_finds_a_line_ended_by_a_carriage_return(tmp_path):
     assert path.read_bytes() == b"one\rtwo\r"
 
 def test_append_line_needs_a_file(tmp_path):
-    assert not fileedits.append_line_to_file(str(tmp_path / "missing"), "one", verbose = True)
+    assert not fileedits.append_line_to_file(str(tmp_path / "missing"), "one", flags = runoptions.CallFlags(verbose = True))
 
 
 def test_append_line_reports_undecodable_contents(tmp_path):
@@ -119,12 +120,12 @@ def test_append_line_reports_undecodable_contents(tmp_path):
     path.write_bytes(b"\xff\xfe\xfa")
     assert not fileedits.append_line_to_file(str(path), "one")
     with pytest.raises(SystemExit):
-        fileedits.append_line_to_file(str(path), "one", exit_on_failure = True)
+        fileedits.append_line_to_file(str(path), "one", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_sort_orders_lines(tmp_path):
     path = write(tmp_path / "list.txt", "c\na\nb\n")
-    assert fileedits.sort_file_contents(path, verbose = True)
+    assert fileedits.sort_file_contents(path, flags = runoptions.CallFlags(verbose = True))
     assert read(path) == "a\nb\nc\n"
 
 
@@ -136,12 +137,12 @@ def test_sort_keeps_an_unterminated_last_line_separate(tmp_path):
 
 def test_sort_in_a_pretend_run(tmp_path):
     path = write(tmp_path / "list.txt", "b\na\n")
-    assert fileedits.sort_file_contents(path, pretend_run = True)
+    assert fileedits.sort_file_contents(path, flags = runoptions.CallFlags(pretend_run = True))
     assert read(path) == "b\na\n"
 
 
 def test_sort_needs_a_file(tmp_path):
-    assert not fileedits.sort_file_contents(str(tmp_path), verbose = True)
+    assert not fileedits.sort_file_contents(str(tmp_path), flags = runoptions.CallFlags(verbose = True))
 
 
 def test_sort_reports_undecodable_contents(tmp_path):
@@ -149,7 +150,7 @@ def test_sort_reports_undecodable_contents(tmp_path):
     path.write_bytes(b"\xff\xfe\xfa")
     assert not fileedits.sort_file_contents(str(path))
     with pytest.raises(SystemExit):
-        fileedits.sort_file_contents(str(path), exit_on_failure = True)
+        fileedits.sort_file_contents(str(path), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################

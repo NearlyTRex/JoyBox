@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import launching
 
 
@@ -118,7 +119,8 @@ def steps(monkeypatch):
         "import_local_game_save", "export_local_game_save"]:
         monkeypatch.setattr(launching, name, recorder.step(name))
     monkeypatch.setattr(launching, "fileops", types.SimpleNamespace(**{
-        name: recorder.step(name) for name in ["create_symlink", "remove_object", "make_directory"]}))
+        name: recorder.step(name) for name in ["remove_object", "make_directory"]}))
+    monkeypatch.setattr(launching, "symlinks", types.SimpleNamespace(create_symlink = recorder.step("create_symlink")))
     monkeypatch.setattr(launching, "fileedits", types.SimpleNamespace(
         replace_strings_in_file = recorder.step("replace_strings_in_file")))
     monkeypatch.setattr(launching, "gui", types.SimpleNamespace(
@@ -231,12 +233,12 @@ def test_a_launch_without_a_locker_exports_without_one(steps, store, launcher):
 
 
 def test_flags_reach_every_step(steps, store, launcher):
-    launching.launch_local_game(FakeGameInfo(), verbose = True, pretend_run = True, exit_on_failure = True)
+    launching.launch_local_game(FakeGameInfo(), flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     for name in ["install_local_game", "import_local_game_save", "export_local_game_save"]:
         kwargs = steps.kwargs(name)
-        assert (kwargs["verbose"], kwargs["pretend_run"], kwargs["exit_on_failure"]) == (True, True, True)
-    assert launcher.launches[0]["pretend_run"] is True
+        assert (kwargs["flags"].verbose, kwargs["flags"].pretend_run, kwargs["flags"].exit_on_failure) == (True, True, True)
+    assert launcher.launches[0]["flags"].pretend_run is True
 
 
 def test_the_launcher_save_dir_points_at_the_game_save_while_running(steps, store, launcher, tmp_path):
@@ -246,7 +248,7 @@ def test_the_launcher_save_dir_points_at_the_game_save_while_running(steps, stor
     assert launching.launch_local_game(game) is True
     assert steps.kwargs("create_symlink") == {
         "src": game.get_save_dir(), "dest": launcher.save_dir,
-        "verbose": False, "pretend_run": False, "exit_on_failure": False}
+        "flags": runoptions.CallFlags()}
     assert steps.kwargs("remove_object")["obj"] == launcher.save_dir
     assert steps.kwargs("make_directory")["src"] == launcher.save_dir
     assert steps.names().index("export_local_game_save") > steps.names().index("make_directory")

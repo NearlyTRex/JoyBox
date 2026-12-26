@@ -7,6 +7,7 @@ from joybox import capture
 from joybox import emulatorcommon
 from joybox import gui
 from joybox import paths
+from joybox import runoptions
 
 
 ###########################################################
@@ -51,11 +52,11 @@ LAUNCH_CMD = ["emu", config.TOKEN_GAME_FILE, "--dir", config.TOKEN_GAME_DIR, "--
 def test_a_single_launch_file_replaces_every_token(launches):
     info = FakeGameInfo(launch_name = "Acme", launch_file = "acme.iso")
 
-    assert emulatorcommon.simple_launch(info, LAUNCH_CMD, launch_options = "opts", verbose = True) == 0
+    assert emulatorcommon.simple_launch(info, LAUNCH_CMD, launch_options = "opts", flags = runoptions.CallFlags(verbose = True)) == 0
     assert launches[0]["cmd"] == [
         "emu", paths.join_paths(CACHE_DIR, "acme.iso"), "--dir", CACHE_DIR, "--name", "Acme"]
     assert launches[0]["options"] == "opts"
-    assert launches[0]["verbose"] is True
+    assert launches[0]["flags"].verbose is True
 
 
 def test_a_one_item_launch_list_is_used_directly(launches):
@@ -108,19 +109,19 @@ def test_launch_tokens_are_replaced_in_every_segment():
 def test_package_dirs_install_dlc_then_updates():
     installed = []
 
-    def install_package_dir(package_dir, verbose = False, pretend_run = False, exit_on_failure = False):
-        installed.append((package_dir, pretend_run))
+    def install_package_dir(package_dir, flags = runoptions.CallFlags()):
+        installed.append((package_dir, flags.pretend_run))
         return True
 
     assert emulatorcommon.install_package_dirs(
-        install_package_dir, dlc_dirs = ["/dlc"], update_dirs = ["/update"], pretend_run = True) is True
+        install_package_dir, dlc_dirs = ["/dlc"], update_dirs = ["/update"], flags = runoptions.CallFlags(pretend_run = True)) is True
     assert installed == [("/dlc", True), ("/update", True)]
 
 
 def test_package_dirs_stop_at_the_first_failure():
     installed = []
 
-    def install_package_dir(package_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+    def install_package_dir(package_dir, flags = runoptions.CallFlags()):
         installed.append(package_dir)
         return False
 

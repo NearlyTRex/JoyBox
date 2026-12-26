@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import playstation
+from joybox import runoptions
 
 
 ###########################################################
@@ -96,7 +97,7 @@ def test_a_failed_psv_wrapper_can_quit_the_program(installed, monkeypatch, wrapp
     RecordingCommand(monkeypatch, returncode = 1)
 
     with pytest.raises(SystemExit):
-        wrapper(*args, exit_on_failure = True)
+        wrapper(*args, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 @pytest.mark.parametrize("wrapper,args", [

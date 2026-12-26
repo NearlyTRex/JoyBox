@@ -8,6 +8,8 @@ import pytest
 from joybox import command
 from joybox import commandrun
 from joybox import commandbase
+from joybox import commandprepare
+from joybox import runoptions
 
 
 ###########################################################
@@ -37,7 +39,7 @@ class Terminal:
             commandrun.process, "wait_for_named_processes",
             lambda names: self.waited_for.append(list(names)))
         monkeypatch.setattr(
-            command, "postprocess_command",
+            commandprepare, "postprocess_command",
             lambda cmd, options, **kwargs: self.postprocessed.append(kwargs))
 
     def only(self):
@@ -59,7 +61,7 @@ def run(cmd = None, **kwargs):
 ###########################################################
 
 def test_a_pretend_interactive_run_launches_nothing(terminal):
-    assert run(pretend_run = True) == 0
+    assert run(flags = runoptions.CallFlags(pretend_run = True)) == 0
     assert terminal.children == []
 
 
@@ -106,16 +108,16 @@ def test_blocking_processes_are_waited_for_after_an_interactive_run(terminal):
 
 
 def test_an_interactive_run_is_postprocessed_with_the_run_flags(terminal):
-    run(exit_on_failure = True)
+    run(flags = runoptions.CallFlags(exit_on_failure = True))
 
-    assert terminal.postprocessed == [{"verbose": False, "pretend_run": False, "exit_on_failure": True}]
+    assert terminal.postprocessed == [{"flags": runoptions.CallFlags(exit_on_failure = True)}]
 
 
 def test_an_interactive_run_without_processing_is_not_postprocessed(terminal, monkeypatch):
     def fail(**kwargs):
         raise AssertionError("processing was turned off")
 
-    monkeypatch.setattr(command, "preprocess_command", fail)
+    monkeypatch.setattr(commandprepare, "preprocess_command", fail)
     options = commandbase.create_command_options(allow_processing = False)
 
     run(options = options)
@@ -126,11 +128,11 @@ def test_an_interactive_run_without_processing_is_not_postprocessed(terminal, mo
 def test_an_interactive_run_is_preprocessed_and_printed_when_verbose(terminal, monkeypatch):
     printed = []
     monkeypatch.setattr(
-        command, "preprocess_command",
+        commandprepare, "preprocess_command",
         lambda cmd, options, **kwargs: (["wine"] + cmd, options))
-    monkeypatch.setattr(command, "print_command", printed.append)
+    monkeypatch.setattr(commandrun, "print_command", printed.append)
 
-    run(["/games/Game.exe"], verbose = True)
+    run(["/games/Game.exe"], flags = runoptions.CallFlags(verbose = True))
 
     assert terminal.only()[0] == ["wine", "/games/Game.exe"]
     assert printed == [["wine", "/games/Game.exe"]]
@@ -171,7 +173,7 @@ def test_a_failed_launch_returns_one(terminal, logged_errors):
 def test_an_interactive_failure_quits_when_asked_whether_verbose_or_not(terminal, logged_errors, error, verbose):
     terminal.error = error
 
-    run(verbose = verbose, exit_on_failure = True)
+    run(flags = runoptions.CallFlags(verbose = verbose, exit_on_failure = True))
 
     assert logged_errors == [True]
 
@@ -179,6 +181,6 @@ def test_an_interactive_failure_quits_when_asked_whether_verbose_or_not(terminal
 def test_a_verbose_interactive_failure_is_logged(terminal, logged_errors):
     terminal.error = OSError("missing")
 
-    run(verbose = True)
+    run(flags = runoptions.CallFlags(verbose = True))
 
     assert logged_errors == [False]

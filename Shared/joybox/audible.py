@@ -3,6 +3,7 @@ import os
 import re
 
 # Local imports
+from joybox import runoptions
 from joybox import validation
 from joybox import logger
 from joybox import paths
@@ -24,7 +25,7 @@ def extract_activation_bytes(text):
 
 # The 8-hex-digit Audible key from the settings, the given authcode file, $AUDIBLE_ACTIVATION_BYTES
 # or ~/.audible_authcode, in that order; None when none has one
-def get_activation_bytes(authcode_file = None, verbose = False, exit_on_failure = False):
+def get_activation_bytes(authcode_file = None, flags = runoptions.CallFlags()):
 
     # Check ini file first
     authcode = settings.get_value("UserData.Audible", "audible_activation_bytes")
@@ -37,8 +38,7 @@ def get_activation_bytes(authcode_file = None, verbose = False, exit_on_failure 
     if authcode_file and paths.is_path_file(authcode_file):
         authcode = serialization.read_text_file(
             src = authcode_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if authcode:
             extracted = extract_activation_bytes(authcode)
             if extracted:
@@ -56,8 +56,7 @@ def get_activation_bytes(authcode_file = None, verbose = False, exit_on_failure 
     if paths.is_path_file(default_authcode_file):
         authcode = serialization.read_text_file(
             src = default_authcode_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if authcode:
             extracted = extract_activation_bytes(authcode)
             if extracted:
@@ -65,54 +64,51 @@ def get_activation_bytes(authcode_file = None, verbose = False, exit_on_failure 
     return None
 
 # Log the error when given and quit when asked to; always False, for the caller to return
-def _fail(message, exit_on_failure):
+def _fail(message, flags):
     if message:
         logger.log_error(message)
-    if exit_on_failure:
+    if flags.exit_on_failure:
         runtime.quit_program()
     return False
 
 # The given activation bytes, else the ones found by get_activation_bytes
-def _resolve_activation_bytes(activation_bytes, authcode_file, verbose, exit_on_failure):
+def _resolve_activation_bytes(activation_bytes, authcode_file, flags):
     if not activation_bytes:
         activation_bytes = get_activation_bytes(
             authcode_file = authcode_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return activation_bytes
 
 # Whether the input is an existing .aax or .aa file, logging which check failed
-def _check_aax_input_file(input_file, exit_on_failure):
+def _check_aax_input_file(input_file, flags):
 
     # Validate input file
     validation.assert_is_valid_path(input_file, "input_file")
     if not paths.is_path_file(input_file):
-        return _fail(f"Input file does not exist: {input_file}", exit_on_failure)
+        return _fail(f"Input file does not exist: {input_file}", flags)
 
     # Check file extension
     input_ext = paths.get_filename_extension(input_file).lower()
     if input_ext not in [".aax", ".aa"]:
-        return _fail(f"Input file must be .aax or .aa format: {input_file}", exit_on_failure)
+        return _fail(f"Input file must be .aax or .aa format: {input_file}", flags)
     return True
 
 # Whether the activation bytes are present and 8 hex characters, logging which check failed
-def _check_activation_bytes(activation_bytes, exit_on_failure):
+def _check_activation_bytes(activation_bytes, flags):
     if not activation_bytes:
-        return _fail("Activation bytes not provided or found in environment", exit_on_failure)
+        return _fail("Activation bytes not provided or found in environment", flags)
     if len(activation_bytes) != 8 or not all(c in '0123456789abcdefABCDEF' for c in activation_bytes):
         return _fail(
             f"Invalid activation bytes format. Expected 8 hex characters, got: {activation_bytes}",
-            exit_on_failure)
+            flags)
     return True
 
 # Make the directory when it is named and missing
-def _make_missing_directory(directory, verbose, pretend_run, exit_on_failure):
+def _make_missing_directory(directory, flags):
     if directory and not paths.is_path_directory(directory):
         fileops.make_directory(
             src = directory,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # FFMpeg command that copies the decrypted streams, overwriting the output only when asked
 def _build_ffmpeg_decrypt_command(ffmpeg_tool, input_file, output_file, activation_bytes, overwrite):
@@ -135,34 +131,30 @@ def _run_ffmpeg_decrypt(
     output_file,
     activation_bytes,
     overwrite,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
 
     # Check for FFMpeg
     ffmpeg_tool = programs.find_tool_program("FFMpeg")
     if not ffmpeg_tool:
-        return _fail(None, exit_on_failure)
+        return _fail(None, flags)
 
     # Log operation
     logger.log_info(f"Decrypting AAX file: {input_file}")
     logger.log_info(f"Output file: {output_file}")
 
     # Create output directory if needed
-    _make_missing_directory(paths.get_filename_directory(output_file), verbose, pretend_run, exit_on_failure)
+    _make_missing_directory(paths.get_filename_directory(output_file), flags)
 
     # Build FFMpeg command
     ffmpeg_cmd = _build_ffmpeg_decrypt_command(ffmpeg_tool, input_file, output_file, activation_bytes, overwrite)
 
     # Run FFMpeg
-    if not pretend_run:
+    if not flags.pretend_run:
         code = command.run_returncode_command(
             cmd = ffmpeg_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
-            return _fail(f"FFMpeg decryption failed with code {code}", exit_on_failure)
+            return _fail(f"FFMpeg decryption failed with code {code}", flags)
     logger.log_info(f"Successfully decrypted: {output_file}")
     return True
 
@@ -173,12 +165,10 @@ def decrypt_aax_to_m4a(
     activation_bytes = None,
     authcode_file = None,
     overwrite = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Validate input file
-    if not _check_aax_input_file(input_file, exit_on_failure):
+    if not _check_aax_input_file(input_file, flags):
         return False
 
     # Determine output file
@@ -191,8 +181,8 @@ def decrypt_aax_to_m4a(
         return True
 
     # Get activation bytes
-    activation_bytes = _resolve_activation_bytes(activation_bytes, authcode_file, verbose, exit_on_failure)
-    if not _check_activation_bytes(activation_bytes, exit_on_failure):
+    activation_bytes = _resolve_activation_bytes(activation_bytes, authcode_file, flags)
+    if not _check_activation_bytes(activation_bytes, flags):
         return False
 
     # Decrypt
@@ -201,9 +191,7 @@ def decrypt_aax_to_m4a(
         output_file = output_file,
         activation_bytes = activation_bytes,
         overwrite = overwrite,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # The .m4a path in output_dir named after the input file; None without an output_dir
 def get_m4a_output_file(input_file, output_dir):
@@ -220,18 +208,16 @@ def decrypt_aax_files_to_m4a(
     activation_bytes = None,
     authcode_file = None,
     overwrite = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Validate input
     if not input_files:
-        return _fail("No input files provided", exit_on_failure)
+        return _fail("No input files provided", flags)
 
     # Get activation bytes once for all files
-    activation_bytes = _resolve_activation_bytes(activation_bytes, authcode_file, verbose, exit_on_failure)
+    activation_bytes = _resolve_activation_bytes(activation_bytes, authcode_file, flags)
     if not activation_bytes:
-        return _fail("Activation bytes not provided", exit_on_failure)
+        return _fail("Activation bytes not provided", flags)
 
     # Process each file
     success_count, fail_count = _decrypt_each_file(
@@ -239,16 +225,14 @@ def decrypt_aax_files_to_m4a(
         output_dir = output_dir,
         activation_bytes = activation_bytes,
         overwrite = overwrite,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Log summary
     logger.log_info(f"Decryption complete: {success_count} succeeded, {fail_count} failed")
     return fail_count == 0
 
 # Decrypt each file in turn, quitting on the first failure when asked; (succeeded, failed) counts
-def _decrypt_each_file(input_files, output_dir, activation_bytes, overwrite, verbose, pretend_run, exit_on_failure):
+def _decrypt_each_file(input_files, output_dir, activation_bytes, overwrite, flags):
     success_count = 0
     fail_count = 0
     for input_file in input_files:
@@ -259,14 +243,12 @@ def _decrypt_each_file(input_files, output_dir, activation_bytes, overwrite, ver
             output_file = get_m4a_output_file(input_file, output_dir),
             activation_bytes = activation_bytes,
             overwrite = overwrite,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         if success:
             success_count += 1
         else:
             fail_count += 1
-            if exit_on_failure:
+            if flags.exit_on_failure:
                 logger.log_error(f"Failed to decrypt: {input_file}")
                 runtime.quit_program()
     return success_count, fail_count
@@ -296,21 +278,19 @@ def decrypt_aax_directory(
     authcode_file = None,
     recursive = False,
     overwrite = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Validate input directory
     validation.assert_is_valid_path(input_dir, "input_dir")
     if not paths.is_path_directory(input_dir):
-        return _fail(f"Input directory does not exist: {input_dir}", exit_on_failure)
+        return _fail(f"Input directory does not exist: {input_dir}", flags)
 
     # Use input directory as output if not specified
     if not output_dir:
         output_dir = input_dir
 
     # Create output directory if needed
-    _make_missing_directory(output_dir, verbose, pretend_run, exit_on_failure)
+    _make_missing_directory(output_dir, flags)
 
     # Find AAX files
     aax_files = find_aax_files(input_dir, recursive)
@@ -326,9 +306,7 @@ def decrypt_aax_directory(
         activation_bytes = activation_bytes,
         authcode_file = authcode_file,
         overwrite = overwrite,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Decrypt a directory of AAX files or a single one, by what the input path is; False, with
 # an error, when it is neither
@@ -339,9 +317,7 @@ def decrypt_aax_path(
     authcode_file = None,
     recursive = False,
     overwrite = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if paths.is_path_directory(input_path):
         return decrypt_aax_directory(
             input_dir = input_path,
@@ -350,9 +326,7 @@ def decrypt_aax_path(
             authcode_file = authcode_file,
             recursive = recursive,
             overwrite = overwrite,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if paths.is_path_file(input_path):
         return decrypt_aax_to_m4a(
             input_file = input_path,
@@ -360,8 +334,6 @@ def decrypt_aax_path(
             activation_bytes = activation_bytes,
             authcode_file = authcode_file,
             overwrite = overwrite,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     logger.log_error(f"Input is not a file or directory: {input_path}")
     return False

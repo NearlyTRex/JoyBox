@@ -7,6 +7,7 @@ from joybox.storebase import identifiers
 from joybox import command
 from joybox import commandbase
 from joybox import paths
+from joybox import runoptions
 
 # Signing in to a store, and running its tool as the signed-in user
 class StoreSignIn(identifiers.StoreIdentifiers):
@@ -30,10 +31,8 @@ class StoreSignIn(identifiers.StoreIdentifiers):
     # Sign in to the store; the base has no sign-in and returns False
     def login(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False) -> bool:
-        del verbose, pretend_run, exit_on_failure
+        flags = runoptions.CallFlags()) -> bool:
+        del flags
         return False
 
     # Captured output of a store tool's query, run with its stdin closed so a tool that
@@ -42,32 +41,24 @@ class StoreSignIn(identifiers.StoreIdentifiers):
         self,
         cmd,
         options = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         options = options.copy() if options else commandbase.create_command_options()
         options.set_stdin_input("")
         return command.run_output_command(
             cmd = cmd,
             options = options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Run an interactive sign-in command and record the sign-in when it exits cleanly
     def run_login_command(
         self,
         login_cmd,
         options = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         code = command.run_interactive_command(
             cmd = login_cmd,
             options = options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
             return False
         self.set_logged_in(True)

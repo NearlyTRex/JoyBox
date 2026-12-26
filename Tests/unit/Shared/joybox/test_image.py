@@ -6,6 +6,7 @@ import pathlib
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, image
 
 PIL = pytest.importorskip("PIL.Image")
@@ -187,7 +188,7 @@ def test_an_undeterminable_format_is_logged_when_failures_matter(tmp_path, monke
     monkeypatch.setattr(image.logger, "log_error", errors.append)
     source = make_image(tmp_path / "art.png")
 
-    assert image.convert_image(source, str(tmp_path / "art.dat"), exit_on_failure = True) is False
+    assert image.convert_image(source, str(tmp_path / "art.dat"), flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert any("art.dat" in message for message in errors)
 
 
@@ -222,13 +223,13 @@ def test_an_unwritable_target_reports_failure(tmp_path):
 def test_pretending_does_not_write_an_image(tmp_path):
     source = make_image(tmp_path / "art.jpg")
     target = tmp_path / "art.png"
-    assert image.convert_image_to_png(source, str(target), pretend_run = True) is True
+    assert image.convert_image_to_png(source, str(target), flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert not target.exists()
 
 
 def test_pretending_a_conversion_reports_success(tmp_path):
-    assert image.convert_image(str(tmp_path / "absent.jpg"), str(tmp_path / "art.png"), pretend_run = True) is True
+    assert image.convert_image(str(tmp_path / "absent.jpg"), str(tmp_path / "art.png"), flags = runoptions.CallFlags(pretend_run = True)) is True
 
 
 ###########################################################
@@ -300,14 +301,14 @@ def test_a_png_extension_selects_png(tmp_path):
 def test_a_verbose_conversion_is_logged(tmp_path, monkeypatch):
     logged = []
     monkeypatch.setattr(image.logger, "log_info", logged.append)
-    image.convert_image(make_image(tmp_path / "art.png"), str(tmp_path / "out.jpg"), verbose = True)
+    image.convert_image(make_image(tmp_path / "art.png"), str(tmp_path / "out.jpg"), flags = runoptions.CallFlags(verbose = True))
 
     assert logged and "out.jpg" in logged[0]
 
 
 def test_a_failed_conversion_quits_when_asked_to(tmp_path):
     with pytest.raises(SystemExit):
-        image.convert_image(str(tmp_path / "absent.png"), str(tmp_path / "out.jpg"), exit_on_failure = True)
+        image.convert_image(str(tmp_path / "absent.png"), str(tmp_path / "out.jpg"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_data_conversion_without_temporary_files_gives_nothing(monkeypatch):

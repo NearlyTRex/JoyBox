@@ -2,6 +2,8 @@
 import pytest
 
 # Local imports
+from joybox import gameid
+from joybox import runoptions
 from joybox import config, metadata as metadata_module, metadataentry
 from joybox.collection import metadata
 
@@ -18,6 +20,7 @@ ROMS = config.Supercategory.ROMS
 CATEGORY = config.Category.COMPUTER
 SUBCATEGORY = config.subcategory_map[config.Category.COMPUTER][0]
 GAME = "Half-Life 2"
+THE_GAME = gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME)
 
 
 @pytest.fixture
@@ -59,11 +62,7 @@ def platform_of():
 
 
 def create(metadata_root, **kwargs):
-    defaults = dict(
-        game_supercategory = ROMS,
-        game_category = CATEGORY,
-        game_subcategory = SUBCATEGORY,
-        game_name = GAME)
+    defaults = dict(game = THE_GAME)
     defaults.update(kwargs)
     return metadata.create_game_metadata_entry(**defaults)
 
@@ -183,7 +182,7 @@ def test_an_existing_entry_is_left_alone(metadata_root):
 
 def test_a_second_game_joins_the_same_file(metadata_root):
     create(metadata_root)
-    create(metadata_root, game_name = "Portal")
+    create(metadata_root, game = THE_GAME._replace(name = "Portal"))
 
     loaded = load(metadata_root)
 
@@ -195,12 +194,12 @@ def test_a_dry_run_adds_no_entry_to_an_existing_file(metadata_root):
     create(metadata_root)
     before = metadata_file(metadata_root).read_text(encoding = "utf8")
 
-    assert create(metadata_root, game_name = "Portal", pretend_run = True) is True
+    assert create(metadata_root, game = THE_GAME._replace(name = "Portal"), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata_file(metadata_root).read_text(encoding = "utf8") == before
 
 
 def test_a_dry_run_creates_no_metadata_file(metadata_root):
-    assert create(metadata_root, pretend_run = True) is True
+    assert create(metadata_root, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not metadata_file(metadata_root).exists()
 
 
@@ -208,7 +207,7 @@ def test_a_category_without_metadata_writes_nothing(metadata_root):
     saves = [
         member for member in config.Supercategory.members() if member != ROMS][0]
 
-    assert create(metadata_root, game_supercategory = saves) is True
+    assert create(metadata_root, game = THE_GAME._replace(supercategory = saves)) is True
     assert not metadata_file(metadata_root).exists()
 
 
@@ -218,7 +217,7 @@ def test_a_missing_metadata_file_loads_empty(metadata_root):
 
 def test_a_written_metadata_file_loads_back(metadata_root):
     obj = metadata_module.Metadata()
-    obj.set_game(platform_of(), GAME, metadata.build_new_game_entry(ROMS, CATEGORY, SUBCATEGORY, GAME))
+    obj.set_game(platform_of(), GAME, metadata.build_new_game_entry(THE_GAME))
 
     metadata.write_metadata_file(obj, str(metadata_file(metadata_root)))
 
@@ -226,7 +225,7 @@ def test_a_written_metadata_file_loads_back(metadata_root):
 
 
 def test_a_new_entry_points_at_its_json_file_with_defaults(metadata_root):
-    entry = metadata.build_new_game_entry(ROMS, CATEGORY, SUBCATEGORY, GAME, game_url = "https://store.example/hl2")
+    entry = metadata.build_new_game_entry(THE_GAME, game_url = "https://store.example/hl2")
 
     assert entry.get_file() == "%s/%s/%s.json" % (CATEGORY, SUBCATEGORY, GAME)
     assert (entry.get_players(), entry.get_coop(), entry.get_playable()) == ("1", "No", "Yes")
@@ -257,11 +256,7 @@ def scraping(monkeypatch):
 
 
 def update(metadata_root, **kwargs):
-    defaults = dict(
-        game_supercategory = ROMS,
-        game_category = CATEGORY,
-        game_subcategory = SUBCATEGORY,
-        game_name = GAME)
+    defaults = dict(game = THE_GAME)
     defaults.update(kwargs)
     return metadata.update_game_metadata_entry(**defaults)
 
@@ -340,7 +335,7 @@ def test_a_category_without_metadata_updates_nothing(metadata_root, scraping):
     saves = [
         member for member in config.Supercategory.members() if member != ROMS][0]
 
-    assert update(metadata_root, game_supercategory = saves) is True
+    assert update(metadata_root, game = THE_GAME._replace(supercategory = saves)) is True
     assert scraping["collected"] == []
 
 
@@ -373,7 +368,7 @@ def test_publishing_writes_a_page_for_the_category(metadata_root, published):
 
 def test_a_published_page_names_every_game(metadata_root, published):
     create(metadata_root)
-    create(metadata_root, game_name = "Portal")
+    create(metadata_root, game = THE_GAME._replace(name = "Portal"))
 
     publish(metadata_root)
     contents = published_file(published).read_text()
@@ -401,7 +396,7 @@ def test_a_category_with_no_metadata_still_publishes_a_page(metadata_root, publi
 def test_published_rows_alternate(metadata_root, published):
     # The odd and even row templates are what make the table readable.
     create(metadata_root)
-    create(metadata_root, game_name = "Portal")
+    create(metadata_root, game = THE_GAME._replace(name = "Portal"))
 
     publish(metadata_root)
     contents = published_file(published).read_text()
@@ -512,12 +507,12 @@ def test_latest_metadata_without_a_store_is_collected(scraping):
 def building(monkeypatch):
     state = {"created": [], "updated": [], "create_ok": True, "update_ok": True}
 
-    def create_game_metadata_entry(game_supercategory, game_category, game_subcategory, game_name, **kwargs):
-        state["created"].append(game_name)
+    def create_game_metadata_entry(game, **kwargs):
+        state["created"].append(game.name)
         return state["create_ok"]
 
     def update_game_metadata_entry(**kwargs):
-        state["updated"].append((kwargs["game_name"], kwargs["keys"], kwargs["force"]))
+        state["updated"].append((kwargs["game"].name, kwargs["keys"], kwargs["force"]))
         return state["update_ok"]
 
     monkeypatch.setattr(metadata, "create_game_metadata_entry", create_game_metadata_entry)
@@ -527,7 +522,7 @@ def building(monkeypatch):
 
 
 def test_building_an_entry_creates_then_updates(building):
-    assert metadata.build_game_metadata_entry(ROMS, CATEGORY, SUBCATEGORY, GAME, keys = ["genre"], force = True) is True
+    assert metadata.build_game_metadata_entry(THE_GAME, keys = ["genre"], force = True) is True
     assert building["created"] == [GAME]
     assert building["updated"] == [(GAME, ["genre"], True)]
 
@@ -535,14 +530,14 @@ def test_building_an_entry_creates_then_updates(building):
 def test_a_failed_create_skips_the_update(building):
     building["create_ok"] = False
 
-    assert metadata.build_game_metadata_entry(ROMS, CATEGORY, SUBCATEGORY, GAME) is False
+    assert metadata.build_game_metadata_entry(THE_GAME) is False
     assert building["updated"] == []
 
 
 def test_the_build_reports_the_update_result(building):
     building["update_ok"] = False
 
-    assert metadata.build_game_metadata_entry(ROMS, CATEGORY, SUBCATEGORY, GAME) is False
+    assert metadata.build_game_metadata_entry(THE_GAME) is False
 
 
 @pytest.fixture
@@ -553,8 +548,8 @@ def every_game(monkeypatch):
         state["lockers"].add(locker_type)
         return ["%s/A" % game_subcategory, "%s/B" % game_subcategory]
 
-    def build_game_metadata_entry(game_name, **kwargs):
-        state["built"].append(game_name)
+    def build_game_metadata_entry(game, **kwargs):
+        state["built"].append(game.name)
         state["stats"].append(kwargs["stats"])
         return state["result"]
 

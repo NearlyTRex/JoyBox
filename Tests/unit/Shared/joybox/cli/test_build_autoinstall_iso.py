@@ -3,6 +3,8 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import autoinstall
+from joybox import runoptions
 from joybox.cli import build_autoinstall_iso
 
 
@@ -44,8 +46,8 @@ def test_the_image_is_built_in_the_working_directory_by_default(tool, tmp_path, 
     call = tool.build.calls[0]
     assert call["output_file"] == str(tmp_path / "ubuntu-autoinstall.iso")
     assert call["profile"] == tool.profile
-    assert (call["source_file"], call["overlay_file"], call["user_data_file"]) == (None, None, None)
-    assert (call["verify"], call["verify_signature"]) == (True, True)
+    assert call["seed"] == autoinstall.SeedFiles()
+    assert call["stock"] == autoinstall.StockImage()
     assert tool.infos[-1] == ("Booting from it installs configured without asking anything (%d seconds to interrupt), then powers off."
                              % build_autoinstall_iso.autoinstall.BOOT_TIMEOUT)
 
@@ -57,8 +59,9 @@ def test_command_line_values_override_the_profile(tool, tmp_path):
     call = tool.build.calls[0]
     assert call["output_file"] == str(tmp_path / "server.iso")
     assert call["profile"] == {"version": "26.04", "hostname": "box", "serial_console": True}
-    assert (call["source_file"], call["overlay_file"], call["user_data_file"]) == ("ubuntu.iso", "overlay.yaml", "user-data.yaml")
-    assert (call["verify"], call["verify_signature"], call["pretend_run"]) == (False, False, True)
+    assert call["seed"] == autoinstall.SeedFiles("overlay.yaml", "user-data.yaml")
+    assert call["stock"] == autoinstall.StockImage("ubuntu.iso", verify = False, verify_signature = False)
+    assert call["flags"].pretend_run is True
     assert "  sudo dd if=%s of=/dev/sdX bs=4M status=progress conv=fsync" % (tmp_path / "server.iso") in tool.infos
 
 
@@ -109,7 +112,7 @@ def test_show_seed_reads_the_configured_overlay(tool, capsys):
 
     tool.main("-w", "-v")
 
-    assert tool.read_overlay.calls == [{"overlay_file": "configured.yaml", "verbose": True, "exit_on_failure": False}]
+    assert tool.read_overlay.calls == [{"overlay_file": "configured.yaml", "flags": runoptions.CallFlags(verbose = True)}]
     assert "user-data configured {'packages': ['vim']}" in capsys.readouterr().out
 
 

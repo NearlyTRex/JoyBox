@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import programs
 from joybox import command
@@ -42,9 +43,7 @@ def main():
     # Run list command
     code = command.run_returncode_command(
         cmd = list_cmd,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
     if code != 0:
         logger.log_error("List command failed with code %d" % code, quit_program = True)
 

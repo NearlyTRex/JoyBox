@@ -1,9 +1,12 @@
 # Imports
+import dataclasses
 import json
 import re
 
 # Local imports
 from joybox import config
+from joybox import runoptions
+from joybox import sync
 from joybox import syncremotes
 from joybox import logger
 from joybox import paths
@@ -31,6 +34,24 @@ FOLDER_URL = re.compile(r"/folders/([A-Za-z0-9_-]+)")
 
 # The settings section lockers are kept in
 SHARE_SECTION = "UserData.Share"
+
+# What a locker signs in with: the options stored now, the client id and secret, and the folder
+@dataclasses.dataclass(frozen = True)
+class SignInDetails:
+    options: dict = dataclasses.field(repr = False)
+    client: tuple = dataclasses.field(repr = False)
+    folder_id: str
+
+    # The options to store with this token, keeping what else was stored
+    def with_token(self, token):
+        built = {key: value for key, value in self.options.items() if key not in REPLACED_OPTIONS}
+        built.update({
+            "client_id": self.client[0],
+            "client_secret": self.client[1],
+            "token": token,
+            "root_folder_id": self.folder_id,
+        })
+        return built
 
 # Get a locker's setting key prefix
 def get_locker_key(locker_type):
@@ -117,47 +138,36 @@ def choose_folder(folder_id, options):
     logger.log_error("No folder is stored; pass --folder_id")
     return None
 
-# Build the options to store, keeping what else was stored
-def build_options(options, client, folder_id, token):
-    built = {key: value for key, value in options.items() if key not in REPLACED_OPTIONS}
-    built.update({
-        "client_id": client[0],
-        "client_secret": client[1],
-        "token": token,
-        "root_folder_id": folder_id,
-    })
-    return built
-
 # Sign a locker in, check the new options list its folder, and store them
 def sign_in_locker(
     locker_type,
     remote,
     reference,
-    options,
-    client,
-    folder_id,
+    details,
     open_browser = True,
-    verbose = False):
+    flags = runoptions.CallFlags()):
     remote_type, remote_name, remote_path = remote
     token = syncremotes.authorize_remote(
         remote_type = remote_type,
-        client_id = client[0],
-        client_secret = client[1],
+        client_id = details.client[0],
+        client_secret = details.client[1],
         open_browser = open_browser,
-        verbose = verbose)
+        flags = flags.having(pretend_run = False))
     if not token:
         return False
 
     # Every rclone command reads the locker's options from the settings, so
     # setting them in memory has the check use the new ones
-    new_options = build_options(options, client, folder_id, token)
+    new_options = details.with_token(token)
     settings.set_value(SHARE_SECTION, get_locker_key(locker_type) + "_config", json.dumps(new_options))
-    entries = syncremotes.count_remote_entries(remote_name = remote_name, remote_type = remote_type, remote_path = remote_path, verbose = verbose)
+    entries = syncremotes.count_remote_entries(
+        remote = sync.Remote(remote_name, remote_type, remote_path),
+        flags = runoptions.CallFlags(verbose = flags.verbose))
     if entries is None:
         logger.log_error("The new token cannot list %s:%s; nothing was stored" % (remote_name, remote_path))
         return False
     logger.log_info("Signed in; %s:%s has %d entries at its top level" % (remote_name, remote_path, entries))
-    if not secretstore.store_secret_reference(reference, json.dumps(new_options), verbose = verbose):
+    if not secretstore.store_secret_reference(reference, json.dumps(new_options), flags = flags):
         return False
     logger.log_info("Stored the options in %s" % reference)
     return True

@@ -9,16 +9,15 @@ from joybox import fileops
 from joybox import programs
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 
 # Run an extract-xiso command, blocking until the tool exits; whether it exited cleanly
-def _run_extract_xiso(extract_tool, cmd, verbose, pretend_run, exit_on_failure):
+def _run_extract_xiso(extract_tool, cmd, flags):
     code = command.run_returncode_command(
         cmd = cmd,
         options = commandbase.create_command_options(
             blocking_processes = [extract_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Unpack an Xbox ISO's files into extract_dir with extract-xiso, optionally deleting the ISO
@@ -26,9 +25,7 @@ def extract_xbox_iso(
     iso_file,
     extract_dir,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     extract_tool = programs.find_tool_program("ExtractXIso")
@@ -44,7 +41,7 @@ def extract_xbox_iso(
     ]
 
     # Run extract command
-    if not _run_extract_xiso(extract_tool, extract_cmd, verbose, pretend_run, exit_on_failure):
+    if not _run_extract_xiso(extract_tool, extract_cmd, flags):
         logger.log_error("Unable to extract xbox iso '%s' to '%s'" % (iso_file, extract_dir))
         return False
 
@@ -52,9 +49,7 @@ def extract_xbox_iso(
     if delete_original:
         fileops.remove_file(
             src = iso_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Check result
     return os.path.exists(extract_dir)
@@ -63,9 +58,7 @@ def extract_xbox_iso(
 def rewrite_xbox_iso(
     iso_file,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     extract_tool = programs.find_tool_program("ExtractXIso")
@@ -83,7 +76,7 @@ def rewrite_xbox_iso(
     rewrite_cmd += [iso_file]
 
     # Run rewrite command
-    if not _run_extract_xiso(extract_tool, rewrite_cmd, verbose, pretend_run, exit_on_failure):
+    if not _run_extract_xiso(extract_tool, rewrite_cmd, flags):
         logger.log_error("Unable to rewrite xbox iso '%s'" % iso_file)
         return False
 

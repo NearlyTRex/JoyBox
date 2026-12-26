@@ -4,6 +4,7 @@ from joybox import fileops
 from joybox import filebulk
 from joybox import paths
 from joybox import programs
+from joybox import runoptions
 from joybox import toolbase
 
 
@@ -54,17 +55,13 @@ def setup_user_files(
     prefix_dir,
     user_name,
     user_id,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Create username file
     success = fileops.touch_file(
         src = generate_username_file(prefix_dir),
         contents = "%s\n" % user_name,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -72,9 +69,7 @@ def setup_user_files(
     success = fileops.touch_file(
         src = generate_userid_file(prefix_dir),
         contents = "%s\n" % user_id,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -88,22 +83,15 @@ def move_save_files(
     search_path,
     ignore_path,
     replace_path,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for save_file in paths.build_file_list(save_dir):
         if search_path not in save_file or ignore_path in save_file:
             continue
         success = filebulk.smart_move(
             src = save_file,
             dest = save_file.replace(search_path, replace_path),
-            show_progress = True,
-            skip_existing = False,
-            skip_identical = False,
-            case_sensitive_paths = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            transfer_options = fileops.TransferOptions(show_progress = True),
+            flags = flags)
         if not success:
             return False
     return True
@@ -113,17 +101,13 @@ def remove_emptied_dirs(
     save_dir,
     search_path,
     roaming_path,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Clean search path
     full_search_path = paths.join_paths(save_dir, search_path)
     success = fileops.remove_directory(
         src = full_search_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -132,9 +116,7 @@ def remove_emptied_dirs(
     if not paths.does_directory_contain_files(full_roaming_path):
         success = fileops.remove_directory(
             src = full_roaming_path,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
@@ -144,9 +126,7 @@ def remove_emptied_dirs(
 def convert_to_native_save(
     save_dir,
     user_id,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get relative paths
     roaming_path = paths.join_paths(config.SaveType.GENERAL, config.COMPUTER_FOLDER_APPDATA, "Roaming")
@@ -160,9 +140,7 @@ def convert_to_native_save(
         search_path,
         ignore_path,
         replace_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -171,9 +149,7 @@ def convert_to_native_save(
         save_dir,
         search_path,
         roaming_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 

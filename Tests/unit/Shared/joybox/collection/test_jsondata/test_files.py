@@ -5,6 +5,8 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
+from joybox import runoptions
 from joybox.collection import jsondata
 
 
@@ -40,12 +42,12 @@ def read_ignores():
 
 
 def get_ignores():
-    return jsondata.get_game_json_ignore_entries(ROMS, CATEGORY, SUBCATEGORY)
+    return jsondata.get_game_json_ignore_entries(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY))
 
 
 def add_ignore(identifier, name):
     return jsondata.add_game_json_ignore_entry(
-        ROMS, CATEGORY, SUBCATEGORY, identifier, name)
+        gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY), identifier, name)
 
 
 def write_game(name, data):
@@ -91,19 +93,19 @@ def test_the_category_check_ignores_the_lower_levels():
 ###########################################################
 
 def test_a_missing_game_reads_as_nothing(metadata_root):
-    assert jsondata.read_game_json_data(ROMS, CATEGORY, SUBCATEGORY, "Absent") is None
+    assert jsondata.read_game_json_data(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, "Absent")) is None
 
 
 def test_an_ineligible_supercategory_reads_as_nothing(metadata_root):
     write_game("Chrono Trigger (USA)", {"appname": "Chrono Trigger"})
 
     assert jsondata.read_game_json_data(
-        config.Supercategory.SAVES, CATEGORY, SUBCATEGORY, "Chrono Trigger (USA)") is None
+        gameid.GameId(config.Supercategory.SAVES, CATEGORY, SUBCATEGORY, "Chrono Trigger (USA)")) is None
 
 
 def test_a_game_json_is_read(metadata_root):
     write_game("Chrono Trigger (USA)", {"appname": "Chrono Trigger"})
-    data = jsondata.read_game_json_data(ROMS, CATEGORY, SUBCATEGORY, "Chrono Trigger (USA)")
+    data = jsondata.read_game_json_data(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, "Chrono Trigger (USA)"))
 
     assert data is not None
     assert data.get_value("appname") == "Chrono Trigger"
@@ -112,14 +114,14 @@ def test_a_game_json_is_read(metadata_root):
 def test_a_read_game_json_carries_its_platform(metadata_root):
     # The platform decides which of a value's platform variants is returned.
     write_game("Chrono Trigger (USA)", {})
-    data = jsondata.read_game_json_data(ROMS, CATEGORY, SUBCATEGORY, "Chrono Trigger (USA)")
+    data = jsondata.read_game_json_data(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, "Chrono Trigger (USA)"))
 
     assert data.get_platform() == config.Platform.NINTENDO_NES
 
 
 def test_an_empty_game_json_reads_as_an_empty_object(metadata_root):
     write_game("Chrono Trigger (USA)", {})
-    data = jsondata.read_game_json_data(ROMS, CATEGORY, SUBCATEGORY, "Chrono Trigger (USA)")
+    data = jsondata.read_game_json_data(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, "Chrono Trigger (USA)"))
 
     assert data is not None
     assert data.get_data() == {}
@@ -195,12 +197,12 @@ def test_a_game_name_with_punctuation_round_trips(metadata_root):
 
 def test_an_ineligible_supercategory_has_no_ignore_entries(metadata_root):
     assert jsondata.get_game_json_ignore_entries(
-        config.Supercategory.SAVES, CATEGORY, SUBCATEGORY) == {}
+        gameid.GameCategories(config.Supercategory.SAVES, CATEGORY, SUBCATEGORY)) == {}
 
 
 def test_an_ineligible_supercategory_accepts_no_ignore_entry(metadata_root):
     assert jsondata.add_game_json_ignore_entry(
-        config.Supercategory.SAVES, CATEGORY, SUBCATEGORY, "12345", "Game") is True
+        gameid.GameCategories(config.Supercategory.SAVES, CATEGORY, SUBCATEGORY), "12345", "Game") is True
     assert not os.path.exists(str(metadata_root / str(config.Supercategory.SAVES)))
 
 
@@ -208,7 +210,7 @@ def test_ignore_lists_are_kept_per_subcategory(metadata_root):
     # A rejection for one console must not hide a suggestion on another.
     add_ignore("12345", "Chrono Trigger")
     other = jsondata.get_game_json_ignore_entries(
-        ROMS, CATEGORY, config.Subcategory.NINTENDO_SNES)
+        gameid.GameCategories(ROMS, CATEGORY, config.Subcategory.NINTENDO_SNES))
 
     assert other == {}
     assert get_ignores() == {"12345": "Chrono Trigger"}
@@ -217,7 +219,7 @@ def test_ignore_lists_are_kept_per_subcategory(metadata_root):
 def test_ignore_lists_are_kept_per_supercategory(metadata_root):
     add_ignore("12345", "Chrono Trigger")
     other = jsondata.get_game_json_ignore_entries(
-        config.Supercategory.DLC, CATEGORY, SUBCATEGORY)
+        gameid.GameCategories(config.Supercategory.DLC, CATEGORY, SUBCATEGORY))
 
     assert other == {}
 
@@ -253,7 +255,7 @@ def test_a_missing_game_json_obj_is_none_unless_pretending(tmp_path):
     target = str(tmp_path / "Game.json")
 
     assert jsondata.read_game_json_obj(target, SUBCATEGORY) is None
-    assert jsondata.read_game_json_obj(target, SUBCATEGORY, pretend_run = True).get_data() == {}
+    assert jsondata.read_game_json_obj(target, SUBCATEGORY, flags = runoptions.CallFlags(pretend_run = True)).get_data() == {}
 
 
 class PlainLocker:

@@ -12,6 +12,7 @@ from joybox import fileops
 from joybox import hashutil
 from joybox import paths
 from joybox import programs
+from joybox import runoptions
 from joybox import switchprofile
 
 # Copy the bytes into the profiles file contents, one byte per entry, from the index on
@@ -47,9 +48,7 @@ def create_switch_profiles_dat(
     profiles_file,
     user_id,
     account_name,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check profile info
     if not switchprofile.is_valid_switch_profile_info(user_id, account_name):
@@ -63,22 +62,20 @@ def create_switch_profiles_dat(
         src = profiles_file,
         contents = file_contents,
         contents_mode = "wb",
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
     # Check result; a pretend run writes nothing to check
-    return pretend_run or os.path.exists(profiles_file)
+    return flags.pretend_run or os.path.exists(profiles_file)
 
 # Run XCITrimmer in mode "--trim" or "--pad" over a copy of an xci in a temporary directory,
 # moving the file it writes, named with the suffix given, to the destination
-def run_xci_trimmer(mode, output_suffix, src_xci_file, dest_xci_file, delete_original = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_xci_trimmer(mode, output_suffix, src_xci_file, dest_xci_file, delete_original = False, flags = runoptions.CallFlags()):
     script_cmd = programs.get_python_script_command("XCITrimmer")
     if not script_cmd:
         return False
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir:
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return False
         tmp_xci_basename = paths.get_filename_basename(src_xci_file)
@@ -86,28 +83,20 @@ def run_xci_trimmer(mode, output_suffix, src_xci_file, dest_xci_file, delete_ori
         fileops.copy_file_or_directory(
             src = src_xci_file,
             dest = tmp_xci_src_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         code = command.run_returncode_command(
             cmd = script_cmd + [mode, "--copy", tmp_xci_src_file],
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
             return False
         fileops.move_file_or_directory(
             src = paths.join_paths(tmp_dir, tmp_xci_basename + output_suffix),
             dest = dest_xci_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if delete_original:
         fileops.remove_file(
             src = src_xci_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return os.path.exists(dest_xci_file)
 
 # Trim Switch XCI file
@@ -115,30 +104,24 @@ def trim_switch_xci(
     src_xci_file,
     dest_xci_file,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return run_xci_trimmer(
-        "--trim", "_trimmed.xci", src_xci_file, dest_xci_file, delete_original, verbose, pretend_run, exit_on_failure)
+        "--trim", "_trimmed.xci", src_xci_file, dest_xci_file, delete_original, flags)
 
 # Untrim Switch XCI file
 def untrim_switch_xci(
     src_xci_file,
     dest_xci_file,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return run_xci_trimmer(
-        "--pad", "_padded.xci", src_xci_file, dest_xci_file, delete_original, verbose, pretend_run, exit_on_failure)
+        "--pad", "_padded.xci", src_xci_file, dest_xci_file, delete_original, flags)
 
 # Extract Switch NSP file
 def extract_switch_nsp(
     nsp_file,
     extract_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     extract_tool = programs.find_tool_program("HacTool")
@@ -160,9 +143,7 @@ def extract_switch_nsp(
         options = commandbase.create_command_options(
             output_paths = [extract_dir],
             blocking_processes = [extract_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         return False
 
@@ -170,7 +151,7 @@ def extract_switch_nsp(
     return os.path.exists(extract_dir) and not paths.is_directory_empty(extract_dir)
 
 # Install an extracted NCA file into a nand, under the registered directory its id hashes to
-def install_switch_nca(nca_file, nand_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+def install_switch_nca(nca_file, nand_dir, flags = runoptions.CallFlags()):
     nca_id = paths.get_filename_basename(nca_file)
     if nca_id.endswith(".cnmt"):
         nca_id = paths.get_filename_basename(nca_id)
@@ -178,41 +159,33 @@ def install_switch_nca(nca_file, nand_dir, verbose = False, pretend_run = False,
     nca_output_dir = paths.join_paths(nand_dir, "user", "Contents", "registered", "000000%s" % nca_id_sha256[0:2])
     success = fileops.make_directory(
         src = nca_output_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     return fileops.copy_file_or_directory(
         src = nca_file,
         dest = paths.join_paths(nca_output_dir, nca_id + ".nca"),
-        skip_identical = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(skip_identical = True),
+        flags = flags)
 
 # Install Switch NSP file
 def install_switch_nsp(
     nsp_file,
     nand_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Extract the nsp in a temporary directory and install each nca it holds
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir:
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return False
         success = extract_switch_nsp(
             nsp_file = nsp_file,
             extract_dir = tmp_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
         for nca_file in paths.build_file_list_by_extensions(tmp_dir, extensions = [".nca"]):
-            if not install_switch_nca(nca_file, nand_dir, verbose, pretend_run, exit_on_failure):
+            if not install_switch_nca(nca_file, nand_dir, flags):
                 return False
     return True
 
@@ -227,9 +200,7 @@ def process_switch_xcis(
     trim = False,
     untrim = False,
     delete_originals = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for xci_file in paths.build_file_list_by_extensions(input_path, extensions = [".xci"]):
         xci_dir = paths.get_filename_directory(xci_file)
         xci_basename = paths.get_filename_basename(xci_file)
@@ -238,14 +209,10 @@ def process_switch_xcis(
                 src_xci_file = xci_file,
                 dest_xci_file = paths.join_paths(xci_dir, xci_basename + "_trimmed.xci"),
                 delete_original = delete_originals,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
         elif untrim:
             untrim_switch_xci(
                 src_xci_file = xci_file,
                 dest_xci_file = paths.join_paths(xci_dir, xci_basename + "_untrimmed.xci"),
                 delete_original = delete_originals,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)

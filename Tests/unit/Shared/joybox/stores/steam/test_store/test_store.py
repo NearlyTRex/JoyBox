@@ -9,6 +9,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import storebase
 from joybox.stores import steam
 from steam_helpers import STEAM_SETTINGS, STEAMID64
@@ -128,10 +129,10 @@ def test_each_purchase_probes_its_page_once(steam_store, owned, reachable):
 
 
 def test_purchases_are_cached_for_a_day(steam_store, owned):
-    steam_store.get_latest_purchases(verbose = True)
+    steam_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
     owned["json"] = {"response": {"games": []}}
 
-    again = steam_store.get_latest_purchases(verbose = True)
+    again = steam_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
 
     assert len(owned["fetched"]) == 1
     assert [p.get_value(config.JSON_KEY_STORE_APPID) for p in again] == ["220", "400"]
@@ -160,7 +161,7 @@ def test_an_unreadable_cache_is_refetched(steam_store, owned, cached):
     owned["cache"].parent.mkdir(parents = True)
     owned["cache"].write_text(json.dumps(cached))
 
-    assert len(steam_store.get_latest_purchases(verbose = True)) == 2
+    assert len(steam_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))) == 2
     assert len(owned["fetched"]) == 1
 
 
@@ -183,7 +184,7 @@ def test_purchases_need_the_api(steam_store, owned, reachable):
 def test_a_failed_cache_write_still_returns_purchases(steam_store, owned, monkeypatch):
     monkeypatch.setattr(storebase.store.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert len(steam_store.get_latest_purchases(verbose = True)) == 2
+    assert len(steam_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))) == 2
 
 
 def test_app_info_is_parsed(steam_store, tools, recording_command, reachable, no_manifest):
@@ -328,12 +329,12 @@ def depot(steam_store, tools, recording_command, monkeypatch, tmp_path):
 
     real_archive_folder = inspect.signature(steam.store.backup.archive_folder)
 
-    def archive_folder(input_path, output_path, **kwargs):
-        real_archive_folder.bind(input_path, output_path, **kwargs)
-        state["archived"].append((input_path, kwargs))
+    def archive_folder(tree, **kwargs):
+        real_archive_folder.bind(tree, **kwargs)
+        state["archived"].append((tree.input_path, {**kwargs, "tree": tree}))
         if state["archive_ok"]:
-            os.makedirs(output_path, exist_ok = True)
-            with open(os.path.join(output_path, "220.7z"), "w", encoding = "utf-8"):
+            os.makedirs(tree.output_path, exist_ok = True)
+            with open(os.path.join(tree.output_path, "220.7z"), "w", encoding = "utf-8"):
                 pass
         return state["archive_ok"]
     monkeypatch.setattr(steam.store.backup, "archive_folder", archive_folder)
@@ -343,18 +344,18 @@ def depot(steam_store, tools, recording_command, monkeypatch, tmp_path):
 def test_a_download_is_archived_and_its_temp_removed(steam_store, depot, recording_command, tmp_path):
     output = tmp_path / "out"
 
-    assert steam_store.download("220", str(output)) is True
+    assert steam_store.download("220", storebase.DownloadOutput(folder = str(output))) is True
 
     assert recording_command.only() == [
         "/tools/depot", "-app", "220", "-os", "linux", "-osarch", "64", "-dir", str(depot["temp"]),
         "-username", "player", "-remember-password"]
-    assert depot["archived"][0][1]["exclude_paths"] == [".DepotDownloader"]
+    assert depot["archived"][0][1]["tree"].exclude_paths == [".DepotDownloader"]
     assert not depot["temp"].exists()
 
 
 def test_a_beta_branch_is_downloaded_as_such(steam_store, depot, recording_command, tmp_path):
-    steam_store.download("220", str(tmp_path / "out"), branch = "beta")
-    steam_store.download("220", str(tmp_path / "out"), branch = "public")
+    steam_store.download("220", storebase.DownloadOutput(folder = str(tmp_path / "out")), branch = "beta")
+    steam_store.download("220", storebase.DownloadOutput(folder = str(tmp_path / "out")), branch = "public")
 
     beta_cmd = recording_command.calls[0]["cmd"]
     assert beta_cmd[beta_cmd.index("-beta") + 1] == "beta"
@@ -364,14 +365,14 @@ def test_a_beta_branch_is_downloaded_as_such(steam_store, depot, recording_comma
 def test_a_download_without_an_account_name_is_anonymous(steam_store, depot, recording_command, monkeypatch, tmp_path):
     monkeypatch.setattr(steam_store, "get_account_name", lambda: "")
 
-    assert steam_store.download("220", str(tmp_path / "out")) is True
+    assert steam_store.download("220", storebase.DownloadOutput(folder = str(tmp_path / "out"))) is True
     assert "-username" not in recording_command.only()
 
 
 def test_a_failed_download_removes_its_temp(steam_store, depot, recording_command, tmp_path):
     recording_command.returncode = 1
 
-    assert steam_store.download("220", str(tmp_path / "out")) is False
+    assert steam_store.download("220", storebase.DownloadOutput(folder = str(tmp_path / "out"))) is False
     assert depot["archived"] == []
     assert not depot["temp"].exists()
 
@@ -379,20 +380,20 @@ def test_a_failed_download_removes_its_temp(steam_store, depot, recording_comman
 def test_a_failed_archive_removes_its_temp(steam_store, depot, tmp_path):
     depot["archive_ok"] = False
 
-    assert steam_store.download("220", str(tmp_path / "out")) is False
+    assert steam_store.download("220", storebase.DownloadOutput(folder = str(tmp_path / "out"))) is False
     assert not depot["temp"].exists()
 
 
 def test_a_pretend_download_makes_no_real_temp_directory(steam_store, depot, tmp_path):
-    steam_store.download("220", str(tmp_path / "out"), pretend_run = True)
+    steam_store.download("220", storebase.DownloadOutput(folder = str(tmp_path / "out")), flags = runoptions.CallFlags(pretend_run = True))
 
-    assert depot["temp_kwargs"][0]["pretend_run"] is True
+    assert depot["temp_kwargs"][0]["flags"].pretend_run is True
 
 
 def test_a_download_needs_a_temp_directory(steam_store, depot, recording_command, monkeypatch, tmp_path):
     monkeypatch.setattr(steam.store.fileops, "create_temporary_directory", lambda **kwargs: (False, "no"))
 
-    assert steam_store.download("220", str(tmp_path / "out")) is False
+    assert steam_store.download("220", storebase.DownloadOutput(folder = str(tmp_path / "out"))) is False
     assert recording_command.calls == []
 
 

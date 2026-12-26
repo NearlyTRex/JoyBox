@@ -7,14 +7,13 @@ from joybox import command
 from joybox import commandbase
 from joybox import paths
 from joybox import programs
+from joybox import runoptions
 
 # Encrypt Nintendo DS rom
 def encrypt_nds_rom(
     nds_file,
     generate_hash = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     encrypt_tool = programs.find_tool_program("NDecrypt")
@@ -33,18 +32,14 @@ def encrypt_nds_rom(
         cmd = encrypt_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [encrypt_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 # Decrypt Nintendo DS rom
 def decrypt_nds_rom(
     nds_file,
     generate_hash = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     decrypt_tool = programs.find_tool_program("NDecrypt")
@@ -63,9 +58,7 @@ def decrypt_nds_rom(
         cmd = decrypt_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [decrypt_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return code == 0
 
 ######################################################
@@ -78,21 +71,15 @@ def process_nds_roms(
     decrypt = False,
     encrypt = False,
     generate_hash = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for nds_file in paths.build_file_list_by_extensions(input_path, extensions = [".nds"]):
         if decrypt:
             decrypt_nds_rom(
                 nds_file = nds_file,
                 generate_hash = generate_hash,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
         elif encrypt:
             encrypt_nds_rom(
                 nds_file = nds_file,
                 generate_hash = generate_hash,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)

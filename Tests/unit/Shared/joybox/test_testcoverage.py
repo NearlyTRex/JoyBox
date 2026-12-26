@@ -7,6 +7,7 @@ import sys
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import testcoverage
 
 
@@ -233,7 +234,7 @@ def test_each_workers_data_is_combined_after_measuring(recording_command, tmp_pa
 
 
 def test_a_pretend_measurement_combines_nothing(recording_command, tmp_path):
-    testcoverage.measure("/repo", str(tmp_path / "coverage.data"), pretend_run = True)
+    testcoverage.measure("/repo", str(tmp_path / "coverage.data"), flags = runoptions.CallFlags(pretend_run = True))
 
     assert len(recording_command.calls) == 1
 
@@ -372,12 +373,12 @@ def action(repo, tmp_path, monkeypatch):
     monkeypatch.setattr(testcoverage.terminal, "write", state["written"].append)
 
     def measure(repo_dir, data_file, include_integration = False, **kwargs):
-        state["measured"].append((repo_dir, include_integration, kwargs.get("pretend_run")))
-        if not kwargs.get("pretend_run"):
+        state["measured"].append((repo_dir, include_integration, kwargs["flags"].pretend_run))
+        if not kwargs["flags"].pretend_run:
             empty_file(data_file)
         return state["code"]
 
-    def export_json(repo_dir, data_file, json_file, verbose = False):
+    def export_json(repo_dir, data_file, json_file, flags = runoptions.CallFlags()):
         with open(json_file, "w", encoding = "utf-8") as handle:
             json.dump(results(), handle)
         return True
@@ -403,7 +404,7 @@ def test_a_failed_test_still_reports_but_fails(action):
 
 
 def test_a_pretend_run_measures_nothing_and_reports_nothing(action):
-    assert testcoverage.run_action(testcoverage.ACTION_RUN, pretend_run = True) is True
+    assert testcoverage.run_action(testcoverage.ACTION_RUN, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert action["measured"][0][2] is True
     assert action["written"] == []
 
@@ -554,7 +555,7 @@ def test_a_line_that_is_not_a_def_spans_only_itself():
 def test_an_unreadable_export_fails(action, monkeypatch):
     empty_file(action["data_file"])
 
-    def export_json(repo_dir, data_file, json_file, verbose = False):
+    def export_json(repo_dir, data_file, json_file, flags = runoptions.CallFlags()):
         with open(json_file, "w", encoding = "utf-8") as handle:
             json.dump({"totals": {}}, handle)
         return True
@@ -569,7 +570,7 @@ def test_an_ambiguous_module_fails(action, monkeypatch):
     errors = []
     monkeypatch.setattr(testcoverage.logger, "log_error", errors.append)
 
-    def export_json(repo_dir, data_file, json_file, verbose = False):
+    def export_json(repo_dir, data_file, json_file, flags = runoptions.CallFlags()):
         data = results()
         data["files"]["Shared/joybox/cli/mod.py"] = entry(1, 0)
         with open(json_file, "w", encoding = "utf-8") as handle:

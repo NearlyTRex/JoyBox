@@ -15,6 +15,7 @@ from joybox import logger
 from joybox import paths
 from joybox import process
 from joybox import programs
+from joybox import runoptions
 from joybox import webcookies
 from joybox import webpage
 
@@ -87,7 +88,7 @@ def get_browser_command(url, profile_dir):
 
 # Let the user browse from url on the given profile until it holds the session cookie or they close
 # the window themselves; False when the browser could not run
-def browse_with_profile(url, profile_dir, session_cookie, verbose = False, pretend_run = False):
+def browse_with_profile(url, profile_dir, session_cookie, flags = runoptions.CallFlags()):
     browser_cmd = get_browser_command(url, profile_dir)
     if not browser_cmd:
         logger.log_error("The configured web browser was not found")
@@ -98,8 +99,7 @@ def browse_with_profile(url, profile_dir, session_cookie, verbose = False, prete
     try:
         returncode = command.run_returncode_command(
             cmd = browser_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags.having(exit_on_failure = False))
     finally:
         window_closed.set()
         watcher.join()
@@ -108,27 +108,26 @@ def browse_with_profile(url, profile_dir, session_cookie, verbose = False, prete
     return returncode == 0 or has_profile_cookie(profile_dir, session_cookie)
 
 # Save the cookies of a signed-in profile, read by a headless browser opening account_url on it
-def save_profile_cookie(account_url, cookie, profile_dir, verbose = False, pretend_run = False):
+def save_profile_cookie(account_url, cookie, profile_dir, flags = runoptions.CallFlags()):
     driver = webpage.create_web_driver(
         profile_dir = profile_dir,
         make_headless = True,
-        verbose = verbose,
-        pretend_run = pretend_run)
+        flags = flags.having(exit_on_failure = False))
     if not driver:
         return False
     try:
-        return webcookies.save_signed_in_cookie(driver, account_url, cookie, verbose = verbose, pretend_run = pretend_run)
+        return webcookies.save_signed_in_cookie(driver, account_url, cookie, flags = flags)
     finally:
-        webpage.destroy_web_driver(driver, verbose = verbose, pretend_run = pretend_run)
+        webpage.destroy_web_driver(driver, flags = flags.having(exit_on_failure = False))
 
 # Let the user sign in to site in a window with a temporary profile, then save its cookies once the
 # account page opens with them
-def login_window_website(site, cookie, verbose = False, pretend_run = False):
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as profile_dir:
+def login_window_website(site, cookie, flags = runoptions.CallFlags()):
+    with fileops.temporary_directory(flags = flags) as profile_dir:
         if not profile_dir:
             return False
         logger.log_info("Sign in at %s in the browser; its window closes by itself up to a minute later" % site.login_url)
         if not browse_with_profile(
-            site.login_url, profile_dir, site.session_cookie, verbose = verbose, pretend_run = pretend_run):
+            site.login_url, profile_dir, site.session_cookie, flags = flags):
             return False
-        return save_profile_cookie(site.account_url, cookie, profile_dir, verbose = verbose, pretend_run = pretend_run)
+        return save_profile_cookie(site.account_url, cookie, profile_dir, flags = flags)

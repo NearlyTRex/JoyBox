@@ -8,6 +8,7 @@ import re
 # Local imports
 from joybox import logger
 from joybox import fileops
+from joybox import runoptions
 from joybox import serialization
 
 ###########################################################
@@ -40,37 +41,37 @@ def apply_replacements(contents, replacements):
 
 # Rewrite the file with each from/to replacement applied; False when it isn't a file,
 # can't be read, or a replacement lacks a key
-def replace_strings_in_file(src, replacements = (), verbose = False, pretend_run = False, exit_on_failure = False):
+def replace_strings_in_file(src, replacements = (), flags = runoptions.CallFlags()):
     if not os.path.isfile(src):
-        if verbose:
+        if flags.verbose:
             logger.log_info("Path %s is not a file" % src)
         return False
-    if verbose:
+    if flags.verbose:
         logger.log_info("Replacing lines in file %s" % src)
-    if pretend_run:
+    if flags.pretend_run:
         return True
-    src_contents = serialization.read_text_file(src, exit_on_failure = exit_on_failure)
+    src_contents = serialization.read_text_file(src, flags = flags.having(verbose = False))
     if src_contents is None:
         return False
     try:
         new_contents = apply_replacements(src_contents, replacements)
     except KeyError as e:
-        return fileops.report_failure("Unable to replace strings in file %s, a replacement lacks %s" % (src, e), e, exit_on_failure)
-    return serialization.write_text_file(src, new_contents, exit_on_failure = exit_on_failure)
+        return fileops.report_failure("Unable to replace strings in file %s, a replacement lacks %s" % (src, e), e, flags)
+    return serialization.write_text_file(src, new_contents, flags = runoptions.CallFlags(exit_on_failure = flags.exit_on_failure))
 
 # Add the line at the end unless the file already has it, keeping the file's own line
 # endings; False when it isn't a file or isn't UTF-8
-def append_line_to_file(src, line, verbose = False, pretend_run = False, exit_on_failure = False):
+def append_line_to_file(src, line, flags = runoptions.CallFlags()):
     try:
         if not os.path.isfile(src):
-            if verbose:
+            if flags.verbose:
                 logger.log_info("Path %s is not a file" % src)
             return False
-        if verbose:
+        if flags.verbose:
             logger.log_info("Adding line '%s' to file %s" % (line, src))
-        if not pretend_run:
+        if not flags.pretend_run:
             # Appended as bytes, so the file keeps its own line endings
-            src_bytes = serialization.read_binary_file(src, exit_on_failure = exit_on_failure)
+            src_bytes = serialization.read_binary_file(src, flags = flags.having(verbose = False))
             if src_bytes is None:
                 return False
             src_lines = universal_newline_pattern.split(src_bytes.decode("utf-8"))
@@ -78,23 +79,23 @@ def append_line_to_file(src, line, verbose = False, pretend_run = False, exit_on
                 return True
             separator = b"" if not src_bytes or src_bytes.endswith((b"\n", b"\r")) else b"\n"
             return serialization.write_binary_file(
-                src, src_bytes + separator + (line + "\n").encode("utf-8"), exit_on_failure = exit_on_failure)
+                src, src_bytes + separator + (line + "\n").encode("utf-8"), flags = runoptions.CallFlags(exit_on_failure = flags.exit_on_failure))
         return True
     except UnicodeDecodeError as e:
-        return fileops.report_failure("Unable to add line '%s' to file %s" % (line, src), e, exit_on_failure)
+        return fileops.report_failure("Unable to add line '%s' to file %s" % (line, src), e, flags)
 
 # Rewrite the file with its lines in sorted order, each ending in a newline
-def sort_file_contents(src, verbose = False, pretend_run = False, exit_on_failure = False):
+def sort_file_contents(src, flags = runoptions.CallFlags()):
     if not os.path.isfile(src):
-        if verbose:
+        if flags.verbose:
             logger.log_info("Path %s is not a file" % src)
         return False
-    if verbose:
+    if flags.verbose:
         logger.log_info("Sorting contents of file %s" % src)
-    if pretend_run:
+    if flags.pretend_run:
         return True
-    src_contents = serialization.read_text_file(src, exit_on_failure = exit_on_failure)
+    src_contents = serialization.read_text_file(src, flags = flags.having(verbose = False))
     if src_contents is None:
         return False
     return serialization.write_text_file(
-        src, "".join(line + "\n" for line in sorted(src_contents.splitlines())), exit_on_failure = exit_on_failure)
+        src, "".join(line + "\n" for line in sorted(src_contents.splitlines())), flags = runoptions.CallFlags(exit_on_failure = flags.exit_on_failure))

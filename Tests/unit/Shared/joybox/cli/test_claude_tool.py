@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import claude_tool
 
 
@@ -45,8 +46,7 @@ def test_files_are_processed_with_the_defaults(tool):
         "model": claude_tool.claude.DEFAULT_MODEL,
         "max_tokens": claude_tool.claude.DEFAULT_MAX_TOKENS,
         "skip_existing": False,
-        "verbose": False,
-        "pretend_run": False}]
+        "flags": runoptions.CallFlags()}]
     assert tool.infos == ["Completed: 2 success, 1 skipped, 0 errors"]
 
 
@@ -118,7 +118,7 @@ def test_a_pretend_run_needs_no_api_key(tool):
 
     invoke(tool, "--no-preview", "-p")
 
-    assert tool.process.values("pretend_run") == [True]
+    assert [flags.pretend_run for flags in tool.process.values("flags")] == [True]
 
 
 def test_running_the_module_starts_the_command(monkeypatch):

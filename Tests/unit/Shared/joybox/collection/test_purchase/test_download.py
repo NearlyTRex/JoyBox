@@ -3,6 +3,8 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
+from joybox import runoptions
 from joybox.collection import purchase
 from purchase_helpers import FakeStore
 
@@ -63,7 +65,7 @@ def downloads(monkeypatch, tmp_path):
 def test_a_purchase_is_downloaded_into_the_locker(downloads, tmp_path):
     assert purchase.download_game_store_purchase(FakeGameInfo()) is True
 
-    assert downloads["store"].downloads[0]["output_dir"] == \
+    assert downloads["store"].downloads[0]["output"].folder == \
         str(tmp_path / "locker" / "Half-Life 2")
 
 
@@ -73,7 +75,7 @@ def test_a_download_is_named_with_its_version(downloads):
 
     purchase.download_game_store_purchase(FakeGameInfo())
 
-    assert downloads["store"].downloads[0]["output_name"] == "Half-Life 2 (2.5)"
+    assert downloads["store"].downloads[0]["output"].name == "Half-Life 2 (2.5)"
 
 
 def test_a_download_can_be_redirected_outside_the_locker(downloads, tmp_path):
@@ -82,7 +84,7 @@ def test_a_download_can_be_redirected_outside_the_locker(downloads, tmp_path):
 
     purchase.download_game_store_purchase(FakeGameInfo(), output_dir = str(target))
 
-    assert downloads["store"].downloads[0]["output_dir"].startswith(str(target))
+    assert downloads["store"].downloads[0]["output"].folder.startswith(str(target))
 
 
 def test_a_redirected_download_keeps_its_collection_layout(downloads, tmp_path):
@@ -91,7 +93,7 @@ def test_a_redirected_download_keeps_its_collection_layout(downloads, tmp_path):
 
     purchase.download_game_store_purchase(FakeGameInfo(), output_dir = str(target))
 
-    assert downloads["store"].downloads[0]["output_dir"].endswith("Half-Life 2")
+    assert downloads["store"].downloads[0]["output"].folder.endswith("Half-Life 2")
 
 
 def test_a_game_whose_platform_has_no_store_is_not_downloaded(downloads):
@@ -128,7 +130,7 @@ def test_a_download_clears_what_was_there_before(downloads):
     # A partial previous download left in place would be mixed with the new.
     purchase.download_game_store_purchase(FakeGameInfo())
 
-    assert downloads["store"].downloads[0]["clean_output"] is True
+    assert downloads["store"].downloads[0]["output"].clean is True
 
 
 ###########################################################
@@ -141,7 +143,7 @@ def all_downloads(monkeypatch):
 
     monkeypatch.setattr(
         purchase.gamecollection, "iterate_rom_game_infos",
-        lambda verbose = False, pretend_run = False, exit_on_failure = False: (
+        lambda flags = runoptions.CallFlags(): (
             FakeGameInfo(name = name, platform = state["platforms"].get(name, "Computer"))
             for name in state["names"]))
     monkeypatch.setattr(
@@ -190,8 +192,8 @@ def test_the_latest_store_build_is_downloaded_with_its_version(downloads, tmp_pa
     store = FakeStore(latest_version = "3.1")
 
     assert purchase.download_latest_store_build(store, FakeGameInfo(), str(tmp_path / "out")) is True
-    assert store.downloads[0]["output_dir"] == str(tmp_path / "out")
-    assert store.downloads[0]["output_name"] == "Half-Life 2 (3.1)"
+    assert store.downloads[0]["output"].folder == str(tmp_path / "out")
+    assert store.downloads[0]["output"].name == "Half-Life 2 (3.1)"
 
 
 @pytest.mark.parametrize("found, can_import, importable", [(True, True, True), (True, False, False), (False, True, False)])
@@ -199,6 +201,6 @@ def test_only_a_store_that_imports_purchases_is_importable(monkeypatch, found, c
     store = FakeStore(can_import = can_import)
     monkeypatch.setattr(purchase.stores, "get_store_by_categories", lambda *args: store if found else None)
 
-    result = purchase.get_importable_store(config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0])
+    result = purchase.get_importable_store(gameid.GameCategories(config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0]))
 
     assert result is (store if importable else None)

@@ -2,6 +2,7 @@
 import os
 
 # Local imports
+from joybox import programsetup
 from joybox import release
 from file_helpers import write
 
@@ -19,7 +20,7 @@ def fetch(**kwargs):
         starts_with = "", ends_with = "",
         install_name = "Tool", install_dir = "/tools/Tool")
     defaults.update(kwargs)
-    return release.download_github_release(**defaults)
+    return release.download_github_release(**programsetup.group_arguments("github_release", defaults))
 
 
 def fetch_webpage(**kwargs):
@@ -29,7 +30,15 @@ def fetch_webpage(**kwargs):
         starts_with = "", ends_with = "",
         install_name = "Tool", install_dir = "/tools/Tool")
     defaults.update(kwargs)
-    return release.download_webpage_release(**defaults)
+    return release.download_webpage_release(**programsetup.group_arguments("webpage_release", defaults))
+
+
+def download(**kwargs):
+    defaults = dict(
+        archive_url = "https://dl.example/Tool-1.0.zip",
+        install_name = "Tool", install_dir = "/tools/Tool")
+    defaults.update(kwargs)
+    return release.download_general_release(**programsetup.group_arguments("general_release", defaults))
 
 
 def setup_archive(workspace, archive_name = "Tool-1.0.zip", **kwargs):
@@ -39,7 +48,7 @@ def setup_archive(workspace, archive_name = "Tool-1.0.zip", **kwargs):
         install_name = "Tool",
         install_dir = workspace["install_dir"])
     defaults.update(kwargs)
-    return release.setup_general_release(**defaults)
+    return release.setup_general_release(**programsetup.group_arguments("general_release", defaults))
 
 
 def install_stored(archive_dir, **kwargs):
@@ -48,4 +57,4 @@ def install_stored(archive_dir, **kwargs):
         install_name = "Tool",
         install_dir = "/tools/Tool")
     defaults.update(kwargs)
-    return release.setup_stored_release(**defaults)
+    return release.setup_stored_release(**programsetup.group_arguments("stored_release", defaults))

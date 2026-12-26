@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import comic
 from joybox import arguments
@@ -63,9 +64,7 @@ def main():
         settings = settings,
         overwrite = args.overwrite,
         recursive = args.recursive,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

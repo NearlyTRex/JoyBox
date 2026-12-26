@@ -6,6 +6,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import serialization
 
 
@@ -104,7 +105,7 @@ def test_a_written_file_round_trips(tmp_path):
 def test_pretend_run_does_not_write(tmp_path):
     target = str(tmp_path / "game.json")
 
-    assert serialization.write_json_file(target, {"a": 1}, pretend_run = True) is True
+    assert serialization.write_json_file(target, {"a": 1}, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(target)
 
 
@@ -158,7 +159,7 @@ def test_pretend_run_does_not_clean(tmp_path):
     data = {"keep": "value", "empty": ""}
     target = write_json(str(tmp_path / "game.json"), data)
 
-    serialization.clean_json_file(target, remove_empty_values = True, pretend_run = True)
+    serialization.clean_json_file(target, remove_empty_values = True, flags = runoptions.CallFlags(pretend_run = True))
 
     assert read_json(target) == data
 
@@ -252,10 +253,10 @@ def logged(monkeypatch):
 
 def test_verbose_reads_and_writes_log_the_path(tmp_path, logged):
     json_path = str(tmp_path / "game.json")
-    serialization.write_json_file(json_path, {"a": ""}, verbose = True)
-    serialization.read_json_file(json_path, verbose = True)
-    serialization.clean_json_file(json_path, verbose = True)
-    serialization.parse_json_string("{}", verbose = True)
+    serialization.write_json_file(json_path, {"a": ""}, flags = runoptions.CallFlags(verbose = True))
+    serialization.read_json_file(json_path, flags = runoptions.CallFlags(verbose = True))
+    serialization.clean_json_file(json_path, flags = runoptions.CallFlags(verbose = True))
+    serialization.parse_json_string("{}", flags = runoptions.CallFlags(verbose = True))
 
     assert logged["info"] == [
         "Writing %s" % json_path,
@@ -265,21 +266,21 @@ def test_verbose_reads_and_writes_log_the_path(tmp_path, logged):
 
 
 @pytest.mark.parametrize("call", [
-    lambda base: serialization.read_text_file(os.path.join(base, "absent.txt"), exit_on_failure = True),
-    lambda base: serialization.read_binary_file(os.path.join(base, "absent.bin"), exit_on_failure = True),
-    lambda base: serialization.copy_binary_records(os.path.join(base, "absent.bin"), base + ".out", 0, 1, 4, exit_on_failure = True),
-    lambda base: serialization.write_text_file(base, "x", exit_on_failure = True),
-    lambda base: serialization.parse_json_string("{nope", exit_on_failure = True),
-    lambda base: serialization.read_json_file(os.path.join(base, "absent.json"), exit_on_failure = True),
-    lambda base: serialization.write_json_file(base + ".json", {1j: 1}, exit_on_failure = True),
-    lambda base: serialization.clean_json_file(os.path.join(base, "absent.json"), exit_on_failure = True),
-    lambda base: serialization.read_yaml_file(os.path.join(base, "absent.yaml"), exit_on_failure = True),
-    lambda base: serialization.read_csv_file(os.path.join(base, "absent.csv"), ["a"], exit_on_failure = True),
-    lambda base: serialization.write_binary_file(base, b"x", exit_on_failure = True),
-    lambda base: serialization.copy_binary_range(os.path.join(base, "absent.bin"), base + ".out", 0, 1, exit_on_failure = True),
-    lambda base: serialization.read_csv_records(os.path.join(base, "absent.csv"), exit_on_failure = True),
-    lambda base: serialization.write_csv_records(base, ["a"], [], exit_on_failure = True),
-    lambda base: serialization.read_toml_file(os.path.join(base, "absent.toml"), exit_on_failure = True),
+    lambda base: serialization.read_text_file(os.path.join(base, "absent.txt"), flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.read_binary_file(os.path.join(base, "absent.bin"), flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.copy_binary_records(os.path.join(base, "absent.bin"), base + ".out", 0, 1, 4, flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.write_text_file(base, "x", flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.parse_json_string("{nope", flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.read_json_file(os.path.join(base, "absent.json"), flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.write_json_file(base + ".json", {1j: 1}, flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.clean_json_file(os.path.join(base, "absent.json"), flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.read_yaml_file(os.path.join(base, "absent.yaml"), flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.read_csv_file(os.path.join(base, "absent.csv"), ["a"], flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.write_binary_file(base, b"x", flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.copy_binary_range(os.path.join(base, "absent.bin"), base + ".out", 0, 1, flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.read_csv_records(os.path.join(base, "absent.csv"), flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.write_csv_records(base, ["a"], [], flags = runoptions.CallFlags(exit_on_failure = True)),
+    lambda base: serialization.read_toml_file(os.path.join(base, "absent.toml"), flags = runoptions.CallFlags(exit_on_failure = True)),
 ])
 def test_exit_on_failure_logs_and_quits(tmp_path, logged, call):
     with pytest.raises(SystemExit):
@@ -338,8 +339,8 @@ def test_cleaning_a_null_document_leaves_it_untouched(tmp_path):
 def test_a_text_file_round_trips_through_a_new_directory(tmp_path, logged):
     target = str(tmp_path / "nested" / "notes.txt")
 
-    assert serialization.write_text_file(target, "line one\n", verbose = True) is True
-    assert serialization.read_text_file(target, verbose = True) == "line one\n"
+    assert serialization.write_text_file(target, "line one\n", flags = runoptions.CallFlags(verbose = True)) is True
+    assert serialization.read_text_file(target, flags = runoptions.CallFlags(verbose = True)) == "line one\n"
     assert logged["info"] == ["Writing %s" % target, "Reading %s" % target]
 
 
@@ -347,7 +348,7 @@ def test_a_binary_file_is_read_byte_for_byte(tmp_path, logged):
     target = tmp_path / "blob.bin"
     target.write_bytes(b"\x00\xff\r\n")
 
-    assert serialization.read_binary_file(str(target), verbose = True) == b"\x00\xff\r\n"
+    assert serialization.read_binary_file(str(target), flags = runoptions.CallFlags(verbose = True)) == b"\x00\xff\r\n"
     assert logged["info"] == ["Reading %s" % target]
 
 
@@ -362,7 +363,7 @@ def test_a_binary_file_range_is_read_from_its_offset(tmp_path):
 def test_pretend_run_does_not_write_text(tmp_path):
     target = str(tmp_path / "notes.txt")
 
-    assert serialization.write_text_file(target, "x", pretend_run = True) is True
+    assert serialization.write_text_file(target, "x", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(target)
 
 
@@ -375,7 +376,7 @@ def test_a_yaml_file_is_read_without_stray_control_bytes(tmp_path, logged):
     with open(target, "w", encoding = "utf-8") as handle:
         handle.write("name: Chrono\x81 Trigger\x82\n")
 
-    assert serialization.read_yaml_file(target, verbose = True) == {"name": "Chrono Trigger"}
+    assert serialization.read_yaml_file(target, flags = runoptions.CallFlags(verbose = True)) == {"name": "Chrono Trigger"}
     assert logged["info"] == ["Reading %s" % target]
 
 
@@ -396,7 +397,7 @@ def test_csv_rows_matching_the_headers_become_dictionaries(tmp_path, logged):
     with open(target, "w", encoding = "utf-8") as handle:
         handle.write('name,year\n"Chrono Trigger",1995\nshort\n')
 
-    rows = serialization.read_csv_file(target, ["name", "year"], verbose = True)
+    rows = serialization.read_csv_file(target, ["name", "year"], flags = runoptions.CallFlags(verbose = True))
 
     assert rows == [{"name": "name", "year": "year"}, {"name": "Chrono Trigger", "year": "1995"}]
     assert logged["info"] == ["Reading %s" % target]
@@ -440,7 +441,7 @@ def test_copying_binary_records_logs_when_verbose(tmp_path, logged):
     source.write_bytes(b"abcd")
     target = tmp_path / "out.bin"
 
-    serialization.copy_binary_records(str(source), str(target), 0, 1, 4, verbose = True)
+    serialization.copy_binary_records(str(source), str(target), 0, 1, 4, flags = runoptions.CallFlags(verbose = True))
 
     assert logged["info"] == ["Copying 1 records of 4 bytes from %s to %s" % (source, target)]
 
@@ -450,7 +451,7 @@ def test_pretending_to_copy_binary_records_writes_nothing(tmp_path):
     source.write_bytes(b"abcd")
     target = tmp_path / "out.bin"
 
-    assert serialization.copy_binary_records(str(source), str(target), 0, 1, 4, pretend_run = True) is True
+    assert serialization.copy_binary_records(str(source), str(target), 0, 1, 4, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 
@@ -497,7 +498,7 @@ def test_a_missing_file_raises_from_the_chunk_reader(tmp_path):
 def test_a_binary_file_is_written(tmp_path, logged):
     target = tmp_path / "data.bin"
 
-    assert serialization.write_binary_file(str(target), b"\x00\x01", verbose = True) is True
+    assert serialization.write_binary_file(str(target), b"\x00\x01", flags = runoptions.CallFlags(verbose = True)) is True
     assert target.read_bytes() == b"\x00\x01"
     assert logged["info"] == ["Writing %s" % target]
 
@@ -505,7 +506,7 @@ def test_a_binary_file_is_written(tmp_path, logged):
 def test_pretending_writes_no_binary_file(tmp_path):
     target = tmp_path / "data.bin"
 
-    assert serialization.write_binary_file(str(target), b"x", pretend_run = True) is True
+    assert serialization.write_binary_file(str(target), b"x", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 
@@ -514,7 +515,7 @@ def test_a_byte_range_is_copied_from_its_offset(tmp_path, logged):
     source.write_bytes(b"0123456789")
     target = tmp_path / "boot.img"
 
-    assert serialization.copy_binary_range(str(source), str(target), 2, 5, chunk_size = 2, verbose = True) is True
+    assert serialization.copy_binary_range(str(source), str(target), 2, 5, chunk_size = 2, flags = runoptions.CallFlags(verbose = True)) is True
     assert target.read_bytes() == b"23456"
     assert logged["info"] == ["Copying 5 bytes at 2 from %s to %s" % (source, target)]
 
@@ -529,7 +530,7 @@ def test_a_range_past_the_end_of_the_file_fails(tmp_path):
 def test_pretending_copies_no_range(tmp_path):
     target = tmp_path / "boot.img"
 
-    assert serialization.copy_binary_range(str(tmp_path / "absent.iso"), str(target), 0, 1, pretend_run = True) is True
+    assert serialization.copy_binary_range(str(tmp_path / "absent.iso"), str(target), 0, 1, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 
@@ -542,15 +543,15 @@ def test_csv_records_round_trip_under_their_header(tmp_path, logged):
     target = str(tmp_path / "hashes.csv")
     records = [{"name": "a", "size": "1"}, {"name": "b, c", "size": "2"}]
 
-    assert serialization.write_csv_records(target, ["name", "size"], records, verbose = True) is True
-    assert serialization.read_csv_records(target, verbose = True) == records
+    assert serialization.write_csv_records(target, ["name", "size"], records, flags = runoptions.CallFlags(verbose = True)) is True
+    assert serialization.read_csv_records(target, flags = runoptions.CallFlags(verbose = True)) == records
     assert logged["info"] == ["Writing %s" % target, "Reading %s" % target]
 
 
 def test_pretending_writes_no_csv_records(tmp_path):
     target = tmp_path / "hashes.csv"
 
-    assert serialization.write_csv_records(str(target), ["a"], [{"a": "1"}], pretend_run = True) is True
+    assert serialization.write_csv_records(str(target), ["a"], [{"a": "1"}], flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 
@@ -558,7 +559,7 @@ def test_a_toml_file_is_read(tmp_path, logged):
     target = tmp_path / "pyproject.toml"
     target.write_text('[project]\nname = "demo"\n', encoding = "utf-8")
 
-    assert serialization.read_toml_file(str(target), verbose = True) == {"project": {"name": "demo"}}
+    assert serialization.read_toml_file(str(target), flags = runoptions.CallFlags(verbose = True)) == {"project": {"name": "demo"}}
     assert logged["info"] == ["Reading %s" % target]
 
 

@@ -7,6 +7,8 @@ import pytest
 # Local imports
 from joybox import config
 from joybox import logger
+from joybox import runoptions
+from joybox.audiometadata import TagReadOptions
 from audiometadata_helpers import MP3_FRAME, build_m4a, artwork
 
 GENRE = config.AudioGenreType.REGULAR
@@ -79,7 +81,7 @@ def test_track_numbers_can_come_from_the_order_alone(metadata, tmp_path):
     for name in ["a.mp3", "b.mp3"]:
         metadata.set_tags(track(album, name), {"track_number": "1"})
 
-    result = metadata.get_album_tags(album, GENRE, use_index_for_track_number = True)
+    result = metadata.get_album_tags(album, GENRE, TagReadOptions(use_index_for_track_number = True))
 
     assert [t["tags"]["track_number"] for t in result["tracks"]] == ["1", "2"]
 
@@ -88,7 +90,7 @@ def test_forced_tags_win_everywhere(metadata, tmp_path):
     album = make_album(tmp_path, ["01.mp3"])
     metadata.set_tags(track(album, "01.mp3"), {"genre": "Pop", "artist": "Band"})
 
-    result = metadata.get_album_tags(album, GENRE, force_tags = {"genre": "Regular", "title": "Forced"})
+    result = metadata.get_album_tags(album, GENRE, TagReadOptions(force_tags = {"genre": "Regular", "title": "Forced"}))
 
     assert result["tracks"][0]["tags"]["genre"] == "Regular"
     assert result["tracks"][0]["tags"]["title"] == "Forced"
@@ -120,7 +122,7 @@ def test_differing_track_artwork_can_be_kept(metadata, tmp_path):
     metadata.set_tags(track(album, "01.m4a"), {"artwork": [artwork(data = b"front")]})
     metadata.set_tags(track(album, "02.m4a"), {"artwork": [artwork(data = b"other")]})
 
-    tracks = metadata.get_album_tags(album, GENRE, store_individual_artwork = True)["tracks"]
+    tracks = metadata.get_album_tags(album, GENRE, TagReadOptions(store_individual_artwork = True))["tracks"]
 
     assert "artwork" not in tracks[0]
     assert tracks[1]["artwork"]["data"] == artwork(data = b"other")["data"]
@@ -182,7 +184,7 @@ def test_a_pretend_album_write_changes_nothing(metadata, tmp_path):
     album = make_album(tmp_path, ["01.mp3", "02.m4a"])
     data = {"tracks": [{"filename": name, "tags": {"title": "Pretend"}} for name in ["01.mp3", "02.m4a"]]}
 
-    assert metadata.set_album_tags(album, data, pretend_run = True) is True
+    assert metadata.set_album_tags(album, data, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata.has_tags(track(album, "01.mp3")) is False
     assert metadata.has_tags(track(album, "02.m4a")) is False
 
@@ -206,7 +208,7 @@ def test_a_pretend_clear_changes_nothing(metadata, tmp_path):
     for name in ["01.mp3", "02.m4a"]:
         metadata.set_tags(track(album, name), {"title": "A Title"})
 
-    assert metadata.clear_album_tags(album, pretend_run = True) is True
+    assert metadata.clear_album_tags(album, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata.get_tags(track(album, "01.mp3"))["title"] == "A Title"
     assert metadata.get_tags(track(album, "02.m4a"))["title"] == "A Title"
 
@@ -243,7 +245,7 @@ CALLS = [
 def test_a_verbose_run_names_the_file(metadata, mp3_file, monkeypatch, call):
     logged = []
     monkeypatch.setattr(logger, "log_info", logged.append)
-    call(metadata, mp3_file, verbose = True)
+    call(metadata, mp3_file, flags = runoptions.CallFlags(verbose = True))
 
     assert len(logged) == 1
     assert mp3_file in logged[0]

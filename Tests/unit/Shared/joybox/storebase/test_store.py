@@ -7,6 +7,8 @@ import time
 import pytest
 
 # Local imports
+from joybox import runoptions
+from joybox import webfetch
 from joybox import config, paths, storebase
 from storebase_helpers import IDENTIFIER_ACCESSORS, SampleStore
 
@@ -458,13 +460,13 @@ def test_a_day_old_purchases_cache_is_ignored(tmp_path):
 def test_a_malformed_purchases_cache_is_ignored(tmp_path, data):
     cache_file = write_cache(tmp_path / "cache.json", data)
 
-    assert SampleStore().read_purchases_cache(cache_file, "Sample", verbose = True) is None
+    assert SampleStore().read_purchases_cache(cache_file, "Sample", flags = runoptions.CallFlags(verbose = True)) is None
 
 
 def test_a_verbose_cache_read_names_the_store(tmp_path, caplog):
     cache_file = write_cache(tmp_path / "cache.json", [])
 
-    SampleStore().read_purchases_cache(cache_file, "Sample Label", verbose = True)
+    SampleStore().read_purchases_cache(cache_file, "Sample Label", flags = runoptions.CallFlags(verbose = True))
 
     assert "Using cached Sample Label purchases data" in caplog.text
 
@@ -473,7 +475,7 @@ def test_written_purchases_are_read_back(tmp_path):
     cache_dir = tmp_path / "Purchases"
     cache_file = str(cache_dir / "cache.json")
 
-    SampleStore().write_purchases_cache(str(cache_dir), cache_file, [{"appid": "1"}], "Sample", verbose = True)
+    SampleStore().write_purchases_cache(str(cache_dir), cache_file, [{"appid": "1"}], "Sample", flags = runoptions.CallFlags(verbose = True))
 
     assert SampleStore().read_purchases_cache(cache_file, "Sample") == [{"appid": "1"}]
 
@@ -481,7 +483,7 @@ def test_written_purchases_are_read_back(tmp_path):
 def test_a_failed_cache_write_is_survived(tmp_path, monkeypatch):
     monkeypatch.setattr(storebase.store.serialization, "write_json_file", lambda **kwargs: False)
 
-    SampleStore().write_purchases_cache(str(tmp_path), str(tmp_path / "cache.json"), [], "Sample", verbose = True)
+    SampleStore().write_purchases_cache(str(tmp_path), str(tmp_path / "cache.json"), [], "Sample", flags = runoptions.CallFlags(verbose = True))
 
     assert not (tmp_path / "cache.json").exists()
 
@@ -518,27 +520,27 @@ def test_a_fetch_is_archived_into_the_output(archiving):
     fetched = []
 
     assert SampleStore().download_and_archive(
-        lambda download_dir: fetched.append(download_dir) or True, str(archiving["output"]), output_name = "Game") is True
-    assert archiving["archived"][0]["input_path"] == fetched[0]
+        lambda download_dir: fetched.append(download_dir) or True, storebase.DownloadOutput(folder = str(archiving["output"]), name = "Game")) is True
+    assert archiving["archived"][0]["tree"].input_path == fetched[0]
     assert archiving["archived"][0]["output_name"] == "Game"
 
 
 def test_a_failed_fetch_archives_nothing(archiving):
-    assert SampleStore().download_and_archive(lambda download_dir: False, str(archiving["output"])) is False
+    assert SampleStore().download_and_archive(lambda download_dir: False, storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert archiving["archived"] == []
 
 
 def test_a_failed_archive_fails_the_download(archiving):
     archiving["archive_ok"] = False
 
-    assert SampleStore().download_and_archive(lambda download_dir: True, str(archiving["output"])) is False
+    assert SampleStore().download_and_archive(lambda download_dir: True, storebase.DownloadOutput(folder = str(archiving["output"]))) is False
 
 
 def test_a_download_without_a_temporary_directory_fetches_nothing(archiving, monkeypatch):
     monkeypatch.setattr(storebase.store.fileops, "create_temporary_directory", lambda **kwargs: (False, "no"))
     fetched = []
 
-    assert SampleStore().download_and_archive(fetched.append, str(archiving["output"])) is False
+    assert SampleStore().download_and_archive(fetched.append, storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert fetched == []
 
 
@@ -564,16 +566,16 @@ def tool_runs(monkeypatch):
 
 
 def test_a_tool_download_fetches_with_the_built_command_and_archives(archiving, tool_runs):
-    assert ToolStore().download("download_id", str(archiving["output"]), output_name = "Game") is True
+    assert ToolStore().download("download_id", storebase.DownloadOutput(folder = str(archiving["output"]), name = "Game")) is True
     assert tool_runs["cmds"][0][:3] == ["tool", "--get", "download_id"]
-    assert archiving["archived"][0]["input_path"] == tool_runs["cmds"][0][-1]
+    assert archiving["archived"][0]["tree"].input_path == tool_runs["cmds"][0][-1]
     assert archiving["archived"][0]["output_name"] == "Game"
 
 
 def test_a_failed_tool_download_archives_nothing(archiving, tool_runs):
     tool_runs["code"] = 1
 
-    assert ToolStore().download("download_id", str(archiving["output"])) is False
+    assert ToolStore().download("download_id", storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert archiving["archived"] == []
 
 
@@ -581,12 +583,12 @@ def test_a_failed_tool_download_archives_nothing(archiving, tool_runs):
 def test_an_invalid_download_identifier_runs_no_tool(archiving, tool_runs, monkeypatch, identifier):
     monkeypatch.setattr(storebase.store.logger, "log_warning", lambda message: None)
 
-    assert ToolStore().download(identifier, str(archiving["output"])) is False
+    assert ToolStore().download(identifier, storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert tool_runs["cmds"] == []
 
 
 def test_a_store_without_a_download_tool_runs_nothing(archiving, tool_runs):
-    assert SampleStore().download("download_id", str(archiving["output"])) is False
+    assert SampleStore().download("download_id", storebase.DownloadOutput(folder = str(archiving["output"]))) is False
     assert tool_runs["cmds"] == []
     assert SampleStore().build_download_cmd(["tool"], "download_id", "/tmp") is None
 
@@ -671,8 +673,7 @@ def test_a_page_video_store_takes_videos_from_the_game_page(asset_finders):
     assert asset_finders[0][0] == "page"
     assert asset_finders[0][1]["url"] == "page_url"
     assert asset_finders[0][1]["base_url"] == "https://store.example.com"
-    assert asset_finders[0][1]["starts_with"] == storebase.YOUTUBE_EMBED_URL
-    assert asset_finders[0][1]["ends_with"] == "api=1"
+    assert asset_finders[0][1]["match"] == webfetch.UrlMatch(storebase.YOUTUBE_EMBED_URL, "api=1")
 
 
 def test_a_page_video_store_looks_up_no_other_asset_types(asset_finders):

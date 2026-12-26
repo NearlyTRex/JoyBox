@@ -4,6 +4,9 @@ import pytest
 # Local imports
 from itchio_helpers import FakeElement, GAME_URL
 
+# Local imports
+from joybox import runoptions
+
 exceptions = pytest.importorskip("selenium.common.exceptions")
 
 
@@ -86,7 +89,7 @@ def test_the_browser_is_closed_once_after_a_read(itchio_store, browser):
 def test_a_page_that_will_not_load_is_retried_then_given_up(itchio_store, browser):
     browser.load_ok = False
 
-    assert itchio_store.get_latest_metadata(GAME_URL, verbose = True) is None
+    assert itchio_store.get_latest_metadata(GAME_URL, flags = runoptions.CallFlags(verbose = True)) is None
     assert len(browser.loaded) == 3
     assert len(browser.connects) == 3
     assert len(browser.disconnected) == 3
@@ -128,7 +131,7 @@ def test_no_browser_gives_no_metadata(itchio_store, browser):
 def test_a_pretend_run_without_a_browser_gives_no_metadata_at_once(itchio_store, browser):
     browser.connect_ok = False
 
-    assert itchio_store.get_latest_metadata(GAME_URL, pretend_run = True) is None
+    assert itchio_store.get_latest_metadata(GAME_URL, flags = runoptions.CallFlags(pretend_run = True)) is None
     assert browser.connects == [True]
     assert browser.disconnected == []
 

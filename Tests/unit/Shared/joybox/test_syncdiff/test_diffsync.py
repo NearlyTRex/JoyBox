@@ -10,7 +10,7 @@ from joybox import paths
 from joybox import sync
 from joybox import syncdiff
 from joybox import synctransfers
-from sync_helpers import REMOTE, REMOTE_TYPE, LOCAL, REMOTE_PATH
+from sync_helpers import LOCATION, LOCAL
 
 
 ###########################################################
@@ -49,17 +49,9 @@ def transfers(monkeypatch):
     return calls
 
 
-def run_diff_sync(diff_dir, **kwargs):
-    defaults = dict(
-        remote_name = REMOTE, remote_type = REMOTE_TYPE,
-        remote_path = REMOTE_PATH, local_path = LOCAL, diff_dir = str(diff_dir))
-    defaults.update(kwargs)
-    return syncdiff.diff_sync_files(**defaults)
-
-
-def listed(calls, kind):
-    # The transfer helpers are handed a file list rather than paths
-    return [entry.get("files_from") for entry in calls[kind]]
+def run_diff_sync(diff_dir, **options):
+    return syncdiff.diff_sync_files(
+        LOCATION, LOCAL, options = syncdiff.DiffSyncOptions(diff_dir = str(diff_dir), **options))
 
 
 ###########################################################
@@ -154,8 +146,8 @@ def clocks(monkeypatch):
     times = {"local": {}, "remote": {}}
     monkeypatch.setattr(
         sync, "get_path_mod_time",
-        lambda remote_name, remote_type, remote_path, **kwargs:
-            times["remote"].get(os.path.basename(remote_path)))
+        lambda remote, **kwargs:
+            times["remote"].get(os.path.basename(remote.path)))
     monkeypatch.setattr(
         paths, "get_file_mod_time",
         lambda path: times["local"].get(os.path.basename(path)))
@@ -230,9 +222,8 @@ def test_several_changed_files_go_their_own_ways(diff_dir, transfers, clocks):
 
 def test_a_missing_diff_directory_is_refused(tmp_path, transfers):
     assert syncdiff.diff_sync_files(
-        remote_name = REMOTE, remote_type = REMOTE_TYPE,
-        remote_path = REMOTE_PATH, local_path = LOCAL,
-        diff_dir = str(tmp_path / "absent")) is False
+        remote = LOCATION, local_path = LOCAL,
+        options = syncdiff.DiffSyncOptions(diff_dir = str(tmp_path / "absent"))) is False
 
 
 def test_a_failed_upload_stops_the_run(diff_dir, transfers, monkeypatch):
@@ -252,6 +243,6 @@ def test_a_failed_download_stops_the_run(diff_dir, transfers, monkeypatch):
 def test_the_diff_lists_can_be_given_other_names(diff_dir, transfers):
     write_diff(diff_dir, "dest_only.txt", "new.zip")
 
-    assert run_diff_sync(diff_dir, diff_file_names = ("all.txt", "both.txt", "src_only.txt", "dest_only.txt")) is True
+    assert run_diff_sync(diff_dir, diff_file_names = syncdiff.DiffPaths("all.txt", "both.txt", "src_only.txt", "dest_only.txt")) is True
     assert transfers["upload"]
     assert transfers["download"] == []

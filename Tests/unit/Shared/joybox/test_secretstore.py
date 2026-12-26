@@ -7,6 +7,7 @@ import subprocess
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import secretstore
 
 
@@ -261,7 +262,7 @@ def test_forgetting_asks_again_after_signing_in(monkeypatch, recorded_logs):
 ###########################################################
 
 def test_resolving_never_logs_the_secret(store, recorded_logs):
-    secretstore.resolve_secret_reference(REFERENCE, verbose = True)
+    secretstore.resolve_secret_reference(REFERENCE, flags = runoptions.CallFlags(verbose = True))
 
     assert RESOLVED_SECRET not in " ".join(recorded_logs)
 
@@ -471,14 +472,14 @@ def test_storing_forgets_the_old_value(monkeypatch, recorded_logs):
     secretstore.resolve_secret_reference(STORED_REFERENCE)
     FakeVault(monkeypatch, make_item())
 
-    assert secretstore.store_secret_reference(" %s " % STORED_REFERENCE, STORED_VALUE, verbose = True) is True
+    assert secretstore.store_secret_reference(" %s " % STORED_REFERENCE, STORED_VALUE, flags = runoptions.CallFlags(verbose = True)) is True
     assert secretstore._resolved == {}
     assert "Storing" in recorded_logs[-1]
 
 
 def test_a_value_is_never_logged_when_storing(monkeypatch, recorded_logs):
     FakeVault(monkeypatch, make_item(), edit_result = FakeResult(returncode = 1, stderr = "denied"))
-    secretstore.store_secret_reference(STORED_REFERENCE, STORED_VALUE, verbose = True)
+    secretstore.store_secret_reference(STORED_REFERENCE, STORED_VALUE, flags = runoptions.CallFlags(verbose = True))
 
     assert recorded_logs
     assert not any(STORED_VALUE in line for line in recorded_logs)

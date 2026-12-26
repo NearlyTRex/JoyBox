@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.emulators import vita3k
 from fakes import write_param_sfo
 from emulator_helpers import (
@@ -207,7 +208,7 @@ def test_a_pretend_launch_stages_nothing(seams, app_dir):
     root = make_content(seams)
     stage_root_workbin(seams)
 
-    assert launch_cmd(seams, game(seams), pretend_run = True) == ["/bin/Vita3K", str(root)]
+    assert launch_cmd(seams, game(seams), flags = runoptions.CallFlags(pretend_run = True)) == ["/bin/Vita3K", str(root)]
     assert not (root / "sce_sys" / "package").exists()
 
 

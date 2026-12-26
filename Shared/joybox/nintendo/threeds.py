@@ -12,14 +12,13 @@ from joybox import filebulk
 from joybox import logger
 from joybox import paths
 from joybox import programs
+from joybox import runoptions
 
 # Convert 3DS CIA file to CCI file
 def convert_3ds_cia_to_cci(
     src_3ds_file,
     dest_3ds_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     convert_tool = programs.find_tool_program("CtrMakeRom")
@@ -39,9 +38,7 @@ def convert_3ds_cia_to_cci(
         cmd = convert_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [convert_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         return False
 
@@ -52,9 +49,7 @@ def convert_3ds_cia_to_cci(
 def convert_3ds_cci_to_cia(
     src_3ds_file,
     dest_3ds_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     convert_tool = programs.find_tool_program("CtrMakeRom")
@@ -74,9 +69,7 @@ def convert_3ds_cci_to_cia(
         cmd = convert_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [convert_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         return False
 
@@ -85,79 +78,65 @@ def convert_3ds_cci_to_cia(
 
 # Run 3DSRomTool in mode "--trim" or "--restore" over a copy of a cci in a temporary
 # directory, which it rewrites in place, then move the copy to the destination
-def run_3ds_rom_tool(mode, src_3ds_file, dest_3ds_file, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_3ds_rom_tool(mode, src_3ds_file, dest_3ds_file, flags = runoptions.CallFlags()):
     trim_tool = programs.find_tool_program("3DSRomTool")
     if not trim_tool:
         return False
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir:
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return False
         tmp_3ds_file = paths.join_paths(tmp_dir, "temp.3ds")
         fileops.copy_file_or_directory(
             src = src_3ds_file,
             dest = tmp_3ds_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         code = command.run_returncode_command(
             cmd = [trim_tool, mode, tmp_3ds_file],
             options = commandbase.create_command_options(
                 blocking_processes = [trim_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
             return False
         fileops.move_file_or_directory(
             src = tmp_3ds_file,
             dest = dest_3ds_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return os.path.exists(dest_3ds_file)
 
 # Trim 3DS CCI file
 def trim_3ds_cci(
     src_3ds_file,
     dest_3ds_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    return run_3ds_rom_tool("--trim", src_3ds_file, dest_3ds_file, verbose, pretend_run, exit_on_failure)
+    flags = runoptions.CallFlags()):
+    return run_3ds_rom_tool("--trim", src_3ds_file, dest_3ds_file, flags)
 
 # Untrim 3DS CCI file
 def untrim_3ds_cci(
     src_3ds_file,
     dest_3ds_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    return run_3ds_rom_tool("--restore", src_3ds_file, dest_3ds_file, verbose, pretend_run, exit_on_failure)
+    flags = runoptions.CallFlags()):
+    return run_3ds_rom_tool("--restore", src_3ds_file, dest_3ds_file, flags)
 
 # Rename the contents files ctrtool extracted to .app files, named by their extension
-def rename_3ds_cia_contents(extract_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+def rename_3ds_cia_contents(extract_dir, flags = runoptions.CallFlags()):
     for obj in paths.get_directory_contents(extract_dir):
         if obj.startswith("contents"):
             fileops.move_file_or_directory(
                 src = paths.join_paths(extract_dir, obj),
                 dest = paths.join_paths(extract_dir, paths.get_filename_extension(obj).strip(".") + ".app"),
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
 
 # Extract 3DS CIA file
 def extract_3ds_cia(
     src_3ds_file,
     extract_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     extract_tool = programs.find_tool_program("CtrTool")
     if not extract_tool:
         return False
 
     # Extract in a temporary directory, then move what was extracted
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir:
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return False
         code = command.run_returncode_command(
@@ -171,26 +150,20 @@ def extract_3ds_cia(
             ],
             options = commandbase.create_command_options(
                 blocking_processes = [extract_tool]),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if code != 0:
             return False
-        rename_3ds_cia_contents(tmp_dir, verbose, pretend_run, exit_on_failure)
+        rename_3ds_cia_contents(tmp_dir, flags)
         filebulk.move_contents(
             src = tmp_dir,
             dest = extract_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return os.path.exists(extract_dir) and not paths.is_directory_empty(extract_dir)
 
 # CtrTool's printed description of a 3DS file as text; empty when CtrTool is not installed
 def get_3ds_file_info(
     src_3ds_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     print_tool = programs.find_tool_program("CtrTool")
@@ -208,9 +181,7 @@ def get_3ds_file_info(
         cmd = print_cmd,
         options = commandbase.create_command_options(
             blocking_processes = [print_tool]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return output
 
 # The value of the first well-formed "Title id:" line of the file info; empty when there is none
@@ -226,16 +197,12 @@ def get_3ds_title_id(file_info):
 def install_3ds_cia(
     src_3ds_file,
     sdmc_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get file info
     file_info = get_3ds_file_info(
         src_3ds_file = src_3ds_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if len(file_info) == 0:
         return False
 
@@ -254,9 +221,7 @@ def install_3ds_cia(
     success = extract_3ds_cia(
         src_3ds_file = src_3ds_file,
         extract_dir = app_install_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
@@ -328,9 +293,9 @@ def _get_3ds_conversion(rom_file, conversions, outputs):
 def _process_3ds_rom(rom_file, conversions, info, flags):
     conversion, outputs = _get_3ds_conversion(rom_file, conversions, _get_3ds_output_paths(rom_file))
     if conversion:
-        conversion(src_3ds_file = rom_file, **outputs, **flags)
+        conversion(src_3ds_file = rom_file, **outputs, flags = flags)
     elif info:
-        logger.log_info(get_3ds_file_info(src_3ds_file = rom_file, **flags))
+        logger.log_info(get_3ds_file_info(src_3ds_file = rom_file, flags = flags))
 
 # Convert, trim, untrim or extract every .cia and .3ds under input_path, each by the
 # first selected action its suffix allows, or log CtrTool's info for each
@@ -342,10 +307,7 @@ def process_3ds_roms(
     untrim_cci = False,
     extract_cia = False,
     info = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    flags = {"verbose": verbose, "pretend_run": pretend_run, "exit_on_failure": exit_on_failure}
+    flags = runoptions.CallFlags()):
     conversions = (cia_to_cci, cci_to_cia, trim_cci, untrim_cci, extract_cia)
     for rom_file in paths.build_file_list_by_extensions(input_path, extensions = [".cia", ".3ds"]):
         _process_3ds_rom(rom_file, conversions, info, flags)

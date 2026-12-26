@@ -9,6 +9,7 @@ from joybox import audiometadata
 from joybox import config
 from joybox import image
 from joybox import logger
+from joybox import runoptions
 from audiometadata_helpers import PNG_PIXEL, artwork
 
 
@@ -124,14 +125,14 @@ def test_tags_can_be_removed(metadata, mp3_file):
 def test_a_pretend_write_leaves_the_file_alone(metadata, mp3_file):
     metadata.set_id3_tags(mp3_file, {"title": "Real"})
 
-    assert metadata.set_id3_tags(mp3_file, {"title": "Pretend"}, pretend_run = True) is True
+    assert metadata.set_id3_tags(mp3_file, {"title": "Pretend"}, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata.get_id3_tags(mp3_file)["title"] == "Real"
 
 
 def test_a_pretend_removal_leaves_the_file_alone(metadata, mp3_file):
     metadata.set_id3_tags(mp3_file, {"title": "Real"})
 
-    assert metadata.remove_id3_tags(mp3_file, pretend_run = True) is True
+    assert metadata.remove_id3_tags(mp3_file, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert metadata.get_id3_tags(mp3_file)["title"] == "Real"
 
 
@@ -275,7 +276,7 @@ CALLS = [
 def test_a_verbose_run_names_the_file(metadata, mp3_file, monkeypatch, call):
     logged = []
     monkeypatch.setattr(logger, "log_info", logged.append)
-    call(metadata, mp3_file, verbose = True)
+    call(metadata, mp3_file, flags = runoptions.CallFlags(verbose = True))
 
     assert len(logged) == 1
     assert mp3_file in logged[0]

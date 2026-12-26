@@ -3,6 +3,8 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import archive
+from joybox import runoptions
 from joybox.cli import compress_files
 
 
@@ -35,8 +37,8 @@ def test_only_the_selected_suffixes_are_compressed(tool, tmp_path):
     tool.run("-i", str(tmp_path), "--no-preview", "-t", ".iso", "-a", "7Z", "-w", "pw", "-s", "4g", "-d")
 
     assert tool.created.calls == [{"archive_file": str(tmp_path / "Game.7z"), "source_file": str(tmp_path / "Game.iso"),
-        "password": "pw", "volume_size": "4g", "delete_original": True,
-        "verbose": False, "pretend_run": False, "exit_on_failure": False}]
+        "compression": archive.CompressionOptions("pw", "4g"), "delete_original": True,
+        "flags": runoptions.CallFlags()}]
 
 
 def test_a_confirmed_preview_compresses(tool, tmp_path):

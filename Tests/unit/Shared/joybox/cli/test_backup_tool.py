@@ -21,9 +21,10 @@ def tool(monkeypatch, tmp_path):
     harness.copies = Recorder(result = True)
     harness.archives = Recorder(result = True)
 
-    def resolve(path, base_path, game_offset, **kwargs):
+    def resolve(path, locker_type, base_path, game_folders):
+        del locker_type
         if base_path:
-            return str(tmp_path / base_path / (game_offset or ""))
+            return str(tmp_path / base_path / (game_folders[-1] or ""))
         return path
 
     monkeypatch.setattr(backup_tool.backup, "resolve_path", resolve)
@@ -37,22 +38,22 @@ def test_a_plain_copy_skips_errors_into_a_log_by_default(tool):
     tool.run(*tool.paths, "-w", "Saves,,Cache", "-e")
 
     [copy] = tool.copies.calls
-    assert copy["input_base_path"] == str(tool.source)
-    assert copy["output_base_path"] == str(tool.dest)
+    assert copy["tree"].input_path == str(tool.source)
+    assert copy["tree"].output_path == str(tool.dest)
     assert copy["cryption_type"] == config.CryptionType.NONE
     assert copy["locker_type"] is None
-    assert copy["exclude_paths"] == ["Saves", "Cache"]
-    assert copy["skip_existing"] is True
-    assert copy["skip_on_error"] is True
-    assert copy["error_log_path"] == str(tool.dest / "copy_errors.txt")
+    assert copy["tree"].exclude_paths == ["Saves", "Cache"]
+    assert copy["transfer_options"].skip_existing is True
+    assert copy["transfer_options"].skip_on_error is True
+    assert copy["transfer_options"].error_log_path == str(tool.dest / "copy_errors.txt")
     assert tool.previews == [("Backup files", ["Source: %s" % tool.source, "Destination: %s" % tool.dest, "Type: Copy"])]
 
 
 def test_exit_on_failure_copies_without_an_error_log(tool):
     tool.run(*tool.paths, "-x", "--no-preview")
 
-    assert tool.copies.calls[0]["skip_on_error"] is False
-    assert tool.copies.calls[0]["error_log_path"] is None
+    assert tool.copies.calls[0]["transfer_options"].skip_on_error is False
+    assert tool.copies.calls[0]["transfer_options"].error_log_path is None
 
 
 @pytest.mark.parametrize("cryption, locker", [
@@ -72,8 +73,8 @@ def test_archive_mode_archives_each_sub_folder(tool):
 
     assert tool.copies.calls == []
     [archive] = tool.archives.calls
-    assert archive["archive_type"] == config.ArchiveFileType.SEVENZIP
-    assert archive["skip_identical"] is True
+    assert archive["tree"].input_path == str(tool.source)
+    assert archive["transfer_options"].skip_identical is True
 
 
 def test_a_missing_source_is_refused(tool, tmp_path):
@@ -92,7 +93,7 @@ def test_a_destination_under_an_output_locker_base_is_created(tool, tmp_path):
     tool.run("-i", str(tool.source), "--output_locker_base", str(tmp_path / "base"), "-g", "Game", "--no-preview")
 
     assert (tmp_path / "base" / "Game").is_dir()
-    assert tool.copies.calls[0]["output_base_path"] == str(tmp_path / "base" / "Game")
+    assert tool.copies.calls[0]["tree"].output_path == str(tmp_path / "base" / "Game")
 
 
 def test_a_missing_output_locker_base_is_refused(tool, tmp_path):

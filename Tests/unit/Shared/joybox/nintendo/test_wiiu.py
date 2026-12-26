@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox.nintendo import wiiu
 from joybox import filebulk
+from joybox import runoptions
 
 
 ###########################################################
@@ -181,7 +182,7 @@ def test_a_pretend_key_update_writes_nothing(tmp_path):
     incoming = tmp_path / "new.txt"
     incoming.write_text("bbb\n")
 
-    assert wiiu.update_wiiu_keys(str(incoming), str(existing), pretend_run = True) is True
+    assert wiiu.update_wiiu_keys(str(incoming), str(existing), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert existing.read_text() == "aaa\n"
 
 

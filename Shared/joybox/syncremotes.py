@@ -8,6 +8,7 @@ import re
 from joybox import commandbase
 from joybox import programs
 from joybox import rcloneremotes
+from joybox import runoptions
 from joybox import serialization
 from joybox import logger
 from joybox import sync
@@ -17,9 +18,7 @@ from joybox import sync
 # in the environment of a command that names them.
 def get_configured_remotes(
     remote_names = (),
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     rclone_tool = programs.find_tool_program("RClone")
@@ -37,9 +36,7 @@ def get_configured_remotes(
     list_text, code = sync.run_query_command(
         cmd = list_cmd,
         options = rcloneremotes.get_rclone_options(remote_names),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
         logger.log_error("Unable to list configured remotes")
         return {}
@@ -56,15 +53,11 @@ def get_configured_remotes(
 def is_remote_configured(
     remote_name,
     remote_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     logger.log_info("Checking if remote '%s' exists..." % remote_name)
     configured_remotes = get_configured_remotes(
         remote_names = [remote_name],
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     logger.log_info("Found %d configured remotes" % len(configured_remotes))
     found_type = configured_remotes.get(remote_name.lower())
     if found_type is None:
@@ -80,15 +73,11 @@ def is_remote_configured(
 def setup_remote(
     remote_name,
     remote_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if is_remote_configured(
         remote_name = remote_name,
         remote_type = remote_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
         logger.log_info("Remote '%s' is defined by the settings" % remote_name)
         return True
     logger.log_error(
@@ -114,8 +103,7 @@ def authorize_remote(
     client_id,
     client_secret,
     open_browser = True,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     rclone_tool = programs.find_tool_program("RClone")
@@ -135,9 +123,8 @@ def authorize_remote(
     authorize_text, code = sync.run_query_command(
         cmd = authorize_cmd,
         options = authorize_options,
-        verbose = verbose,
-        pretend_run = pretend_run)
-    if pretend_run:
+        flags = flags.having(exit_on_failure = False))
+    if flags.pretend_run:
         return None
     if code != 0:
         logger.log_error("rclone authorize failed")
@@ -150,12 +137,8 @@ def authorize_remote(
 # Check a remote can be signed in to and listed, returning how many entries
 # are at its top level, or None
 def count_remote_entries(
-    remote_name,
-    remote_type,
-    remote_path,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    remote,
+    flags = runoptions.CallFlags()):
 
     # Get tool
     rclone_tool = programs.find_tool_program("RClone")
@@ -167,16 +150,14 @@ def count_remote_entries(
         rclone_tool,
         "lsf",
         "--max-depth", "1",
-        sync.get_remote_connection_path(remote_name, remote_type, remote_path)
+        sync.get_remote_connection_path(remote)
     ]
 
     # Run lsf command
     lsf_text, code = sync.run_query_command(
         cmd = lsf_cmd,
-        options = rcloneremotes.get_rclone_options([remote_name]),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        options = rcloneremotes.get_rclone_options([remote.name]),
+        flags = flags)
     if code != 0:
         return None
     return len([line for line in lsf_text.splitlines() if line.strip()])

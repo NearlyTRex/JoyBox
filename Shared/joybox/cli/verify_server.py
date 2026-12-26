@@ -1,6 +1,7 @@
 # Imports
 from joybox import arguments
 from joybox import hardening
+from joybox import runoptions
 from joybox.bootstrap import provision
 from joybox import runtime
 from joybox import setup
@@ -27,9 +28,7 @@ def main():
     results = provision.verify_server(
         server_index = args.server,
         domain = args.domain,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
     # Report
     print(hardening.format_results(results))

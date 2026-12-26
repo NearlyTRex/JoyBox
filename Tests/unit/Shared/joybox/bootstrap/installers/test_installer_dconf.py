@@ -18,12 +18,12 @@ SCHEMAS = f"org.gnome.desktop.interface\n{SETTING['schema']}\n"
 GET_COMMAND = f"gsettings get {SETTING['schema']} {SETTING['key']}"
 
 
-def make(schemas = SCHEMAS, current = None, pretend_run = False, **kwargs):
+def make(schemas = SCHEMAS, current = None, flags = runoptions.CallFlags(), **kwargs):
     output = {"list-schemas": schemas}
     if current is not None:
         output[GET_COMMAND] = current
     connection = RecordingConnection(command_output = output, **kwargs)
-    flags = runoptions.RunFlags(verbose = False, pretend_run = pretend_run)
+    flags = runoptions.RunFlags(verbose = False, pretend_run = flags.pretend_run)
     return installers.Dconf(connection, flags), connection
 
 
@@ -81,7 +81,7 @@ def test_install_fails_without_gsettings(isolated_settings):
 
 
 def test_a_pretend_run_without_gsettings_succeeds(isolated_settings):
-    dconf, connection = make(schemas = "", pretend_run = True)
+    dconf, connection = make(schemas = "", flags = runoptions.CallFlags(pretend_run = True))
 
     assert dconf.install()
     assert not connection.ran("gsettings set")

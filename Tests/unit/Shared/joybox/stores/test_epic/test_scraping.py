@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox.stores import epic
 
 
@@ -306,14 +307,14 @@ def test_an_interrupted_read_still_disconnects_its_browser_once(epic_store, brow
 def test_no_browser_gives_no_metadata(epic_store, browser):
     browser.connect_ok = False
 
-    assert epic_store.get_latest_metadata(URL, verbose = True) is None
+    assert epic_store.get_latest_metadata(URL, flags = runoptions.CallFlags(verbose = True)) is None
     assert browser.disconnected == []
 
 
 def test_no_browser_in_a_pretend_run_gives_no_metadata_without_retrying(epic_store, browser):
     browser.connect_ok = False
 
-    assert epic_store.get_latest_metadata(URL, pretend_run = True) is None
+    assert epic_store.get_latest_metadata(URL, flags = runoptions.CallFlags(pretend_run = True)) is None
     assert browser.connects == 1
 
 

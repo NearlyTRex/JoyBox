@@ -183,8 +183,7 @@ approved_dependencies = [
 shuffle = true
 # The helpers carry verbose logging, pretend_run and exit_on_failure, which raw calls skip
 wrapper_modules = [
-    "Shared/joybox/fileops.py", "Shared/joybox/serialization.py",
-    "Shared/joybox/command.py", "Shared/joybox/commandbase.py",
+    "Shared/joybox/fileops.py", "Shared/joybox/symlinks.py", "Shared/joybox/serialization.py",
     # The runner behind command.py, which prefix setup also calls directly
     "Shared/joybox/commandrun.py",
     # The local process and file layer behind the connection API
@@ -204,7 +203,7 @@ wrapper_modules = [
 "os.remove" = "joybox.fileops.remove_file"
 "os.unlink" = "joybox.fileops.remove_file"
 "os.rename" = "joybox.fileops.move_file_or_directory"
-"os.symlink" = "joybox.fileops.create_symlink"
+"os.symlink" = "joybox.symlinks.create_symlink"
 "os.chmod" = "joybox.fileops.chmod_file_or_directory"
 "shutil.rmtree" = "joybox.fileops.remove_directory"
 "shutil.copy" = "joybox.fileops.copy_file_or_directory"
@@ -229,8 +228,8 @@ long-functions = 0
 pylint-source = 0
 # What the architecture and design rules found when they were turned on
 component-cycles = 0
-god-modules = 12
-parameters = 409
+god-modules = 0
+parameters = 48
 class-size = 0
 dead-code = 295
 types = 0

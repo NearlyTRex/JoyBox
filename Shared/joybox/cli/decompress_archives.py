@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import archive
 from joybox import arguments
@@ -47,9 +48,7 @@ def main():
         archive_types = args.archive_types,
         same_dir = args.same_dir,
         delete_originals = args.delete_originals,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

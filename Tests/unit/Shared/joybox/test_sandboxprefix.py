@@ -8,6 +8,8 @@ import pytest
 # Local imports
 from joybox import commandoptions, commandrun, config, sandbox, sandboxprefix
 from joybox import prefixlayout
+from joybox import runoptions
+from joybox import symlinks
 
 
 ###########################################################
@@ -296,7 +298,7 @@ def test_a_linked_sandboxie_prefix_fails_when_sandboxie_does(monkeypatch, tmp_pa
 
 
 def test_a_linked_prefix_fails_when_its_profile_cannot_be_linked(created, tmp_path, monkeypatch):
-    monkeypatch.setattr(sandbox.fileops, "create_symlink", lambda **kwargs: False)
+    monkeypatch.setattr(symlinks, "create_symlink", lambda **kwargs: False)
 
     assert sandboxprefix.create_linked_prefix(wine(tmp_path)) is False
 
@@ -305,7 +307,7 @@ def test_a_linked_prefix_fails_when_another_path_cannot_be_linked(created, tmp_p
     source = tmp_path / "shared_data"
     source.mkdir()
     links = []
-    monkeypatch.setattr(sandbox.fileops, "create_symlink", lambda **kwargs: links.append(kwargs) or len(links) == 1)
+    monkeypatch.setattr(symlinks, "create_symlink", lambda **kwargs: links.append(kwargs) or len(links) == 1)
 
     assert sandboxprefix.create_linked_prefix(
         wine(tmp_path), other_links = [{"from": str(source), "to": "Data"}]) is False
@@ -365,13 +367,13 @@ def test_a_basic_prefix_is_created_unless_a_linked_one_is_asked_for(fake_sandbox
 @pytest.mark.parametrize("linked", [False, True])
 def test_prefix_creation_passes_the_run_flags_through(fake_sandbox, linked):
     create(commandoptions.CommandOptions(), linked_prefix = linked, clean_existing = False,
-        verbose = True, pretend_run = True, exit_on_failure = True)
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     _, kwargs = fake_sandbox["calls"][0]
     assert kwargs["clean_existing"] is False
-    assert kwargs["verbose"] is True
-    assert kwargs["pretend_run"] is True
-    assert kwargs["exit_on_failure"] is True
+    assert kwargs["flags"].verbose is True
+    assert kwargs["flags"].pretend_run is True
+    assert kwargs["flags"].exit_on_failure is True
 
 
 @pytest.mark.parametrize("linked", [False, True])
@@ -402,9 +404,9 @@ def test_wine_cleanup_stops_the_wine_server(recording_command, monkeypatch):
     monkeypatch.setattr(sandboxprefix.programs, "get_tool_program", lambda name: "/tools/" + name)
     monkeypatch.setattr(sandboxprefix.process, "kill_active_named_processes", killed.append)
 
-    sandboxprefix.cleanup_wine(pretend_run = True)
+    sandboxprefix.cleanup_wine(flags = runoptions.CallFlags(pretend_run = True))
 
     assert recording_command.only() == ["/tools/WineServer", "-k"]
-    assert recording_command.calls[0]["kwargs"]["pretend_run"] is True
+    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True
     assert recording_command.calls[0]["options"].is_shell()
     assert killed == [["/tools/WineServer"]]

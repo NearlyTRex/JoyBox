@@ -6,10 +6,12 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
 from joybox import hashing
 from joybox import locker
 from joybox import lockerrename
 from joybox import metadata
+from joybox import runoptions
 from joybox.collection import metadata as collection_metadata
 from joybox.collection import renaming
 
@@ -49,7 +51,7 @@ class Tree:
 
     def add_entry(self, category, subcategory, name, developer = "Midway"):
         metadata_obj = collection_metadata.load_metadata_file(str(self.pegasus_file(f"{category}/{subcategory}")))
-        entry = collection_metadata.build_new_game_entry(ROMS, category, subcategory, name)
+        entry = collection_metadata.build_new_game_entry(gameid.GameId(ROMS, category, subcategory, name))
         entry.set_developer(developer)
         metadata_obj.add_game(entry)
         metadata_obj.export_to_metadata_file(str(self.pegasus_file(f"{category}/{subcategory}")))
@@ -91,7 +93,7 @@ def arcade_game(tree):
 
 
 def rename(old = OLD, new = NEW, **kwargs):
-    return renaming.rename_game(ROMS, OTHER, ARCADE, old, new, **kwargs)
+    return renaming.rename_game(gameid.GameId(ROMS, OTHER, ARCADE, old), new, **kwargs)
 
 
 ###########################################################
@@ -99,21 +101,21 @@ def rename(old = OLD, new = NEW, **kwargs):
 ###########################################################
 
 def test_a_roms_locker_paths_are_its_files_saves_and_each_asset():
-    assert renaming.get_game_locker_paths(ROMS, OTHER, ARCADE, OLD) == [
+    assert renaming.get_game_locker_paths(gameid.GameId(ROMS, OTHER, ARCADE, OLD)) == [
         "Gaming/Roms/Other/Arcade/" + OLD,
         "Gaming/Saves/Other/Arcade/" + OLD,
     ] + ["Gaming/Assets/Other/Arcade/%s/%s%s" % (asset_type.val(), OLD, asset_type.cval()) for asset_type in config.AssetType.members()]
 
 
 def test_a_dlcs_locker_path_is_only_its_files():
-    assert renaming.get_game_locker_paths(config.Supercategory.DLC, OTHER, ARCADE, OLD) == ["Gaming/DLC/Other/Arcade/" + OLD]
+    assert renaming.get_game_locker_paths(gameid.GameId(config.Supercategory.DLC, OTHER, ARCADE, OLD)) == ["Gaming/DLC/Other/Arcade/" + OLD]
 
 
 def test_a_letter_platform_game_is_under_its_letter_folder():
     gog = config.Subcategory.COMPUTER_GOG
 
-    assert renaming.get_game_files_offset(ROMS, config.Category.COMPUTER, gog, "Deponia") == "Roms/Computer/GOG/D/Deponia"
-    assert renaming.get_game_locker_paths(ROMS, config.Category.COMPUTER, gog, "Deponia")[1] == "Gaming/Saves/Computer/GOG/D/Deponia"
+    assert renaming.get_game_files_offset(gameid.GameId(ROMS, config.Category.COMPUTER, gog, "Deponia")) == "Roms/Computer/GOG/D/Deponia"
+    assert renaming.get_game_locker_paths(gameid.GameId(ROMS, config.Category.COMPUTER, gog, "Deponia"))[1] == "Gaming/Saves/Computer/GOG/D/Deponia"
 
 
 ###########################################################
@@ -154,7 +156,7 @@ def test_a_letter_platform_game_moves_between_letter_folders(tree):
     tree.write(tree.game_files("Deponia", "Computer/GOG/D") / "setup.exe")
     tree.write(tree.json_file("Deponia", "D/Deponia", "Computer/GOG"), "{}")
 
-    assert renaming.rename_game(ROMS, config.Category.COMPUTER, gog, "Deponia", "Edna Bricht Aus") is True
+    assert renaming.rename_game(gameid.GameId(ROMS, config.Category.COMPUTER, gog, "Deponia"), "Edna Bricht Aus") is True
     assert (tree.game_files("Edna Bricht Aus", "Computer/GOG/E") / "setup.exe").is_file()
     assert tree.json_file("Edna Bricht Aus", "E/Edna Bricht Aus", "Computer/GOG").is_file()
 
@@ -164,7 +166,7 @@ def test_a_dlc_rename_leaves_the_rom_metadata_alone(arcade_game):
     tree.write(tree.game_files(OLD, supercategory = "DLC") / "pack.zip")
     tree.write(tree.json_file(OLD, supercategory = "DLC"), "{}")
 
-    assert renaming.rename_game(config.Supercategory.DLC, OTHER, ARCADE, OLD, NEW) is True
+    assert renaming.rename_game(gameid.GameId(config.Supercategory.DLC, OTHER, ARCADE, OLD), NEW) is True
     assert (tree.game_files(NEW, supercategory = "DLC") / "pack.zip").is_file()
     assert tree.game_files(OLD).is_dir()
     assert OLD in tree.entries()
@@ -182,7 +184,7 @@ def test_a_pretend_rename_changes_nothing(arcade_game):
     hashes_before = tree.hash_file().read_text()
     pegasus_before = tree.pegasus_file().read_text()
 
-    assert rename(pretend_run = True) is True
+    assert rename(flags = runoptions.CallFlags(pretend_run = True)) is True
     assert tree.game_files(OLD).is_dir()
     assert tree.json_file(OLD).is_file()
     assert tree.hash_file().read_text() == hashes_before
@@ -272,10 +274,10 @@ def test_a_missing_hash_file_needs_nothing(tree):
 def test_a_game_without_a_metadata_entry_leaves_the_file_alone(arcade_game, monkeypatch):
     monkeypatch.setattr(renaming, "write_metadata_file", lambda **kwargs: pytest.fail("rewrote the metadata"))
 
-    assert renaming.rename_game_metadata_entry(ROMS, OTHER, ARCADE, "Not Listed", "Still Not Listed") is True
+    assert renaming.rename_game_metadata_entry(gameid.GameId(ROMS, OTHER, ARCADE, "Not Listed"), "Still Not Listed") is True
 
 
 def test_a_failed_publish_fails_the_metadata_rename(arcade_game, monkeypatch):
     monkeypatch.setattr(renaming, "publish_game_metadata_entries", lambda **kwargs: False)
 
-    assert renaming.rename_game_metadata_entry(ROMS, OTHER, ARCADE, OLD, NEW) is False
+    assert renaming.rename_game_metadata_entry(gameid.GameId(ROMS, OTHER, ARCADE, OLD), NEW) is False

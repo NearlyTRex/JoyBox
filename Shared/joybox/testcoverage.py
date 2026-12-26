@@ -11,6 +11,7 @@ from joybox import environment
 from joybox import fileops
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import terminal
 
@@ -62,32 +63,30 @@ def build_measure_command(data_file, include_integration = False):
     return cmd
 
 # Run the tests under coverage, returning pytest's exit code
-def measure(repo_dir, data_file, include_integration = False, verbose = False, pretend_run = False, exit_on_failure = False):
-    fileops.make_directory(os.path.dirname(data_file), verbose = verbose, pretend_run = pretend_run)
+def measure(repo_dir, data_file, include_integration = False, flags = runoptions.CallFlags()):
+    fileops.make_directory(os.path.dirname(data_file), flags = flags.having(exit_on_failure = False))
     code = command.run_returncode_command(
         cmd = build_measure_command(data_file, include_integration),
         options = commandbase.create_command_options(cwd = repo_dir),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
-    if not pretend_run:
-        combine(repo_dir, data_file, verbose = verbose)
+        flags = flags)
+    if not flags.pretend_run:
+        combine(repo_dir, data_file, flags = flags)
     return code
 
 # Merge the data file each xdist worker and subprocess wrote into one
-def combine(repo_dir, data_file, verbose = False):
+def combine(repo_dir, data_file, flags = runoptions.CallFlags()):
     code = command.run_returncode_command(
         cmd = [sys.executable, "-m", "coverage", "combine", "--data-file", data_file, "--quiet"],
         options = commandbase.create_command_options(cwd = repo_dir),
-        verbose = verbose)
+        flags = runoptions.CallFlags(verbose = flags.verbose))
     return code == 0
 
 # Export the data as JSON, which carries every number the report needs
-def export_json(repo_dir, data_file, json_file, verbose = False):
+def export_json(repo_dir, data_file, json_file, flags = runoptions.CallFlags()):
     code = command.run_returncode_command(
         cmd = [sys.executable, "-m", "coverage", "json", "--data-file", data_file, "-o", json_file, "-q"],
         options = commandbase.create_command_options(cwd = repo_dir),
-        verbose = verbose)
+        flags = runoptions.CallFlags(verbose = flags.verbose))
     return code == 0
 
 # Read the coverage floor CI enforces, or None when there is none
@@ -411,9 +410,7 @@ def run_action(
     output_file = None,
     show_source = False,
     include_integration = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     repo_dir = _get_checked_repo_dir(action)
     if not repo_dir:
         return False
@@ -423,28 +420,28 @@ def run_action(
     # Measure
     tests_passed = None
     if action == ACTION_RUN:
-        tests_passed = _measure_tests(repo_dir, data_file, include_integration, verbose, pretend_run, exit_on_failure)
+        tests_passed = _measure_tests(repo_dir, data_file, include_integration, flags)
         if tests_passed is None:
             return False
-        if pretend_run:
+        if flags.pretend_run:
             return True
 
     # Load
-    results = _load_results(repo_dir, data_file, json_file, verbose)
+    results = _load_results(repo_dir, data_file, json_file, flags)
     if not results:
         return False
 
     # Render and output
-    if not _report_results(results, repo_dir, module, limit, show_source, tests_passed, output_file, verbose):
+    if not _report_results(results, repo_dir, module, limit, show_source, tests_passed, output_file, flags):
         return False
     return tests_passed is not False
 
 # Render the report on the results and write or print it; False when either fails
-def _report_results(results, repo_dir, module, limit, show_source, tests_passed, output_file, verbose):
+def _report_results(results, repo_dir, module, limit, show_source, tests_passed, output_file, flags):
     report = _render_action_report(results, repo_dir, module, limit, show_source, tests_passed)
     if report is None:
         return False
-    return _output_report(report, output_file, verbose)
+    return _output_report(report, output_file, flags)
 
 # The checkout to measure, or None after logging an unknown action or a missing checkout
 def _get_checked_repo_dir(action):
@@ -458,14 +455,14 @@ def _get_checked_repo_dir(action):
     return repo_dir
 
 # Run the tests under coverage; whether they all passed, or None when coverage.py is missing
-def _measure_tests(repo_dir, data_file, include_integration, verbose, pretend_run, exit_on_failure):
-    if not pretend_run and not is_coverage_available():
+def _measure_tests(repo_dir, data_file, include_integration, flags):
+    if not flags.pretend_run and not is_coverage_available():
         logger.log_error("coverage.py is not installed in this venv; it comes with the dev extra (pip install -e .[dev])")
         return None
     logger.log_info("Running the tests under coverage in %s" % repo_dir)
     code = measure(repo_dir, data_file, include_integration,
-        verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure)
-    if pretend_run:
+        flags = flags)
+    if flags.pretend_run:
         return True
     tests_passed = code == 0
     if not tests_passed:
@@ -473,11 +470,11 @@ def _measure_tests(repo_dir, data_file, include_integration, verbose, pretend_ru
     return tests_passed
 
 # Export the measured data to json and read it back; None after logging any step that fails
-def _load_results(repo_dir, data_file, json_file, verbose):
+def _load_results(repo_dir, data_file, json_file, flags):
     if not paths.does_path_exist(data_file):
         logger.log_error("No coverage data at %s; measure it first with the run action" % data_file)
         return None
-    if not export_json(repo_dir, data_file, json_file, verbose = verbose):
+    if not export_json(repo_dir, data_file, json_file, flags = flags):
         logger.log_error("Could not export the coverage data")
         return None
     results = serialization.read_json_file(json_file)
@@ -504,10 +501,10 @@ def _render_action_report(results, repo_dir, module, limit, show_source, tests_p
     return render_module_report(name, entry, functions, source if show_source else None)
 
 # Print the report, and write it to output_file when one is given; False when writing fails
-def _output_report(report, output_file, verbose):
+def _output_report(report, output_file, flags):
     terminal.write(report)
     if output_file:
-        if not serialization.write_text_file(output_file, report, verbose = verbose):
+        if not serialization.write_text_file(output_file, report, flags = runoptions.CallFlags(verbose = flags.verbose)):
             logger.log_error("Could not write %s" % output_file)
             return False
         logger.log_info("Report written to %s" % output_file)

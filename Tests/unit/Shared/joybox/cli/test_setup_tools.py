@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox.cli import setup_tools
+from joybox import packagesetup
 
 
 ###########################################################
@@ -33,7 +34,7 @@ def tool(monkeypatch, isolated_settings):
         harness.installed.append(kwargs["packages"])
         return harness.result
 
-    monkeypatch.setattr(setup_tools.setup, "setup_tools", install)
+    monkeypatch.setattr(packagesetup, "setup_tools", install)
     return harness
 
 

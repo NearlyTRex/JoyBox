@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import runoptions
 from joybox.cli import clean_exif_data
 
 
@@ -24,7 +25,7 @@ def test_the_input_is_handed_to_exiftool(tool, tmp_path):
 
     tool.run("-i", str(photo), "-p")
 
-    assert tool.cleaned.calls == [{"asset_file": str(photo), "verbose": False, "pretend_run": True, "exit_on_failure": False}]
+    assert tool.cleaned.calls == [{"asset_file": str(photo), "flags": runoptions.CallFlags(pretend_run = True)}]
 
 
 def test_a_missing_input_stops_before_cleaning(tool, tmp_path):

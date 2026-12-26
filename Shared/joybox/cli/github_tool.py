@@ -1,8 +1,10 @@
 # Imports
 from joybox import config
 from joybox import environment
+from joybox import runoptions
 from joybox import system
 from joybox import githubrepos
+from joybox import network
 from joybox import arguments
 from joybox import setup
 
@@ -52,18 +54,16 @@ def main():
     # Archive or update the repositories
     githubrepos.run_github_action(
         action = args.action,
-        github_username = args.github_username,
-        github_access_token = args.github_access_token,
-        archive_base_dir = archive_base_dir,
-        include_repos = args.include_repos,
-        exclude_repos = args.exclude_repos,
-        recursive = args.recursive,
-        clean = args.clean,
-        locker_type = args.locker_type,
+        account = githubrepos.GithubAccount(args.github_username, args.github_access_token),
+        repository_filter = network.RepositoryFilter(
+            include_repos = githubrepos.split_repository_names(args.include_repos),
+            exclude_repos = githubrepos.split_repository_names(args.exclude_repos)),
+        archive_options = githubrepos.ArchiveOptions(
+            base_dir = archive_base_dir,
+            clone = network.CloneOptions(recursive = args.recursive, clean = args.clean),
+            locker_type = args.locker_type),
         show_preview = not args.no_preview,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

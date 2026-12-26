@@ -4,10 +4,11 @@ from joybox import commandbase
 from joybox import gui
 from joybox import logger
 from joybox import programs
+from joybox import runoptions
 from joybox import settings
 
 # Switch the display mode through NirCmd setdisplay; False when NirCmd is missing or exits non-zero
-def set_screen_resolution(width, height, colors, verbose = False, pretend_run = False, exit_on_failure = False):
+def set_screen_resolution(width, height, colors, flags = runoptions.CallFlags()):
 
     # Get tool
     nircmd_tool = programs.find_tool_program("NirCmd")
@@ -28,17 +29,15 @@ def set_screen_resolution(width, height, colors, verbose = False, pretend_run = 
         cmd = resolution_cmd,
         options = commandbase.create_command_options(
             is_shell = True),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
-        if verbose or exit_on_failure:
-            logger.log_error("Unable to set screen resolution to %sx%s, NirCmd exited with code %s" % (width, height, code), quit_program = exit_on_failure)
+        if flags.verbose or flags.exit_on_failure:
+            logger.log_error("Unable to set screen resolution to %sx%s, NirCmd exited with code %s" % (width, height, code), quit_program = flags.exit_on_failure)
         return False
     return True
 
 # Return to the resolution the UserData.Resolution settings name, unless the screen is already at it
-def restore_default_screen_resolution(verbose = False, pretend_run = False, exit_on_failure = False):
+def restore_default_screen_resolution(flags = runoptions.CallFlags()):
 
     # Get resolution info
     screen_resolution_w = settings.get_integer_value("UserData.Resolution", "screen_resolution_w")
@@ -57,6 +56,4 @@ def restore_default_screen_resolution(verbose = False, pretend_run = False, exit
         width = screen_resolution_w,
         height = screen_resolution_h,
         colors = screen_resolution_c,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

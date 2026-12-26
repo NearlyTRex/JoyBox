@@ -5,6 +5,8 @@ import pytest
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox import command as joybox_command
 from joybox import hostsfile
+from joybox import runoptions
+from joybox import virtualmachine
 from joybox.cli import testvm
 
 
@@ -34,7 +36,7 @@ def tool(monkeypatch, isolated_settings):
     monkeypatch.setattr(vm, "destroy_vm", command.destroy)
     monkeypatch.setattr(vm, "snapshot_vm", command.snapshot)
     monkeypatch.setattr(vm, "revert_vm", command.revert)
-    monkeypatch.setattr(vm, "list_snapshots", lambda name, verbose: ["clean", "after-tls"])
+    monkeypatch.setattr(vm, "list_snapshots", lambda name, flags: ["clean", "after-tls"])
     monkeypatch.setattr(vm, "get_vm_ip", command.ip)
     monkeypatch.setattr(vm, "get_console_command", lambda name: ["virsh", "console", name])
     monkeypatch.setattr(joybox_command, "run_interactive_command", command.console)
@@ -49,25 +51,22 @@ def test_create_passes_the_machine_shape(tool):
 
     assert tool.create.calls == [{
         "vm_name": "guest",
-        "ssh_key_file": "key.pub",
-        "address": "10.0.0.5",
-        "memory": 2048,
-        "vcpus": 4,
-        "disk_size": 40,
-        "release": "jammy",
-        "verbose": False,
-        "pretend_run": True,
-        "exit_on_failure": False}]
+        "shape": virtualmachine.GuestShape(memory = 2048, vcpus = 4, disk_size = 40, release = "jammy"),
+        "access": virtualmachine.GuestAccess(ssh_key_file = "key.pub"),
+        "network": virtualmachine.GuestNetwork(address = "10.0.0.5"),
+        "flags": runoptions.CallFlags(pretend_run = True)}]
     assert tool.infos == ["Booting at 10.0.0.5; first boot takes a minute or two"]
 
 
 def test_create_defaults_come_from_virtualmachine(tool):
     tool.main("create")
 
-    call = tool.create.calls[0]
-    vm = testvm.virtualmachine
-    assert (call["vm_name"], call["address"], call["release"]) == (NAME, vm.DEFAULT_ADDRESS, vm.DEFAULT_RELEASE)
-    assert (call["memory"], call["vcpus"], call["disk_size"]) == (vm.DEFAULT_MEMORY, vm.DEFAULT_VCPUS, vm.DEFAULT_DISK_SIZE)
+    assert tool.create.calls == [{
+        "vm_name": NAME,
+        "shape": virtualmachine.GuestShape(),
+        "access": virtualmachine.GuestAccess(),
+        "network": virtualmachine.GuestNetwork(),
+        "flags": runoptions.CallFlags()}]
 
 
 def test_a_failed_create_stops_the_run(tool):
@@ -82,7 +81,7 @@ def test_a_failed_create_stops_the_run(tool):
 def test_destroy_names_the_machine(tool):
     tool.main("destroy", "-n", "guest", "-x")
 
-    assert tool.destroy.calls == [{"vm_name": "guest", "verbose": False, "pretend_run": False, "exit_on_failure": True}]
+    assert tool.destroy.calls == [{"vm_name": "guest", "flags": runoptions.CallFlags(exit_on_failure = True)}]
 
 
 @pytest.mark.parametrize("action", ["snapshot", "revert"])
@@ -104,7 +103,7 @@ def test_ip_prints_the_address(tool, capsys):
     tool.main("ip", "-n", "guest")
 
     assert capsys.readouterr().out == "192.168.122.10\n"
-    assert tool.ip.calls == [{"_args": ("guest",), "verbose": False}]
+    assert tool.ip.calls == [{"_args": ("guest",), "flags": runoptions.CallFlags()}]
 
 
 def test_ip_without_an_address_stops_the_run(tool, capsys):
@@ -129,9 +128,7 @@ def test_hosts_points_the_domain_at_the_guest(tool):
         "address": "192.168.122.10",
         "domain": "example.test",
         "sudo": True,
-        "verbose": True,
-        "pretend_run": False,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags(verbose = True)}]
     assert tool.remove_hosts.calls == []
 
 
@@ -146,7 +143,7 @@ def test_hosts_without_an_address_writes_nothing(tool):
 def test_hosts_remove_drops_the_managed_block(tool):
     tool.main("hosts", "--remove", "-p")
 
-    assert tool.remove_hosts.calls == [{"sudo": True, "verbose": True, "pretend_run": True, "exit_on_failure": False}]
+    assert tool.remove_hosts.calls == [{"sudo": True, "flags": runoptions.CallFlags(verbose = True, pretend_run = True)}]
     assert tool.ip.calls == []
 
 

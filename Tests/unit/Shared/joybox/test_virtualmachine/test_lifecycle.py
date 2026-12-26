@@ -6,6 +6,7 @@ import stat
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import virtualmachine
 from fakes import RecordingCommand
 from vm_helpers import NAME, fake_connection
@@ -59,9 +60,12 @@ def creatable(monkeypatch, tmp_path):
     return world
 
 
-def create(world, **kwargs):
+def create(world, console_password = "joybox", address = virtualmachine.DEFAULT_ADDRESS):
     return virtualmachine.create_vm(
-        NAME, ssh_key_file = world.key, image_dir = world.images, **kwargs)
+        NAME,
+        access = virtualmachine.GuestAccess(world.key, console_password),
+        network = virtualmachine.GuestNetwork(address),
+        image_dir = world.images)
 
 
 def test_a_guest_is_created(creatable):
@@ -90,6 +94,10 @@ def test_the_seed_holds_the_console_password_only_as_its_hash(creatable, monkeyp
     assert creatable.hashed == ["hunter2"]
     assert CONSOLE_HASH in seeds[0]
     assert not [seed for seed in seeds if "hunter2" in seed]
+
+
+def test_a_guests_access_never_prints_the_console_password():
+    assert "hunter2" not in repr(virtualmachine.GuestAccess(console_password = "hunter2"))
 
 
 def test_a_console_password_that_will_not_hash_stops_before_any_disk_is_made(creatable, monkeypatch):
@@ -224,7 +232,7 @@ def test_a_download_names_the_image_it_fetched(monkeypatch, tmp_path):
 
 def test_the_local_connection_carries_the_flags():
     connection = virtualmachine.get_local_connection(
-        verbose = True, pretend_run = True, exit_on_failure = True)
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     assert connection.flags.verbose is True
     assert connection.flags.pretend_run is True

@@ -6,6 +6,8 @@ import os
 import pytest
 
 # Local imports
+from joybox import gameid
+from joybox import runoptions
 from joybox import config, gamecollection
 from gameinfo_helpers import CATEGORY, SUBCATEGORY, write_game
 
@@ -81,7 +83,7 @@ def test_every_rom_game_with_json_is_built(game_tree):
     write_game(game_tree, name = "Contra")
     write_game(game_tree, name = "Zelda")
 
-    games = list(gamecollection.iterate_rom_game_infos(verbose = True))
+    games = list(gamecollection.iterate_rom_game_infos(flags = runoptions.CallFlags(verbose = True)))
 
     assert [(game.get_category(), game.get_subcategory(), game.get_name()) for game in games] == [
         (CATEGORY, SUBCATEGORY, "Contra"), (CATEGORY, SUBCATEGORY, "Zelda")]
@@ -98,10 +100,10 @@ def test_an_action_runs_on_every_included_rom_game(game_tree):
 
     assert gamecollection.run_on_all_rom_games(
         action, include = lambda game_info: game_info.get_name() != "Beta",
-        locker_type = config.LockerType.LOCAL, pretend_run = True) is True
+        locker_type = config.LockerType.LOCAL, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert [name for name, _ in calls] == ["Alpha", "Gamma"]
     assert calls[0][1] == {
-        "locker_type": config.LockerType.LOCAL, "verbose": False, "pretend_run": True, "exit_on_failure": False}
+        "locker_type": config.LockerType.LOCAL, "flags": runoptions.CallFlags(pretend_run = True)}
 
 
 def test_an_action_on_every_rom_game_stops_at_the_first_failure(game_tree):
@@ -304,14 +306,14 @@ def test_a_non_list_yields_nothing():
 ###########################################################
 
 def test_a_given_game_root_directory_is_kept(tmp_path):
-    assert gamecollection.resolve_game_root(ROMS, CATEGORY, SUBCATEGORY, "Contra", str(tmp_path)) == str(tmp_path)
+    assert gamecollection.resolve_game_root(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, "Contra"), str(tmp_path)) == str(tmp_path)
 
 
 def test_a_game_root_defaults_to_the_lockers_game_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(
         gamecollection.environment, "get_locker_gaming_files_dir",
-        lambda **kwargs: "/locker/%s/%s" % (kwargs["game_name"], kwargs["locker_type"]))
+        lambda *args, locker_type: "/locker/%s/%s" % (args[3], locker_type))
 
     assert gamecollection.resolve_game_root(
-        ROMS, CATEGORY, SUBCATEGORY, "Contra", str(tmp_path / "absent"), config.LockerType.LOCAL) == \
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, "Contra"), str(tmp_path / "absent"), config.LockerType.LOCAL) == \
         "/locker/Contra/%s" % config.LockerType.LOCAL

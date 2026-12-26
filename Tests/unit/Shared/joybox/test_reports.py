@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import reports
+from joybox import runoptions
 
 
 ###########################################################
@@ -199,7 +200,7 @@ def test_non_string_items_are_written(tmp_path):
 
 def test_pretending_does_not_write_a_report(tmp_path):
     target = tmp_path / "missing.txt"
-    reports.write_list_report(["a", "b"], report_file = str(target), pretend_run = True)
+    reports.write_list_report(["a", "b"], report_file = str(target), flags = runoptions.CallFlags(pretend_run = True))
 
     assert not target.exists()
 

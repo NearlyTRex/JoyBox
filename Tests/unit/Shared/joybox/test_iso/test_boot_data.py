@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import iso
+from joybox import runoptions
 from iso_helpers import BOOT_REPORT
 
 
@@ -194,7 +195,7 @@ def test_the_boot_data_is_read_out_of_the_image(bootable_image, reported, tmp_pa
     tree = tmp_path / "tree"
     tree.mkdir()
 
-    assert iso.extract_iso_boot_images(str(bootable_image), str(tree), verbose = verbose) is True
+    assert iso.extract_iso_boot_images(str(bootable_image), str(tree), flags = runoptions.CallFlags(verbose = verbose)) is True
     assert (tree / "efi.img").read_bytes() == b"E" * iso.ISO_BLOCK_SIZE * EFI_BLOCKS
     mbr = (tree / "mbr.img").read_bytes()
     assert mbr == b"M" * iso.ISO_MBR_SECTORS * iso.EL_TORITO_SECTOR_SIZE
@@ -217,7 +218,7 @@ def test_boot_data_is_extracted_again_when_half_is_missing(bootable_image, repor
 
 def test_a_pretend_extraction_writes_nothing(bootable_image, reported, tmp_path):
     assert iso.extract_iso_boot_images(
-        str(bootable_image), str(tmp_path), pretend_run = True) is True
+        str(bootable_image), str(tmp_path), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not (tmp_path / "efi.img").exists()
 
 

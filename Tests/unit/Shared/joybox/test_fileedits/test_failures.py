@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import fileedits
+from joybox import runoptions
 
 
 ###########################################################
@@ -74,7 +75,7 @@ def unreadable_file(tmp_path):
 def test_editing_a_file_that_cannot_be_read_reports_failure(unreadable_file, operation, args):
     assert getattr(fileedits, operation)(unreadable_file, *args) is False
     with pytest.raises(SystemExit):
-        getattr(fileedits, operation)(unreadable_file, *args, exit_on_failure = True)
+        getattr(fileedits, operation)(unreadable_file, *args, flags = runoptions.CallFlags(exit_on_failure = True))
 
 @pytest.mark.parametrize("operation,args", [
     ("replace_strings_in_file", ([{"from": "a", "to": "b"}],)),

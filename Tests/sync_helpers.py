@@ -20,6 +20,7 @@ REMOTE = "hetzner"
 REMOTE_TYPE = config.RemoteType.members()[0]
 LOCAL = "/locker/Gaming/Roms"
 REMOTE_PATH = "/Gaming/Roms"
+LOCATION = sync.Remote(REMOTE, REMOTE_TYPE, REMOTE_PATH)
 SYNC_MODULES = (sync, syncremotes, synctransfers, syncdiff, synclisting)
 
 
@@ -30,7 +31,7 @@ def sync_owner(name):
 
 # The rclone path of REMOTE_PATH on REMOTE
 def connection_path():
-    return sync.get_remote_connection_path(REMOTE, REMOTE_TYPE, REMOTE_PATH)
+    return sync.get_remote_connection_path(sync.Remote(REMOTE, REMOTE_TYPE, REMOTE_PATH))
 
 
 # Everything up to the first flag: the subcommand and the paths it acts on
@@ -93,12 +94,12 @@ class FakeRemote:
 
     def download(self, **kwargs):
         self.downloads.append(kwargs)
-        if self.download_result and os.path.exists(str(self.store)) and not kwargs.get("pretend_run"):
+        if self.download_result and os.path.exists(str(self.store)) and not kwargs["flags"].pretend_run:
             shutil.copyfile(str(self.store), kwargs["local_path"])
         return self.download_result
 
     def upload(self, **kwargs):
         self.uploads.append(kwargs)
-        if self.upload_result and not kwargs.get("pretend_run"):
+        if self.upload_result and not kwargs["flags"].pretend_run:
             shutil.copyfile(kwargs["local_path"], str(self.store))
         return self.upload_result

@@ -41,7 +41,7 @@ def browser(legacy_store, monkeypatch):
         return fake.connect(headless)
 
     def web_disconnect(web_driver, **kwargs):
-        fake.disconnected.append((web_driver, kwargs.get("pretend_run")))
+        fake.disconnected.append((web_driver, kwargs["flags"].pretend_run))
         return True
 
     def load_url(driver, url, **kwargs):

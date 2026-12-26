@@ -7,6 +7,8 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
+from joybox import runoptions
 from joybox.collection import jsondata
 from file_helpers import write
 
@@ -84,25 +86,25 @@ def test_a_supercategory_without_games_keeps_none():
 ###########################################################
 
 def test_a_json_file_is_created(json_root):
-    assert jsondata.create_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME) is True
+    assert jsondata.create_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME)) is True
     assert json_file(json_root).is_file()
 
 
 def test_a_created_file_keeps_the_data_it_was_given(json_root):
     jsondata.create_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME,
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME),
         initial_data = {"steam": {"appid": "220"}})
 
     assert read_json(json_file(json_root))["steam"]["appid"] == "220"
 
 
 def test_a_created_file_needs_no_initial_data(json_root):
-    assert jsondata.create_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME) is True
+    assert jsondata.create_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME)) is True
     assert isinstance(read_json(json_file(json_root)), dict)
 
 
 def test_creating_makes_the_directories_it_needs(json_root):
-    jsondata.create_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME)
+    jsondata.create_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME))
 
     assert json_file(json_root).parent.is_dir()
 
@@ -110,10 +112,10 @@ def test_creating_makes_the_directories_it_needs(json_root):
 def test_an_existing_file_is_not_overwritten(json_root):
     # The file holds hand-edited data; recreating it would discard that.
     jsondata.create_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, initial_data = {"steam": {"appid": "220"}})
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), initial_data = {"steam": {"appid": "220"}})
 
     jsondata.create_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, initial_data = {"steam": {"appid": "999"}})
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), initial_data = {"steam": {"appid": "999"}})
 
     assert read_json(json_file(json_root))["steam"]["appid"] == "220"
 
@@ -126,7 +128,7 @@ def test_a_category_without_json_files_creates_nothing(json_root):
                           config.Supercategory.UPDATES)
     ][0]
 
-    assert jsondata.create_game_json_file(saves, CATEGORY, SUBCATEGORY, GAME) is True
+    assert jsondata.create_game_json_file(gameid.GameId(saves, CATEGORY, SUBCATEGORY, GAME)) is True
     assert not json_file(json_root).exists()
 
 
@@ -136,16 +138,16 @@ def test_a_category_without_json_files_creates_nothing(json_root):
 
 def test_a_json_file_is_read_back(json_root):
     jsondata.create_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, initial_data = {"steam": {"appid": "220"}})
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), initial_data = {"steam": {"appid": "220"}})
 
-    data = jsondata.read_game_json_data(ROMS, CATEGORY, SUBCATEGORY, GAME)
+    data = jsondata.read_game_json_data(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME))
 
     assert data is not None
     assert data.get_data()["steam"]["appid"] == "220"
 
 
 def test_a_missing_json_file_reads_as_nothing(json_root):
-    assert jsondata.read_game_json_data(ROMS, CATEGORY, SUBCATEGORY, GAME) is None
+    assert jsondata.read_game_json_data(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME)) is None
 
 
 def test_a_category_without_json_files_reads_as_nothing(json_root):
@@ -156,13 +158,13 @@ def test_a_category_without_json_files_reads_as_nothing(json_root):
                           config.Supercategory.UPDATES)
     ][0]
 
-    assert jsondata.read_game_json_data(saves, CATEGORY, SUBCATEGORY, GAME) is None
+    assert jsondata.read_game_json_data(gameid.GameId(saves, CATEGORY, SUBCATEGORY, GAME)) is None
 
 
 def test_a_read_entry_knows_its_platform(json_root):
-    jsondata.create_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME)
+    jsondata.create_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME))
 
-    data = jsondata.read_game_json_data(ROMS, CATEGORY, SUBCATEGORY, GAME)
+    data = jsondata.read_game_json_data(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME))
 
     assert data.get_platform()
 
@@ -172,35 +174,35 @@ def test_a_read_entry_knows_its_platform(json_root):
 ###########################################################
 
 def test_an_ignore_list_starts_empty(json_root):
-    assert jsondata.get_game_json_ignore_entries(ROMS, CATEGORY, SUBCATEGORY) == {}
+    assert jsondata.get_game_json_ignore_entries(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY)) == {}
 
 
 def test_an_ignore_list_is_created_on_first_read(json_root):
-    jsondata.get_game_json_ignore_entries(ROMS, CATEGORY, SUBCATEGORY)
+    jsondata.get_game_json_ignore_entries(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY))
 
     assert (json_root / str(CATEGORY) / str(SUBCATEGORY) / "ignores.json").is_file()
 
 
 def test_an_ignored_entry_is_recorded(json_root):
     assert jsondata.add_game_json_ignore_entry(
-        ROMS, CATEGORY, SUBCATEGORY, "220", GAME) is True
+        gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY), "220", GAME) is True
 
-    entries = jsondata.get_game_json_ignore_entries(ROMS, CATEGORY, SUBCATEGORY)
+    entries = jsondata.get_game_json_ignore_entries(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY))
     assert "220" in entries
 
 
 def test_an_ignored_entry_survives_a_reread(json_root):
     # The list is what stops a declined purchase being offered every run.
-    jsondata.add_game_json_ignore_entry(ROMS, CATEGORY, SUBCATEGORY, "220", GAME)
+    jsondata.add_game_json_ignore_entry(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY), "220", GAME)
 
-    assert "220" in jsondata.get_game_json_ignore_entries(ROMS, CATEGORY, SUBCATEGORY)
+    assert "220" in jsondata.get_game_json_ignore_entries(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY))
 
 
 def test_two_ignored_entries_are_both_kept(json_root):
-    jsondata.add_game_json_ignore_entry(ROMS, CATEGORY, SUBCATEGORY, "220", GAME)
-    jsondata.add_game_json_ignore_entry(ROMS, CATEGORY, SUBCATEGORY, "400", "Portal")
+    jsondata.add_game_json_ignore_entry(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY), "220", GAME)
+    jsondata.add_game_json_ignore_entry(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY), "400", "Portal")
 
-    entries = jsondata.get_game_json_ignore_entries(ROMS, CATEGORY, SUBCATEGORY)
+    entries = jsondata.get_game_json_ignore_entries(gameid.GameCategories(ROMS, CATEGORY, SUBCATEGORY))
 
     assert sorted(entries.keys()) == ["220", "400"]
 
@@ -213,9 +215,9 @@ def test_a_category_without_json_files_ignores_nothing(json_root):
                           config.Supercategory.UPDATES)
     ][0]
 
-    assert jsondata.get_game_json_ignore_entries(saves, CATEGORY, SUBCATEGORY) == {}
+    assert jsondata.get_game_json_ignore_entries(gameid.GameCategories(saves, CATEGORY, SUBCATEGORY)) == {}
     assert jsondata.add_game_json_ignore_entry(
-        saves, CATEGORY, SUBCATEGORY, "220", GAME) is True
+        gameid.GameCategories(saves, CATEGORY, SUBCATEGORY), "220", GAME) is True
 
 
 ###########################################################
@@ -241,9 +243,9 @@ def no_store(monkeypatch):
 
 
 def update(json_root, game_root):
-    jsondata.create_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME)
+    jsondata.create_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME))
     assert jsondata.update_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, str(game_root)) is True
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), str(game_root)) is True
     return read_json(json_file(json_root))
 
 
@@ -291,7 +293,7 @@ def test_a_known_folder_is_kept_out_of_the_main_listing(json_root, game_root, no
 
 def test_an_update_of_a_missing_json_file_reports_failure(json_root, game_root, no_store):
     assert jsondata.update_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, str(game_root)) is False
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), str(game_root)) is False
 
 
 def test_a_dry_run_updates_a_new_game_without_writing_it(json_root, game_root, no_store):
@@ -299,7 +301,7 @@ def test_a_dry_run_updates_a_new_game_without_writing_it(json_root, game_root, n
     write(game_root / "game.exe")
 
     assert jsondata.update_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, str(game_root), pretend_run = True) is True
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), str(game_root), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(json_file(json_root))
 
 
@@ -307,7 +309,7 @@ def test_a_dry_run_builds_a_new_game_without_writing_it(json_root, game_root, no
     write(game_root / "game.exe")
 
     assert jsondata.build_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, game_root = str(game_root), pretend_run = True) is True
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), game_root = str(game_root), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(json_file(json_root))
 
 
@@ -321,7 +323,7 @@ def test_numbered_discs_become_the_game_file(json_root, game_root, no_store, cat
     write(game_root / "Game (Disc 2).chd")
 
     assert jsondata.build_game_json_file(
-        ROMS, category, subcategory, GAME, game_root = str(game_root), create_disc_playlists = True) is True
+        gameid.GameId(ROMS, category, subcategory, GAME), game_root = str(game_root), create_disc_playlists = True) is True
     data = read_json(json_root / str(category) / str(subcategory) / (GAME + ".json"))
 
     assert (game_root / (GAME + ".m3u")).exists()
@@ -333,7 +335,7 @@ def test_a_failed_disc_playlist_stops_the_build(json_root, game_root, no_store, 
     monkeypatch.setattr(jsondata.playlist, "generate_disc_playlist", lambda **kwargs: False)
 
     assert jsondata.build_game_json_file(
-        ROMS, CATEGORY, SUBCATEGORY, GAME, game_root = str(game_root), create_disc_playlists = True) is False
+        gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), game_root = str(game_root), create_disc_playlists = True) is False
     assert not os.path.exists(json_file(json_root))
 
 
@@ -343,7 +345,7 @@ def test_without_the_flag_a_game_folder_is_left_untouched(json_root, game_root, 
     write(game_root / "Game (Disc 2).chd")
 
     assert jsondata.build_game_json_file(
-        ROMS, config.Category.SONY, config.Subcategory.SONY_PLAYSTATION, GAME, game_root = str(game_root)) is True
+        gameid.GameId(ROMS, config.Category.SONY, config.Subcategory.SONY_PLAYSTATION, GAME), game_root = str(game_root)) is True
 
     assert not (game_root / (GAME + ".m3u")).exists()
 
@@ -366,7 +368,7 @@ def test_only_game_roms_get_a_disc_playlist(json_root, game_root, no_store, monk
     monkeypatch.setattr(jsondata.playlist, "generate_disc_playlist", lambda **kwargs: called.append(kwargs) or True)
 
     jsondata.build_game_json_file(
-        config.Supercategory.DLC, CATEGORY, SUBCATEGORY, GAME, game_root = str(game_root), create_disc_playlists = True)
+        gameid.GameId(config.Supercategory.DLC, CATEGORY, SUBCATEGORY, GAME), game_root = str(game_root), create_disc_playlists = True)
 
     assert called == []
 
@@ -380,7 +382,7 @@ def test_a_category_without_json_files_updates_nothing(json_root, game_root, no_
     ][0]
 
     assert jsondata.update_game_json_file(
-        saves, CATEGORY, SUBCATEGORY, GAME, str(game_root)) is True
+        gameid.GameId(saves, CATEGORY, SUBCATEGORY, GAME), str(game_root)) is True
 
 
 def test_an_empty_game_directory_records_no_files(json_root, game_root, no_store):
@@ -437,8 +439,8 @@ def json_path(json_root, category, subcategory, name = GAME):
 
 
 def update_as(json_root, game_root, supercategory = ROMS, category = CATEGORY, subcategory = SUBCATEGORY):
-    jsondata.create_game_json_file(supercategory, category, subcategory, GAME)
-    assert jsondata.update_game_json_file(supercategory, category, subcategory, GAME, str(game_root)) is True
+    jsondata.create_game_json_file(gameid.GameId(supercategory, category, subcategory, GAME))
+    assert jsondata.update_game_json_file(gameid.GameId(supercategory, category, subcategory, GAME), str(game_root)) is True
     return read_json(json_path(json_root, category, subcategory))
 
 
@@ -674,15 +676,15 @@ def test_dlc_content_is_listed_flat_without_a_store(json_root, game_root, monkey
 def test_a_json_directory_that_cannot_be_made_creates_nothing(json_root, monkeypatch):
     monkeypatch.setattr(jsondata.fileops, "make_directory", lambda **kwargs: False)
 
-    assert jsondata.create_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME) is False
+    assert jsondata.create_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME)) is False
     assert not json_file(json_root).exists()
 
 
 def test_an_unwritable_json_file_fails_the_update(json_root, game_root, no_store, monkeypatch):
-    jsondata.create_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME)
+    jsondata.create_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME))
     monkeypatch.setattr(jsondata.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert jsondata.update_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME, str(game_root)) is False
+    assert jsondata.update_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), str(game_root)) is False
 
 
 ###########################################################
@@ -693,12 +695,12 @@ def test_an_unwritable_json_file_fails_the_update(json_root, game_root, no_store
 def building(monkeypatch):
     state = {"created": [], "updated": [], "create_ok": True, "update_ok": True}
 
-    def create_game_json_file(game_name, **kwargs):
-        state["created"].append(game_name)
+    def create_game_json_file(game, **kwargs):
+        state["created"].append(game.name)
         return state["create_ok"]
 
-    def update_game_json_file(game_name, game_root, locker_type, **kwargs):
-        state["updated"].append((game_name, game_root, locker_type))
+    def update_game_json_file(game, game_root, locker_type, **kwargs):
+        state["updated"].append((game.name, game_root, locker_type))
         return state["update_ok"]
 
     monkeypatch.setattr(jsondata, "create_game_json_file", create_game_json_file)
@@ -708,36 +710,36 @@ def building(monkeypatch):
 
 
 def test_building_creates_then_updates_from_the_game_root(building, game_root):
-    assert jsondata.build_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME, game_root = str(game_root)) is True
+    assert jsondata.build_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), game_root = str(game_root)) is True
     assert building["created"] == [GAME]
     assert building["updated"] == [(GAME, str(game_root), None)]
 
 
 def test_building_defaults_to_the_locker_game_root(building, game_root, monkeypatch):
-    monkeypatch.setattr(jsondata.environment, "get_locker_gaming_files_dir", lambda **kwargs: str(game_root))
+    monkeypatch.setattr(jsondata.environment, "get_locker_gaming_files_dir", lambda *args, **kwargs: str(game_root))
 
-    assert jsondata.build_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME) is True
+    assert jsondata.build_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME)) is True
     assert building["updated"][0][1] == str(game_root)
 
 
 def test_building_without_a_game_root_does_nothing(building, tmp_path, monkeypatch):
-    monkeypatch.setattr(jsondata.environment, "get_locker_gaming_files_dir", lambda **kwargs: str(tmp_path / "absent"))
+    monkeypatch.setattr(jsondata.environment, "get_locker_gaming_files_dir", lambda *args, **kwargs: str(tmp_path / "absent"))
 
-    assert jsondata.build_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME) is False
+    assert jsondata.build_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME)) is False
     assert building["created"] == []
 
 
 def test_a_failed_create_skips_the_update(building, game_root):
     building["create_ok"] = False
 
-    assert jsondata.build_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME, game_root = str(game_root)) is False
+    assert jsondata.build_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), game_root = str(game_root)) is False
     assert building["updated"] == []
 
 
 def test_building_reports_the_update_result(building, game_root):
     building["update_ok"] = False
 
-    assert jsondata.build_game_json_file(ROMS, CATEGORY, SUBCATEGORY, GAME, game_root = str(game_root)) is False
+    assert jsondata.build_game_json_file(gameid.GameId(ROMS, CATEGORY, SUBCATEGORY, GAME), game_root = str(game_root)) is False
 
 
 @pytest.fixture
@@ -748,8 +750,8 @@ def every_game(monkeypatch):
         state["lockers"].append(locker_type)
         return ["%s/A" % game_subcategory, "%s/B" % game_subcategory]
 
-    def build_game_json_file(game_name, **kwargs):
-        state["built"].append(game_name)
+    def build_game_json_file(game, **kwargs):
+        state["built"].append(game.name)
         return state["result"]
 
     monkeypatch.setattr(jsondata.gamecollection, "find_locker_game_names", find_locker_game_names)

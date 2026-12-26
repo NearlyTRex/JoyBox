@@ -1,5 +1,7 @@
 # Imports
 from joybox import config
+from joybox import runoptions
+from joybox import syncdiff
 from joybox import system
 from joybox import locker
 from joybox import arguments
@@ -57,17 +59,16 @@ def main():
     return locker.run_remote_action(
         action = args.action,
         target = target,
-        diff_paths = (args.diff_combined_path, args.diff_intersected_path, args.diff_missing_src_path,
-            args.diff_missing_dest_path, args.diff_error_path),
-        diff_dir = args.diff_dir,
+        diff_paths = syncdiff.DiffPaths(args.diff_combined_path, args.diff_intersected_path,
+            args.diff_missing_src_path, args.diff_missing_dest_path, args.diff_error_path),
+        options = syncdiff.DiffSyncOptions(
+            diff_dir = args.diff_dir,
+            recycle_missing = args.recycle_missing,
+            recycle_folder = args.recycle_folder,
+            quick = args.quick,
+            interactive = args.interactive),
         resync = args.resync,
-        interactive = args.interactive,
-        quick = args.quick,
-        recycle_missing = args.recycle_missing,
-        recycle_folder = args.recycle_folder,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

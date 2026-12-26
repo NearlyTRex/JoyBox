@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import environment
 from joybox import collection
@@ -30,9 +31,7 @@ def main():
     # Publish game metadata files
     logger.log_info("Publishing game metadata files ...")
     success = collection.publish_all_game_metadata_entries(
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
     if not success:
         logger.log_error("Publishing metadata files failed", quit_program = True)
 

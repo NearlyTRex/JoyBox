@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import collection
 from joybox import gamecollection
@@ -49,16 +50,13 @@ def main():
             generation_mode = args.generation_mode,
             locker_type = args.locker_type,
             locker_base_dir = locker_base_dir,
-            verbose = args.verbose,
-            exit_on_failure = args.exit_on_failure),
+            flags = runoptions.CallFlags.of(args)),
         input_path = parser.get_input_path(check_exists = False),
         locker_type = args.locker_type,
         locker_base_dir = locker_base_dir,
         delete_missing = args.delete_missing,
         show_preview = not args.no_preview,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

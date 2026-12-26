@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import playlist
+from joybox import runoptions
 
 
 ###########################################################
@@ -97,7 +98,7 @@ def test_writing_to_an_unwritable_path_reports_failure(tmp_path):
 def test_pretending_does_not_write_a_playlist(tmp_path):
     target = tmp_path / "game.m3u"
 
-    assert playlist.write_playlist(str(target), ["x"], pretend_run = True) is True
+    assert playlist.write_playlist(str(target), ["x"], flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 
@@ -105,7 +106,7 @@ def test_pretending_does_not_read_a_playlist(tmp_path):
     target = tmp_path / "game.m3u"
     target.write_text("Disc 1.cue\n", encoding = "utf8")
 
-    assert playlist.read_playlist(str(target), pretend_run = True) == []
+    assert playlist.read_playlist(str(target), flags = runoptions.CallFlags(pretend_run = True)) == []
 
 
 ###########################################################
@@ -366,8 +367,8 @@ def test_verbose_reads_and_writes_are_logged(tmp_path, monkeypatch):
     logged = []
     monkeypatch.setattr(playlist.logger, "log_info", logged.append)
     target = tmp_path / "game.m3u"
-    playlist.write_playlist(str(target), ["disc1.chd"], verbose = True)
-    playlist.read_playlist(str(target), verbose = True)
+    playlist.write_playlist(str(target), ["disc1.chd"], flags = runoptions.CallFlags(verbose = True))
+    playlist.read_playlist(str(target), flags = runoptions.CallFlags(verbose = True))
 
     assert len(logged) == 2
     assert all(str(target) in message for message in logged)
@@ -375,13 +376,13 @@ def test_verbose_reads_and_writes_are_logged(tmp_path, monkeypatch):
 
 def test_an_unreadable_playlist_quits_when_asked_to(tmp_path):
     with pytest.raises(SystemExit):
-        playlist.read_playlist(str(tmp_path / "absent.m3u"), exit_on_failure = True)
+        playlist.read_playlist(str(tmp_path / "absent.m3u"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_an_unwritable_playlist_quits_when_asked_to(tmp_path):
     (tmp_path / "file").write_text("")
     with pytest.raises(SystemExit):
-        playlist.write_playlist(str(tmp_path / "file" / "game.m3u"), ["disc1.chd"], exit_on_failure = True)
+        playlist.write_playlist(str(tmp_path / "file" / "game.m3u"), ["disc1.chd"], flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_a_tree_playlist_can_keep_only_filenames(tmp_path):
@@ -518,7 +519,7 @@ def test_two_images_for_one_disc_make_no_playlist(tmp_path, caplog):
 def test_a_dry_run_writes_no_disc_playlist(tmp_path):
     touch(tmp_path, "Game (Disc 1).chd", "Game (Disc 2).chd")
 
-    assert playlist.generate_disc_playlist(str(tmp_path), "Game", pretend_run = True) is True
+    assert playlist.generate_disc_playlist(str(tmp_path), "Game", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not (tmp_path / "Game.m3u").exists()
 
 

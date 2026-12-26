@@ -1,6 +1,7 @@
 # Imports
 from joybox import config
 from joybox import collection
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox import setup
@@ -26,8 +27,7 @@ def main():
     # Analyze json files
     collection.jsondata.analyze_game_json_files(
         mode = args.mode,
-        verbose = args.verbose,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags(verbose = args.verbose, exit_on_failure = args.exit_on_failure))
 
 # Run through the shared error handling
 def run():

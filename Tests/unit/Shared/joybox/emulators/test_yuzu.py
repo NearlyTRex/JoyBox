@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.emulators import yuzu
 from emulator_helpers import (
     make_packages, BAD_MD5, PLATFORMS, SETUP_METHODS, Seams, all_params, check_launch_passes_the_game_and_options_through,
@@ -138,7 +139,7 @@ def test_configure_writes_the_profile_for_each_platform(profiles):
 
     assert profiles.profiles.values("profiles_file", "user_id", "account_name") == [
         ("/emu/Yuzu/profiles_file/%s" % platform, PROFILE_USER_ID, PROFILE_ACCOUNT) for platform in PLATFORMS]
-    assert profiles.profiles.calls[0]["pretend_run"] is True
+    assert profiles.profiles.calls[0]["flags"].pretend_run is True
 
 
 def test_configure_stops_when_a_profile_cannot_be_written(profiles):
@@ -185,12 +186,12 @@ def test_install_addons_installs_each_nsp_into_the_nand(nsp, tmp_path):
     dlc = make_packages(tmp_path / "dlc", "dlc.nsp", "readme.txt")
     update = make_packages(tmp_path / "update", "v1.nsp")
 
-    assert nsp.emulator().install_addons(dlc_dirs = [dlc], update_dirs = [update], pretend_run = True) is True
+    assert nsp.emulator().install_addons(dlc_dirs = [dlc], update_dirs = [update], flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert nsp.installed.values("nsp_file", "nand_dir") == [
         (dlc + "/dlc.nsp", "/emu/Yuzu/setup_dir/None/nand"),
         (update + "/v1.nsp", "/emu/Yuzu/setup_dir/None/nand")]
-    assert nsp.installed.calls[0]["pretend_run"] is True
+    assert nsp.installed.calls[0]["flags"].pretend_run is True
 
 
 def test_install_addons_stops_at_the_first_failed_nsp(nsp, tmp_path):

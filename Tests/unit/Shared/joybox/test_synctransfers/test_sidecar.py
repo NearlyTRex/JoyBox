@@ -7,9 +7,10 @@ import pytest
 # Local imports
 from joybox import fileops
 from joybox import logger
+from joybox import runoptions
 from joybox import sync
 from joybox import synctransfers
-from sync_helpers import REMOTE, REMOTE_TYPE, REMOTE_PATH, make_database, read_database
+from sync_helpers import LOCATION, REMOTE_PATH, make_database, read_database
 
 
 ###########################################################
@@ -20,17 +21,17 @@ def test_a_sidecar_listing_reads_the_database(remote, temp_dirs):
     make_database(remote.store, [
         {"file_path": "Games/a.zip", "hash": "aaaa", "size": 10, "mtime": 5.0}])
 
-    listed = synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH)
+    listed = synctransfers.list_files_with_hashes_from_sidecar(LOCATION)
 
     assert listed == {"Games/a.zip": {
         "filename": "a.zip", "dir": "Games", "hash": "aaaa", "size": 10, "mtime": 5.0}}
-    assert remote.downloads[0]["remote_path"] == synctransfers.get_hash_database_path(REMOTE_PATH)
+    assert remote.downloads[0]["remote"].path == synctransfers.get_hash_database_path(REMOTE_PATH)
 
 
 def test_null_sidecar_fields_fall_back_to_their_defaults(remote, temp_dirs):
     make_database(remote.store, [{"file_path": "a.zip", "hash": "aaaa"}])
 
-    entry = synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH)["a.zip"]
+    entry = synctransfers.list_files_with_hashes_from_sidecar(LOCATION)["a.zip"]
 
     assert entry["size"] == 0
     assert entry["mtime"] == 0
@@ -40,32 +41,32 @@ def test_a_sidecar_entry_without_a_path_is_skipped(remote, temp_dirs):
     make_database(remote.store, [
         {"file_path": "", "hash": "aaaa"}, {"file_path": "b.zip", "hash": "bbbb"}])
 
-    assert list(synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH)) == ["b.zip"]
+    assert list(synctransfers.list_files_with_hashes_from_sidecar(LOCATION)) == ["b.zip"]
 
 
 def test_a_remote_without_a_sidecar_lists_nothing(remote, temp_dirs):
     assert synctransfers.list_files_with_hashes_from_sidecar(
-        REMOTE, REMOTE_TYPE, REMOTE_PATH, verbose = True) == {}
+        LOCATION, flags = runoptions.CallFlags(verbose = True)) == {}
     assert not os.path.exists(temp_dirs[0])
 
 
 def test_a_quiet_listing_of_a_remote_without_a_sidecar_lists_nothing(remote, temp_dirs):
-    assert synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH) == {}
+    assert synctransfers.list_files_with_hashes_from_sidecar(LOCATION) == {}
 
 
 def test_a_sidecar_is_read_for_real_on_a_pretend_run(remote, temp_dirs):
     make_database(remote.store, [{"file_path": "a.zip", "hash": "aaaa"}])
 
     assert synctransfers.list_files_with_hashes_from_sidecar(
-        REMOTE, REMOTE_TYPE, REMOTE_PATH)
-    assert remote.downloads[0]["pretend_run"] is False
+        LOCATION)
+    assert remote.downloads[0]["flags"].pretend_run is False
 
 
 def test_the_sidecar_download_directory_is_removed(remote, temp_dirs, monkeypatch):
     make_database(remote.store, [{"file_path": "a.zip", "hash": "aaaa"}])
     messages = []
     monkeypatch.setattr(logger, "log_info", messages.append)
-    synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH, verbose = True)
+    synctransfers.list_files_with_hashes_from_sidecar(LOCATION, flags = runoptions.CallFlags(verbose = True))
 
     assert not os.path.exists(temp_dirs[0])
     assert "Loaded 1 file hashes from database" in messages
@@ -74,13 +75,13 @@ def test_the_sidecar_download_directory_is_removed(remote, temp_dirs, monkeypatc
 def test_a_sidecar_listing_without_a_temporary_directory_is_a_failure(quiet, monkeypatch):
     monkeypatch.setattr(fileops, "create_temporary_directory", lambda **kwargs: (False, None))
 
-    assert synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH) is None
+    assert synctransfers.list_files_with_hashes_from_sidecar(LOCATION) is None
 
 
 def test_a_corrupt_sidecar_is_a_failure_and_still_cleans_up(remote, temp_dirs, quiet):
     remote.store.write_text("not a database")
 
-    assert synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH) is None
+    assert synctransfers.list_files_with_hashes_from_sidecar(LOCATION) is None
     assert not os.path.exists(temp_dirs[0])
 
 
@@ -89,7 +90,7 @@ def test_a_sidecar_that_fails_to_download_is_a_failure(remote, temp_dirs, quiet)
     make_database(remote.store, [{"file_path": "a.zip", "hash": "aaaa"}])
     remote.download_result = False
 
-    assert synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH) is None
+    assert synctransfers.list_files_with_hashes_from_sidecar(LOCATION) is None
     assert not os.path.exists(temp_dirs[0])
 
 
@@ -97,11 +98,11 @@ def test_a_sidecar_download_that_leaves_no_file_is_a_failure(remote, temp_dirs, 
     make_database(remote.store, [{"file_path": "a.zip", "hash": "aaaa"}])
     monkeypatch.setattr(synctransfers, "download_files_from_remote", lambda **kwargs: True)
 
-    assert synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH) is None
+    assert synctransfers.list_files_with_hashes_from_sidecar(LOCATION) is None
 
 
 def test_a_remote_without_a_sidecar_is_not_downloaded_from(remote, temp_dirs):
-    assert synctransfers.list_files_with_hashes_from_sidecar(REMOTE, REMOTE_TYPE, REMOTE_PATH) == {}
+    assert synctransfers.list_files_with_hashes_from_sidecar(LOCATION) == {}
     assert remote.downloads == []
 
 
@@ -114,9 +115,9 @@ def test_clearing_the_sidecar_deletes_only_the_database(monkeypatch):
     monkeypatch.setattr(
         sync, "delete_file_on_remote", lambda **kwargs: deleted.append(kwargs) or True)
 
-    assert synctransfers.clear_hash_sidecar_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, pretend_run = True) is True
-    assert deleted[0]["remote_path"] == synctransfers.get_hash_database_path(REMOTE_PATH)
-    assert deleted[0]["pretend_run"] is True
+    assert synctransfers.clear_hash_sidecar_files(LOCATION, flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert deleted[0]["remote"].path == synctransfers.get_hash_database_path(REMOTE_PATH)
+    assert deleted[0]["flags"].pretend_run is True
 
 
 def test_clearing_a_subpath_keeps_the_entries_outside_it(remote, temp_dirs, monkeypatch):
@@ -128,13 +129,13 @@ def test_clearing_a_subpath_keeps_the_entries_outside_it(remote, temp_dirs, monk
         {"file_path": "Musicals/c.mp3", "hash": "c", "size": 1, "mtime": 1.0},
         {"file_path": "Games/d.zip", "hash": "d", "size": 1, "mtime": 1.0}])
 
-    assert synctransfers.clear_hash_sidecar_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, subpath = "/Music/") is True
+    assert synctransfers.clear_hash_sidecar_files(LOCATION, subpath = "/Music/") is True
     assert sorted(read_database(remote.store)) == ["Games/d.zip", "Musicals/c.mp3"]
-    assert remote.uploads[0]["remote_path"] == REMOTE_PATH
+    assert remote.uploads[0]["remote"].path == REMOTE_PATH
 
 
 def test_clearing_a_subpath_without_a_database_changes_nothing(remote, temp_dirs):
-    assert synctransfers.clear_hash_sidecar_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, subpath = "Music") is True
+    assert synctransfers.clear_hash_sidecar_files(LOCATION, subpath = "Music") is True
     assert remote.uploads == []
 
 
@@ -142,14 +143,14 @@ def test_clearing_a_subpath_fails_when_the_database_cannot_be_fetched(remote, te
     make_database(remote.store, [])
     remote.download_result = False
 
-    assert synctransfers.clear_hash_sidecar_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, subpath = "Music") is False
+    assert synctransfers.clear_hash_sidecar_files(LOCATION, subpath = "Music") is False
     assert remote.uploads == []
 
 
 def test_clearing_a_subpath_without_a_temporary_directory_is_a_failure(remote, quiet, monkeypatch):
     monkeypatch.setattr(fileops, "create_temporary_directory", lambda **kwargs: (False, None))
 
-    assert synctransfers.clear_hash_sidecar_files(REMOTE, REMOTE_TYPE, REMOTE_PATH, subpath = "Music") is False
+    assert synctransfers.clear_hash_sidecar_files(LOCATION, subpath = "Music") is False
 
 
 ###########################################################
@@ -163,23 +164,23 @@ def test_renaming_moves_the_path_and_the_entries_under_it(remote, temp_dirs):
         {"file_path": "Arcade/old/set/b.bin", "hash": "b", "size": 3, "mtime": 3.0},
         {"file_path": "Arcade/older/c.zip", "hash": "c", "size": 4, "mtime": 4.0}])
 
-    assert synctransfers.rename_hash_sidecar_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH, "Arcade/old", "Arcade/new") is True
+    assert synctransfers.rename_hash_sidecar_entries(LOCATION, "Arcade/old", "Arcade/new") is True
 
     entries = read_database(remote.store)
     assert sorted(entries) == ["Arcade/new", "Arcade/new/a.zip", "Arcade/new/set/b.bin", "Arcade/older/c.zip"]
     assert (entries["Arcade/new/set/b.bin"]["hash"], entries["Arcade/new/set/b.bin"]["size"]) == ("b", 3)
-    assert remote.uploads[0]["remote_path"] == REMOTE_PATH
+    assert remote.uploads[0]["remote"].path == REMOTE_PATH
 
 
 def test_renaming_without_matching_entries_uploads_nothing(remote, temp_dirs):
     make_database(remote.store, [{"file_path": "Arcade/other/a.zip", "hash": "a", "size": 1, "mtime": 1.0}])
 
-    assert synctransfers.rename_hash_sidecar_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH, "Arcade/old", "Arcade/new") is True
+    assert synctransfers.rename_hash_sidecar_entries(LOCATION, "Arcade/old", "Arcade/new") is True
     assert remote.uploads == []
 
 
 def test_renaming_without_a_database_changes_nothing(remote, temp_dirs):
-    assert synctransfers.rename_hash_sidecar_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH, "Arcade/old", "Arcade/new") is True
+    assert synctransfers.rename_hash_sidecar_entries(LOCATION, "Arcade/old", "Arcade/new") is True
     assert remote.uploads == []
 
 
@@ -187,7 +188,7 @@ def test_renaming_fails_when_the_database_cannot_be_fetched(remote, temp_dirs, q
     make_database(remote.store, [])
     remote.download_result = False
 
-    assert synctransfers.rename_hash_sidecar_entries(REMOTE, REMOTE_TYPE, REMOTE_PATH, "Arcade/old", "Arcade/new") is False
+    assert synctransfers.rename_hash_sidecar_entries(LOCATION, "Arcade/old", "Arcade/new") is False
     assert remote.uploads == []
 
 
@@ -229,8 +230,8 @@ def test_a_directory_can_be_limited_to_named_files(tree):
 
 
 def test_a_pretend_hash_records_nothing(tree):
-    assert synctransfers.build_hash_sidecar_data(str(tree / "top.zip"), pretend_run = True) == {}
-    assert synctransfers.build_hash_sidecar_data(str(tree / "Games"), pretend_run = True) == {}
+    assert synctransfers.build_hash_sidecar_data(str(tree / "top.zip"), flags = runoptions.CallFlags(pretend_run = True)) == {}
+    assert synctransfers.build_hash_sidecar_data(str(tree / "Games"), flags = runoptions.CallFlags(pretend_run = True)) == {}
 
 
 def test_a_missing_path_hashes_nothing(tmp_path):
@@ -243,7 +244,7 @@ def test_a_large_hashing_run_reports_progress(tmp_path, monkeypatch):
     messages = []
     monkeypatch.setattr(logger, "log_info", messages.append)
 
-    assert len(synctransfers.build_hash_sidecar_data(str(tmp_path), verbose = True)) == 101
+    assert len(synctransfers.build_hash_sidecar_data(str(tmp_path), flags = runoptions.CallFlags(verbose = True))) == 101
     assert "  Hashing 101 files..." in messages
     assert "  Hashed 100/101 files..." in messages
 

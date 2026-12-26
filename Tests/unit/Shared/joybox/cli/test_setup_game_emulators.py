@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox.cli import setup_game_emulators
+from joybox import packagesetup
 
 
 ###########################################################
@@ -33,7 +34,7 @@ def tool(monkeypatch, isolated_settings):
         harness.installed.append(kwargs["packages"])
         return harness.result
 
-    monkeypatch.setattr(setup_game_emulators.setup, "setup_emulators", install)
+    monkeypatch.setattr(packagesetup, "setup_emulators", install)
     return harness
 
 

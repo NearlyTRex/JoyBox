@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import hardening
+from joybox import runoptions
 from hardening_helpers import FakeServer, all_passed, hardened_server, outcomes
 
 
@@ -352,7 +353,7 @@ def test_a_verbose_run_logs_the_report(monkeypatch):
     logged = []
     monkeypatch.setattr(hardening.logger, "log_info", logged.append)
 
-    results = hardening.verify_hardening(hardened_server(), domain = "joybox.test", verbose = True)
+    results = hardening.verify_hardening(hardened_server(), domain = "joybox.test", flags = runoptions.CallFlags(verbose = True))
 
     assert logged == [hardening.format_results(results)]
 

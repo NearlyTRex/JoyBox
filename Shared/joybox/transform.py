@@ -15,6 +15,7 @@ from joybox import playlist
 from joybox import paths
 from joybox import chd
 from joybox import playstation
+from joybox import runoptions
 from joybox import xbox
 
 ###########################################################
@@ -30,33 +31,27 @@ def find_prepackaged_archive(source_file, game_name):
     return paths.join_paths(source_dir, game_name + ".exe")
 
 # Make output_dir, leaving any failure to the steps that write into it
-def _make_output_dir(output_dir, verbose, pretend_run, exit_on_failure):
+def _make_output_dir(output_dir, flags):
     fileops.make_directory(
         src = output_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # The disc image files of a source: itself when is_single_image, those its playlist lists, or none
-def _list_disc_image_files(source_file, is_single_image, verbose, pretend_run, exit_on_failure):
+def _list_disc_image_files(source_file, is_single_image, flags):
     disc_image_files = []
     if is_single_image:
         disc_image_files = [paths.get_filename_file(source_file)]
     if playlist.is_playlist_file(source_file):
         disc_image_files = playlist.read_playlist(
             input_file = source_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return disc_image_files
 
 # Touch the raw files index in output_dir; (True, index file) or (False, error)
-def _touch_raw_index(output_dir, verbose, pretend_run, exit_on_failure):
+def _touch_raw_index(output_dir, flags):
     success = fileops.touch_file(
         src = paths.join_paths(output_dir, config.RAW_FILES_INDEX),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return (False, "Unable to create raw index")
     return (True, paths.join_paths(output_dir, config.RAW_FILES_INDEX))
@@ -68,9 +63,7 @@ def transform_computer_programs(
     source_file,
     output_dir,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get game info
     game_name = game_info.get_name()
@@ -84,22 +77,22 @@ def transform_computer_programs(
     cached_install_file = paths.join_paths(cached_install_dir, game_name + ".install")
 
     # Make directories
-    _make_output_dir(output_dir, verbose, pretend_run, exit_on_failure)
-    _make_output_dir(cached_install_dir, verbose, pretend_run, exit_on_failure)
+    _make_output_dir(output_dir, flags)
+    _make_output_dir(cached_install_dir, flags)
 
     # Unpack game files
     error = _unpack_computer_game(
         game_info, game_name, source_file, output_install_file, cached_install_file, output_extract_dir,
-        keep_setup_files, verbose, pretend_run, exit_on_failure)
+        keep_setup_files, flags)
     if error:
         return (False, error)
 
     # Touch index file
-    return _touch_raw_index(output_extract_dir, verbose, pretend_run, exit_on_failure)
+    return _touch_raw_index(output_extract_dir, flags)
 
 # Unpack a computer game from its pre-packaged archive when there is one, otherwise from its install image
 # Returns the error, or None on success
-def _unpack_computer_game(game_info, game_name, source_file, output_install_file, cached_install_file, output_extract_dir, keep_setup_files, verbose, pretend_run, exit_on_failure):
+def _unpack_computer_game(game_info, game_name, source_file, output_install_file, cached_install_file, output_extract_dir, keep_setup_files, flags):
 
     # Get pre-packaged archive
     prepackaged_archive = find_prepackaged_archive(source_file, game_name)
@@ -109,25 +102,23 @@ def _unpack_computer_game(game_info, game_name, source_file, output_install_file
         success = archive.extract_archive(
             archive_file = prepackaged_archive,
             extract_dir = output_extract_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         return None if success else "Unable to extract game"
 
     # Normal installer files
     return _unpack_installed_game(
         game_info, source_file, output_install_file, cached_install_file, output_extract_dir,
-        keep_setup_files, verbose, pretend_run, exit_on_failure)
+        keep_setup_files, flags)
 
 # Unpack the cached install image into output_extract_dir, first installing and caching it when missing
 # Returns the error, or None on success
-def _unpack_installed_game(game_info, source_file, output_install_file, cached_install_file, output_extract_dir, keep_setup_files, verbose, pretend_run, exit_on_failure):
+def _unpack_installed_game(game_info, source_file, output_install_file, cached_install_file, output_extract_dir, keep_setup_files, flags):
 
     # Check for existing install image
     if not paths.does_path_exist(cached_install_file):
         error = _create_cached_install_image(
             game_info, source_file, output_install_file, cached_install_file,
-            keep_setup_files, verbose, pretend_run, exit_on_failure)
+            keep_setup_files, flags)
         if error:
             return error
 
@@ -135,15 +126,13 @@ def _unpack_installed_game(game_info, source_file, output_install_file, cached_i
     success = install.unpack_install_image(
         input_image = cached_install_file,
         output_dir = output_extract_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return "Unable to unpack install image"
     return None
 
 # Run the game's installers into an install image and move it to the install cache; the error, or None
-def _create_cached_install_image(game_info, source_file, output_install_file, cached_install_file, keep_setup_files, verbose, pretend_run, exit_on_failure):
+def _create_cached_install_image(game_info, source_file, output_install_file, cached_install_file, keep_setup_files, flags):
 
     # Create install image
     success = computer.setup_computer_game(
@@ -151,9 +140,7 @@ def _create_cached_install_image(game_info, source_file, output_install_file, ca
         source_file = source_file,
         output_image = output_install_file,
         keep_setup_files = keep_setup_files,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return "Unable to install computer game"
 
@@ -162,10 +149,8 @@ def _create_cached_install_image(game_info, source_file, output_install_file, ca
         src = output_install_file,
         dest = cached_install_file,
         delete_afterwards = True,
-        show_progress = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(show_progress = True),
+        flags = flags)
     if not success:
         return "Unable to backup computer game install"
     return None
@@ -177,15 +162,13 @@ def _create_cached_install_image(game_info, source_file, output_install_file, ca
 def transform_disc_image(
     source_file,
     output_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Make directories
-    _make_output_dir(output_dir, verbose, pretend_run, exit_on_failure)
+    _make_output_dir(output_dir, flags)
 
     # Get disc images
-    disc_image_files = _list_disc_image_files(source_file, chd.is_chd_file(source_file), verbose, pretend_run, exit_on_failure)
+    disc_image_files = _list_disc_image_files(source_file, chd.is_chd_file(source_file), flags)
 
     # Extract disc images
     for disc_image_file in disc_image_files:
@@ -194,15 +177,13 @@ def transform_disc_image(
                 chd_file = paths.join_paths(paths.get_filename_directory(source_file), disc_image_file),
                 binary_file = paths.join_paths(output_dir, paths.get_filename_basename(disc_image_file) + config.DiscImageFileType.ISO.cval()),
                 toc_file = paths.join_paths(output_dir, paths.get_filename_basename(disc_image_file) + ".toc"),
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return (False, "Unable to extract disc images")
 
     # Write playlist
     if playlist.is_playlist_file(source_file):
-        success = _write_iso_playlist(source_file, output_dir, disc_image_files, verbose, pretend_run, exit_on_failure)
+        success = _write_iso_playlist(source_file, output_dir, disc_image_files, flags)
         if not success:
             return (False, "Unable to write playlist")
 
@@ -216,16 +197,14 @@ def transform_disc_image(
     return (False, source_file)
 
 # Write an m3u in output_dir, named after the source playlist, listing its CHDs as the extracted ISOs
-def _write_iso_playlist(source_file, output_dir, disc_image_files, verbose, pretend_run, exit_on_failure):
+def _write_iso_playlist(source_file, output_dir, disc_image_files, flags):
     playlist_contents = []
     for disc_image_file in disc_image_files:
         playlist_contents += [disc_image_file.replace(".chd", ".iso")]
     return playlist.write_playlist(
         output_file = paths.join_paths(output_dir, paths.get_filename_basename(source_file) + ".m3u"),
         playlist_contents = playlist_contents,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 ###########################################################
 
@@ -233,15 +212,13 @@ def _write_iso_playlist(source_file, output_dir, disc_image_files, verbose, pret
 def transform_xbox_disc_image(
     source_file,
     output_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Make directories
-    _make_output_dir(output_dir, verbose, pretend_run, exit_on_failure)
+    _make_output_dir(output_dir, flags)
 
     # Get disc images
-    disc_image_files = _list_disc_image_files(source_file, source_file.endswith(".iso"), verbose, pretend_run, exit_on_failure)
+    disc_image_files = _list_disc_image_files(source_file, source_file.endswith(".iso"), flags)
 
     # Rewrite xbox disc images
     for disc_image_file in disc_image_files:
@@ -249,9 +226,7 @@ def transform_xbox_disc_image(
             success = xbox.rewrite_xbox_iso(
                 iso_file = paths.join_paths(paths.get_filename_directory(source_file), disc_image_file),
                 delete_original = True,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return (False, "Unable to rewrite xbox disc images")
 
@@ -265,15 +240,13 @@ def transform_ps3_disc_image(
     source_file,
     source_file_dkey,
     output_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Make directories
-    _make_output_dir(output_dir, verbose, pretend_run, exit_on_failure)
+    _make_output_dir(output_dir, flags)
 
     # Get disc images
-    disc_image_files = _list_disc_image_files(source_file, source_file.endswith(".iso"), verbose, pretend_run, exit_on_failure)
+    disc_image_files = _list_disc_image_files(source_file, source_file.endswith(".iso"), flags)
 
     # Extract disc images
     iso_files = [disc_image_file for disc_image_file in disc_image_files if disc_image_file.endswith(".iso")]
@@ -282,21 +255,19 @@ def transform_ps3_disc_image(
             iso_file = paths.join_paths(paths.get_filename_directory(source_file), iso_file),
             dkey_file = source_file_dkey,
             extract_dir = output_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return (False, "Unable to extract ps3 disc images")
 
     # Extract the game and extra pkgs the discs hold, once for all discs
-    if iso_files and not _extract_ps3_disc_packages(output_dir, verbose, pretend_run, exit_on_failure):
+    if iso_files and not _extract_ps3_disc_packages(output_dir, flags):
         return (False, "Unable to extract ps3 pkg files")
 
     # Touch index file
-    return _touch_raw_index(output_dir, verbose, pretend_run, exit_on_failure)
+    return _touch_raw_index(output_dir, flags)
 
 # Extract each game and extra pkg of extracted PS3 discs beside itself; False at the first that fails
-def _extract_ps3_disc_packages(output_dir, verbose, pretend_run, exit_on_failure):
+def _extract_ps3_disc_packages(output_dir, flags):
     for pkg_file in paths.build_file_list_by_extensions(output_dir, extensions = [".PKG", ".pkg"]):
         should_extract = False
         if "PS3_GAME/PKGDIR" in pkg_file:
@@ -310,9 +281,7 @@ def _extract_ps3_disc_packages(output_dir, verbose, pretend_run, exit_on_failure
         success = playstation.extract_psn_pkg(
             pkg_file = pkg_file,
             extract_dir = paths.join_paths(pkg_dir, pkg_name),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
@@ -323,27 +292,25 @@ def _extract_ps3_disc_packages(output_dir, verbose, pretend_run, exit_on_failure
 def transform_ps3_network_package(
     source_file,
     output_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Make directories
-    _make_output_dir(output_dir, verbose, pretend_run, exit_on_failure)
+    _make_output_dir(output_dir, flags)
 
     # Copy rap files
-    if not _copy_rap_files(source_file, output_dir, verbose, pretend_run, exit_on_failure):
+    if not _copy_rap_files(source_file, output_dir, flags):
         return (False, "Unable to copy rap files")
 
     # Extract ps3 pkg files
-    if not _extract_sibling_pkg_files(source_file, output_dir, verbose, pretend_run, exit_on_failure):
+    if not _extract_sibling_pkg_files(source_file, output_dir, flags):
         return (False, "Unable to extract ps3 pkg files")
 
     # Touch index file
-    return _touch_raw_index(output_dir, verbose, pretend_run, exit_on_failure)
+    return _touch_raw_index(output_dir, flags)
 
 # Copy each .rap beside the source into output_dir, named by its pkg's content id; False at the first failed copy
 # A .rap whose pkg has no content id is skipped
-def _copy_rap_files(source_file, output_dir, verbose, pretend_run, exit_on_failure):
+def _copy_rap_files(source_file, output_dir, flags):
     for obj in paths.get_directory_contents(paths.get_filename_directory(source_file)):
         if not obj.endswith(".rap"):
             continue
@@ -354,24 +321,20 @@ def _copy_rap_files(source_file, output_dir, verbose, pretend_run, exit_on_failu
             success = fileops.copy_file_or_directory(
                 src = rap_file,
                 dest = paths.join_paths(output_dir, content_id + ".rap"),
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return False
     return True
 
 # Extract each .pkg beside the source into output_dir; False at the first that fails
-def _extract_sibling_pkg_files(source_file, output_dir, verbose, pretend_run, exit_on_failure):
+def _extract_sibling_pkg_files(source_file, output_dir, flags):
     for obj in paths.get_directory_contents(paths.get_filename_directory(source_file)):
         if obj.endswith(".pkg"):
             pkg_file = paths.join_paths(paths.get_filename_directory(source_file), obj)
             success = playstation.extract_psn_pkg(
                 pkg_file = pkg_file,
                 extract_dir = output_dir,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return False
     return True
@@ -382,12 +345,10 @@ def _extract_sibling_pkg_files(source_file, output_dir, verbose, pretend_run, ex
 def transform_psv_network_package(
     source_file,
     output_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Make directories
-    _make_output_dir(output_dir, verbose, pretend_run, exit_on_failure)
+    _make_output_dir(output_dir, flags)
 
     # Copy work.bin files
     for obj in paths.get_directory_contents(paths.get_filename_directory(source_file)):
@@ -395,18 +356,16 @@ def transform_psv_network_package(
             success = fileops.copy_file_or_directory(
                 src = paths.join_paths(paths.get_filename_directory(source_file), obj),
                 dest = paths.join_paths(output_dir, "work.bin"),
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return (False, "Unable to copy work.bin files")
 
     # Extract psv pkg files
-    if not _extract_sibling_pkg_files(source_file, output_dir, verbose, pretend_run, exit_on_failure):
+    if not _extract_sibling_pkg_files(source_file, output_dir, flags):
         return (False, "Unable to extract psv pkg files")
 
     # Touch index file
-    return _touch_raw_index(output_dir, verbose, pretend_run, exit_on_failure)
+    return _touch_raw_index(output_dir, flags)
 
 ###########################################################
 
@@ -417,16 +376,14 @@ def transform_game_file(
     source_dir,
     output_dir,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Output dir doesn't exist
     if not paths.is_path_directory(output_dir):
         return (False, "Output directory doesn't exist")
 
     # Transform in a temporary directory
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir:
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return (False, "Unable to create temporary directory")
         return transform_game_file_in(
@@ -435,9 +392,7 @@ def transform_game_file(
             output_dir = output_dir,
             tmp_dir_result = tmp_dir,
             keep_setup_files = keep_setup_files,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Transform game file using a temporary directory
 def transform_game_file_in(
@@ -446,13 +401,11 @@ def transform_game_file_in(
     output_dir,
     tmp_dir_result,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Transform by platform
     transform_success, transform_result = _transform_by_platform(
-        game_info, source_dir, tmp_dir_result, keep_setup_files, verbose, pretend_run, exit_on_failure)
+        game_info, source_dir, tmp_dir_result, keep_setup_files, flags)
     if not transform_success:
         return (False, transform_result)
 
@@ -464,9 +417,7 @@ def transform_game_file_in(
     success = filebulk.move_contents(
         src = paths.get_filename_directory(transform_result),
         dest = output_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return (False, "Unable to move transformed output")
 
@@ -475,7 +426,7 @@ def transform_game_file_in(
 
 # Run the transform for the game's platform into tmp_dir_result; (success, output path or error)
 # A platform with no transform gives the no-transformation error
-def _transform_by_platform(game_info, source_dir, tmp_dir_result, keep_setup_files, verbose, pretend_run, exit_on_failure):
+def _transform_by_platform(game_info, source_dir, tmp_dir_result, keep_setup_files, flags):
     game_category = game_info.get_category()
     game_subcategory = game_info.get_subcategory()
     if game_category == config.Category.COMPUTER:
@@ -484,60 +435,46 @@ def _transform_by_platform(game_info, source_dir, tmp_dir_result, keep_setup_fil
             source_file = paths.join_paths(source_dir, game_info.get_transform_file()),
             output_dir = tmp_dir_result,
             keep_setup_files = keep_setup_files,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if game_subcategory in [config.Subcategory.MICROSOFT_XBOX, config.Subcategory.MICROSOFT_XBOX_360]:
-        return _transform_xbox_game(game_info, source_dir, tmp_dir_result, verbose, pretend_run, exit_on_failure)
+        return _transform_xbox_game(game_info, source_dir, tmp_dir_result, flags)
     if game_subcategory == config.Subcategory.SONY_PLAYSTATION_3:
-        return _transform_ps3_game(game_info, source_dir, tmp_dir_result, verbose, pretend_run, exit_on_failure)
+        return _transform_ps3_game(game_info, source_dir, tmp_dir_result, flags)
     if game_subcategory == config.Subcategory.SONY_PLAYSTATION_NETWORK_PS3:
         return transform_ps3_network_package(
             source_file = paths.join_paths(source_dir, game_info.get_transform_file()),
             output_dir = tmp_dir_result,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if game_subcategory == config.Subcategory.SONY_PLAYSTATION_NETWORK_PSV:
         return transform_psv_network_package(
             source_file = paths.join_paths(source_dir, game_info.get_transform_file()),
             output_dir = tmp_dir_result,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return (False, "No transformation was able to be done")
 
 # Extract an Xbox game's CHD to ISO, then rewrite the ISO with extract-xiso; (success, path or error)
-def _transform_xbox_game(game_info, source_dir, tmp_dir_result, verbose, pretend_run, exit_on_failure):
+def _transform_xbox_game(game_info, source_dir, tmp_dir_result, flags):
     iso_success, iso_result = transform_disc_image(
         source_file = paths.join_paths(source_dir, game_info.get_transform_file()),
         output_dir = tmp_dir_result,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not iso_success:
         return (False, iso_result)
     return transform_xbox_disc_image(
         source_file = iso_result,
         output_dir = tmp_dir_result,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Extract a PS3 game's CHD to ISO under iso, then the ISO and its pkgs under output; (success, path or error)
-def _transform_ps3_game(game_info, source_dir, tmp_dir_result, verbose, pretend_run, exit_on_failure):
+def _transform_ps3_game(game_info, source_dir, tmp_dir_result, flags):
     iso_success, iso_result = transform_disc_image(
         source_file = paths.join_paths(source_dir, game_info.get_transform_file()),
         output_dir = paths.join_paths(tmp_dir_result, "iso"),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not iso_success:
         return (False, iso_result)
     return transform_ps3_disc_image(
         source_file = iso_result,
         source_file_dkey = paths.join_paths(source_dir, game_info.get_key_file()),
         output_dir = paths.join_paths(tmp_dir_result, "output"),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

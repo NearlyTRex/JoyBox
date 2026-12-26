@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.collection import saves
 from saves_helpers import make_catalog
 
@@ -50,9 +51,9 @@ def test_exporting_a_save_reports_the_pack_result(monkeypatch, packed):
     monkeypatch.setattr(saves, "pack_save", pack_save)
 
     assert saves.export_local_game_save(
-        game_info = "game", locker_type = config.LockerType.LOCAL, verbose = True) is packed
+        game_info = "game", locker_type = config.LockerType.LOCAL, flags = runoptions.CallFlags(verbose = True)) is packed
     assert calls[0]["locker_type"] == config.LockerType.LOCAL
-    assert calls[0]["verbose"] is True
+    assert calls[0]["flags"].verbose is True
 
 
 def test_a_game_that_saved_nothing_exports_nothing(monkeypatch):
@@ -100,9 +101,9 @@ def routed(monkeypatch):
 def test_store_games_take_the_store_route(routed, function, platform, expected):
     game_info = PlatformOnly(platform)
 
-    assert getattr(saves, function)(game_info = game_info, pretend_run = True) == expected
+    assert getattr(saves, function)(game_info = game_info, flags = runoptions.CallFlags(pretend_run = True)) == expected
     assert routed[0][1]["game_info"] is game_info
-    assert routed[0][1]["pretend_run"] is True
+    assert routed[0][1]["flags"].pretend_run is True
 
 
 def test_importing_a_store_save_routes_nowhere(routed):
@@ -136,9 +137,9 @@ def test_every_game_is_visited_until_one_fails(monkeypatch, function, per_game, 
         return game_info != "second"
     monkeypatch.setattr(saves, per_game, handler)
 
-    assert getattr(saves, function)(verbose = True, **extra) is False
+    assert getattr(saves, function)(flags = runoptions.CallFlags(verbose = True), **extra) is False
     assert [game_info for game_info, _ in visited] == ["first", "second"]
-    assert visited[0][1]["verbose"] is True
+    assert visited[0][1]["flags"].verbose is True
     for key, value in extra.items():
         assert visited[0][1][key] == value
 
@@ -153,6 +154,6 @@ def test_every_game_succeeding_succeeds(monkeypatch, function, per_game):
     visited = []
     monkeypatch.setattr(saves, per_game, lambda game_info, **kwargs: visited.append(game_info) or True)
 
-    assert getattr(saves, function)(pretend_run = True) is True
+    assert getattr(saves, function)(flags = runoptions.CallFlags(pretend_run = True)) is True
     assert visited == ["first", "second"]
-    assert walks == [{"verbose": False, "exit_on_failure": False}]
+    assert walks == [{"flags": runoptions.CallFlags()}]

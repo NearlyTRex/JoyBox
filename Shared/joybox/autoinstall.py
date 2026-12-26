@@ -1,6 +1,7 @@
 # Imports
 import importlib
 import copy
+import dataclasses
 import re
 
 # Local imports
@@ -9,6 +10,7 @@ from joybox import iso
 from joybox import logger
 from joybox import network
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import settings
 from joybox import ubunturelease
@@ -303,14 +305,13 @@ def merge_autoinstall_data(base, overlay):
 # Read an overlay file
 # The file may be written as a whole autoinstall document or as just the
 # contents of one, so both are accepted.
-def read_overlay_file(overlay_file, verbose = False, exit_on_failure = False):
+def read_overlay_file(overlay_file, flags = runoptions.CallFlags()):
     if not paths.is_path_file(overlay_file):
         logger.log_error("Overlay file not found: %s" % overlay_file)
         return None
     data = serialization.read_yaml_file(
         src = overlay_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not isinstance(data, dict) or not data:
         logger.log_error("Overlay file is empty or unreadable: %s" % overlay_file)
         return None
@@ -329,15 +330,11 @@ def write_seed_files(
     profile,
     overlay = None,
     user_data = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     seed_dir = paths.join_paths(iso_dir, SEED_DIRECTORY)
     success = fileops.make_directory(
         src = seed_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     for filename, contents in [
@@ -347,9 +344,7 @@ def write_seed_files(
         success = serialization.write_text_file(
             src = paths.join_paths(seed_dir, filename),
             contents = contents,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
@@ -421,29 +416,24 @@ def get_boot_config_files(iso_dir):
 def patch_boot_configs(
     iso_dir,
     profile = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     patched_any = False
     for config_file, escape_semicolons in get_boot_config_files(iso_dir):
         if not paths.is_path_file(config_file):
             continue
         contents = serialization.read_text_file(
             src = config_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not contents:
             continue
         success = serialization.write_text_file(
             src = config_file,
             contents = patch_boot_config_contents(contents, profile, escape_semicolons),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
         patched_any = True
-    if not patched_any and not pretend_run:
+    if not patched_any and not flags.pretend_run:
         logger.log_error("No boot configuration was found in %s" % iso_dir)
         return False
     return True
@@ -453,48 +443,42 @@ def patch_boot_configs(
 ###########################################################
 
 # Whether the image's checksum matches the published one for this release
-def _verify_image(output_file, version, image, verify_signature, verbose, pretend_run, exit_on_failure):
+def _verify_image(output_file, version, image, verify_signature, flags):
     return ubunturelease.verify_image_checksum(
         iso_file = output_file,
         version = version,
         image = image,
         verify_signature = verify_signature,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Remove a bad image, which the next run would otherwise pick up as "already here"
-def _discard_image(output_file, verbose, pretend_run):
+def _discard_image(output_file, flags):
     fileops.remove_file(
         src = output_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
 
 # The image an earlier run left, when unverified or still matching the newest release;
 # None after discarding it, since a truncated download looks exactly like a good one
-def _reuse_downloaded_image(output_file, version, verify, verify_signature, verbose, pretend_run, exit_on_failure):
+def _reuse_downloaded_image(output_file, version, verify, verify_signature, flags):
     logger.log_info("Using the image already downloaded: %s" % output_file)
     if not verify:
         return output_file
     image = ubunturelease.find_latest_release_image(
         version = version,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
-    if image and _verify_image(output_file, version, image, verify_signature, verbose, pretend_run, exit_on_failure):
+        flags = flags)
+    if image and _verify_image(output_file, version, image, verify_signature, flags):
         return output_file
     logger.log_warning("Discarding %s and downloading it again" % output_file)
-    _discard_image(output_file, verbose, pretend_run)
+    _discard_image(output_file, flags)
     return None
 
 # Download the newest published image, checked against what was published when asked; None on failure
-def download_release_image(output_file, version, verify = True, verify_signature = True, verbose = False, pretend_run = False, exit_on_failure = False):
+def download_release_image(output_file, version, verify = True, verify_signature = True, flags = runoptions.CallFlags()):
 
     # Fetch the newest one published
     image = ubunturelease.find_latest_release_image(
         version = version,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not image:
         return None
     release_url = ubunturelease.get_release_listing_url(version) + image
@@ -502,16 +486,14 @@ def download_release_image(output_file, version, verify = True, verify_signature
     success = network.download_url(
         url = release_url,
         output_file = output_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to download %s" % release_url)
         return None
 
     # Check it against what was published before building from it
-    if verify and not _verify_image(output_file, version, image, verify_signature, verbose, pretend_run, exit_on_failure):
-        _discard_image(output_file, verbose, pretend_run)
+    if verify and not _verify_image(output_file, version, image, verify_signature, flags):
+        _discard_image(output_file, flags)
         return None
     return output_file
 
@@ -522,9 +504,7 @@ def obtain_source_image(
     source_file = None,
     verify = True,
     verify_signature = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Already have one. A caller supplied image is taken as given, since it
     # need not be a published release at all; one left by an earlier run is
@@ -535,22 +515,21 @@ def obtain_source_image(
         logger.log_error("Source image not found: %s" % source_file)
         return None
     if paths.is_path_file(output_file):
-        reused = _reuse_downloaded_image(output_file, version, verify, verify_signature, verbose, pretend_run, exit_on_failure)
+        reused = _reuse_downloaded_image(output_file, version, verify, verify_signature, flags)
         if reused:
             return reused
 
     # Fetch the newest one published
-    return download_release_image(output_file, version, verify, verify_signature, verbose, pretend_run, exit_on_failure)
+    return download_release_image(output_file, version, verify, verify_signature, flags)
 
 # The caller's whole seed, or None after logging that the file is missing or empty
-def read_user_data_file(user_data_file, verbose = False, exit_on_failure = False):
+def read_user_data_file(user_data_file, flags = runoptions.CallFlags()):
     if not paths.is_path_file(user_data_file):
         logger.log_error("User data file not found: %s" % user_data_file)
         return None
     user_data = serialization.read_text_file(
         src = user_data_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not user_data:
         logger.log_error("User data file is empty: %s" % user_data_file)
         return None
@@ -559,12 +538,12 @@ def read_user_data_file(user_data_file, verbose = False, exit_on_failure = False
 # (ok, user_data, overlay): the caller's seed when given, else a checked profile, and the
 # overlay from the given file or the profile's. A whole seed supplied by the caller replaces
 # the generated one, so the profile only has to answer for the parts still being generated.
-def _gather_build_inputs(profile, user_data_file, overlay_file, verbose, exit_on_failure):
+def _gather_build_inputs(profile, user_data_file, overlay_file, flags):
 
     # Seed
     user_data = None
     if user_data_file:
-        user_data = read_user_data_file(user_data_file, verbose, exit_on_failure)
+        user_data = read_user_data_file(user_data_file, flags)
         if not user_data:
             return False, None, None
     else:
@@ -581,60 +560,51 @@ def _gather_build_inputs(profile, user_data_file, overlay_file, verbose, exit_on
     if overlay_file:
         overlay = read_overlay_file(
             overlay_file = overlay_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if overlay is None:
             return False, None, None
     return True, user_data, overlay
 
 # Take the stock image apart into iso_dir, with its boot images in work_dir; False on failure
-def _unpack_stock_image(stock_image, work_dir, iso_dir, verbose, pretend_run, exit_on_failure):
+def _unpack_stock_image(stock_image, work_dir, iso_dir, flags):
     success = iso.extract_buildable_iso_tree(
         iso_file = stock_image,
         extract_dir = iso_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     return iso.extract_iso_boot_images(
         iso_file = stock_image,
         extract_dir = work_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Add the answers to the extracted tree and point the bootloader at them; False on failure
-def _seed_image_tree(iso_dir, profile, overlay, user_data, verbose, pretend_run, exit_on_failure):
+def _seed_image_tree(iso_dir, profile, overlay, user_data, flags):
     success = write_seed_files(
         iso_dir = iso_dir,
         profile = profile,
         overlay = overlay,
         user_data = user_data,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     return patch_boot_configs(
         iso_dir = iso_dir,
         profile = profile,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Unpack, seed and repack the stock image in a disposable directory, still BIOS and EFI bootable
-def _repack_image(stock_image, output_file, profile, overlay, user_data, verbose, pretend_run, exit_on_failure):
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as work_dir:
+def _repack_image(stock_image, output_file, profile, overlay, user_data, flags):
+    with fileops.temporary_directory(flags = flags) as work_dir:
         if not work_dir:
             logger.log_error("Unable to create temporary directory")
             return False
         iso_dir = paths.join_paths(work_dir, "iso")
 
         # Take the image apart, add the answers and point the bootloader at them
-        if not _unpack_stock_image(stock_image, work_dir, iso_dir, verbose, pretend_run, exit_on_failure):
+        if not _unpack_stock_image(stock_image, work_dir, iso_dir, flags):
             return False
-        if not _seed_image_tree(iso_dir, profile, overlay, user_data, verbose, pretend_run, exit_on_failure):
+        if not _seed_image_tree(iso_dir, profile, overlay, user_data, flags):
             return False
 
         # Put it back together, still bootable both ways
@@ -642,76 +612,78 @@ def _repack_image(stock_image, output_file, profile, overlay, user_data, verbose
             iso_file = output_file,
             source_dir = iso_dir,
             volume_name = ubunturelease.get_volume_name(profile.get("version")),
-            bios_boot_image = BIOS_BOOT_IMAGE,
-            efi_boot_image = iso.get_iso_efi_boot_image(work_dir),
-            mbr_image = iso.get_iso_mbr_image(work_dir),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            boot_images = iso.BootImages(
+                bios_boot_image = BIOS_BOOT_IMAGE,
+                efi_boot_image = iso.get_iso_efi_boot_image(work_dir),
+                mbr_image = iso.get_iso_mbr_image(work_dir)),
+            flags = flags)
 
 # The output file's directory, made if missing; None after logging when it cannot be.
 # The download lands beside the image, so a missing directory otherwise surfaces as a
 # curl failure after it has already fetched some of a three gigabyte file.
-def _make_output_directory(output_file, verbose, pretend_run, exit_on_failure):
+def _make_output_directory(output_file, flags):
     output_dir = paths.get_filename_directory(output_file)
     success = fileops.make_directory(
         src = output_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Unable to create output directory: %s" % output_dir)
         return None
     return output_dir
 
-# The given or downloaded stock image once the output's directory is made; the download goes
-# to download_file, by default beside the output; None when either step fails
-def _get_stock_image(output_file, download_file, version, source_file, verify, verify_signature, verbose, pretend_run, exit_on_failure):
-    output_dir = _make_output_directory(output_file, verbose, pretend_run, exit_on_failure)
+# Where the stock image comes from: a given file, or a download to download_file, by default
+# beside the output, checked against its published checksum and that checksum's signature
+@dataclasses.dataclass(frozen = True)
+class StockImage:
+    source_file: str | None = None
+    download_file: str | None = None
+    verify: bool = True
+    verify_signature: bool = True
+
+# Files that change the generated seed: an overlay merged into it, or a whole user-data file used instead
+@dataclasses.dataclass(frozen = True)
+class SeedFiles:
+    overlay_file: str | None = None
+    user_data_file: str | None = None
+
+# The given or downloaded stock image once the output's directory is made; None when
+# either step fails
+def _get_stock_image(output_file, version, stock, flags):
+    output_dir = _make_output_directory(output_file, flags)
     if output_dir is None:
         return None
-    if not download_file:
-        download_file = paths.join_paths(output_dir, "ubuntu-server-%s.iso" % version)
+    download_file = stock.download_file or paths.join_paths(output_dir, "ubuntu-server-%s.iso" % version)
     return obtain_source_image(
         output_file = download_file,
         version = version,
-        source_file = source_file,
-        verify = verify,
-        verify_signature = verify_signature,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        source_file = stock.source_file,
+        verify = stock.verify,
+        verify_signature = stock.verify_signature,
+        flags = flags)
 
 # Repack a stock Ubuntu Server ISO, downloaded unless given, with a seed from the install profile or a user-data file
 # and a bootloader patched to use it, staying BIOS and EFI bootable; False on any failure
 def build_autoinstall_image(
     output_file,
-    source_file = None,
-    download_file = None,
     profile = None,
-    overlay_file = None,
-    user_data_file = None,
-    verify = True,
-    verify_signature = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    stock = StockImage(),
+    seed = SeedFiles(),
+    flags = runoptions.CallFlags()):
 
     # Check everything the build needs before anything is downloaded
     if profile is None:
         profile = get_install_profile()
-    ok, user_data, overlay = _gather_build_inputs(profile, user_data_file, overlay_file, verbose, exit_on_failure)
+    ok, user_data, overlay = _gather_build_inputs(profile, seed.user_data_file, seed.overlay_file, flags)
     if not ok:
         return False
 
     # Get the stock image, beside the output unless told otherwise
-    stock_image = _get_stock_image(
-        output_file, download_file, profile.get("version"), source_file, verify, verify_signature, verbose, pretend_run, exit_on_failure)
+    stock_image = _get_stock_image(output_file, profile.get("version"), stock, flags)
     if not stock_image:
         return False
 
     # Work somewhere disposable
-    if not _repack_image(stock_image, output_file, profile, overlay, user_data, verbose, pretend_run, exit_on_failure):
+    if not _repack_image(stock_image, output_file, profile, overlay, user_data, flags):
         return False
     logger.log_info("Built autoinstall image: %s" % output_file)
     return True
@@ -729,7 +701,7 @@ def get_install_profile_with_overrides(release = None, hostname = None, serial_c
 
 # Log each problem with the profile, then write the user-data and meta-data it produces,
 # with the overlay file or the profile's own merged in; stops at an unreadable overlay
-def show_install_seed(profile, overlay_file = None, verbose = False, exit_on_failure = False):
+def show_install_seed(profile, overlay_file = None, flags = runoptions.CallFlags()):
     problems = get_install_profile_problems(profile)
     for problem in problems:
         logger.log_error(problem)
@@ -738,8 +710,7 @@ def show_install_seed(profile, overlay_file = None, verbose = False, exit_on_fai
     if overlay_file:
         overlay = read_overlay_file(
             overlay_file = overlay_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if overlay is None:
             return
 
@@ -758,28 +729,18 @@ def build_autoinstall_image_in_directory(
     output_dir,
     output_name,
     profile,
-    source_file = None,
-    overlay_file = None,
-    user_data_file = None,
-    verify = True,
-    verify_signature = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    stock = StockImage(),
+    seed = SeedFiles(),
+    flags = runoptions.CallFlags()):
     if not paths.is_path_valid(output_dir):
         output_dir = fileops.get_working_directory()
     output_file = paths.join_paths(output_dir, output_name)
     success = build_autoinstall_image(
         output_file = output_file,
-        source_file = source_file,
         profile = profile,
-        overlay_file = overlay_file,
-        user_data_file = user_data_file,
-        verify = verify,
-        verify_signature = verify_signature,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        stock = stock,
+        seed = seed,
+        flags = flags)
     if not success:
         logger.log_error("Unable to build autoinstall image")
         return

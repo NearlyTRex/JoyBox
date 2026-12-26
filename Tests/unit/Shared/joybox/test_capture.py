@@ -7,6 +7,7 @@ import types
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import capture, config
 
 
@@ -82,13 +83,13 @@ def test_a_screenshot_region_runs_from_the_origin_by_the_resolution(grabber, tmp
 def test_a_pretend_screenshot_grabs_nothing(grabber, tmp_path):
     output = tmp_path / "shot.png"
 
-    assert capture.capture_screenshot(str(output), pretend_run = True) is True
+    assert capture.capture_screenshot(str(output), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert grabber["regions"] == []
     assert not output.exists()
 
 
 def test_a_verbose_screenshot_is_logged(grabber, logged, tmp_path):
-    capture.capture_screenshot(str(tmp_path / "shot.png"), verbose = True)
+    capture.capture_screenshot(str(tmp_path / "shot.png"), flags = runoptions.CallFlags(verbose = True))
 
     assert len(logged["info"]) == 1
 
@@ -103,7 +104,7 @@ def test_a_failed_grab_is_a_failed_screenshot(grabber, logged, tmp_path):
 def test_a_failed_grab_quits_when_asked(grabber, logged, tmp_path):
     grabber["error"] = OSError("no display")
 
-    capture.capture_screenshot(str(tmp_path / "shot.png"), exit_on_failure = True)
+    capture.capture_screenshot(str(tmp_path / "shot.png"), flags = runoptions.CallFlags(exit_on_failure = True))
 
     assert logged["quits"][-1] is True
 
@@ -111,7 +112,7 @@ def test_a_failed_grab_quits_when_asked(grabber, logged, tmp_path):
 def test_a_verbose_failed_grab_is_logged_without_quitting(grabber, logged, tmp_path):
     grabber["error"] = OSError("no display")
 
-    capture.capture_screenshot(str(tmp_path / "shot.png"), verbose = True)
+    capture.capture_screenshot(str(tmp_path / "shot.png"), flags = runoptions.CallFlags(verbose = True))
 
     assert logged["errors"] and not any(logged["quits"])
 
@@ -206,7 +207,7 @@ def test_a_failed_game_fails_the_screenshot_run(scheduler, tmp_path):
 
 
 def test_a_pretend_screenshot_run_succeeds_without_a_screenshot(scheduler, grabber, tmp_path):
-    assert capture_while_running(tmp_path / "shot.png", pretend_run = True) is True
+    assert capture_while_running(tmp_path / "shot.png", flags = runoptions.CallFlags(pretend_run = True)) is True
 
     scheduler["jobs"][0].job_func()
     assert grabber["regions"] == []
@@ -367,11 +368,11 @@ def test_a_video_reports_whether_the_file_exists(ffmpeg, tmp_path):
 
 
 def test_a_pretend_video_succeeds_and_passes_the_flags_on(ffmpeg, tmp_path):
-    assert record_video(tmp_path / "run.mp4", verbose = True, pretend_run = True, exit_on_failure = True) is True
+    assert record_video(tmp_path / "run.mp4", flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)) is True
 
     for call in ffmpeg["runs"].calls:
-        assert call["kwargs"]["pretend_run"] is True
-    assert ffmpeg_call(ffmpeg)["kwargs"] == {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+        assert call["kwargs"]["flags"].pretend_run is True
+    assert ffmpeg_call(ffmpeg)["kwargs"] == {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
 
 
 ###########################################################
@@ -415,7 +416,7 @@ def test_no_video_run_happens_without_ffmpeg(recorder, logged, tmp_path):
 
 
 def test_the_recording_gets_the_capture_settings(recorder, tmp_path):
-    record_while_running(tmp_path / "run.mp4", verbose = True)
+    record_while_running(tmp_path / "run.mp4", flags = runoptions.CallFlags(verbose = True))
 
     video = recorder["videos"][0]
     assert video["output_file"] == str(tmp_path / "run.mp4")
@@ -423,7 +424,7 @@ def test_the_recording_gets_the_capture_settings(recorder, tmp_path):
     assert video["capture_resolution"] == (640, 480)
     assert video["capture_framerate"] == 30
     assert video["capture_duration"] == 60
-    assert video["verbose"] is True
+    assert video["flags"].verbose is True
 
 
 def test_ffmpeg_is_interrupted_once_the_game_ends(recorder, tmp_path):
@@ -467,9 +468,9 @@ def test_a_failed_game_fails_the_video_run(recorder, tmp_path):
 
 
 def test_a_pretend_video_run_interrupts_nothing(recorder, tmp_path):
-    assert record_while_running(tmp_path / "run.mp4", pretend_run = True) is True
+    assert record_while_running(tmp_path / "run.mp4", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert recorder["interrupted"] == []
-    assert recorder["videos"][0]["pretend_run"] is True
+    assert recorder["videos"][0]["flags"].pretend_run is True
 
 
 def test_a_video_run_needs_something_to_run(recorder, tmp_path):
@@ -564,10 +565,10 @@ def test_given_options_reach_the_command(capturing):
 
 
 def test_the_run_flags_reach_the_command(capturing):
-    run(verbose = True, pretend_run = True, exit_on_failure = True)
+    run(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     assert capturing["runs"].calls[0]["kwargs"] == {
-        "verbose": True, "pretend_run": True, "exit_on_failure": True}
+        "flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
 
 
 ###########################################################
@@ -657,8 +658,8 @@ def test_an_existing_video_is_replaced_when_configured(capturing, tmp_path):
 @pytest.mark.parametrize("capture_type", [config.CaptureType.SCREENSHOT, config.CaptureType.VIDEO])
 def test_a_capture_passes_the_run_flags_through(capturing, tmp_path, capture_type):
     run(capture_type = capture_type, capture_file = str(tmp_path / "capture"),
-        verbose = True, pretend_run = True, exit_on_failure = True)
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     call = (capturing["screenshot"] + capturing["video"])[0]
-    assert (call["verbose"], call["pretend_run"], call["exit_on_failure"]) == (True, True, True)
-    assert capturing["runs"].calls[0]["kwargs"]["pretend_run"] is True
+    assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
+    assert capturing["runs"].calls[0]["kwargs"]["flags"].pretend_run is True

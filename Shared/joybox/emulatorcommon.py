@@ -4,20 +4,19 @@ from joybox import capture
 from joybox import logger
 from joybox import paths
 from joybox import gui
+from joybox import runoptions
 
 # Run install_package_dir on each DLC dir, then each update dir; False at the first failure
 def install_package_dirs(
     install_package_dir,
     dlc_dirs = None,
     update_dirs = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     dlc_dirs = [] if dlc_dirs is None else dlc_dirs
     update_dirs = [] if update_dirs is None else update_dirs
     for package_dirset in [dlc_dirs, update_dirs]:
         for package_dir in package_dirset:
-            if not install_package_dir(package_dir, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+            if not install_package_dir(package_dir, flags = flags):
                 return False
     return True
 
@@ -80,9 +79,7 @@ def simple_launch(
     launch_options = None,
     capture_type = None,
     capture_file = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get game info
     game_launch_name = game_info.get_launch_name()
@@ -106,6 +103,4 @@ def simple_launch(
         options = launch_options,
         capture_type = capture_type,
         capture_file = capture_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

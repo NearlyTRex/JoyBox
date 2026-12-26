@@ -8,6 +8,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.stores import amazon
 from amazon_helpers import NILE, PYTHON
 from stores_helpers import appids, names
@@ -118,10 +119,10 @@ def test_purchases_need_python_and_nile(amazon_store, library, tools, recording_
 ###########################################################
 
 def test_purchases_are_cached_for_a_day(amazon_store, library, recording_command):
-    amazon_store.get_latest_purchases(verbose = True)
+    amazon_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
     recording_command.output = ""
 
-    again = amazon_store.get_latest_purchases(verbose = True)
+    again = amazon_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = True))
 
     assert len(recording_command.calls) == 3
     assert names(again) == ["Deponia", "Tomb Raider"]
@@ -161,7 +162,7 @@ def test_an_unreadable_cache_is_refetched(amazon_store, library, recording_comma
     library["cache"].parent.mkdir(parents = True)
     library["cache"].write_text(content if isinstance(content, str) else json.dumps(content))
 
-    assert len(amazon_store.get_latest_purchases(verbose = verbose)) == 2
+    assert len(amazon_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))) == 2
     assert len(recording_command.calls) == 3
 
 
@@ -169,4 +170,4 @@ def test_an_unreadable_cache_is_refetched(amazon_store, library, recording_comma
 def test_a_failed_cache_write_still_returns_purchases(amazon_store, library, monkeypatch, verbose):
     monkeypatch.setattr(amazon.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert len(amazon_store.get_latest_purchases(verbose = verbose)) == 2
+    assert len(amazon_store.get_latest_purchases(flags = runoptions.CallFlags(verbose = verbose))) == 2

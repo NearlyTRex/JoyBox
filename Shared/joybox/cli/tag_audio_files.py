@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import audio
 from joybox import audiometadata
@@ -49,15 +50,11 @@ def main():
     # Tag one genre using its policy
     def run_for_genre(genre_type):
         return audio.tag_genre_with_policy(
-            genre_type = genre_type,
-            album_name = args.album,
-            artist_name = args.artist,
+            selection = audio.AlbumSelection(genre_type, args.album, args.artist),
             extra_force_tags = extra_force_tags,
             apply_tags = not args.no_apply,
             clear_existing = args.clear_existing,
-            verbose = args.verbose,
-            pretend_run = args.pretend_run,
-            exit_on_failure = args.exit_on_failure)
+            flags = runoptions.CallFlags.of(args))
 
     # Single genre
     if args.genre is not None:

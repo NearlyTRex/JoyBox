@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import lockersync
 from joybox import arguments
@@ -39,9 +40,7 @@ def main():
         secondary_locker_names = args.secondary_lockers,
         skip_cache = args.skip_cache,
         clear_hash_cache = args.clear_cache,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

@@ -13,6 +13,7 @@ from joybox import hashing
 from joybox import lockerrename
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from .metadata import build_new_game_entry
 from .metadata import load_metadata_file
 from .metadata import publish_game_metadata_entries
@@ -23,23 +24,23 @@ from .metadata import write_metadata_file
 ###########################################################
 
 # The path of a game's files relative to the Gaming folder, as the game hash file keys them
-def get_game_files_offset(game_supercategory, game_category, game_subcategory, game_name):
-    offset = environment.get_locker_gaming_files_offset(game_supercategory, game_category, game_subcategory, game_name)
+def get_game_files_offset(game):
+    offset = environment.get_locker_gaming_files_offset(*game)
     return offset.replace("\\", "/")
 
 # The locker-relative paths that carry a game's name: its files and, for a ROM, its saves and each asset
-def get_game_locker_paths(game_supercategory, game_category, game_subcategory, game_name):
+def get_game_locker_paths(game):
     gaming = config.LockerFolderType.GAMING.val()
-    locker_paths = [posixpath.join(gaming, get_game_files_offset(game_supercategory, game_category, game_subcategory, game_name))]
-    if game_supercategory != config.Supercategory.ROMS:
+    locker_paths = [posixpath.join(gaming, get_game_files_offset(game))]
+    if game.supercategory != config.Supercategory.ROMS:
         return locker_paths
-    game_platform = gamenaming.derive_game_platform_from_categories(game_subcategory)
-    game_name_path = gamenaming.derive_game_name_path_from_name(game_name, game_platform).replace("\\", "/")
-    locker_paths.append(posixpath.join(gaming, config.Supercategory.SAVES.val(), game_category.val(), game_subcategory.val(), game_name_path))
+    game_platform = gamenaming.derive_game_platform_from_categories(game.subcategory)
+    game_name_path = gamenaming.derive_game_name_path_from_name(game.name, game_platform).replace("\\", "/")
+    locker_paths.append(posixpath.join(gaming, config.Supercategory.SAVES.val(), game.category.val(), game.subcategory.val(), game_name_path))
     for asset_type in config.AssetType.members():
         locker_paths.append(posixpath.join(
-            gaming, config.Supercategory.ASSETS.val(), game_category.val(), game_subcategory.val(),
-            asset_type.val(), game_name + asset_type.cval()))
+            gaming, config.Supercategory.ASSETS.val(), game.category.val(), game.subcategory.val(),
+            asset_type.val(), game.name + asset_type.cval()))
     return locker_paths
 
 ###########################################################
@@ -47,10 +48,10 @@ def get_game_locker_paths(game_supercategory, game_category, game_subcategory, g
 ###########################################################
 
 # Move the hash file entries under src_offset to dest_offset, keeping their hashes
-def rename_game_hash_entries(hash_file, src_offset, dest_offset, verbose = False, pretend_run = False, exit_on_failure = False):
+def rename_game_hash_entries(hash_file, src_offset, dest_offset, flags = runoptions.CallFlags()):
     if not paths.is_path_file(hash_file):
         return True
-    hash_contents = hashing.read_hash_file_json(src = hash_file, verbose = verbose, exit_on_failure = exit_on_failure)
+    hash_contents = hashing.read_hash_file_json(src = hash_file, flags = flags)
     moved = {key: entry for key, entry in hash_contents.items() if lockerrename.is_path_under(key, src_offset)}
     if not moved:
         return True
@@ -62,12 +63,10 @@ def rename_game_hash_entries(hash_file, src_offset, dest_offset, verbose = False
     return hashing.write_hash_file_json(
         src = hash_file,
         hash_contents = hash_contents,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Move the game's JSON folder to the new name's folder, then its JSON file to the new name
-def rename_game_json_file(old_json_file, new_json_file, verbose = False, pretend_run = False, exit_on_failure = False):
+def rename_game_json_file(old_json_file, new_json_file, flags = runoptions.CallFlags()):
     old_json_dir = paths.get_filename_directory(old_json_file)
     new_json_dir = paths.get_filename_directory(new_json_file)
     moved_json_file = paths.join_paths(new_json_dir, paths.get_filename_file(old_json_file))
@@ -75,64 +74,49 @@ def rename_game_json_file(old_json_file, new_json_file, verbose = False, pretend
     return (
         fileops.make_directory(
             src = paths.get_filename_directory(new_json_dir),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure) and
+            flags = flags) and
         fileops.move_file_or_directory(
             src = old_json_dir,
             dest = new_json_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure) and
+            flags = flags) and
         fileops.move_file_or_directory(
             src = moved_json_file,
             dest = new_json_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure))
+            flags = flags))
 
 # Replace a ROM's metadata entry with one under the new name, keeping its data and pointing
 # at the new JSON file and the assets the local locker now has; True without an entry
 def rename_game_metadata_entry(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    old_name,
+    game,
     new_name,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Find the entry; only ROMs have metadata entries
-    if game_supercategory != config.Supercategory.ROMS:
+    if game.supercategory != config.Supercategory.ROMS:
         return True
-    metadata_file = environment.get_game_metadata_file(game_category, game_subcategory)
-    metadata_obj = load_metadata_file(metadata_file, verbose = verbose, exit_on_failure = exit_on_failure)
-    game_platform = gamenaming.derive_game_platform_from_categories(game_subcategory)
-    old_entry = metadata_obj.get_game(game_platform, old_name)
+    metadata_file = environment.get_game_metadata_file(game.category, game.subcategory)
+    metadata_obj = load_metadata_file(metadata_file, flags = flags)
+    game_platform = gamenaming.derive_game_platform_from_categories(game.subcategory)
+    old_entry = metadata_obj.get_game(game_platform, game.name)
     if not game_platform or not old_entry:
         return True
 
     # Replace it
-    new_entry = build_new_game_entry(game_supercategory, game_category, game_subcategory, new_name, initial_data = old_entry)
-    if not pretend_run:
+    new_entry = build_new_game_entry(game.categories.named(new_name), initial_data = old_entry)
+    if not flags.pretend_run:
         new_entry.sync_assets()
-    del metadata_obj.game_database[game_platform][old_name]
+    del metadata_obj.game_database[game_platform][game.name]
     metadata_obj.set_game(game_platform, new_name, new_entry)
-    logger.log_info("Renaming metadata entry '%s' to '%s'" % (old_name, new_name))
+    logger.log_info("Renaming metadata entry '%s' to '%s'" % (game.name, new_name))
     if not write_metadata_file(
         metadata_obj = metadata_obj,
         metadata_file_path = metadata_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
         return False
     return publish_game_metadata_entries(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        game_supercategory = game.supercategory,
+        game_category = game.category,
+        flags = flags)
 
 ###########################################################
 # Rename
@@ -155,40 +139,33 @@ def can_rename_game(old_json_file, new_json_file, old_name, new_name):
 # metadata entry and last its JSON file, each only once the step before it succeeded, so a
 # failed rename is finished by running it again
 def rename_game(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    old_name,
+    game,
     new_name,
     locker_type = config.LockerType.ALL,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check the names
-    old_json_file = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, old_name)
-    new_json_file = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, new_name)
-    if not can_rename_game(old_json_file, new_json_file, old_name, new_name):
+    old_json_file = environment.get_game_json_metadata_file(*game)
+    new_json_file = environment.get_game_json_metadata_file(*game.categories.named(new_name))
+    if not can_rename_game(old_json_file, new_json_file, game.name, new_name):
         return False
 
     # Rename in the lockers
-    old_paths = get_game_locker_paths(game_supercategory, game_category, game_subcategory, old_name)
-    new_paths = get_game_locker_paths(game_supercategory, game_category, game_subcategory, new_name)
+    old_paths = get_game_locker_paths(game)
+    new_paths = get_game_locker_paths(game.categories.named(new_name))
     for old_path, new_path in zip(old_paths, new_paths, strict = True):
-        if not lockerrename.rename_locker_path(old_path, new_path, locker_type, verbose, pretend_run, exit_on_failure):
-            logger.log_error("Stopped renaming '%s' before its records" % old_name)
+        if not lockerrename.rename_locker_path(old_path, new_path, locker_type, flags):
+            logger.log_error("Stopped renaming '%s' before its records" % game.name)
             return False
 
     # Rename the records
     return (
         rename_game_hash_entries(
-            hash_file = environment.get_game_hashes_metadata_file(game_supercategory, game_category, game_subcategory),
-            src_offset = get_game_files_offset(game_supercategory, game_category, game_subcategory, old_name),
-            dest_offset = get_game_files_offset(game_supercategory, game_category, game_subcategory, new_name),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure) and
+            hash_file = environment.get_game_hashes_metadata_file(*game.categories),
+            src_offset = get_game_files_offset(game),
+            dest_offset = get_game_files_offset(game.categories.named(new_name)),
+            flags = flags) and
         rename_game_metadata_entry(
-            game_supercategory, game_category, game_subcategory, old_name, new_name,
-            verbose, pretend_run, exit_on_failure) and
-        rename_game_json_file(old_json_file, new_json_file, verbose, pretend_run, exit_on_failure))
+            game, new_name,
+            flags) and
+        rename_game_json_file(old_json_file, new_json_file, flags))

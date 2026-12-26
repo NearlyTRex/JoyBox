@@ -1,19 +1,19 @@
 # Local imports
 from joybox import command
-from joybox import environment
 from joybox import fileops
 from joybox import logger
+from joybox import runoptions
 from joybox import serialization
+from joybox import commandpaths
 
 # Write content to a new temporary file; its path, or None (logged) when it can't be created
-def _write_temporary_content(content, suffix, prefix, verbose, pretend_run, exit_on_failure):
+def _write_temporary_content(content, suffix, prefix, flags):
 
     # Create temp file
     temp_path_ok, temp_path = fileops.create_temporary_file(
         suffix = suffix,
         prefix = prefix,
-        verbose = verbose,
-        pretend_run = pretend_run)
+        flags = flags)
     if not temp_path_ok:
         logger.log_error("Failed to create temporary file")
         return None
@@ -22,18 +22,14 @@ def _write_temporary_content(content, suffix, prefix, verbose, pretend_run, exit
     serialization.write_text_file(
         src = temp_path,
         contents = content,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return temp_path
 
 # Remove the editor's temporary file, never exiting on failure
-def _remove_temporary_file(temp_path, verbose, pretend_run):
+def _remove_temporary_file(temp_path, flags):
     fileops.remove_file(
         src = temp_path,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = False)
+        flags = flags.having(exit_on_failure = False))
 
 # Open editor for user to review and modify content
 def open_editor(
@@ -41,38 +37,33 @@ def open_editor(
     suffix = ".txt",
     prefix = "editor_",
     editor = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Determine editor
     if not editor:
-        editor = environment.get_editor()
+        editor = commandpaths.get_editor()
 
     # Create temp file with the content
-    temp_path = _write_temporary_content(content, suffix, prefix, verbose, pretend_run, exit_on_failure)
+    temp_path = _write_temporary_content(content, suffix, prefix, flags)
     if temp_path is None:
         return None
 
     # Open editor
     success = command.run_interactive_command(
         cmd = [editor, temp_path],
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         logger.log_error("Failed to open editor '%s'" % editor)
-        _remove_temporary_file(temp_path, verbose, pretend_run)
+        _remove_temporary_file(temp_path, flags)
         return None
 
     # Read result
     result = serialization.read_text_file(
         src = temp_path,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Cleanup
-    _remove_temporary_file(temp_path, verbose, pretend_run)
+    _remove_temporary_file(temp_path, flags)
 
     return result
 
@@ -120,17 +111,13 @@ def open_editor_for_actions(
     editor = None,
     comment_char = "#",
     arrow_separator = " -> ",
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     result = open_editor(
         content = content,
         suffix = suffix,
         prefix = prefix,
         editor = editor,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if result is None:
         return None
     return parse_action_lines(

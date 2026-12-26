@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import mds
+from joybox import runoptions
 from mds_helpers import build_mds
 
 
@@ -292,7 +293,7 @@ def test_a_short_data_file_fails_the_copy(image, work_dir, logged):
 def test_a_pretend_run_writes_nothing(image, work_dir):
     descriptor = mds.read_mds_descriptor(image([{"sector_size": 2448, "subchannel": 0x08, "length": 2}]))
 
-    assert mds.write_mds_cue_sheet(descriptor, str(work_dir / "Game.cue"), pretend_run = True) is True
+    assert mds.write_mds_cue_sheet(descriptor, str(work_dir / "Game.cue"), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert os.listdir(work_dir) == []
 
 

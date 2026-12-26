@@ -13,6 +13,7 @@ from joybox import logger, runoptions
 from joybox import systemtools as tools
 from joybox import programs
 from joybox import paths
+from joybox import symlinks
 from . import connection
 
 # Connection to this machine: commands via subprocess, file operations via the fileops helpers, or system tools under sudo
@@ -25,14 +26,9 @@ class ConnectionLocal(connection.Connection):
         if not self.options.env:
             self.options.env = copy.deepcopy(os.environ)
 
-    # Map this connection's run flags to the keyword args shared fileops
-    # primitives expect, so local file operations can delegate to them.
-    def _io_flags(self) -> runoptions.FlagArguments:
-        return {
-            "verbose": self.flags.verbose,
-            "pretend_run": self.flags.pretend_run,
-            "exit_on_failure": self.flags.exit_on_failure,
-        }
+    # This connection's run flags as the flags the fileops helpers take
+    def _io_flags(self):
+        return runoptions.CallFlags.of(self.flags)
 
     # This machine's user home, from the runtime
     def get_home_directory(self):
@@ -153,7 +149,7 @@ class ConnectionLocal(connection.Connection):
     def make_temporary_directory(self):
         if self.flags.pretend_run:
             return None
-        ok, temp_dir = fileops.create_temporary_directory(verbose = self.flags.verbose)
+        ok, temp_dir = fileops.create_temporary_directory(flags = runoptions.CallFlags(verbose = self.flags.verbose))
         if not ok:
             self.handle_error("Unable to make temporary directory", temp_dir)
             return None
@@ -177,8 +173,8 @@ class ConnectionLocal(connection.Connection):
             return fileops.copy_file_or_directory(
                 src, dest,
                 excludes = excludes,
-                skip_existing = self.flags.skip_existing,
-                **self._io_flags())
+                transfer_options = fileops.TransferOptions(skip_existing = self.flags.skip_existing),
+                flags = self._io_flags())
         return self._transfer_files_as_root(src, dest, excludes)
 
     # Copy a file, or stage and copy a tree, into dest as root; existing dest is kept when skipping
@@ -203,7 +199,7 @@ class ConnectionLocal(connection.Connection):
         staged = tempfile.mkdtemp()
         try:
             staged_tree = os.path.join(staged, "tree")
-            if not fileops.copy_file_or_directory(src, staged_tree, excludes = excludes, **self._io_flags()):
+            if not fileops.copy_file_or_directory(src, staged_tree, excludes = excludes, flags = self._io_flags()):
                 return self.handle_error(f"Unable to stage files from {src}", "copy failed")
             for cmd in [[tools.get_make_dir_tool(), "-p", dest], [tools.get_copy_tool(), "-r", staged_tree + "/.", dest]]:
                 if self.run_return_code(cmd, sudo = True) != 0:
@@ -229,7 +225,7 @@ class ConnectionLocal(connection.Connection):
     # Write via fileops; under sudo, write a 644 temp file and cp it into place as root
     def write_file(self, src, contents, sudo = False):
         if not sudo:
-            return fileops.touch_file(src, contents = contents, **self._io_flags())
+            return fileops.touch_file(src, contents = contents, flags = self._io_flags())
         try:
             if self.flags.verbose:
                 logger.log_info(f"Writing file to {src}")
@@ -265,7 +261,7 @@ class ConnectionLocal(connection.Connection):
                 return True
             except (OSError, ValueError) as e:
                 return self.handle_error(f"Unable to make directory {src}", e)
-        return fileops.make_directory(src, **self._io_flags())
+        return fileops.make_directory(src, flags = self._io_flags())
 
     # Delete via fileops, or by rm -rf under sudo
     def remove_file_or_directory(self, src, sudo = False):
@@ -278,7 +274,7 @@ class ConnectionLocal(connection.Connection):
                 return True
             except (OSError, ValueError) as e:
                 return self.handle_error(f"Unable to remove {src}", e)
-        return fileops.remove_file_or_directory(src, **self._io_flags())
+        return fileops.remove_file_or_directory(src, flags = self._io_flags())
 
     # Copy via fileops, or by cp (recursive for directories) under sudo
     def copy_file_or_directory(self, src, dest, sudo = False):
@@ -292,7 +288,7 @@ class ConnectionLocal(connection.Connection):
                 return True
             except (OSError, ValueError) as e:
                 return self.handle_error(f"Unable to copy {src} to {dest}", e)
-        return fileops.copy_file_or_directory(src, dest, **self._io_flags())
+        return fileops.copy_file_or_directory(src, dest, flags = self._io_flags())
 
     # Move via fileops, or by mv under sudo
     def move_file_or_directory(self, src, dest, sudo = False):
@@ -305,7 +301,7 @@ class ConnectionLocal(connection.Connection):
                 return True
             except (OSError, ValueError) as e:
                 return self.handle_error(f"Unable to move {src} to {dest}", e)
-        return fileops.move_file_or_directory(src, dest, **self._io_flags())
+        return fileops.move_file_or_directory(src, dest, flags = self._io_flags())
 
     # Symlink via fileops, or by ln -sf under sudo
     def link_file_or_directory(self, src, dest, sudo = False):
@@ -318,12 +314,12 @@ class ConnectionLocal(connection.Connection):
                 return True
             except (OSError, ValueError) as e:
                 return self.handle_error(f"Unable to link {src} to {dest}", e)
-        return fileops.create_symlink(src, dest, **self._io_flags())
+        return symlinks.create_symlink(src, dest, flags = self._io_flags())
 
     # Download via the network helper; under sudo, fetch to a temp file then move it into place owned by root, mode 644
     def download_file(self, url, dest, sudo = False):
         if not sudo:
-            return network.download_url(url, output_file = dest, **self._io_flags())
+            return network.download_url(url, output_file = dest, flags = self._io_flags())
         try:
             if self.flags.verbose:
                 logger.log_info(f"Downloading {url} to {dest}")
@@ -338,7 +334,7 @@ class ConnectionLocal(connection.Connection):
         fd, temp_path = tempfile.mkstemp()
         os.close(fd)
         try:
-            if not network.download_url(url, output_file = temp_path, **self._io_flags()):
+            if not network.download_url(url, output_file = temp_path, flags = self._io_flags()):
                 return self.handle_error(f"Unable to download {url}", "download failed")
             # Leave it as root's curl would: mkstemp's private, user owned file is
             # unreadable to apt's sandbox user and writable by the user
@@ -361,7 +357,7 @@ class ConnectionLocal(connection.Connection):
                 return True
             except (OSError, ValueError) as e:
                 return self.handle_error(f"Unable to extract {src} to {dest}", e)
-        return archive.extract_archive(src, dest, **self._io_flags())
+        return archive.extract_archive(src, dest, flags = self._io_flags())
 
     # Recursive chown on Linux; a no-op returning True on other platforms
     def change_owner(self, src, owner, sudo = False):

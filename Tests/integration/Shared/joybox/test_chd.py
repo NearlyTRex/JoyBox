@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import chd, iso
 
 pytestmark = [
@@ -98,7 +99,7 @@ def test_a_successful_create_deletes_the_source_when_asked(tmp_path, source_iso)
 
 def test_pretending_creates_nothing(tmp_path, source_iso):
     target = tmp_path / "game.chd"
-    chd.create_disc_chd(str(target), str(source_iso), pretend_run = True)
+    chd.create_disc_chd(str(target), str(source_iso), flags = runoptions.CallFlags(pretend_run = True))
 
     assert not target.exists()
 

@@ -43,13 +43,13 @@ class FakeBackend:
         self.synced.append({
             "src": src_rel_path,
             "dest": dest_rel_path,
-            "cryption": kwargs.get("cryption_type"),
-            "passphrase": kwargs.get("passphrase"),
+            "cryption": kwargs["conversion"].type,
+            "passphrase": kwargs["conversion"].passphrase,
         })
         return self.result
 
-    def sync_batch_from(self, src_backend, actions, cryption_type, **kwargs):
-        self.batched.append({"actions": actions, "cryption": cryption_type, "kwargs": kwargs})
+    def sync_batch_from(self, src_backend, actions, conversion, **kwargs):
+        self.batched.append({"actions": actions, "cryption": conversion.type, "passphrase": conversion.passphrase, "kwargs": kwargs})
         paths = [action.get("dest", action.get("src", "")) for action in actions]
         if self.result:
             return (paths, [])
@@ -85,8 +85,8 @@ class RecordingMixin:
         self.sidecar_reads.append(kwargs)
         return None if self.sidecar is None else dict(self.sidecar)
 
-    def sync_batch_from(self, src_backend, actions, cryption_type, **kwargs):
-        self.batched.append({"actions": actions, "cryption": cryption_type, "kwargs": kwargs})
+    def sync_batch_from(self, src_backend, actions, conversion, **kwargs):
+        self.batched.append({"actions": actions, "cryption": conversion.type, "passphrase": conversion.passphrase, "kwargs": kwargs})
         paths = [action.get("dest", action.get("src", "")) for action in actions]
         if self.result:
             return (paths, [])

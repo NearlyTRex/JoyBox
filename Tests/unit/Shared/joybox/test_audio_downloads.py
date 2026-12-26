@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import audio, config
+from fakes import flat_options
 
 
 ###########################################################
@@ -64,7 +65,7 @@ def test_audio_is_collected_and_uploaded(tmp_path, backups):
     assert contents == ["Episode.mp3"]
     assert kwargs["src"] == str(tmp_path / "audio_only")
     assert kwargs["dest_rel_path"] == "Music/Some Channel"
-    assert kwargs["skip_existing"] is True
+    assert kwargs["transfer_options"].skip_existing is True
 
 
 def test_uploaded_audio_is_removed_and_the_rest_kept(tmp_path, backups):
@@ -171,7 +172,7 @@ def downloads(monkeypatch):
     monkeypatch.setattr(audio, "get_archived_video_ids", lambda archive: state.archived)
 
     def download_video(**kwargs):
-        state.downloads.append(kwargs)
+        state.downloads.append(flat_options(kwargs))
         return state.download_result
 
     def collect(work_dir, music_dir, **kwargs):
@@ -184,8 +185,8 @@ def downloads(monkeypatch):
 
 
 def run(**kwargs):
-    kwargs.setdefault("channels", CHANNELS[:1])
-    return audio.download_channel_audio_files(genre_type = GENRE, **kwargs)
+    channels = kwargs.pop("channels", CHANNELS[:1])
+    return audio.download_channel_audio_files(channels, GENRE, audio.ChannelOptions(**kwargs))
 
 
 def targets(state):
@@ -381,11 +382,11 @@ def test_a_failed_upload_keeps_the_output_path(downloads, monkeypatch):
 ])
 def test_each_genre_downloads_its_channels(monkeypatch, func, channels_name, genre):
     calls = []
+    options = audio.ChannelOptions(channel_name = "Some", output_path = "/work")
     monkeypatch.setattr(
         audio, "download_channel_audio_files", lambda **kwargs: calls.append(kwargs) or True)
 
-    assert func(channel_name = "Some", output_path = "/work") is True
+    assert func(options) is True
     assert calls[0]["channels"] is getattr(config, channels_name)
     assert calls[0]["genre_type"] == genre
-    assert calls[0]["channel_name"] == "Some"
-    assert calls[0]["output_path"] == "/work"
+    assert calls[0]["options"] is options

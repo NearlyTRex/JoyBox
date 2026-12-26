@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import audio
 from joybox import arguments
@@ -37,15 +38,13 @@ def main():
     # Download the genre's audio
     return audio.download_genre_audio_files(
         genre_type = args.genre_type,
-        channel_name = args.channel_name,
-        oldest_first = args.oldest_first,
-        newest_first = args.newest_first,
-        cookie_source = args.cookie_source,
-        locker_type = args.locker_type,
-        output_path = args.output_path,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        options = audio.ChannelOptions(
+            channel_name = args.channel_name,
+            oldest_first = audio.resolve_download_order(args.oldest_first, args.newest_first),
+            cookie_source = args.cookie_source,
+            locker_type = args.locker_type,
+            output_path = args.output_path),
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

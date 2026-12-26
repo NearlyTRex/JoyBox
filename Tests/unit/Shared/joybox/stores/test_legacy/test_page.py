@@ -2,6 +2,8 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
+from joybox import webfetch
 from joybox import config, storebase
 from joybox.stores import legacy
 from legacy_helpers import GAME_URL, SEARCH_URL, result_cell
@@ -120,7 +122,7 @@ def test_a_browser_that_will_not_start_is_retried_then_given_up(legacy_store, br
 def test_a_pretend_run_without_a_browser_gives_no_url_at_once(legacy_store, browser):
     browser.failed_connects = 3
 
-    assert legacy_store.get_latest_url("Mystery Case Files", pretend_run = True) is None
+    assert legacy_store.get_latest_url("Mystery Case Files", flags = runoptions.CallFlags(pretend_run = True)) is None
     assert browser.connects == [True]
     assert browser.disconnected == []
 
@@ -146,7 +148,7 @@ def test_an_empty_retry_after_a_failure_is_retried_again(legacy_store, browser):
 def test_the_browser_is_closed_with_the_callers_run_flags(legacy_store, browser):
     browser.add(result_cell())
 
-    legacy_store.get_latest_url("Mystery Case Files", pretend_run = True)
+    legacy_store.get_latest_url("Mystery Case Files", flags = runoptions.CallFlags(pretend_run = True))
 
     assert browser.disconnected == [(browser.drivers[0], True)]
 
@@ -194,9 +196,7 @@ def test_the_box_front_is_found_by_game_name(legacy_store, asset_lookups):
         "game_platform": config.Platform.COMPUTER_LEGACY_GAMES,
         "game_name": "Mystery Case Files",
         "asset_type": config.AssetType.BOXFRONT,
-        "verbose": False,
-        "pretend_run": False,
-        "exit_on_failure": False})]
+        "flags": runoptions.CallFlags()})]
 
 
 def test_without_a_game_name_the_box_front_is_found_by_identifier(legacy_store, asset_lookups):
@@ -206,17 +206,14 @@ def test_without_a_game_name_the_box_front_is_found_by_identifier(legacy_store, 
 
 
 def test_the_video_is_the_embedded_youtube_player_on_the_store_page(legacy_store, asset_lookups):
-    url = legacy_store.get_latest_asset_url(GAME_URL, config.AssetType.VIDEO, verbose = True)
+    url = legacy_store.get_latest_asset_url(GAME_URL, config.AssetType.VIDEO, flags = runoptions.CallFlags(verbose = True))
 
     assert url == "https://www.youtube.com/embed/abc?enablejsapi=1"
     assert asset_lookups == [("page", {
         "url": GAME_URL,
         "base_url": "https://www.bigfishgames.com",
-        "starts_with": "https://www.youtube.com/embed",
-        "ends_with": "enablejsapi=1",
-        "verbose": True,
-        "pretend_run": False,
-        "exit_on_failure": False})]
+        "match": webfetch.UrlMatch("https://www.youtube.com/embed", "enablejsapi=1"),
+        "flags": runoptions.CallFlags(verbose = True)})]
 
 
 def test_other_asset_types_have_no_url(legacy_store, asset_lookups):

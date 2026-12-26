@@ -72,6 +72,10 @@ def test_a_volume_size_splits_the_archive():
     assert "-v4g" in flags(config.ArchiveFileType.ZIP, volume_size = "4g")
 
 
+def test_compression_options_never_print_the_password():
+    assert "example" not in repr(archive.CompressionOptions(password = "example"))
+
+
 @pytest.mark.parametrize("volume_size", [None, "", 4096])
 def test_an_unusable_volume_size_is_ignored(volume_size):
     built = flags(config.ArchiveFileType.ZIP, volume_size = volume_size)

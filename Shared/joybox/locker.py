@@ -1,5 +1,9 @@
+# Imports
+import dataclasses
+
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import sync
 from joybox import syncremotes
 from joybox import syncdiff
@@ -98,33 +102,15 @@ def _get_dest_rel_path(dest_backend, dest, default_rel_path):
         return dest_backend.get_relative_path(dest)
     return default_rel_path
 
-# Sync a relative path between backends, encrypting or decrypting with the locker's
-# passphrase when a cryption type is given
-def _sync_backends(
-    dest_backend,
-    src_backend,
-    src_rel_path,
-    dest_rel_path,
-    cryption_type,
-    locker_info,
-    verbose,
-    pretend_run,
-    exit_on_failure):
-    cryption_options = {}
-    if cryption_type:
-        cryption_options = {"cryption_type": cryption_type, "passphrase": locker_info.get_passphrase()}
-    return dest_backend.sync_from(
-        src_backend = src_backend,
-        src_rel_path = src_rel_path,
-        dest_rel_path = dest_rel_path,
-        **cryption_options,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+# What a sync with the locker does to a file: the cryption given, if any, with the locker's passphrase
+def _get_sync_conversion(cryption_type, locker_info):
+    if not cryption_type:
+        return cryption.Conversion()
+    return cryption.Conversion(cryption_type, locker_info.get_passphrase())
 
 # Sync from a remote locker (the default remote when none is given) to LOCAL, keeping the
 # relative path unless dest is given; (success, full local path)
-def _sync_remote_to_local(src, dest, locker_type, cryption_type, verbose, pretend_run, exit_on_failure):
+def _sync_remote_to_local(src, dest, locker_type, cryption_type, flags):
 
     # Get locker type
     if locker_type is None:
@@ -143,9 +129,12 @@ def _sync_remote_to_local(src, dest, locker_type, cryption_type, verbose, preten
 
     # Copy from source to local
     dest_rel_path = _get_dest_rel_path(dest_backend, dest, rel_path)
-    success = _sync_backends(
-        dest_backend, src_backend, rel_path, dest_rel_path, cryption_type, locker_info,
-        verbose, pretend_run, exit_on_failure)
+    success = dest_backend.sync_from(
+        src_backend = src_backend,
+        src_rel_path = rel_path,
+        dest_rel_path = dest_rel_path,
+        conversion = _get_sync_conversion(cryption_type, locker_info),
+        flags = flags)
     if not success:
         return (False, "")
 
@@ -155,7 +144,7 @@ def _sync_remote_to_local(src, dest, locker_type, cryption_type, verbose, preten
 
 # Sync from LOCAL to a remote locker (the default remote when none is given), keeping the
 # relative path unless dest is given; False when src does not exist
-def _sync_local_to_remote(src, dest, locker_type, cryption_type, verbose, pretend_run, exit_on_failure):
+def _sync_local_to_remote(src, dest, locker_type, cryption_type, flags):
 
     # Check source path exists locally
     if not paths.does_path_exist(src):
@@ -179,49 +168,44 @@ def _sync_local_to_remote(src, dest, locker_type, cryption_type, verbose, preten
     # Copy from local to destination locker
     src_rel_path = src_backend.get_relative_path(src)
     dest_rel_path = _get_dest_rel_path(dest_backend, dest, src_rel_path)
-    return _sync_backends(
-        dest_backend, src_backend, src_rel_path, dest_rel_path, cryption_type, locker_info,
-        verbose, pretend_run, exit_on_failure)
+    return dest_backend.sync_from(
+        src_backend = src_backend,
+        src_rel_path = src_rel_path,
+        dest_rel_path = dest_rel_path,
+        conversion = _get_sync_conversion(cryption_type, locker_info),
+        flags = flags)
 
 # Sync from remote locker to LOCAL
 def sync_from_remote(
     src,
     dest = None,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    return _sync_remote_to_local(src, dest, locker_type, None, verbose, pretend_run, exit_on_failure)
+    flags = runoptions.CallFlags()):
+    return _sync_remote_to_local(src, dest, locker_type, None, flags)
 
 # Sync from LOCAL to remote locker
 def sync_to_remote(
     src,
     dest = None,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    return _sync_local_to_remote(src, dest, locker_type, None, verbose, pretend_run, exit_on_failure)
+    flags = runoptions.CallFlags()):
+    return _sync_local_to_remote(src, dest, locker_type, None, flags)
 
 # Sync from encrypted remote locker to LOCAL (with decryption)
 def sync_from_remote_decrypted(
     src,
     dest = None,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    return _sync_remote_to_local(src, dest, locker_type, config.CryptionType.DECRYPT, verbose, pretend_run, exit_on_failure)
+    flags = runoptions.CallFlags()):
+    return _sync_remote_to_local(src, dest, locker_type, config.CryptionType.DECRYPT, flags)
 
 # Sync from LOCAL to remote locker (with encryption)
 def sync_to_remote_encrypted(
     src,
     dest = None,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    return _sync_local_to_remote(src, dest, locker_type, config.CryptionType.ENCRYPT, verbose, pretend_run, exit_on_failure)
+    flags = runoptions.CallFlags()):
+    return _sync_local_to_remote(src, dest, locker_type, config.CryptionType.ENCRYPT, flags)
 
 ###########################################################
 # Copying (arbitrary source to locker)
@@ -232,12 +216,8 @@ def copy_to_locker(
     src,
     dest_rel_path,
     locker_type,
-    skip_existing = False,
-    skip_identical = False,
-    show_progress = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    transfer_options = fileops.TransferOptions(),
+    flags = runoptions.CallFlags()):
 
     # Check source exists
     if not paths.does_path_exist(src):
@@ -252,12 +232,8 @@ def copy_to_locker(
     return dest_backend.copy_from(
         src_abs_path = src,
         dest_rel_path = dest_rel_path,
-        skip_existing = skip_existing,
-        skip_identical = skip_identical,
-        show_progress = show_progress,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = transfer_options,
+        flags = flags)
 
 # The passphrase to encrypt an upload with; None for a local-only locker, and None with a
 # warning when the locker has none configured
@@ -277,9 +253,8 @@ def get_upload_passphrase(locker_info, locker_type):
 # Encrypt src into a temporary directory, then upload it to the locker under the encrypted
 # name the other locker paths look for
 def _copy_encrypted_to_locker(
-    src, dest_rel_path, locker_type, passphrase, skip_existing, skip_identical,
-    show_progress, verbose, pretend_run, exit_on_failure):
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as temp_dir:
+    src, dest_rel_path, locker_type, passphrase, transfer_options, flags):
+    with fileops.temporary_directory(flags = flags) as temp_dir:
         if not temp_dir:
             logger.log_error("Unable to create temporary directory")
             return False
@@ -288,9 +263,7 @@ def _copy_encrypted_to_locker(
             src = src,
             passphrase = passphrase,
             output_file = encrypted_file,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             logger.log_error("Failed to encrypt file %s" % src)
             return False
@@ -301,24 +274,16 @@ def _copy_encrypted_to_locker(
             src = encrypted_file,
             dest_rel_path = encrypted_dest_rel_path,
             locker_type = locker_type,
-            skip_existing = skip_existing,
-            skip_identical = skip_identical,
-            show_progress = show_progress,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            transfer_options = transfer_options,
+            flags = flags)
 
 # Copy from arbitrary source path to a locker (with encryption)
 def copy_to_locker_encrypted(
     src,
     dest_rel_path,
     locker_type,
-    skip_existing = False,
-    skip_identical = False,
-    show_progress = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    transfer_options = fileops.TransferOptions(),
+    flags = runoptions.CallFlags()):
 
     # Check source exists
     if not paths.does_path_exist(src):
@@ -335,17 +300,12 @@ def copy_to_locker_encrypted(
             src = src,
             dest_rel_path = dest_rel_path,
             locker_type = locker_type,
-            skip_existing = skip_existing,
-            skip_identical = skip_identical,
-            show_progress = show_progress,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            transfer_options = transfer_options,
+            flags = flags)
 
     # Encrypt source to temp file then upload
     return _copy_encrypted_to_locker(
-        src, dest_rel_path, locker_type, passphrase, skip_existing, skip_identical,
-        show_progress, verbose, pretend_run, exit_on_failure)
+        src, dest_rel_path, locker_type, passphrase, transfer_options, flags)
 
 ###########################################################
 # Backup (copy source to all configured lockers)
@@ -384,10 +344,10 @@ def get_configured_lockers():
 
 # None when the backup source exists; otherwise the backup's result, logged: True for a
 # pretend run, which never writes what it would back up, else False
-def _get_missing_backup_source_result(src, dest_rel_path, pretend_run):
+def _get_missing_backup_source_result(src, dest_rel_path, flags):
     if paths.does_path_exist(src):
         return None
-    if pretend_run:
+    if flags.pretend_run:
         logger.log_info("Would back up '%s' to '%s'" % (src, dest_rel_path))
         return True
     logger.log_error("Source path '%s' does not exist" % src)
@@ -410,31 +370,22 @@ def _get_lockers_to_upload(locker_type):
 
 # Back up src to one locker, encrypted when asked, logging the start and the outcome
 def _backup_to_locker(
-    src, dest_rel_path, locker, upload_encrypted, show_progress, skip_existing,
-    skip_identical, verbose, pretend_run, exit_on_failure):
+    src, dest_rel_path, locker, upload_encrypted, transfer_options, flags):
     logger.log_info("Backing up to locker %s..." % locker)
     if upload_encrypted:
         success = copy_to_locker_encrypted(
             src = src,
             dest_rel_path = dest_rel_path,
             locker_type = locker,
-            skip_existing = skip_existing,
-            skip_identical = skip_identical,
-            show_progress = show_progress,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            transfer_options = transfer_options,
+            flags = flags)
     else:
         success = copy_to_locker(
             src = src,
             dest_rel_path = dest_rel_path,
             locker_type = locker,
-            skip_existing = skip_existing,
-            skip_identical = skip_identical,
-            show_progress = show_progress,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            transfer_options = transfer_options,
+            flags = flags)
     if not success:
         logger.log_error("Backup to %s failed" % locker)
     else:
@@ -443,14 +394,12 @@ def _backup_to_locker(
 
 # Back src up to each locker in turn, stopping at the first failure when exit_on_failure is set
 def _backup_to_each_locker(
-    src, dest_rel_path, lockers, upload_encrypted, show_progress, skip_existing,
-    skip_identical, verbose, pretend_run, exit_on_failure):
+    src, dest_rel_path, lockers, upload_encrypted, transfer_options, flags):
     all_success = True
     for locker in lockers:
         success = _backup_to_locker(
-            src, dest_rel_path, locker, upload_encrypted, show_progress, skip_existing,
-            skip_identical, verbose, pretend_run, exit_on_failure)
-        if not success and exit_on_failure:
+            src, dest_rel_path, locker, upload_encrypted, transfer_options, flags)
+        if not success and flags.exit_on_failure:
             return False
         all_success = all_success and success
     return all_success
@@ -460,17 +409,12 @@ def backup(
     src,
     dest_rel_path,
     locker_type = None,
-    delete_afterwards = False,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
+    transfer_options = fileops.TransferOptions(),
     upload_encrypted = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check source exists; a pretend run never writes what it would back up
-    missing_source_result = _get_missing_backup_source_result(src, dest_rel_path, pretend_run)
+    missing_source_result = _get_missing_backup_source_result(src, dest_rel_path, flags)
     if missing_source_result is not None:
         return missing_source_result
 
@@ -481,29 +425,21 @@ def backup(
 
     # Upload to each locker directly from source
     all_success = _backup_to_each_locker(
-        src, dest_rel_path, lockers_to_upload, upload_encrypted, show_progress, skip_existing,
-        skip_identical, verbose, pretend_run, exit_on_failure)
+        src, dest_rel_path, lockers_to_upload, upload_encrypted, transfer_options, flags)
     if not all_success:
         return False
 
-    # Delete source afterwards if requested
-    if delete_afterwards:
-        fileops.remove_file_or_directory(src, verbose = verbose, pretend_run = pretend_run)
     logger.log_info("Backup completed successfully")
     return True
 
 # Back src up to the locker path dest_rel_path with progress, skipping an existing or identical copy
-def backup_if_absent(src, dest_rel_path, locker_type = None, verbose = False, pretend_run = False, exit_on_failure = False):
+def backup_if_absent(src, dest_rel_path, locker_type = None, flags = runoptions.CallFlags()):
     return backup(
         src = src,
         dest_rel_path = dest_rel_path,
         locker_type = locker_type,
-        show_progress = True,
-        skip_existing = True,
-        skip_identical = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(show_progress = True, skip_existing = True, skip_identical = True),
+        flags = flags)
 
 ###########################################################
 # Remote actions (the local locker against a remote locker)
@@ -544,9 +480,7 @@ def get_remote_action_target(action, locker_type, excludes = ""):
     if locker_info.is_local_only():
         logger.log_error("Locker '%s' is not a remote locker" % locker_type, quit_program = True)
     target = {
-        "remote_type": locker_info.get_type(),
-        "remote_name": locker_info.get_name(),
-        "remote_path": locker_info.get_remote_path(),
+        "remote": sync.Remote(locker_info.get_name(), locker_info.get_type(), locker_info.get_remote_path()),
         "local_path": lockerinfo.LockerInfo(config.LockerType.LOCAL).get_mount_path(),
         "mount_path": locker_info.get_mount_path(),
         "mount_flags": locker_info.get_mount_flags()}
@@ -559,8 +493,8 @@ def get_remote_action_preview(target):
     details = []
     if target["local_path"]:
         details.append("Local: %s" % target["local_path"])
-    if target["remote_path"]:
-        details.append("Remote: %s:%s" % (target["remote_name"], target["remote_path"]))
+    if target["remote"].path:
+        details.append("Remote: %s:%s" % (target["remote"].name, target["remote"].path))
     if target["mount_path"]:
         details.append("Mount: %s" % target["mount_path"])
     return details
@@ -576,11 +510,14 @@ def _get_transfer_functions():
     }
 
 # Run a transfer action between the target's local path and its remote; Merge also takes resync
-def _run_transfer_action(action, remote, target, resync, interactive, flags):
-    transfer = {"local_path": target["local_path"], "excludes": target["excludes"]}
-    if action == config.RemoteActionType.MERGE:
-        transfer["resync"] = resync
-    return _get_transfer_functions()[action](**remote, **transfer, interactive = interactive, **flags)
+def _run_transfer_action(action, target, resync, interactive, flags):
+    extra = {"resync": resync} if action == config.RemoteActionType.MERGE else {}
+    return _get_transfer_functions()[action](
+        remote = target["remote"],
+        local_path = target["local_path"],
+        options = sync.SyncOptions(excludes = target["excludes"], interactive = interactive),
+        flags = flags,
+        **extra)
 
 # Target excludes plus the recycle folder, which diffs leave out
 def _get_diff_excludes(excludes, recycle_folder):
@@ -588,84 +525,54 @@ def _get_diff_excludes(excludes, recycle_folder):
         return sync.get_excludes_with(excludes, recycle_folder + "/**")
     return list(excludes)
 
-# Diff the target's local path against its remote into the combined, intersected,
-# missing-on-source, missing-on-destination and error files of diff_paths
-def _run_diff_action(remote, target, diff_paths, quick, recycle_folder, flags):
-    combined_path, intersected_path, missing_src_path, missing_dest_path, error_path = diff_paths
+# Diff the target's local path against its remote into the diff files given
+def _run_diff_action(target, diff_paths, options, flags):
     return syncdiff.diff_files(
-        **remote,
+        remote = target["remote"],
         local_path = target["local_path"],
-        excludes = _get_diff_excludes(target["excludes"], recycle_folder),
-        diff_combined_path = combined_path,
-        diff_intersected_path = intersected_path,
-        diff_missing_src_path = missing_src_path,
-        diff_missing_dest_path = missing_dest_path,
-        diff_error_path = error_path,
-        quick = quick,
-        **flags)
+        excludes = _get_diff_excludes(target["excludes"], options.recycle_folder),
+        diff_paths = diff_paths,
+        quick = options.quick,
+        flags = flags)
 
-# Sync the differences between the target's local path and its remote, from the diff files
-# in diff_dir or a fresh diff; remote-only files are recycled when recycle_missing is set
-def _run_diffsync_action(remote, target, diff_dir, diff_paths, recycle_missing, recycle_folder, quick, interactive, flags):
+# Sync the differences between the target's local path and its remote, using all the diff files but the error one
+def _run_diffsync_action(target, diff_paths, options, flags):
     return syncdiff.diff_sync_files(
-        **remote,
+        remote = target["remote"],
         local_path = target["local_path"],
-        excludes = _get_diff_excludes(target["excludes"], recycle_folder),
-        diff_dir = diff_dir,
-        diff_file_names = tuple(diff_paths[:4]),
-        recycle_missing = recycle_missing,
-        recycle_folder = recycle_folder,
-        quick = quick,
-        interactive = interactive,
-        **flags)
+        excludes = _get_diff_excludes(target["excludes"], options.recycle_folder),
+        options = dataclasses.replace(options, diff_file_names = dataclasses.replace(diff_paths, error = None)),
+        flags = flags)
 
-# Mount the target's remote at its mount path with the locker's mount flags
-def _run_mount_action(remote, target, flags):
-    mount_flags = target["mount_flags"]
-    return synclisting.mount_files(
-        **remote,
-        mount_path = target["mount_path"],
-        no_cache = "no_cache" in mount_flags,
-        no_checksum = "no_checksum" in mount_flags,
-        no_modtime = "no_modtime" in mount_flags,
-        no_seek = "no_seek" in mount_flags,
-        read_only = "read_only" in mount_flags,
-        **flags)
-
-# Run an action that touches only the remote: empty its recycle bin, list it, or else mount it
-def _run_remote_only_action(action, remote, target, recycle_folder, flags):
+# Run an action that touches only the remote: set it up, empty its recycle bin, list it, or
+# else mount it at the target's mount path with the locker's mount flags
+def _run_remote_only_action(action, target, recycle_folder, flags):
+    remote = target["remote"]
+    if action == config.RemoteActionType.INIT:
+        return syncremotes.setup_remote(remote_name = remote.name, remote_type = remote.type, flags = flags)
     if action == config.RemoteActionType.EMPTYRECYCLE:
-        return sync.empty_recycle_bin(**remote, recycle_folder = recycle_folder, **flags)
+        return sync.empty_recycle_bin(remote = remote, recycle_folder = recycle_folder, flags = flags)
     if action == config.RemoteActionType.LIST:
-        return synclisting.list_files(**remote, recursive = True, only_directories = False, **flags)
-    return _run_mount_action(remote, target, flags)
+        return synclisting.list_files(remote = remote, recursive = True, only_directories = False, flags = flags)
+    return synclisting.mount_files(
+        remote = remote,
+        mount_path = target["mount_path"],
+        mount_flags = target["mount_flags"],
+        flags = flags)
 
 # Run a remote action on a target from get_remote_action_target, returning whether it
-# succeeded; diff_paths holds the combined, intersected, missing-on-source,
-# missing-on-destination and error file paths, and any action not otherwise named mounts
+# succeeded; the diff actions use diff_paths, and any action not otherwise named mounts
 def run_remote_action(
     action,
     target,
     diff_paths,
-    diff_dir = None,
+    options = syncdiff.DiffSyncOptions(),
     resync = False,
-    interactive = False,
-    quick = False,
-    recycle_missing = False,
-    recycle_folder = ".recycle_bin",
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    flags = {"verbose": verbose, "pretend_run": pretend_run, "exit_on_failure": exit_on_failure}
-    remote = {"remote_name": target["remote_name"], "remote_type": target["remote_type"]}
-    if action == config.RemoteActionType.INIT:
-        return syncremotes.setup_remote(**remote, **flags)
-    remote["remote_path"] = target["remote_path"]
+    flags = runoptions.CallFlags()):
     if action in _get_transfer_functions():
-        return _run_transfer_action(action, remote, target, resync, interactive, flags)
+        return _run_transfer_action(action, target, resync, options.interactive, flags)
     if action == config.RemoteActionType.DIFF:
-        return _run_diff_action(remote, target, diff_paths, quick, recycle_folder, flags)
+        return _run_diff_action(target, diff_paths, options, flags)
     if action == config.RemoteActionType.DIFFSYNC:
-        return _run_diffsync_action(
-            remote, target, diff_dir, diff_paths, recycle_missing, recycle_folder, quick, interactive, flags)
-    return _run_remote_only_action(action, remote, target, recycle_folder, flags)
+        return _run_diffsync_action(target, diff_paths, options, flags)
+    return _run_remote_only_action(action, target, options.recycle_folder, flags)

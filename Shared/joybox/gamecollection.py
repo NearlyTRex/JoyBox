@@ -7,11 +7,13 @@ import os
 # Local imports
 from joybox import config
 from joybox import environment
+from joybox import gameid
 from joybox import gameinfo
 from joybox import gamenaming
 from joybox import logger
 from joybox import paths
 from joybox import platforms
+from joybox import runoptions
 
 # The weight of the first gametype suffix the file ends with, else the fallback weight
 def _get_game_file_weight(file):
@@ -78,34 +80,33 @@ def find_locker_game_names(game_supercategory, game_category, game_subcategory, 
         base_dir = environment.get_locker_gaming_root_dir(locker_type)
     return find_all_game_names(base_dir, game_supercategory, game_category, game_subcategory)
 
-# Iterate every rom category, as (supercategory, category, subcategory)
+# Iterate the GameCategories of every rom platform
 def iterate_rom_categories():
     for game_category in config.Category.members():
         for game_subcategory in config.subcategory_map[game_category]:
-            yield config.Supercategory.ROMS, game_category, game_subcategory
+            yield gameid.GameCategories(config.Supercategory.ROMS, game_category, game_subcategory)
 
 # Iterate the info of every rom game with json metadata
-def iterate_rom_game_infos(verbose = False, exit_on_failure = False):
-    for game_supercategory, game_category, game_subcategory in iterate_rom_categories():
-        for game_name in find_json_game_names(game_supercategory, game_category, game_subcategory):
+def iterate_rom_game_infos(flags = runoptions.CallFlags()):
+    for game_categories in iterate_rom_categories():
+        for game_name in find_json_game_names(*game_categories):
             yield gameinfo.GameInfo(
-                game_supercategory = game_supercategory,
-                game_category = game_category,
-                game_subcategory = game_subcategory,
-                game_name = game_name,
-                verbose = verbose,
-                exit_on_failure = exit_on_failure)
+                game = game_categories.named(game_name),
+                flags = flags.having(pretend_run = False))
 
 # The given game root when it is a directory, else the game's files dir in the locker
-def resolve_game_root(game_supercategory, game_category, game_subcategory, game_name, game_root = None, locker_type = None):
+def resolve_game_root(game, game_root = None, locker_type = None):
     if paths.is_path_directory(game_root):
         return game_root
     return environment.get_locker_gaming_files_dir(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
-        game_name = game_name,
+        *game,
         locker_type = locker_type)
+
+# The same root for a game known by its info
+def resolve_game_info_root(game_info, game_root = None, locker_type = None):
+    game = gameid.GameId(
+        game_info.get_supercategory(), game_info.get_category(), game_info.get_subcategory(), game_info.get_name())
+    return resolve_game_root(game, game_root, locker_type)
 
 # Log an error against the game's supercategory, category and subcategory
 def log_game_error(game_info, message):
@@ -127,20 +128,18 @@ def log_game_error_and_quit(game_info, message):
 
 # Run an action on the info of every rom game with json metadata, passing over games include
 # rejects; stops at the first game the action fails
-def run_on_all_rom_games(action, include = None, verbose = False, pretend_run = False, exit_on_failure = False, **action_args):
-    for game_info in iterate_rom_game_infos(verbose, exit_on_failure):
+def run_on_all_rom_games(action, include = None, flags = runoptions.CallFlags(), **action_args):
+    for game_info in iterate_rom_game_infos(flags):
         if include and not include(game_info):
             continue
         if not action(
             game_info = game_info,
             **action_args,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure):
+            flags = flags):
             return False
     return True
 
-# Yield (supercategory, category, subcategory) the parser selected: the one named in its
+# Yield the GameCategories the parser selected: the ones named in its
 # arguments in custom mode, else every selected combination in sorted order
 def iterate_selected_game_categories(
     parser,
@@ -159,7 +158,7 @@ def iterate_selected_game_categories(
             raise ValueError("Game category is required for custom mode")
         if not args.game_subcategory:
             raise ValueError("Game subcategory is required for custom mode")
-        yield (args.game_supercategory, args.game_category, args.game_subcategory)
+        yield gameid.GameCategories(args.game_supercategory, args.game_category, args.game_subcategory)
         return
 
     # Standard mode - iterate filesystem
@@ -170,11 +169,11 @@ def iterate_selected_game_categories(
     for game_supercategory in sorted(game_supercategories):
         for game_category, game_subcategories in sorted(game_subcategory_map.items()):
             for game_subcategory in sorted(game_subcategories):
-                yield (game_supercategory, game_category, game_subcategory)
+                yield gameid.GameCategories(game_supercategory, game_category, game_subcategory)
 
 # The GameInfo the custom-mode arguments name; ValueError when category, subcategory or
 # name is missing
-def _create_custom_game_info(args, verbose, exit_on_failure):
+def _create_custom_game_info(args, flags):
     if not args.game_category:
         raise ValueError("Game category is required for custom mode")
     if not args.game_subcategory:
@@ -182,34 +181,23 @@ def _create_custom_game_info(args, verbose, exit_on_failure):
     if not args.game_name:
         raise ValueError("Game name is required for custom mode")
     return gameinfo.GameInfo(
-        game_supercategory = args.game_supercategory,
-        game_category = args.game_category,
-        game_subcategory = args.game_subcategory,
-        game_name = args.game_name,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        game = gameid.GameId(args.game_supercategory, args.game_category, args.game_subcategory, args.game_name),
+        flags = flags.having(pretend_run = False))
 
 # A category's game names from the locker when one is given, else from JSON metadata,
 # narrowed to game_name_filter when set
 def _find_selected_game_names(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     locker_type,
     locker_base_dir,
     game_name_filter):
     if locker_type is not None or locker_base_dir is not None:
         game_names = find_locker_game_names(
-            game_supercategory,
-            game_category,
-            game_subcategory,
-            locker_type,
-            locker_base_dir)
+            *game_categories,
+            locker_type = locker_type,
+            locker_base_dir = locker_base_dir)
     else:
-        game_names = find_json_game_names(
-            game_supercategory,
-            game_category,
-            game_subcategory)
+        game_names = find_json_game_names(*game_categories)
     if game_name_filter:
         game_names = [g for g in game_names if g == game_name_filter]
     return game_names
@@ -217,30 +205,21 @@ def _find_selected_game_names(
 # Yield a GameInfo for each selected game of a category, warning about and skipping any
 # whose JSON can't be loaded
 def _iterate_category_game_infos(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     locker_type,
     locker_base_dir,
     game_name_filter,
-    verbose,
-    exit_on_failure):
+    flags):
     game_names = _find_selected_game_names(
-        game_supercategory,
-        game_category,
-        game_subcategory,
+        game_categories,
         locker_type,
         locker_base_dir,
         game_name_filter)
     for game_name in game_names:
         try:
             yield gameinfo.GameInfo(
-                game_supercategory = game_supercategory,
-                game_category = game_category,
-                game_subcategory = game_subcategory,
-                game_name = game_name,
-                verbose = verbose,
-                exit_on_failure = exit_on_failure)
+                game = game_categories.named(game_name),
+                flags = flags.having(pretend_run = False))
         except (OSError, ValueError) as e:
             logger.log_warning("Skipping '%s': %s" % (game_name, str(e)))
 
@@ -251,11 +230,8 @@ def iterate_selected_game_infos(
     generation_mode = None,
     locker_type = None,
     locker_base_dir = None,
-    game_supercategories = None,
-    game_subcategory_map = None,
     game_name_filter = None,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Determine generation mode
     args, _ = parser.parse_known_args()
@@ -264,37 +240,31 @@ def iterate_selected_game_infos(
 
     # Custom mode - yield single GameInfo from explicit args
     if generation_mode == config.GenerationModeType.CUSTOM:
-        yield _create_custom_game_info(args, verbose, exit_on_failure)
+        yield _create_custom_game_info(args, flags)
         return
 
     # Standard mode - iterate filesystem
     if game_name_filter is None:
         game_name_filter = getattr(args, "game_name", None)
-    for game_supercategory, game_category, game_subcategory in iterate_selected_game_categories(
+    for game_categories in iterate_selected_game_categories(
         parser = parser,
-        generation_mode = generation_mode,
-        game_supercategories = game_supercategories,
-        game_subcategory_map = game_subcategory_map):
+        generation_mode = generation_mode):
         yield from _iterate_category_game_infos(
-            game_supercategory,
-            game_category,
-            game_subcategory,
+            game_categories,
             locker_type,
             locker_base_dir,
             game_name_filter,
-            verbose,
-            exit_on_failure)
+            flags)
 
-# Iterate every category, as (supercategory, category, subcategory)
+# Iterate every GameCategories
 def iterate_all_categories():
     for game_supercategory in config.Supercategory.members():
         for game_category in config.Category.members():
             for game_subcategory in config.subcategory_map[game_category]:
-                yield game_supercategory, game_category, game_subcategory
+                yield gameid.GameCategories(game_supercategory, game_category, game_subcategory)
 
-# Iterate every game with json metadata in every category, as (supercategory, category,
-# subcategory, name)
+# Iterate the GameId of every game with json metadata in every category
 def iterate_all_json_game_names():
-    for game_supercategory, game_category, game_subcategory in iterate_all_categories():
-        for game_name in find_json_game_names(game_supercategory, game_category, game_subcategory):
-            yield game_supercategory, game_category, game_subcategory, game_name
+    for game_categories in iterate_all_categories():
+        for game_name in find_json_game_names(*game_categories):
+            yield game_categories.named(game_name)

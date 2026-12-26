@@ -6,6 +6,7 @@ import collections.abc
 # Local imports
 from joybox import config
 from joybox import logger
+from joybox import runoptions
 
 # Get mergedeep, imported on first use
 def _get_mergedeep():
@@ -108,18 +109,18 @@ def search_dictionary(data, search_value, search_keys = None):
 ###########################################################
 
 # Run the cleanup between attempts, warning instead of raising when it fails with a retry_on error
-def _run_retry_cleanup(cleanup_func, retry_on, verbose):
+def _run_retry_cleanup(cleanup_func, retry_on, flags):
     try:
         cleanup_func()
     except retry_on as cleanup_error:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("Cleanup failed: %s" % str(cleanup_error))
 
 # Log, when verbose, that every attempt failed
-def _log_retries_exhausted(operation_name, max_retries, verbose):
-    if verbose and operation_name:
+def _log_retries_exhausted(operation_name, max_retries, flags):
+    if flags.verbose and operation_name:
         logger.log_error("%s failed after %d attempts" % (operation_name, max_retries))
-    elif verbose:
+    elif flags.verbose:
         logger.log_error("Operation failed after %d attempts" % max_retries)
 
 # Retry function with exponential backoff and cleanup, retrying when it raises one of the
@@ -131,7 +132,7 @@ def retry_with_backoff(
     max_retries = 3,
     initial_delay = 1,
     backoff_factor = 2,
-    verbose = False,
+    flags = runoptions.CallFlags(),
     operation_name = None):
     for attempt in range(max_retries):
         try:
@@ -141,17 +142,17 @@ def retry_with_backoff(
             reason = "no result"
         except retry_on as e:
             reason = str(e)
-        if verbose and operation_name:
+        if flags.verbose and operation_name:
             logger.log_warning("%s failed (attempt %d/%d): %s" % (operation_name, attempt + 1, max_retries, reason))
-        elif verbose:
+        elif flags.verbose:
             logger.log_warning("Operation failed (attempt %d/%d): %s" % (attempt + 1, max_retries, reason))
         if cleanup_func:
-            _run_retry_cleanup(cleanup_func, retry_on, verbose)
+            _run_retry_cleanup(cleanup_func, retry_on, flags)
         if attempt == max_retries - 1:
-            _log_retries_exhausted(operation_name, max_retries, verbose)
+            _log_retries_exhausted(operation_name, max_retries, flags)
             return None
         delay = initial_delay * (backoff_factor ** attempt)
-        if verbose:
+        if flags.verbose:
             logger.log_info("Retrying in %.1f seconds..." % delay)
         time.sleep(delay)
     return None

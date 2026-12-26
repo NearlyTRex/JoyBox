@@ -3,7 +3,8 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
-from joybox import toolbase
+from joybox import command
+from joybox import programs
 from joybox.cli import launch_sunshine
 
 
@@ -20,14 +21,14 @@ def tool(monkeypatch, isolated_settings):
     harness.commands = []
     harness.code = 0
     harness.installed = True
-    monkeypatch.setattr(toolbase.programs, "is_tool_installed", lambda name: harness.installed)
-    monkeypatch.setattr(toolbase.programs, "get_tool_program", lambda name: SUNSHINE_PATH)
+    monkeypatch.setattr(programs, "is_tool_installed", lambda name: harness.installed)
+    monkeypatch.setattr(programs, "get_tool_program", lambda name: SUNSHINE_PATH)
 
     def run_command(cmd, **kwargs):
         harness.commands.append(cmd)
         return harness.code
 
-    monkeypatch.setattr(toolbase.command, "run_returncode_command", run_command)
+    monkeypatch.setattr(command, "run_returncode_command", run_command)
     return harness
 
 

@@ -3,7 +3,7 @@ import pytest
 
 # Local imports
 from joybox import sync
-from sync_helpers import REMOTE, REMOTE_TYPE, REMOTE_PATH, connection_path, record
+from sync_helpers import LOCATION, connection_path, record
 
 
 ###########################################################
@@ -16,11 +16,11 @@ MD5 = "d41d8cd98f00b204e9800998ecf8427e"
 def test_a_checksum_is_read_from_the_remote(rclone, monkeypatch):
     record(monkeypatch, output = "%s  Game.zip\n" % MD5)
 
-    assert sync.get_path_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH) == MD5
+    assert sync.get_path_md5(LOCATION) == MD5
 
 
 def test_a_checksum_command_addresses_the_remote_path(rclone, recording_command):
-    sync.get_path_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH)
+    sync.get_path_md5(LOCATION)
     cmd = recording_command.only()
 
     assert cmd[1] == "md5sum"
@@ -30,7 +30,7 @@ def test_a_checksum_command_addresses_the_remote_path(rclone, recording_command)
 def test_byte_output_is_decoded_for_a_checksum(rclone, monkeypatch):
     record(monkeypatch, output = ("%s  Game.zip\n" % MD5).encode())
 
-    assert sync.get_path_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH) == MD5
+    assert sync.get_path_md5(LOCATION) == MD5
 
 
 @pytest.mark.parametrize("output", [
@@ -42,37 +42,37 @@ def test_byte_output_is_decoded_for_a_checksum(rclone, monkeypatch):
 def test_an_unusable_checksum_response_yields_nothing(rclone, monkeypatch, output):
     record(monkeypatch, output = output)
 
-    assert sync.get_path_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH) is None
+    assert sync.get_path_md5(LOCATION) is None
 
 
 def test_a_checksum_without_rclone_yields_nothing(no_rclone, recording_command):
-    assert sync.get_path_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH) is None
+    assert sync.get_path_md5(LOCATION) is None
     assert recording_command.ran() is False
 
 
 def test_a_matching_checksum_is_recognised(rclone, monkeypatch):
     record(monkeypatch, output = "%s  Game.zip\n" % MD5)
 
-    assert sync.does_path_match_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH, MD5) is True
+    assert sync.does_path_match_md5(LOCATION, MD5) is True
 
 
 def test_a_checksum_comparison_ignores_case(rclone, monkeypatch):
     # rclone prints lowercase; the collection stores some hashes uppercase.
     record(monkeypatch, output = "%s  Game.zip\n" % MD5)
 
-    assert sync.does_path_match_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH, MD5.upper()) is True
+    assert sync.does_path_match_md5(LOCATION, MD5.upper()) is True
 
 
 def test_a_differing_checksum_is_not_a_match(rclone, monkeypatch):
     record(monkeypatch, output = "%s  Game.zip\n" % MD5)
 
-    assert sync.does_path_match_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH, "0" * 32) is False
+    assert sync.does_path_match_md5(LOCATION, "0" * 32) is False
 
 
 def test_a_missing_remote_file_never_matches(rclone, monkeypatch):
     record(monkeypatch, output = "file does not exist")
 
-    assert sync.does_path_match_md5(REMOTE, REMOTE_TYPE, REMOTE_PATH, MD5) is False
+    assert sync.does_path_match_md5(LOCATION, MD5) is False
 
 
 ###########################################################
@@ -82,20 +82,20 @@ def test_a_missing_remote_file_never_matches(rclone, monkeypatch):
 def test_a_modification_time_is_read_from_the_remote(rclone, monkeypatch):
     record(monkeypatch, output = "  1024 2024-01-02 03:04:05.000000000 Game.zip\n")
 
-    assert sync.get_path_mod_time(REMOTE, REMOTE_TYPE, REMOTE_PATH) > 0
+    assert sync.get_path_mod_time(LOCATION) > 0
 
 
 def test_a_modification_time_command_lists_with_details(rclone, recording_command):
-    sync.get_path_mod_time(REMOTE, REMOTE_TYPE, REMOTE_PATH)
+    sync.get_path_mod_time(LOCATION)
 
     assert recording_command.only()[1] == "lsl"
 
 
 def test_two_different_times_do_not_read_as_equal(rclone, monkeypatch):
     record(monkeypatch, output = "  1024 2024-01-02 03:04:05.000000000 Game.zip\n")
-    first = sync.get_path_mod_time(REMOTE, REMOTE_TYPE, REMOTE_PATH)
+    first = sync.get_path_mod_time(LOCATION)
     record(monkeypatch, output = "  1024 2025-06-07 08:09:10.000000000 Game.zip\n")
-    second = sync.get_path_mod_time(REMOTE, REMOTE_TYPE, REMOTE_PATH)
+    second = sync.get_path_mod_time(LOCATION)
 
     assert second > first
 
@@ -109,9 +109,9 @@ def test_two_different_times_do_not_read_as_equal(rclone, monkeypatch):
 def test_an_unusable_time_response_is_nothing(rclone, monkeypatch, output):
     record(monkeypatch, output = output)
 
-    assert sync.get_path_mod_time(REMOTE, REMOTE_TYPE, REMOTE_PATH) == 0
+    assert sync.get_path_mod_time(LOCATION) == 0
 
 
 def test_a_modification_time_without_rclone_is_nothing(no_rclone, recording_command):
-    assert sync.get_path_mod_time(REMOTE, REMOTE_TYPE, REMOTE_PATH) == 0
+    assert sync.get_path_mod_time(LOCATION) == 0
     assert recording_command.ran() is False

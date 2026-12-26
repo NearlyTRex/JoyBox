@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import autoinstall
+from joybox import runoptions
 
 
 ###########################################################
@@ -176,13 +177,13 @@ def test_an_empty_configuration_does_not_count(tmp_path):
 def test_a_pretend_run_needs_no_configuration(tmp_path):
     iso_dir = extracted_image(tmp_path, grub = None)
 
-    assert autoinstall.patch_boot_configs(str(iso_dir), pretend_run = True) is True
+    assert autoinstall.patch_boot_configs(str(iso_dir), flags = runoptions.CallFlags(pretend_run = True)) is True
 
 
 def test_a_pretend_run_leaves_the_configuration_alone(tmp_path):
     iso_dir = extracted_image(tmp_path)
 
-    assert autoinstall.patch_boot_configs(str(iso_dir), pretend_run = True) is True
+    assert autoinstall.patch_boot_configs(str(iso_dir), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert (iso_dir / "boot" / "grub" / "grub.cfg").read_text() == GRUB_CONFIG
 
 

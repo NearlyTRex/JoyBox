@@ -146,7 +146,7 @@ def test_a_transfer_to_a_missing_local_path_is_refused(tool, tmp_path):
 def test_excludes_on_the_command_line_replace_the_configured_ones(tool):
     tool.run(*sync_args(config.RemoteActionType.PUSH, "--excludes", "Cache, Temp,"))
 
-    assert tool.kwargs[0]["excludes"] == ["Cache", "Temp"]
+    assert tool.kwargs[0]["options"].excludes == ["Cache", "Temp"]
 
 
 @pytest.mark.parametrize("action", [config.RemoteActionType.DIFF, config.RemoteActionType.DIFFSYNC])

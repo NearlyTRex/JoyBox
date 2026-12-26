@@ -1,6 +1,7 @@
 # Local imports
 from joybox import config
 from joybox import logger
+from joybox import runoptions
 from joybox import toolbase
 from joybox import settings
 
@@ -48,7 +49,7 @@ def build_moonlight_command(moonlight_tool, host = None, app = None, pair = Fals
 
 # Start Moonlight streaming the given or configured host and app, or pair with or list the host;
 # quits when the options conflict, a host is needed but missing, or Moonlight fails
-def launch_moonlight(host = None, app = None, pair = False, list_apps = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def launch_moonlight(host = None, app = None, pair = False, list_apps = False, flags = runoptions.CallFlags()):
     moonlight_tool = Moonlight().get_installed_program()
     host = host or settings.get_value("Tools.Moonlight", "moonlight_host", "", throw_exception = False)
     app = app or settings.get_value("Tools.Moonlight", "moonlight_app", "", throw_exception = False)
@@ -59,6 +60,4 @@ def launch_moonlight(host = None, app = None, pair = False, list_apps = False, v
             "Pairing" if pair else "Listing apps"), quit_program = True)
     Moonlight().run_launch_command(
         build_moonlight_command(moonlight_tool, host, app, pair = pair, list_apps = list_apps),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

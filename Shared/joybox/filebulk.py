@@ -9,6 +9,7 @@ import glob
 from joybox import config
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import runtime
 from joybox import fileops
 
@@ -17,10 +18,10 @@ from joybox import fileops
 ###########################################################
 
 # False, logged and quitting when exit_on_failure, when a real run's source path is missing
-def _require_source(src, case_sensitive_paths, action, pretend_run, exit_on_failure):
-    if not pretend_run and not paths.does_path_exist(src, case_sensitive_paths):
+def _require_source(src, case_sensitive_paths, action, flags):
+    if not flags.pretend_run and not paths.does_path_exist(src, case_sensitive_paths):
         logger.log_error("Source %s does not exist, cannot %s" % (src, action))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             runtime.quit_program()
         return False
     return True
@@ -48,49 +49,40 @@ def _globbed_transfers(glob_pattern, dest_dir):
         dest_path = os.path.join(dest_dir, glob_file)
         yield src_path, dest_path, os.path.join(dest_dir, paths.get_filename_directory(glob_file))
 
-# Create one file's output directory and transfer it with the bulk options, quitting on
-# failure only when per_file_exit; with skip_on_error the failure goes to the error log
-def _transfer_listed_file(input_file, output_file, output_dir, delete_afterwards, options, per_file_exit):
-    verbose = options["verbose"]
-    pretend_run = options["pretend_run"]
+# Create one file's output directory and transfer it, quitting on failure only when the
+# flags say so; with skip_on_error the failure goes to the error log
+def _transfer_listed_file(input_file, output_file, output_dir, delete_afterwards, transfer_options, flags):
     success = fileops.make_directory(
         src = output_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = per_file_exit)
+        flags = flags)
     if not success:
-        if options["skip_on_error"]:
-            fileops.report_fileio_error(input_file, None, options["error_log_path"], verbose, pretend_run)
+        if transfer_options.skip_on_error:
+            fileops.report_fileio_error(input_file, None, transfer_options.error_log_path, flags)
         return False
     success = fileops.transfer_file(
         src = input_file,
         dest = output_file,
         delete_afterwards = delete_afterwards,
-        show_progress = options["show_progress"],
-        skip_existing = options["skip_existing"],
-        skip_identical = options["skip_identical"],
-        case_sensitive_paths = options["case_sensitive_paths"],
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = per_file_exit)
-    if not success and options["skip_on_error"]:
-        fileops.report_fileio_error(input_file, output_file, options["error_log_path"], verbose, pretend_run)
+        transfer_options = transfer_options.having(skip_on_error = False, error_log_path = None),
+        flags = flags)
+    if not success and transfer_options.skip_on_error:
+        fileops.report_fileio_error(input_file, output_file, transfer_options.error_log_path, flags)
     return success
 
-# Transfer each (input, output, output directory) with the bulk options; with skip_on_error,
-# count failures and warn about them under the operation's name, else stop with False at the first
-def _transfer_file_list(operation, transfers, delete_afterwards, options):
-    skip_on_error = options["skip_on_error"]
-    per_file_exit = options["exit_on_failure"] and not skip_on_error
+# Transfer each (input, output, output directory); with skip_on_error, count failures and
+# warn about them under the operation's name, else stop with False at the first
+def _transfer_file_list(operation, transfers, delete_afterwards, transfer_options, flags):
+    skip_on_error = transfer_options.skip_on_error
+    file_flags = flags.having(exit_on_failure = flags.exit_on_failure and not skip_on_error)
     failed_count = 0
     for input_file, output_file, output_dir in transfers:
-        if _transfer_listed_file(input_file, output_file, output_dir, delete_afterwards, options, per_file_exit):
+        if _transfer_listed_file(input_file, output_file, output_dir, delete_afterwards, transfer_options, file_flags):
             continue
         if not skip_on_error:
             return False
         failed_count += 1
-    if skip_on_error and failed_count > 0:
-        error_log_path = options["error_log_path"]
+    if failed_count > 0:
+        error_log_path = transfer_options.error_log_path
         logger.log_warning("%s: %d file(s) skipped due to errors%s" % (
             operation,
             failed_count,
@@ -102,144 +94,66 @@ def _transfer_file_list(operation, transfers, delete_afterwards, options):
 def copy_contents(
     src,
     dest,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
     ignore_symlinks = False,
     follow_symlink_dirs = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if not _require_source(src, case_sensitive_paths, "copy", pretend_run, exit_on_failure):
+    transfer_options = fileops.TransferOptions(),
+    flags = runoptions.CallFlags()):
+    if not _require_source(src, transfer_options.case_sensitive_paths, "copy", flags):
         return False
     return _transfer_file_list(
         operation = "copy_contents",
         transfers = _content_transfers(src, dest, ignore_symlinks, follow_symlink_dirs),
         delete_afterwards = False,
-        options = _bulk_options(
-            show_progress, skip_existing, skip_identical, skip_on_error, error_log_path,
-            case_sensitive_paths, verbose, pretend_run, exit_on_failure))
+        transfer_options = transfer_options,
+        flags = flags)
 
 # Move every file under src into dest keeping relative paths, leaving src's folders behind;
 # with skip_on_error, log failures and carry on; False when src is missing or a file fails
 def move_contents(
     src,
     dest,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
     ignore_symlinks = False,
     follow_symlink_dirs = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if not _require_source(src, case_sensitive_paths, "move", pretend_run, exit_on_failure):
+    transfer_options = fileops.TransferOptions(),
+    flags = runoptions.CallFlags()):
+    if not _require_source(src, transfer_options.case_sensitive_paths, "move", flags):
         return False
     return _transfer_file_list(
         operation = "move_contents",
         transfers = _content_transfers(src, dest, ignore_symlinks, follow_symlink_dirs),
         delete_afterwards = True,
-        options = _bulk_options(
-            show_progress, skip_existing, skip_identical, skip_on_error, error_log_path,
-            case_sensitive_paths, verbose, pretend_run, exit_on_failure))
+        transfer_options = transfer_options,
+        flags = flags)
 
 # Copy each file the glob matches into dest_dir, keeping its path relative to the glob's folder
 def copy_globbed_files(
     glob_pattern,
     dest_dir,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    transfer_options = fileops.TransferOptions(),
+    flags = runoptions.CallFlags()):
     return _transfer_file_list(
         operation = "copy_globbed_files",
         transfers = _globbed_transfers(glob_pattern, dest_dir),
         delete_afterwards = False,
-        options = _bulk_options(
-            show_progress, skip_existing, skip_identical, skip_on_error, error_log_path,
-            case_sensitive_paths, verbose, pretend_run, exit_on_failure))
+        transfer_options = transfer_options,
+        flags = flags)
 
 # Move each file the glob matches into dest_dir, keeping its path relative to the glob's folder
 def move_globbed_files(
     glob_pattern,
     dest_dir,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    transfer_options = fileops.TransferOptions(),
+    flags = runoptions.CallFlags()):
     return _transfer_file_list(
         operation = "move_globbed_files",
         transfers = _globbed_transfers(glob_pattern, dest_dir),
         delete_afterwards = True,
-        options = _bulk_options(
-            show_progress, skip_existing, skip_identical, skip_on_error, error_log_path,
-            case_sensitive_paths, verbose, pretend_run, exit_on_failure))
+        transfer_options = transfer_options,
+        flags = flags)
 
 ###########################################################
 # Smart copy/move utilities
 ###########################################################
-
-# Keyword options every bulk transfer and fileops.transfer_file take alike
-def _bulk_options(
-    show_progress,
-    skip_existing,
-    skip_identical,
-    skip_on_error,
-    error_log_path,
-    case_sensitive_paths,
-    verbose,
-    pretend_run,
-    exit_on_failure):
-    return {
-        "show_progress": show_progress,
-        "skip_existing": skip_existing,
-        "skip_identical": skip_identical,
-        "skip_on_error": skip_on_error,
-        "error_log_path": error_log_path,
-        "case_sensitive_paths": case_sensitive_paths,
-        "verbose": verbose,
-        "pretend_run": pretend_run,
-        "exit_on_failure": exit_on_failure
-    }
-
-# Create dest's parent, then copy or move a glob's matches, a directory's contents or one file
-# to dest, picking by what src names
-def _smart_transfer_by_kind(src, dest, delete_afterwards, ignore_symlinks, follow_symlink_dirs, options):
-    success = fileops.make_directory(
-        src = paths.get_filename_directory(dest),
-        verbose = options["verbose"],
-        pretend_run = options["pretend_run"],
-        exit_on_failure = options["exit_on_failure"])
-    if not success:
-        return False
-    if config.TOKEN_GLOB in paths.get_filename_basename(src):
-        transfer_globbed = move_globbed_files if delete_afterwards else copy_globbed_files
-        return transfer_globbed(glob_pattern = src, dest_dir = dest, **options)
-    if os.path.isdir(src):
-        transfer_contents = move_contents if delete_afterwards else copy_contents
-        return transfer_contents(
-            src = src,
-            dest = dest,
-            ignore_symlinks = ignore_symlinks,
-            follow_symlink_dirs = follow_symlink_dirs,
-            **options)
-    return fileops.transfer_file(src = src, dest = dest, delete_afterwards = delete_afterwards, **options)
 
 # Copy a glob's matches, a directory's contents or one file to dest, picking by what src names;
 # takes smart_transfer's options
@@ -251,26 +165,27 @@ def smart_copy(src, dest, **options):
 def smart_move(src, dest, **options):
     return smart_transfer(src, dest, delete_afterwards = True, **options)
 
-# smart_move when delete_afterwards is set, otherwise smart_copy
+# smart_move when delete_afterwards is set, otherwise smart_copy; a directory's symlinks can be ignored
 def smart_transfer(
     src,
     dest,
     delete_afterwards = False,
-    show_progress = False,
-    skip_existing = False,
-    skip_identical = False,
-    skip_on_error = False,
-    error_log_path = None,
-    case_sensitive_paths = True,
     ignore_symlinks = False,
-    follow_symlink_dirs = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    options = _bulk_options(
-        show_progress, skip_existing, skip_identical, skip_on_error, error_log_path,
-        case_sensitive_paths, verbose, pretend_run, exit_on_failure)
-    return _smart_transfer_by_kind(src, dest, delete_afterwards, ignore_symlinks, follow_symlink_dirs, options)
+    transfer_options = fileops.TransferOptions(),
+    flags = runoptions.CallFlags()):
+    success = fileops.make_directory(
+        src = paths.get_filename_directory(dest),
+        flags = flags)
+    if not success:
+        return False
+    options = {"transfer_options": transfer_options, "flags": flags}
+    if config.TOKEN_GLOB in paths.get_filename_basename(src):
+        transfer_globbed = move_globbed_files if delete_afterwards else copy_globbed_files
+        return transfer_globbed(glob_pattern = src, dest_dir = dest, **options)
+    if os.path.isdir(src):
+        transfer_contents = move_contents if delete_afterwards else copy_contents
+        return transfer_contents(src = src, dest = dest, ignore_symlinks = ignore_symlinks, **options)
+    return fileops.transfer_file(src = src, dest = dest, delete_afterwards = delete_afterwards, **options)
 
 ###########################################################
 # Sync utilities
@@ -282,26 +197,20 @@ def sync_contents(
     dest,
     ignore_symlinks = False,
     follow_symlink_dirs = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if not pretend_run and not paths.does_path_exist(src):
+    flags = runoptions.CallFlags()):
+    if not flags.pretend_run and not paths.does_path_exist(src):
         logger.log_error("Source %s does not exist, cannot sync" % src)
-        if exit_on_failure:
+        if flags.exit_on_failure:
             runtime.quit_program()
         return False
     success = fileops.make_directory(
         src = dest,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     success = fileops.remove_directory_contents(
         src = dest,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     return copy_contents(
@@ -309,54 +218,42 @@ def sync_contents(
         dest = dest,
         ignore_symlinks = ignore_symlinks,
         follow_symlink_dirs = follow_symlink_dirs,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Copy each file a glob matches into a glob destination's folder, or into a plain destination
 # treated as a directory and created when missing
-def sync_globbed_data(glob_pattern, data_dest, verbose = False, pretend_run = False, exit_on_failure = False):
+def sync_globbed_data(glob_pattern, data_dest, flags = runoptions.CallFlags()):
     dest_dir = data_dest
     if config.TOKEN_GLOB in paths.get_filename_basename(data_dest):
         dest_dir = os.path.dirname(data_dest)
     elif not fileops.make_directory(
         src = dest_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure):
+        flags = flags):
         return False
     return copy_globbed_files(
         glob_pattern = glob_pattern,
         dest_dir = dest_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Mirror a source into dest: a glob copies its matches into a glob dest's folder or a dest directory,
 # a directory syncs, a file copies; False when the source is none of these
-def sync_data(data_src, data_dest, verbose = False, pretend_run = False, exit_on_failure = False):
+def sync_data(data_src, data_dest, flags = runoptions.CallFlags()):
     if config.TOKEN_GLOB in paths.get_filename_basename(data_src):
         return sync_globbed_data(
             glob_pattern = data_src,
             data_dest = data_dest,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if os.path.isdir(data_src):
         return sync_contents(
             src = data_src,
             dest = data_dest,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if os.path.isfile(data_src):
         return smart_copy(
             src = data_src,
             dest = data_dest,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
-    if exit_on_failure:
+            flags = flags)
+    if flags.exit_on_failure:
         logger.log_error("Source %s does not exist, cannot sync" % data_src)
         runtime.quit_program()
     return False

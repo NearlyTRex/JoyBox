@@ -3,6 +3,7 @@ from joybox import config
 from joybox import logger
 from joybox import lockerinfo
 from joybox import lockersync
+from joybox import runoptions
 from joybox import runtime
 
 ###########################################################
@@ -18,9 +19,7 @@ def run_master_backup(
     rebuild_sidecars = True,
     recycle_orphans = False,
     skip_cache = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Default destinations
     if remote_locker_types is None:
@@ -39,13 +38,12 @@ def run_master_backup(
     return lockersync.sync_lockers(
         primary_locker_type = local_locker_type,
         secondary_locker_types = remote_locker_types,
-        skip_cache = skip_cache,
-        interactive = False,
-        recycle_orphans = recycle_orphans,
-        rebuild_sidecars = rebuild_sidecars,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        options = lockersync.LockerSyncOptions(
+            skip_cache = skip_cache,
+            interactive = False,
+            recycle_orphans = recycle_orphans,
+            rebuild_sidecars = rebuild_sidecars),
+        flags = flags)
 
 ###########################################################
 # Master Backup Command
@@ -90,18 +88,14 @@ def run_master_backup_or_quit(
     rebuild_sidecars = True,
     recycle_orphans = False,
     skip_cache = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     success = run_master_backup(
         local_locker_type = local_locker_type,
         remote_locker_types = remote_locker_types,
         rebuild_sidecars = rebuild_sidecars,
         recycle_orphans = recycle_orphans,
         skip_cache = skip_cache,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if success:
         logger.log_info("Master backup completed successfully")
     else:

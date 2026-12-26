@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from joybox import computer, config
 from joybox import filebulk
+from joybox import runoptions
 
 
 ###########################################################
@@ -156,7 +157,7 @@ def test_a_setup_packs_the_prefix_drive(world):
     assert packed == [{
         "input_dir": world.options.get_prefix_c_drive_real(),
         "output_image": "/out/Game.img",
-        "verbose": False, "pretend_run": False, "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
 
 
 def test_a_setup_uses_a_setup_prefix(world):
@@ -173,7 +174,7 @@ def test_a_setup_copies_the_download_beside_it(world):
 
     assert copied["src"] == "/downloads/Game"
     assert copied["dest"] == world.setup_dir
-    assert copied["skip_existing"] is True
+    assert copied["transfer_options"].skip_existing is True
 
 
 def test_a_setup_makes_the_emulator_drives(world):
@@ -267,11 +268,11 @@ def test_setup_files_can_be_kept(world):
 
 
 def test_the_run_settings_reach_every_step(world):
-    world.run(verbose = True, pretend_run = True, exit_on_failure = True)
-    flagged = [(name, kwargs) for name, kwargs in world.order if "pretend_run" in kwargs]
+    world.run(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
+    flagged = [(name, kwargs) for name, kwargs in world.order if "flags" in kwargs]
     dropped = [
         name for name, kwargs in flagged
-        if (kwargs["verbose"], kwargs["pretend_run"], kwargs["exit_on_failure"]) != (True, True, True)]
+        if kwargs["flags"] != runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)]
 
     assert flagged
     assert not dropped, dropped

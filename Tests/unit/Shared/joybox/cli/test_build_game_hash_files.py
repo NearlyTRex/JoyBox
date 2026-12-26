@@ -37,7 +37,7 @@ def tool(monkeypatch, isolated_settings):
         return harness.build
 
     def clean(**kwargs):
-        harness.cleaned.append((kwargs["game_subcategory"], kwargs["locker_root"]))
+        harness.cleaned.append((kwargs["game_categories"].subcategory, kwargs["locker_root"]))
         return harness.clean
 
     monkeypatch.setattr(gamecollection, "iterate_selected_game_infos", iterate)

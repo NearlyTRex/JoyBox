@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.emulators import rpcs3
 from emulator_helpers import (
     SETUP_METHODS, Game, Seams, check_configure_passes_the_setup_params_through,
@@ -134,12 +135,12 @@ def test_launching_a_psn_title_copies_its_licences_into_exdata(seams):
     make_cache(seams, "game.rap", "data.edat", "game.pkg")
     game = Game(str(seams.cache_dir), config.Platform.SONY_PLAYSTATION_NETWORK_PS3, "/saves/game")
 
-    launch_cmd(seams, game, pretend_run = True)
+    launch_cmd(seams, game, flags = runoptions.CallFlags(pretend_run = True))
 
     assert seams.copied.values("src", "dest") == [
         (str(seams.cache_dir / "data.edat"), "/saves/game/exdata"),
         (str(seams.cache_dir / "game.rap"), "/saves/game/exdata")]
-    assert seams.copied.calls[0]["pretend_run"] is True
+    assert seams.copied.calls[0]["flags"].pretend_run is True
 
 
 def test_launching_a_disc_title_copies_no_licences(seams):

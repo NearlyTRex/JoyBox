@@ -3,6 +3,7 @@ import os
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.gameinfo import jsonfile
 from joybox import validation
 from joybox import environment
@@ -72,22 +73,14 @@ class GameInfoBasics(jsonfile.GameInfoJson):
     def __init__(
         self,
         json_file = None,
-        game_supercategory = None,
-        game_category = None,
-        game_subcategory = None,
-        game_name = None,
+        game = None,
         remote_locker_type = None,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Json info
         super().__init__(json_file)
-        if not paths.is_path_file(self.json_file) and game_name is not None:
-            self.json_file = environment.get_game_json_metadata_file(
-                game_supercategory = game_supercategory,
-                game_category = game_category,
-                game_subcategory = game_subcategory,
-                game_name = game_name)
+        if not paths.is_path_file(self.json_file) and game is not None:
+            self.json_file = environment.get_game_json_metadata_file(*game)
         if not paths.is_path_file(self.json_file):
             raise FileNotFoundError("Unable to find associated json file: %s" % self.json_file)
 
@@ -95,32 +88,29 @@ class GameInfoBasics(jsonfile.GameInfoJson):
         self.metadata_file = None
 
         # Game info
-        self.game_supercategory = game_supercategory
-        self.game_category = game_category
-        self.game_subcategory = game_subcategory
-        self.game_name = game_name
+        self.game_supercategory = None
+        self.game_category = None
+        self.game_subcategory = None
+        self.game_name = None
         self.game_platform = None
 
         # Parse json file
         self.parse_json_file(
             json_file = self.json_file,
             remote_locker_type = remote_locker_type,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Parse game json
     def parse_json_file(
         self,
         json_file,
         remote_locker_type = None,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Read json data
         self.json_data = jsondata.JsonData(serialization.read_json_file(
             src = json_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure))
+            flags = flags))
 
         # Save json file
         self.json_file = json_file
@@ -226,46 +216,35 @@ class GameInfoBasics(jsonfile.GameInfoJson):
     # The game's JSON file as it is on disk, wrapped in JsonData for the game's platform
     def read_wrapped_json_data(
         self,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         return jsondata.JsonData(
             json_data = self.read_raw_json_data(
-                verbose = verbose,
-                exit_on_failure = exit_on_failure),
+                flags = flags),
             json_platform = self.get_platform())
 
     # Overwrite the game's JSON file with a JsonData wrapper's data
     def write_wrapped_json_data(
         self,
         json_wrapper,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         return self.write_raw_json_data(
             json_data = json_wrapper.get_data(),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Copy the non-empty persistent keys from memory into the JSON file on disk, leaving its
     # other keys as they are
     def update_json_file(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         json_wrapper = self.read_wrapped_json_data(
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         for key in config.persistent_json_keys:
             value = self.get_value(key)
             if value:
                 json_wrapper.set_value(key, value)
         return self.write_wrapped_json_data(
             json_wrapper = json_wrapper,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     # Path of the Pegasus metadata file listing this game's category and subcategory
     def get_metadata_file(self):

@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import fileops
 from joybox import fileedits
+from joybox import runoptions
 from file_helpers import write
 from fileops_helpers import read
 
@@ -112,7 +113,7 @@ def test_two_temporary_files_do_not_collide():
 ])
 def test_pretending_creates_nothing_temporary(creator):
     # The planned path comes back so a pretend run can carry on with it
-    created, result = creator(pretend_run = True)
+    created, result = creator(flags = runoptions.CallFlags(pretend_run = True))
 
     assert created is True
     assert not os.path.exists(result)
@@ -197,31 +198,6 @@ def test_empty_directories_are_pruned(tmp_path):
 
 
 ###########################################################
-# Symlinks
-###########################################################
-
-def test_a_symlink_is_created_and_resolves(tmp_path):
-    source = write(str(tmp_path / "real.txt"), "content")
-    link = str(tmp_path / "link.txt")
-
-    fileops.create_symlink(source, link)
-
-    assert os.path.islink(link)
-    assert os.path.realpath(link) == os.path.realpath(source)
-
-
-def test_removing_a_symlink_leaves_the_target(tmp_path):
-    source = write(str(tmp_path / "real.txt"), "content")
-    link = str(tmp_path / "link.txt")
-    fileops.create_symlink(source, link)
-
-    fileops.remove_symlink(link)
-
-    assert not os.path.exists(link)
-    assert os.path.isfile(source), "removing the link must not touch the target"
-
-
-###########################################################
 # Permissions
 ###########################################################
 
@@ -272,14 +248,14 @@ def test_a_file_is_marked_executable(tmp_path):
 def test_pretend_run_does_not_create(tmp_path):
     target = str(tmp_path / "new.txt")
 
-    assert fileops.touch_file(target, pretend_run = True) is True
+    assert fileops.touch_file(target, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(target)
 
 
 def test_pretend_run_does_not_make_directories(tmp_path):
     target = str(tmp_path / "new-dir")
 
-    fileops.make_directory(target, pretend_run = True)
+    fileops.make_directory(target, flags = runoptions.CallFlags(pretend_run = True))
 
     assert not os.path.exists(target)
 
@@ -287,7 +263,7 @@ def test_pretend_run_does_not_make_directories(tmp_path):
 def test_pretend_run_does_not_remove_a_file(tmp_path):
     target = write(str(tmp_path / "a.txt"), "content")
 
-    fileops.remove_file(target, pretend_run = True)
+    fileops.remove_file(target, flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.isfile(target)
 
@@ -297,7 +273,7 @@ def test_pretend_run_does_not_remove_a_directory(tmp_path):
     target.mkdir()
     write(str(target / "inner.txt"), "content")
 
-    fileops.remove_directory(str(target), pretend_run = True)
+    fileops.remove_directory(str(target), flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.isdir(str(target))
 
@@ -307,7 +283,7 @@ def test_pretend_run_does_not_empty_a_directory(tmp_path):
     target.mkdir()
     write(str(target / "inner.txt"), "content")
 
-    fileops.remove_directory_contents(str(target), pretend_run = True)
+    fileops.remove_directory_contents(str(target), flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.listdir(str(target)) == ["inner.txt"]
 
@@ -316,7 +292,7 @@ def test_pretend_run_does_not_edit_a_file(tmp_path):
     target = write(str(tmp_path / "config.txt"), "host = old\n")
 
     fileedits.replace_strings_in_file(
-        target, [{"from": "old", "to": "new"}], pretend_run = True)
+        target, [{"from": "old", "to": "new"}], flags = runoptions.CallFlags(pretend_run = True))
 
     assert read(target) == "host = old\n"
 
@@ -324,7 +300,7 @@ def test_pretend_run_does_not_edit_a_file(tmp_path):
 def test_pretend_run_does_not_append(tmp_path):
     target = write(str(tmp_path / "log.txt"), "first\n")
 
-    fileedits.append_line_to_file(target, "second", pretend_run = True)
+    fileedits.append_line_to_file(target, "second", flags = runoptions.CallFlags(pretend_run = True))
 
     assert read(target) == "first\n"
 
@@ -333,7 +309,7 @@ def test_pretend_run_does_not_copy(tmp_path):
     source = write(str(tmp_path / "a.txt"), "content")
     destination = str(tmp_path / "b.txt")
 
-    fileops.copy_file_or_directory(source, destination, pretend_run = True)
+    fileops.copy_file_or_directory(source, destination, flags = runoptions.CallFlags(pretend_run = True))
 
     assert not os.path.exists(destination)
 
@@ -342,81 +318,10 @@ def test_pretend_run_does_not_move(tmp_path):
     source = write(str(tmp_path / "a.txt"), "content")
     destination = str(tmp_path / "b.txt")
 
-    fileops.move_file_or_directory(source, destination, pretend_run = True)
+    fileops.move_file_or_directory(source, destination, flags = runoptions.CallFlags(pretend_run = True))
 
     assert os.path.isfile(source)
     assert not os.path.exists(destination)
-
-
-###########################################################
-# Symlinks
-###########################################################
-
-def test_a_symlink_is_created(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-    link = tmp_path / "link.txt"
-
-    assert fileops.create_symlink(str(target), str(link)) is True
-    assert link.is_symlink()
-    assert link.read_text() == "content"
-
-
-def test_a_symlink_creates_its_parent_directory(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-    link = tmp_path / "nested" / "deeper" / "link.txt"
-    fileops.create_symlink(str(target), str(link))
-
-    assert link.is_symlink()
-
-
-def test_a_symlink_replaces_an_existing_file(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("new content")
-    link = tmp_path / "link.txt"
-    link.write_text("stale content")
-    fileops.create_symlink(str(target), str(link))
-
-    assert link.is_symlink()
-    assert link.read_text() == "new content"
-
-
-def test_a_symlink_can_refuse_to_replace(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-    link = tmp_path / "link.txt"
-    link.write_text("stale content")
-
-    assert fileops.create_symlink(str(target), str(link), overwrite = False) is False
-    assert link.read_text() == "stale content"
-
-
-def test_a_symlink_to_a_directory_is_marked_as_one(tmp_path):
-    target = tmp_path / "realdir"
-    target.mkdir()
-    (target / "inside.txt").write_text("content")
-    link = tmp_path / "linkdir"
-    fileops.create_symlink(str(target), str(link))
-
-    assert link.is_symlink()
-    assert (link / "inside.txt").read_text() == "content"
-
-
-def test_a_symlink_resolves_to_its_target(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-    link = tmp_path / "link.txt"
-    link.symlink_to(target)
-
-    assert fileops.resolve_symlink(str(link)) == str(target.resolve())
-
-
-def test_a_plain_file_resolves_to_nothing(tmp_path):
-    target = tmp_path / "real.txt"
-    target.write_text("content")
-
-    assert fileops.resolve_symlink(str(target)) is None
 
 
 def test_a_symlink_is_removed_without_its_target(tmp_path):
@@ -428,31 +333,6 @@ def test_a_symlink_is_removed_without_its_target(tmp_path):
     assert fileops.remove_symlink(str(link)) is True
     assert not link.exists()
     assert target.exists()
-
-
-def test_a_symlinked_directory_becomes_a_real_one(tmp_path):
-    # Wine prefixes link the user directories out; replacing them keeps a
-    # game's writes inside the prefix.
-    real = tmp_path / "real"
-    real.mkdir()
-    (real / "keepme.txt").write_text("content")
-    root = tmp_path / "prefix"
-    root.mkdir()
-    (root / "Documents").symlink_to(real)
-
-    assert fileops.replace_symlinked_directories(str(root)) is True
-    assert (root / "Documents").is_dir()
-    assert not (root / "Documents").is_symlink()
-    assert real.exists()
-
-
-def test_replacing_symlinks_leaves_real_directories_alone(tmp_path):
-    root = tmp_path / "prefix"
-    (root / "Documents").mkdir(parents = True)
-    (root / "Documents" / "file.txt").write_text("content")
-    fileops.replace_symlinked_directories(str(root))
-
-    assert (root / "Documents" / "file.txt").read_text() == "content"
 
 
 ###########################################################
@@ -522,7 +402,7 @@ def test_pretending_does_not_lowercase(tmp_path):
     root = tmp_path / "tree"
     root.mkdir()
     (root / "FILE.TXT").write_text("content")
-    fileops.lowercase_all_paths(str(root), pretend_run = True)
+    fileops.lowercase_all_paths(str(root), flags = runoptions.CallFlags(pretend_run = True))
 
     assert (root / "FILE.TXT").exists()
 

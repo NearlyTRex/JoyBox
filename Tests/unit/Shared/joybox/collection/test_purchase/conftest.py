@@ -39,7 +39,7 @@ def collection(monkeypatch):
     monkeypatch.setattr(
         purchase.serialization, "search_json_files", lambda **kwargs: state["matches"])
     monkeypatch.setattr(
-        purchase.environment, "get_json_metadata_dir", lambda **kwargs: "/json")
+        purchase.environment, "get_json_metadata_dir", lambda *args: "/json")
     monkeypatch.setattr(
         purchase.prompts, "prompt_for_value",
         lambda message, default_value = None, **kwargs: (

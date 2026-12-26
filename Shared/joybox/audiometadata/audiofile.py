@@ -3,10 +3,12 @@
 # Imports
 import os
 import types
+import typing
 
 # Local imports
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 
 # The mutagen modules, classes and tag mappings the format mixins use, which AudioMetadata's
 # constructor sets
@@ -24,10 +26,11 @@ class MutagenLibrary:
     mp4_tag_mappings: dict[str, str]
     mp4_key_to_tag: dict[str, str]
 
-    # Give an opened audio file an empty tag when it has none
-    def ensure_tags(self, audio):
+    # An opened audio file's tag, first given an empty one when it has none
+    def ensure_tags(self, audio) -> typing.Any:
         if audio.tags is None:
             audio.add_tags()
+        return audio.tags
 
     # The file read as an MP3 with its ID3 tag
     def open_mp3_file(self, audio_file):
@@ -35,20 +38,20 @@ class MutagenLibrary:
 
 # The file opened by open_func, logging the action message when verbose; None, after logging
 # the error, when the file is missing or open_func raises error_class
-def load_audio_file(audio_file, open_func, error_class, failure_message, action_message, verbose = False, exit_on_failure = False):
+def load_audio_file(audio_file, open_func, error_class, failure_message, action_message, flags = runoptions.CallFlags()):
 
     # Check file exists
     if not paths.is_path_file(audio_file):
-        logger.log_error("Audio file not found: %s" % audio_file, quit_program = exit_on_failure)
+        logger.log_error("Audio file not found: %s" % audio_file, quit_program = flags.exit_on_failure)
         return None
 
     # Load audio file
-    if verbose:
+    if flags.verbose:
         logger.log_info(action_message)
     try:
         return open_func(audio_file)
     except error_class as e:
-        logger.log_error("%s: %s" % (failure_message, e), quit_program = exit_on_failure)
+        logger.log_error("%s: %s" % (failure_message, e), quit_program = flags.exit_on_failure)
         return None
 
 # Path, size, bitrate, length, sample rate, channels and tag presence of an opened audio file

@@ -36,10 +36,10 @@ def test_tag_passes_forced_tags_for_one_genre(tool):
 
     [call] = tool.actions
     assert call["action"] == config.AudioMetadataAction.TAG
-    assert call["genre_type"] == config.AudioGenreType.GAME
-    assert call["album_name"] == "Album"
-    assert call["force_tags"] == {"genre": "Chiptune"}
-    assert call["use_index_for_track_number"] is True
+    assert call["selection"].genre_type == config.AudioGenreType.GAME
+    assert call["selection"].album_name == "Album"
+    assert call["options"].tag_reading.force_tags == {"genre": "Chiptune"}
+    assert call["options"].tag_reading.use_index_for_track_number is True
     assert tool.all_genres == []
 
 
@@ -51,14 +51,14 @@ def test_an_invalid_forced_tag_stops_before_any_action(tool):
 def test_other_actions_take_no_forced_tags(tool):
     tool.run("-a", "Clear", "-g", "Radio")
 
-    assert [call["force_tags"] for call in tool.actions] == [None]
+    assert [call["options"].tag_reading.force_tags for call in tool.actions] == [None]
 
 
 def test_without_a_genre_every_genre_is_processed(tool):
     tool.run("-r", "Artist")
 
     assert tool.all_genres == [(None, "Artist")]
-    assert [call["genre_type"] for call in tool.actions] == [config.AudioGenreType.GAME, config.AudioGenreType.RADIO]
+    assert [call["selection"].genre_type for call in tool.actions] == [config.AudioGenreType.GAME, config.AudioGenreType.RADIO]
 
 
 def test_a_failed_action_exits_with_an_error(tool):

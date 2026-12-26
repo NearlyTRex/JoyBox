@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import fileops
 from joybox import filebulk
+from joybox import runoptions
 from file_helpers import tree, write
 from fileops_helpers import read
 
@@ -119,7 +120,7 @@ def test_pretending_does_not_copy_contents(tmp_path):
     write(source / "top.txt", "content")
     dest = str(tmp_path / "dest")
 
-    assert filebulk.copy_contents(str(source), dest, pretend_run = True) is True
+    assert filebulk.copy_contents(str(source), dest, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(dest)
 
 
@@ -127,7 +128,7 @@ def test_pretending_does_not_move_contents(tmp_path):
     source = tmp_path / "src"
     write(source / "top.txt", "content")
 
-    filebulk.move_contents(str(source), str(tmp_path / "dest"), pretend_run = True)
+    filebulk.move_contents(str(source), str(tmp_path / "dest"), flags = runoptions.CallFlags(pretend_run = True))
 
     assert tree(source) == ["top.txt"]
 
@@ -137,7 +138,7 @@ def test_copying_from_a_missing_source_can_quit_the_program(tmp_path):
         filebulk.copy_contents(
             str(tmp_path / "absent"),
             str(tmp_path / "dest"),
-            exit_on_failure = True)
+            flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_moving_from_a_missing_source_can_quit_the_program(tmp_path):
@@ -145,7 +146,7 @@ def test_moving_from_a_missing_source_can_quit_the_program(tmp_path):
         filebulk.move_contents(
             str(tmp_path / "absent"),
             str(tmp_path / "dest"),
-            exit_on_failure = True)
+            flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_identical_files_are_skipped_across_a_whole_tree(tmp_path):
@@ -156,7 +157,7 @@ def test_identical_files_are_skipped_across_a_whole_tree(tmp_path):
     write(dest / "same.txt", "same")
     write(dest / "differs.txt", "old")
 
-    filebulk.copy_contents(str(source), str(dest), skip_identical = True)
+    filebulk.copy_contents(str(source), str(dest), transfer_options = fileops.TransferOptions(skip_identical = True))
 
     assert read(dest / "differs.txt") == "new"
 
@@ -215,7 +216,7 @@ def test_pretending_does_not_move_globbed_files(tmp_path):
     source = tmp_path / "src"
     write(source / "keep.txt", "content")
 
-    filebulk.move_globbed_files(str(source / "*.txt"), str(tmp_path / "dest"), pretend_run = True)
+    filebulk.move_globbed_files(str(source / "*.txt"), str(tmp_path / "dest"), flags = runoptions.CallFlags(pretend_run = True))
 
     assert tree(source) == ["keep.txt"]
 
@@ -329,7 +330,7 @@ def test_syncing_from_a_missing_source_can_quit_the_program(tmp_path):
         filebulk.sync_contents(
             str(tmp_path / "absent"),
             str(tmp_path / "dest"),
-            exit_on_failure = True)
+            flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_pretending_does_not_sync(tmp_path):
@@ -338,7 +339,7 @@ def test_pretending_does_not_sync(tmp_path):
     dest = tmp_path / "dest"
     write(dest / "stale.txt", "stale")
 
-    filebulk.sync_contents(str(source), str(dest), pretend_run = True)
+    filebulk.sync_contents(str(source), str(dest), flags = runoptions.CallFlags(pretend_run = True))
 
     assert tree(dest) == ["stale.txt"]
 
@@ -410,7 +411,7 @@ def test_a_smart_copy_can_skip_an_existing_target(tmp_path):
     source.write_text("new")
     target = tmp_path / "target.txt"
     target.write_text("old")
-    filebulk.smart_copy(str(source), str(target), skip_existing = True)
+    filebulk.smart_copy(str(source), str(target), transfer_options = fileops.TransferOptions(skip_existing = True))
 
     assert target.read_text() == "old"
 
@@ -421,7 +422,7 @@ def test_a_smart_copy_skips_an_identical_target(tmp_path):
     target = tmp_path / "target.txt"
     target.write_text("same")
 
-    assert filebulk.smart_copy(str(source), str(target), skip_identical = True) is True
+    assert filebulk.smart_copy(str(source), str(target), transfer_options = fileops.TransferOptions(skip_identical = True)) is True
     assert target.read_text() == "same"
 
 

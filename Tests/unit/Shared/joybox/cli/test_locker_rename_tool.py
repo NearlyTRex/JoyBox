@@ -5,6 +5,7 @@ import pytest
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox import config
 from joybox import lockerrename
+from joybox import runoptions
 from joybox.cli import locker_rename_tool
 
 SRC = "Documents/Taxes/2024 Draft"
@@ -24,7 +25,7 @@ def test_the_paths_are_renamed_in_every_locker_by_default(tool):
 
     assert tool.rename.calls == [{
         "src": SRC, "dest": DEST, "locker_type": config.LockerType.ALL,
-        "verbose": False, "pretend_run": False, "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
 
 
 def test_one_locker_and_the_run_flags_are_passed_through(tool):
@@ -32,7 +33,7 @@ def test_one_locker_and_the_run_flags_are_passed_through(tool):
 
     call = tool.rename.calls[0]
     assert call["locker_type"] == config.LockerType.HETZNER
-    assert (call["verbose"], call["pretend_run"], call["exit_on_failure"]) == (True, True, True)
+    assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
 
 
 def test_the_preview_names_the_rename_and_the_lockers(tool):

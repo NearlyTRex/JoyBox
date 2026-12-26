@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, decompiler
 from fakes import RecordingCommand
 
@@ -258,7 +259,7 @@ def run_project_script(project, **kwargs):
 
 
 def test_launching_starts_pyghidra_with_the_ghidra_directory(ghidra):
-    assert decompiler.launch_program(verbose = True) is True
+    assert decompiler.launch_program(flags = runoptions.CallFlags(verbose = True)) is True
 
     assert ghidra["command"].only() == [ghidra["python"], "-m", "pyghidra", "-g"]
     options = ghidra["command"].options()
@@ -307,7 +308,7 @@ def test_a_missing_ghidra_install_directory_is_none(ghidra):
 
 
 def test_a_script_runs_against_the_project(ghidra, project):
-    assert run_project_script(project, verbose = True) is True
+    assert run_project_script(project, flags = runoptions.CallFlags(verbose = True)) is True
 
     assert ghidra["command"].only() == [
         ghidra["python"], os.path.join(project["script_path"], "export.py"),
@@ -329,7 +330,7 @@ def test_a_failed_script_is_reported(ghidra, project):
     ([], []),
 ])
 def test_script_arguments_follow_the_program_name(ghidra, project, script_args, tail):
-    assert run_project_script(project, script_args = script_args, verbose = True) is True
+    assert run_project_script(project, script_args = script_args, flags = runoptions.CallFlags(verbose = True)) is True
 
     assert ghidra["command"].only()[5:] == tail
 

@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import sourcebuild
 from fakes import failing
 from sourcebuild_helpers import GIT_URL, PATCH_BODY, TARBALL_URL, build_source
@@ -41,7 +42,7 @@ def test_a_git_source_is_checked_out_under_its_repo_name(builder):
 def test_a_git_checkout_starts_clean(builder):
     build_source()
 
-    assert builder["git"][0]["clean"] is True
+    assert builder["git"][0]["clone"].clean is True
 
 
 def test_a_git_branch_is_checked_out_when_named(builder):
@@ -251,10 +252,10 @@ def test_no_scratch_directory_builds_nothing(builder, monkeypatch):
 
 @pytest.mark.parametrize("flag", ["verbose", "pretend_run", "exit_on_failure"])
 def test_run_flags_reach_the_checkout_and_the_build(builder, flag):
-    build_source(**{flag: True})
+    build_source(flags = runoptions.CallFlags(**{flag: True}))
 
-    assert builder["git"][0][flag] is True
-    assert builder["commands"][-1]["kwargs"][flag] is True
+    assert getattr(builder["git"][0]["flags"], flag) is True
+    assert getattr(builder["commands"][-1]["kwargs"]["flags"], flag) is True
 
 
 @pytest.mark.parametrize("flag", ["verbose", "pretend_run", "exit_on_failure"])
@@ -263,7 +264,7 @@ def test_run_flags_reach_the_download_and_the_unpack(builder, monkeypatch, flag)
     monkeypatch.setattr(
         sourcebuild.archive, "extract_archive",
         lambda **kwargs: seen.append(kwargs) or True)
-    build_source(release_url = TARBALL_URL, **{flag: True})
+    build_source(release_url = TARBALL_URL, flags = runoptions.CallFlags(**{flag: True}))
 
-    assert builder["downloads"][0][flag] is True
-    assert seen[0][flag] is True
+    assert getattr(builder["downloads"][0]["flags"], flag) is True
+    assert getattr(seen[0]["flags"], flag) is True

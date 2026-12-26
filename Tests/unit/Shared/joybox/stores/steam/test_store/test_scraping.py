@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import datautils
+from joybox import runoptions
 from joybox.stores import steam
 
 
@@ -158,7 +159,7 @@ def test_no_browser_in_a_pretend_run_gives_no_metadata_without_retrying(steam_st
     connects = []
     monkeypatch.setattr(steam_store, "web_connect", lambda **kwargs: connects.append(kwargs) and None)
 
-    assert steam_store.get_latest_metadata(URL, pretend_run = True) is None
+    assert steam_store.get_latest_metadata(URL, flags = runoptions.CallFlags(pretend_run = True)) is None
     assert len(connects) == 1
 
 

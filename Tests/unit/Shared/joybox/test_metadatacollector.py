@@ -5,6 +5,7 @@ import pytest
 from joybox import config
 from joybox import metadatacollector
 from joybox import metadataentry
+from joybox import runoptions
 
 
 ###########################################################
@@ -110,7 +111,7 @@ def browser(monkeypatch):
             element.on_click()
         return True
 
-    def is_url_loaded(driver, url, verbose = False):
+    def is_url_loaded(driver, url, flags = runoptions.CallFlags()):
         return driver.url.startswith(url)
 
     monkeypatch.setattr(webpage, "create_web_driver", create_web_driver)
@@ -120,10 +121,10 @@ def browser(monkeypatch):
     monkeypatch.setattr(webpage, "get_element", get_element)
     monkeypatch.setattr(webpage, "click_element", click_element)
     monkeypatch.setattr(webpage, "is_url_loaded", is_url_loaded)
-    monkeypatch.setattr(webpage, "is_challenge_page", lambda driver, verbose = False: CHALLENGE in fake.page_for(driver.url))
-    monkeypatch.setattr(webpage, "get_element_text", lambda element, verbose = False: element.text if element else None)
-    monkeypatch.setattr(webpage, "get_element_children_text", lambda element, verbose = False: element.children_text)
-    monkeypatch.setattr(webpage, "get_element_link_url", lambda element, verbose = False: element.link)
+    monkeypatch.setattr(webpage, "is_challenge_page", lambda driver, flags = runoptions.CallFlags(): CHALLENGE in fake.page_for(driver.url))
+    monkeypatch.setattr(webpage, "get_element_text", lambda element, flags = runoptions.CallFlags(): element.text if element else None)
+    monkeypatch.setattr(webpage, "get_element_children_text", lambda element, flags = runoptions.CallFlags(): element.children_text)
+    monkeypatch.setattr(webpage, "get_element_link_url", lambda element, flags = runoptions.CallFlags(): element.link)
     monkeypatch.setattr(metadatacollector.webpage.datautils.time, "sleep", fake.slept.append)
     return fake
 
@@ -573,7 +574,7 @@ def test_every_browser_is_closed_once_when_all_attempts_fail(browser, collect, r
     ready(browser)
     browser.failed_loads = 99
 
-    assert collect(platform, name, verbose = True) is None
+    assert collect(platform, name, flags = runoptions.CallFlags(verbose = True)) is None
     assert len(browser.drivers) == 3
     assert browser.destroyed_drivers() == browser.drivers
     assert browser.slept == [2, 4]
@@ -636,17 +637,17 @@ def test_an_empty_result_after_a_failure_is_retried(browser, collect, ready, pla
 def test_the_browser_follows_the_callers_run_flags(browser, collect, ready, platform, name):
     ready(browser)
 
-    collect(platform, name, verbose = True, pretend_run = True)
+    collect(platform, name, flags = runoptions.CallFlags(verbose = True, pretend_run = True))
 
-    assert browser.created == [{"make_headless": True, "verbose": True, "pretend_run": True, "exit_on_failure": False}]
-    assert browser.destroyed[0][1] == {"verbose": True, "pretend_run": True, "exit_on_failure": False}
+    assert browser.created == [{"make_headless": True, "flags": runoptions.CallFlags(verbose = True, pretend_run = True)}]
+    assert browser.destroyed[0][1] == {"flags": runoptions.CallFlags(verbose = True, pretend_run = True)}
 
 
 @pytest.mark.parametrize("collect, ready, platform, name", COLLECTORS)
 def test_a_pretend_run_without_a_browser_does_not_retry(browser, collect, ready, platform, name):
     browser.failed_creates = 3
 
-    assert collect(platform, name, pretend_run = True) is None
+    assert collect(platform, name, flags = runoptions.CallFlags(pretend_run = True)) is None
     assert len(browser.created) == 1
     assert browser.slept == []
 
@@ -678,10 +679,10 @@ def test_all_sources_passes_the_callers_flags_to_each_source(monkeypatch):
     fake_source(monkeypatch, "tgdb", calls)
 
     metadatacollector.collect_metadata_from_all(PLATFORM, GAME_NAME, config.metadata_keys_downloadable,
-        verbose = True, pretend_run = True)
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True))
 
     expected = {"game_platform": PLATFORM, "game_name": GAME_NAME, "stats": None,
-        "verbose": True, "pretend_run": True}
+        "flags": runoptions.CallFlags(verbose = True, pretend_run = True)}
     assert calls == [("gamefaqs", expected), ("tgdb", expected)]
 
 

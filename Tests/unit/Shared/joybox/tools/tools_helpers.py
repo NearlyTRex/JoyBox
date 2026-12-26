@@ -9,8 +9,10 @@ from joybox import platform_info
 from joybox import programs
 from joybox import release
 from joybox import requirements
+from joybox import runoptions
 from joybox import sourcebuild
 from joybox import toolbase
+from fakes import flat_options
 
 # Every helper a tool's setup, offline setup or configure hands work to
 SEAMS = {
@@ -30,7 +32,7 @@ SEAMS = {
 # Choices a download makes that a stored install has to repeat
 KEYS = ["search_file", "install_files", "release_type", "chmod_files", "rename_files"]
 
-PARAMS = {"verbose": True, "pretend_run": True, "exit_on_failure": True}
+PARAMS = {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
 LOCKER = "test-locker"
 
 
@@ -67,7 +69,7 @@ class Steps:
 
     def seam(self, name):
         def step(*args, **kwargs):
-            self.calls.append((name, kwargs))
+            self.calls.append((name, flat_options(kwargs)))
             return len(self.calls) - 1 != self.fail_at
         return step
 

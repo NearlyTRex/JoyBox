@@ -1,10 +1,12 @@
-# Imports
+# Third-party imports
 import pytest
 
 # Local imports
 from joybox import config
 from joybox import release
+from joybox import runoptions
 from joybox.emulators import retroarch
+from joybox import emulatorcommon
 from emulator_helpers import ConfigureSeams, Release
 
 
@@ -72,12 +74,12 @@ def test_setup_downloads_the_program_and_cores_for_each_platform(download):
 
 
 def test_setup_passes_the_setup_params_through(download):
-    params = config.SetupParams(locker_type = "local", verbose = True, pretend_run = True, exit_on_failure = True)
+    params = config.SetupParams(locker_type = "local", flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     retroarch.RetroArch().setup(params)
 
     # The program and its cores per platform
-    assert [(call["locker_type"], call["verbose"], call["pretend_run"], call["exit_on_failure"])
+    assert [(call["locker_type"], call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure)
             for call in download.calls] == [("local", True, True, True)] * 2 * len(PLATFORMS)
 
 
@@ -167,7 +169,7 @@ def test_configure_fails_when_a_system_file_cannot_be_copied(configure):
 
 
 def test_a_pretend_configure_succeeds_without_real_hashes(configure):
-    assert retroarch.RetroArch().configure(config.SetupParams(pretend_run = True)) is True
+    assert retroarch.RetroArch().configure(config.SetupParams(flags = runoptions.CallFlags(pretend_run = True))) is True
     assert len(configure.copied) == 2 * len(retroarch.RetroArch().get_system_files())
 
 
@@ -212,7 +214,7 @@ def launcher(monkeypatch, tmp_path):
         lambda name, key, platform = None: values[key])
     monkeypatch.setattr(retroarch.programs, "get_emulator_program", lambda name: "/bin/retroarch")
     monkeypatch.setattr(retroarch.gui, "display_error_popup", popup)
-    monkeypatch.setattr(retroarch.emulatorbase.emulatorcommon, "simple_launch", simple_launch)
+    monkeypatch.setattr(emulatorcommon, "simple_launch", simple_launch)
     return {"launched": launched, "popups": popups, "cores_dir": cores_dir}
 
 

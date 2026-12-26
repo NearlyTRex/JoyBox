@@ -3,7 +3,9 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import audio
 from joybox import config
+from joybox import runoptions
 from joybox.cli import tag_audio_files
 
 
@@ -35,15 +37,11 @@ def test_a_named_genre_is_tagged_alone(tool):
     assert result is True
     assert tool.all_genres == []
     assert tool.tag.calls == [{
-        "genre_type": config.AudioGenreType.CLASSICAL,
-        "album_name": "Album",
-        "artist_name": "Artist",
+        "selection": audio.AlbumSelection(config.AudioGenreType.CLASSICAL, "Album", "Artist"),
         "extra_force_tags": {"album_artist": "Various"},
         "apply_tags": False,
         "clear_existing": True,
-        "verbose": False,
-        "pretend_run": False,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
 
 
 def test_without_a_genre_every_genre_is_processed(tool):
@@ -53,7 +51,7 @@ def test_without_a_genre_every_genre_is_processed(tool):
 
     assert result is False
     assert tool.all_genres == [("Album", None)]
-    assert tool.tag.values("genre_type") == [config.AudioGenreType.GAME]
+    assert tool.tag.values("selection") == [audio.AlbumSelection(config.AudioGenreType.GAME, "Album")]
     assert tool.tag.values("apply_tags") == [True]
     assert tool.tag.values("extra_force_tags") == [{}]
 

@@ -5,6 +5,7 @@ import os
 # Local imports
 from joybox import config
 from joybox import programs
+from joybox import runoptions
 from joybox import serialization
 from joybox import logger
 from joybox import settings
@@ -159,9 +160,7 @@ class Epic(storebase.StoreBase):
     # Sign in through Legendary's interactive auth; True at once when already signed in
     def login(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check if already logged in
         if self.is_logged_in():
@@ -180,9 +179,7 @@ class Epic(storebase.StoreBase):
         # Run login command
         return self.run_login_command(
             login_cmd = login_cmd,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
     ############################################################
     # Page
@@ -192,9 +189,7 @@ class Epic(storebase.StoreBase):
     def get_latest_url(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Check identifier
         if not self.is_valid_page_identifier(identifier):
@@ -204,9 +199,7 @@ class Epic(storebase.StoreBase):
         # Connect to web
         web_driver = self.web_connect(
             headless = True,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not web_driver:
             return None
 
@@ -215,14 +208,11 @@ class Epic(storebase.StoreBase):
             return self.find_best_store_url(
                 web_driver = web_driver,
                 identifier = identifier,
-                verbose = verbose,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
         finally:
             self.web_disconnect(
                 web_driver = web_driver,
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
 
     # Search the Epic store for the identifier and return the en-US page url of the closest title
     # above the match threshold, else of the first title that is the name with a subtitle; None otherwise
@@ -230,8 +220,7 @@ class Epic(storebase.StoreBase):
         self,
         web_driver,
         identifier,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get search terms
         search_terms = strings.encode_url_string(identifier.strip(), use_plus = True)
@@ -245,20 +234,19 @@ class Epic(storebase.StoreBase):
         first_card = webpage.wait_for_element(
             driver = web_driver,
             locator = webpage.ElementLocator(LOCATOR_SEARCH_CARD),
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not first_card:
             return None
 
         # Score each potential title compared to the original title
-        scores_list = self._score_search_results(web_driver, identifier, verbose = verbose)
+        scores_list = self._score_search_results(web_driver, identifier, flags = flags)
 
         # Get the best url match among results close enough to the name
         return _find_best_result_link(scores_list)
 
     # Each search result card, in store order, with its page url, its title's similarity ratio to
     # the identifier and whether its title is the identifier with a subtitle
-    def _score_search_results(self, web_driver, identifier, verbose = False):
+    def _score_search_results(self, web_driver, identifier, flags = runoptions.CallFlags()):
         scores_list = []
         game_cards = webpage.get_element(
             parent = web_driver,
@@ -270,14 +258,14 @@ class Epic(storebase.StoreBase):
             game_title_element = webpage.get_element(
                 parent = game_card,
                 locator = webpage.ElementLocator(LOCATOR_CARD_TITLE),
-                verbose = verbose)
+                flags = flags.having(exit_on_failure = False))
             game_card_text = webpage.get_element_children_text(game_title_element)
 
             # Get page url
             game_link_element = webpage.get_element(
                 parent = game_card,
                 locator = webpage.ElementLocator(LOCATOR_CARD_LINK),
-                verbose = verbose)
+                flags = flags.having(exit_on_failure = False))
             game_card_url = _normalize_store_page_url(webpage.get_element_attribute(game_link_element, "href")) if game_link_element else None
 
             # Add comparison score
@@ -295,21 +283,19 @@ class Epic(storebase.StoreBase):
     # Owned games with appname, title and Windows build, from a cache under a day old or else Legendary's list
     def get_latest_purchases(
         self,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get cache file path
         cache_dir = self.get_purchases_cache_dir()
         cache_file_purchases = paths.join_paths(cache_dir, "epic_purchases_cache.json")
 
         # Load from cache if available
-        cached_data = self.read_purchases_cache(cache_file_purchases, "Epic", verbose = verbose)
+        cached_data = self.read_purchases_cache(cache_file_purchases, "Epic", flags = flags)
         if cached_data is not None:
             return self.make_purchases(cached_data)
 
         # Get epic json
-        epic_json = self._list_owned_games(verbose = verbose, exit_on_failure = exit_on_failure)
+        epic_json = self._list_owned_games(flags = flags)
         if epic_json is None:
             return None
 
@@ -327,11 +313,11 @@ class Epic(storebase.StoreBase):
             purchases_data.append(purchase_data)
 
         # Save to cache
-        self.write_purchases_cache(cache_dir, cache_file_purchases, purchases_data, "Epic", verbose = verbose, pretend_run = pretend_run)
+        self.write_purchases_cache(cache_dir, cache_file_purchases, purchases_data, "Epic", flags = flags)
         return purchases
 
     # Legendary's JSON list of owned games; None, logged, when it gives no list
-    def _list_owned_games(self, verbose = False, exit_on_failure = False):
+    def _list_owned_games(self, flags = runoptions.CallFlags()):
 
         # Get script command
         script_cmd = programs.get_python_script_command("Legendary")
@@ -347,8 +333,7 @@ class Epic(storebase.StoreBase):
         # Run list command
         list_output = self.run_query_command(
             cmd = list_cmd,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags.having(pretend_run = False))
         if not list_output:
             logger.log_error("Unable to find epic purchases")
             return None
@@ -370,13 +355,11 @@ class Epic(storebase.StoreBase):
         self,
         identifier,
         branch = None,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Get game info
-        del branch, pretend_run
-        game_info = self._get_legendary_game_info(identifier, verbose = verbose, exit_on_failure = exit_on_failure)
+        del branch
+        game_info = self._get_legendary_game_info(identifier, flags = flags)
         if game_info is None:
             return None
 
@@ -393,7 +376,7 @@ class Epic(storebase.StoreBase):
         return json_data
 
     # The "game" section of Legendary's info json for the appname; None, logged, when unavailable
-    def _get_legendary_game_info(self, identifier, verbose = False, exit_on_failure = False):
+    def _get_legendary_game_info(self, identifier, flags = runoptions.CallFlags()):
 
         # Get script command
         script_cmd = programs.get_python_script_command("Legendary")
@@ -409,8 +392,7 @@ class Epic(storebase.StoreBase):
         # Run info command
         info_output = self.run_query_command(
             cmd = info_cmd,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags.having(pretend_run = False))
         if not info_output or "No game information available" in info_output:
             logger.log_error("Unable to find epic information for '%s'" % identifier)
             return None
@@ -432,39 +414,34 @@ class Epic(storebase.StoreBase):
     def get_latest_metadata(
         self,
         identifier,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
-        del exit_on_failure
+        flags = runoptions.CallFlags()):
         return self.scrape_latest_metadata(
             identifier = identifier,
-            scrape_func = lambda web_driver: self._scrape_metadata_page(web_driver, identifier, verbose = verbose),
+            scrape_func = lambda web_driver: self._scrape_metadata_page(web_driver, identifier, flags = flags.having(pretend_run = False)),
             store_label = "Epic",
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags)
 
     # Load the store page and read its description, genres and details into a metadata entry
-    def _scrape_metadata_page(self, web_driver, identifier, verbose = False):
+    def _scrape_metadata_page(self, web_driver, identifier, flags = runoptions.CallFlags()):
 
         # Load url
         self.load_scrape_page(web_driver, identifier)
         metadata_entry = metadataentry.MetadataEntry()
 
         # Look for game description
-        game_description = self.wait_for_page_text(web_driver, LOCATOR_DESCRIPTION, verbose = verbose)
+        game_description = self.wait_for_page_text(web_driver, LOCATOR_DESCRIPTION, flags = flags)
         if game_description:
             metadata_entry.set_description(game_description)
 
         # Look for game genres
-        self._read_page_genres(web_driver, metadata_entry, verbose = verbose)
+        self._read_page_genres(web_driver, metadata_entry, flags = flags)
 
         # Look for game details
         elements_details = webpage.get_element(
             parent = web_driver,
             locator = webpage.ElementLocator(LOCATOR_DETAIL_ROWS),
             all_elements = True,
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         for elements_detail in elements_details or []:
             element_detail_text = webpage.get_element_children_text(elements_detail)
             if element_detail_text:
@@ -472,13 +449,12 @@ class Epic(storebase.StoreBase):
         return metadata_entry
 
     # Set the entry's genres, joined with ";", from the links beside the page's "Genres" label
-    def _read_page_genres(self, web_driver, metadata_entry, verbose = False):
+    def _read_page_genres(self, web_driver, metadata_entry, flags = runoptions.CallFlags()):
         elements_game_genres = webpage.get_element(
             parent = web_driver,
             locator = webpage.ElementLocator(LOCATOR_GENRE_LINKS),
             all_elements = True,
-            verbose = verbose,
-            exit_on_failure = False)
+            flags = flags.having(exit_on_failure = False))
         game_genres = []
         for element_game_genre in elements_game_genres or []:
             game_genre_text = webpage.get_element_children_text(element_game_genre)

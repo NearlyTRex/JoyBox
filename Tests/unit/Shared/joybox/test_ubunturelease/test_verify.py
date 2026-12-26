@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import ubunturelease
 from ubunturelease_helpers import CHECKSUM, checksum_listing, image_named
 
@@ -151,7 +152,7 @@ def test_a_pretend_run_verifies_without_fetching_anything(monkeypatch, tmp_path)
 
     assert ubunturelease.verify_image_checksum(
         str(tmp_path / "ubuntu.iso"), "24.04", image_named("24.04.1"),
-        pretend_run = True) is True
+        flags = runoptions.CallFlags(pretend_run = True)) is True
 
 
 @pytest.mark.parametrize("actual,expected", [

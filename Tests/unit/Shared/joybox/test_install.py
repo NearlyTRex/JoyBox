@@ -8,6 +8,7 @@ import pytest
 from joybox import archive
 from joybox import fileops
 from joybox import install
+from joybox import runoptions
 from install_helpers import make_prefix, make_tree
 
 
@@ -41,7 +42,7 @@ def test_a_missing_directory_packs_nothing(tmp_path):
 def test_pretending_packs_nothing(tmp_path):
     prefix = make_prefix(tmp_path)
     image = tmp_path / "install.7z"
-    install.pack_install_image(str(prefix), str(image), pretend_run = True)
+    install.pack_install_image(str(prefix), str(image), flags = runoptions.CallFlags(pretend_run = True))
 
     assert not image.exists()
 

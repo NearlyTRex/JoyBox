@@ -1,4 +1,5 @@
 # Imports
+import inspect
 import types
 
 # Third-party imports
@@ -8,6 +9,8 @@ import pytest
 from joybox import config
 from joybox import programcatalog
 from joybox import programsetup
+from joybox import runoptions
+from fakes import flat_options
 
 
 ###########################################################
@@ -18,7 +21,7 @@ from joybox import programsetup
 # argument installs into the wrong place for every program at once.
 ###########################################################
 
-PARAMS = types.SimpleNamespace(verbose = True, pretend_run = False, exit_on_failure = False, locker_type = "LOCKER", skip_autobackup = True)
+PARAMS = types.SimpleNamespace(flags = runoptions.CallFlags(verbose = True), locker_type = "LOCKER", skip_autobackup = True)
 
 
 @pytest.fixture
@@ -52,7 +55,7 @@ def setup_world(monkeypatch):
 
     for module, function_name in programsetup.STEP_KINDS.values():
         def record(function_name = function_name, **kwargs):
-            state["calls"].append((function_name, kwargs))
+            state["calls"].append((function_name, flat_options(kwargs)))
             return state["results"].get(function_name, True)
         monkeypatch.setattr(module, function_name, record)
     return state
@@ -63,7 +66,8 @@ def run(state, steps, family = programcatalog.FAMILY_TOOLS, name = "Tool", offli
     return programsetup.run_setup_steps(family, name, offline = offline, setup_params = PARAMS)
 
 
-FLAGS = {"verbose": True, "pretend_run": False, "exit_on_failure": False}
+FLAGS = {"flags": runoptions.CallFlags(verbose = True)}
+REPOSITORY = {"github_user": "Someone", "github_repo": "Tool"}
 
 
 @pytest.mark.parametrize("kind, function_name", [
@@ -97,29 +101,29 @@ def test_a_library_clones_and_archives_once_its_dir_needs_filling(setup_world):
     # The gate is asked once for the group: the clone fills the dir the archive step would see.
     setup_world["needs_install"] = {("Tool", "library")}
     steps = [
-        {"kind": "github_repository", "platform": "lib", "for": "library", "github_branch": "{program_config:github_branch}"},
-        {"kind": "github_archive", "platform": "lib", "for": "library"},
+        {"kind": "github_repository", "platform": "lib", "for": "library", "github_branch": "{program_config:github_branch}", **REPOSITORY},
+        {"kind": "github_archive", "platform": "lib", "for": "library", **REPOSITORY},
     ]
 
     assert run(setup_world, steps) is True
     assert setup_world["gates"] == [("library", "Tool", "lib")]
     assert setup_world["calls"] == [
-        ("download_github_repository", {"github_branch": "tool:Tool:github_branch", "output_dir": "/libs/Tool/lib", **FLAGS}),
-        ("archive_github_repository", {"output_dir": "/libbackups/Tool/lib", "locker_type": "LOCKER", **FLAGS}),
+        ("download_github_repository", {"github_branch": "tool:Tool:github_branch", "output_dir": "/libs/Tool/lib", **REPOSITORY, **FLAGS}),
+        ("archive_github_repository", {"output_dir": "/libbackups/Tool/lib", "locker_type": "LOCKER", **REPOSITORY, **FLAGS}),
     ]
 
 
-def test_an_unset_config_value_is_passed_on_as_none(setup_world, monkeypatch):
+def test_an_unset_branch_leaves_the_clone_on_its_default(setup_world, monkeypatch):
     # A clone with no branch takes the repository's default one
     monkeypatch.setattr(programsetup.programs, "get_tool_config_value", lambda *args: None)
     setup_world["needs_install"] = {("Tool", "library")}
 
     run(setup_world, [{
         "kind": "github_repository", "platform": "lib", "for": "library",
-        "github_repo": "Tool", "github_branch": "{program_config:github_branch}"}])
+        "github_branch": "{program_config:github_branch}", **REPOSITORY}])
 
     assert setup_world["calls"][0][1]["github_repo"] == "Tool"
-    assert setup_world["calls"][0][1]["github_branch"] is None
+    assert "github_branch" not in setup_world["calls"][0][1]
 
 
 @pytest.mark.parametrize("kind, function_name", [
@@ -160,7 +164,7 @@ def test_a_path_config_value_is_the_programs_path_for_the_steps_platform(setup_w
 def test_a_path_config_value_may_name_a_sub_path(setup_world):
     setup_world["needs_install"] = {("Tool", "linux")}
 
-    run(setup_world, [{"kind": "github_repository", "platform": "linux", "output_dir": "{program_path_config:themes_dir}/Grid"}])
+    run(setup_world, [{"kind": "github_repository", "platform": "linux", "output_dir": "{program_path_config:themes_dir}/Grid", **REPOSITORY}])
 
     assert setup_world["calls"][0][1]["output_dir"] == "/tools/Tool/themes_dir/linux/Grid"
 
@@ -181,7 +185,7 @@ def test_a_failed_step_is_named_by_its_label(setup_world):
     setup_world["needs_install"] = {("Tool", "linux")}
     setup_world["results"]["download_github_repository"] = False
 
-    assert run(setup_world, [{"kind": "github_repository", "platform": "linux", "label": "Tool theme"}]) is False
+    assert run(setup_world, [{"kind": "github_repository", "platform": "linux", "label": "Tool theme", **REPOSITORY}]) is False
     assert setup_world["errors"] == ["Could not setup Tool theme"]
     assert "label" not in setup_world["calls"][0][1]
 
@@ -242,7 +246,7 @@ def test_default_run_flags_are_used_without_setup_params(setup_world):
     setup_world["needs_install"] = {("Tool", "linux")}
 
     assert programsetup.run_setup_steps(programcatalog.FAMILY_TOOLS, "Tool") is True
-    assert setup_world["calls"][0][1]["pretend_run"] is False
+    assert setup_world["calls"][0][1]["flags"].pretend_run is False
 
 
 def test_an_unknown_step_kind_is_refused(setup_world):
@@ -259,3 +263,20 @@ def test_every_program_files_steps_of_known_kinds(family, name):
     steps = programcatalog.get_setup_steps(family, name) + programcatalog.get_setup_steps(family, name, offline = True)
 
     assert [step["kind"] for step in steps if step["kind"] not in programsetup.STEP_KINDS] == []
+
+
+@pytest.mark.parametrize("family, name", [
+    (family, name) for family in (programcatalog.FAMILY_TOOLS, programcatalog.FAMILY_EMULATORS)
+    for name in programcatalog.load_family(family)])
+def test_every_program_step_gives_arguments_its_function_takes(family, name):
+    steps = programcatalog.get_setup_steps(family, name) + programcatalog.get_setup_steps(family, name, offline = True)
+
+    bound = []
+    for step in steps:
+        arguments = programsetup.get_added_arguments(name, step, PARAMS)
+        arguments.update({key: value for key, value in step.items() if key not in programsetup.STEP_KEYS})
+        module, function_name = programsetup.STEP_KINDS[step["kind"]]
+        taken = inspect.signature(getattr(module, function_name))
+        bound.append(taken.bind(**programsetup.group_arguments(step["kind"], arguments)).arguments["flags"])
+
+    assert bound == [PARAMS.flags] * len(steps)

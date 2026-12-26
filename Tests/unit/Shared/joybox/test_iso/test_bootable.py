@@ -1,5 +1,6 @@
 # Local imports
 from joybox import iso
+from joybox import runoptions
 from iso_helpers import bootable_command
 
 
@@ -114,10 +115,10 @@ def test_packing_runs_the_bootable_command(installed, recording_command, tmp_pat
 
     assert iso.create_bootable_iso(
         str(image), "/tree", volume_name = "A Volume",
-        efi_boot_image = "/work/efi.img") is True
+        boot_images = iso.BootImages(efi_boot_image = "/work/efi.img")) is True
     assert recording_command.only() == iso.get_bootable_iso_command(
         iso_tool = "/tools/xorriso", iso_file = str(image), source_dir = "/tree",
-        volume_name = "A Volume", efi_boot_image = "/work/efi.img")
+        volume_name = "A Volume", boot_images = iso.BootImages(efi_boot_image = "/work/efi.img"))
     assert str(image) in recording_command.options().get_output_paths()
 
 
@@ -141,4 +142,4 @@ def test_a_pack_that_writes_nothing_reports_failure(installed, recording_command
 
 def test_a_pretend_pack_succeeds_without_an_image(installed, recording_command, tmp_path):
     assert iso.create_bootable_iso(
-        str(tmp_path / "out.iso"), "/tree", pretend_run = True) is True
+        str(tmp_path / "out.iso"), "/tree", flags = runoptions.CallFlags(pretend_run = True)) is True

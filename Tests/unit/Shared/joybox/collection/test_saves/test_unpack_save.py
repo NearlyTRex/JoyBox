@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox.collection import saves
 from saves_helpers import FakeGameInfo, make_catalog
 
@@ -78,7 +79,7 @@ def test_an_explicit_archive_directory_is_used(packed_game, fake_archive, tmp_pa
 
 @pytest.mark.parametrize("verbose", [False, True])
 def test_nothing_packed_restores_nothing(game, fake_archive, verbose):
-    assert saves.unpack_save(game, verbose = verbose) is False
+    assert saves.unpack_save(game, flags = runoptions.CallFlags(verbose = verbose)) is False
     assert fake_archive.extracted == []
 
 
@@ -110,17 +111,17 @@ def test_an_extraction_that_restores_nothing_fails(packed_game, fake_archive):
 ###########################################################
 
 def test_a_pretend_run_reports_success_without_writing(packed_game, fake_archive):
-    assert saves.unpack_save(packed_game, pretend_run = True) is True
+    assert saves.unpack_save(packed_game, flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert not os.path.exists(packed_game.get_save_dir())
-    assert fake_archive.extracted[0]["pretend_run"] is True
+    assert fake_archive.extracted[0]["flags"].pretend_run is True
 
 
 def test_flags_reach_the_extractor(packed_game, fake_archive):
-    saves.unpack_save(packed_game, verbose = True, exit_on_failure = True)
+    saves.unpack_save(packed_game, flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))
 
-    assert fake_archive.extracted[0]["verbose"] is True
-    assert fake_archive.extracted[0]["exit_on_failure"] is True
+    assert fake_archive.extracted[0]["flags"].verbose is True
+    assert fake_archive.extracted[0]["flags"].exit_on_failure is True
 
 
 ###########################################################
@@ -148,9 +149,9 @@ def test_every_game_with_an_archive_is_unpacked(tmp_path, game, monkeypatch):
         return True
     monkeypatch.setattr(saves, "unpack_save", unpack_save)
 
-    assert saves.unpack_all_saves(pretend_run = True) is True
+    assert saves.unpack_all_saves(flags = runoptions.CallFlags(pretend_run = True)) is True
     assert [name for name, _ in unpacked] == ["First", "Third"]
-    assert unpacked[0][1]["pretend_run"] is True
+    assert unpacked[0][1]["flags"].pretend_run is True
 
 
 def test_a_game_without_an_archive_does_not_stop_unpacking(tmp_path, game, fake_archive, monkeypatch):

@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import syncremotes
 from joybox import arguments
@@ -40,17 +41,15 @@ def main():
     if not prompts.confirm_preview(args.no_preview, "Authorize %s" % args.locker_type, details):
         return None
     if args.pretend_run:
-        syncremotes.authorize_remote(remote[0], client[0], client[1], open_browser = not args.no_browser, pretend_run = True)
+        syncremotes.authorize_remote(remote[0], client[0], client[1], open_browser = not args.no_browser, flags = runoptions.CallFlags(pretend_run = True))
         return True
     return lockerauth.sign_in_locker(
         locker_type = args.locker_type,
         remote = remote,
         reference = reference,
-        options = options,
-        client = client,
-        folder_id = folder_id,
+        details = lockerauth.SignInDetails(options, client, folder_id),
         open_browser = not args.no_browser,
-        verbose = args.verbose)
+        flags = runoptions.CallFlags(verbose = args.verbose))
 
 # Run through the shared error handling
 def run():

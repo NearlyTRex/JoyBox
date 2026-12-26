@@ -24,9 +24,7 @@ class AppImageTool(toolbase.ToolBase):
             success = fileops.copy_file_or_directory(
                 src = paths.join_paths(environment.get_scripts_icons_dir(), "BostonIcons", "128", "mimes", "application-x-executable-script.svg"),
                 dest = paths.join_paths(programs.get_program_install_dir("AppImageTool", "linux"), "icon.svg"),
-                verbose = setup_params.verbose,
-                pretend_run = setup_params.pretend_run,
-                exit_on_failure = setup_params.exit_on_failure)
+                flags = setup_params.flags)
             if not success:
                 logger.log_error("Could not copy AppImageTool icons")
                 return False

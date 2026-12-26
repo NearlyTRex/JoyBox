@@ -2,7 +2,7 @@
 import pytest
 
 # Local imports
-from joybox import audio, config
+from joybox import audio, audiometadata, config
 
 
 ###########################################################
@@ -27,6 +27,7 @@ def music_root(tmp_path, monkeypatch):
 
 
 GENRE = config.AudioGenreType.members()[0]
+SELECTION = audio.AlbumSelection(GENRE)
 
 
 def make_album(root, *parts, tracks = ("01 - Track.mp3",)):
@@ -199,38 +200,36 @@ def actions(monkeypatch):
     (config.AudioMetadataAction.APPLY, "apply_audio_metadata_tags"),
 ])
 def test_each_action_reaches_its_handler(actions, action, expected):
-    assert audio.run_metadata_action(action, GENRE) is True
+    assert audio.run_metadata_action(action, SELECTION) is True
     assert [name for name, _ in actions] == [expected]
 
 
 def test_an_unknown_action_is_refused(actions):
-    assert audio.run_metadata_action("not-an-action", GENRE) is False
+    assert audio.run_metadata_action("not-an-action", SELECTION) is False
     assert actions == []
 
 
 def test_tagging_passes_its_options_through(actions):
+    reading = audiometadata.TagReadOptions(
+        exclude_comments = True, use_index_for_track_number = True, force_tags = {"genre": "Audiobook"})
     audio.run_metadata_action(
-        config.AudioMetadataAction.TAG, GENRE,
-        exclude_comments = True,
-        use_index_for_track_number = True,
-        force_tags = {"genre": "Audiobook"})
+        config.AudioMetadataAction.TAG, SELECTION, audio.MetadataOptions(tag_reading = reading))
     kwargs = actions[0][1]
 
-    assert kwargs["exclude_comments"] is True
-    assert kwargs["use_index_for_track_number"] is True
-    assert kwargs["force_tags"] == {"genre": "Audiobook"}
+    assert kwargs["options"] == reading
+    assert kwargs["selection"] == SELECTION
 
 
 def test_clearing_passes_artwork_preservation_through(actions):
     audio.run_metadata_action(
-        config.AudioMetadataAction.CLEAR, GENRE, preserve_artwork = True)
+        config.AudioMetadataAction.CLEAR, SELECTION, audio.MetadataOptions(preserve_artwork = True))
 
     assert actions[0][1]["preserve_artwork"] is True
 
 
 def test_applying_passes_the_clear_flag_through(actions):
     audio.run_metadata_action(
-        config.AudioMetadataAction.APPLY, GENRE, clear_existing = True)
+        config.AudioMetadataAction.APPLY, SELECTION, audio.MetadataOptions(clear_existing = True))
 
     assert actions[0][1]["clear_existing"] is True
 
@@ -259,42 +258,42 @@ def test_a_genre_with_no_albums_is_not_a_failure(monkeypatch):
     # Most genres are empty in a given library; that is not an error.
     monkeypatch.setattr(audio, "get_album_directories", lambda *args, **kwargs: [])
 
-    assert audio.tag_genre_with_policy(GENRE) is True
+    assert audio.tag_genre_with_policy(SELECTION) is True
 
 
 def test_a_genre_with_no_albums_tags_nothing(monkeypatch, policy):
     monkeypatch.setattr(audio, "get_album_directories", lambda *args, **kwargs: [])
-    audio.tag_genre_with_policy(GENRE)
+    audio.tag_genre_with_policy(SELECTION)
 
     assert policy == []
 
 
 def test_the_genre_tag_is_forced_to_the_folder(policy):
     # yt-dlp does not embed a genre, so the folder is the only source of truth.
-    audio.tag_genre_with_policy(GENRE)
+    audio.tag_genre_with_policy(SELECTION)
 
-    assert kwargs_for(policy, "build_audio_metadata_files")["force_tags"]["genre"] == \
+    assert kwargs_for(policy, "build_audio_metadata_files")["options"].force_tags["genre"] == \
         GENRE.value
 
 
 def test_comments_are_always_excluded(policy):
-    audio.tag_genre_with_policy(GENRE)
+    audio.tag_genre_with_policy(SELECTION)
 
-    assert kwargs_for(policy, "build_audio_metadata_files")["exclude_comments"] is True
+    assert kwargs_for(policy, "build_audio_metadata_files")["options"].exclude_comments is True
 
 
 def test_extra_force_tags_are_merged(policy):
-    audio.tag_genre_with_policy(GENRE, extra_force_tags = {"artist": "Someone"})
-    forced = kwargs_for(policy, "build_audio_metadata_files")["force_tags"]
+    audio.tag_genre_with_policy(SELECTION, extra_force_tags = {"artist": "Someone"})
+    forced = kwargs_for(policy, "build_audio_metadata_files")["options"].force_tags
 
     assert forced["artist"] == "Someone"
     assert forced["genre"] == GENRE.value
 
 
 def test_an_extra_tag_can_override_the_genre(policy):
-    audio.tag_genre_with_policy(GENRE, extra_force_tags = {"genre": "Override"})
+    audio.tag_genre_with_policy(SELECTION, extra_force_tags = {"genre": "Override"})
 
-    assert kwargs_for(policy, "build_audio_metadata_files")["force_tags"]["genre"] == \
+    assert kwargs_for(policy, "build_audio_metadata_files")["options"].force_tags["genre"] == \
         "Override"
 
 
@@ -304,9 +303,9 @@ def test_youtube_sourced_genres_renumber_by_index(policy, genre_value, monkeypat
     # correct numbering.
     genre = [entry for entry in config.AudioGenreType.members()
              if entry.value == genre_value][0]
-    audio.tag_genre_with_policy(genre)
+    audio.tag_genre_with_policy(audio.AlbumSelection(genre))
 
-    assert kwargs_for(policy, "build_audio_metadata_files")["use_index_for_track_number"] \
+    assert kwargs_for(policy, "build_audio_metadata_files")["options"].use_index_for_track_number \
         is True
 
 
@@ -315,28 +314,28 @@ def test_other_genres_keep_their_track_numbers(policy):
              if entry.value not in config.audio_track_index_genres]
     if not genre:
         pytest.skip("every genre renumbers by index")
-    audio.tag_genre_with_policy(genre[0])
+    audio.tag_genre_with_policy(audio.AlbumSelection(genre[0]))
 
-    assert kwargs_for(policy, "build_audio_metadata_files")["use_index_for_track_number"] \
+    assert kwargs_for(policy, "build_audio_metadata_files")["options"].use_index_for_track_number \
         is False
 
 
 def test_tags_are_applied_by_default(policy):
-    audio.tag_genre_with_policy(GENRE)
+    audio.tag_genre_with_policy(SELECTION)
 
     assert "apply_audio_metadata_tags" in [name for name, _ in policy]
 
 
 def test_tags_can_be_built_without_applying(policy):
     # The sidecars are written for review before anything touches the audio.
-    assert audio.tag_genre_with_policy(GENRE, apply_tags = False) is True
+    assert audio.tag_genre_with_policy(SELECTION, apply_tags = False) is True
     assert [name for name, _ in policy] == ["build_audio_metadata_files"]
 
 
 def test_a_failed_build_does_not_apply(monkeypatch, policy):
     monkeypatch.setattr(audio, "build_audio_metadata_files", lambda **kwargs: False)
 
-    assert audio.tag_genre_with_policy(GENRE) is False
+    assert audio.tag_genre_with_policy(SELECTION) is False
     assert [name for name, _ in policy] == []
 
 
@@ -432,7 +431,7 @@ def pipeline(music_root, monkeypatch):
 def test_an_artist_album_writes_under_the_artist(music_root, pipeline):
     make_album(music_root, GENRE.value, "Some Artist", "An Album")
 
-    assert audio.build_audio_metadata_files(GENRE) is True
+    assert audio.build_audio_metadata_files(SELECTION) is True
     assert pipeline.written == ["/meta/Some Artist/An Album.json"]
 
 
@@ -440,13 +439,13 @@ def test_a_failed_metadata_write_fails_the_build(music_root, pipeline, monkeypat
     make_album(music_root, GENRE.value, "An Album")
     monkeypatch.setattr(audio.serialization, "write_json_file", lambda **kwargs: False)
 
-    assert audio.build_audio_metadata_files(GENRE) is False
+    assert audio.build_audio_metadata_files(SELECTION) is False
 
 
 def test_an_artist_album_is_cleared(music_root, pipeline):
     album = make_album(music_root, GENRE.value, "Some Artist", "An Album")
 
-    assert audio.clear_audio_metadata_tags(GENRE) is True
+    assert audio.clear_audio_metadata_tags(SELECTION) is True
     assert pipeline.calls == [("clear", str(album))]
 
 
@@ -455,7 +454,7 @@ def test_a_failed_clear_stops_at_that_album(music_root, pipeline):
     make_album(music_root, GENRE.value, "First Album")
     make_album(music_root, GENRE.value, "Second Album")
 
-    assert audio.clear_audio_metadata_tags(GENRE) is False
+    assert audio.clear_audio_metadata_tags(SELECTION) is False
     assert len(pipeline.calls) == 1
 
 
@@ -488,7 +487,7 @@ def test_an_artist_album_reads_its_artist_sidecar(music_root, pipeline, sidecars
     album = make_album(music_root, GENRE.value, "Some Artist", "An Album")
     sidecars["/meta/Some Artist/An Album.json"] = {"tracks": ["one"]}
 
-    assert audio.apply_audio_metadata_tags(GENRE) is True
+    assert audio.apply_audio_metadata_tags(SELECTION) is True
     assert pipeline.calls == [("set", str(album), {"tracks": ["one"]})]
 
 
@@ -496,7 +495,7 @@ def test_an_unreadable_sidecar_fails_the_apply(music_root, pipeline, sidecars):
     make_album(music_root, GENRE.value, "An Album")
     sidecars["/meta/None/An Album.json"] = None
 
-    assert audio.apply_audio_metadata_tags(GENRE) is False
+    assert audio.apply_audio_metadata_tags(SELECTION) is False
     assert pipeline.calls == []
 
 
@@ -505,7 +504,7 @@ def test_a_failed_apply_stops_at_that_album(music_root, pipeline, sidecars):
     make_album(music_root, GENRE.value, "An Album")
     sidecars["/meta/None/An Album.json"] = {"tracks": []}
 
-    assert audio.apply_audio_metadata_tags(GENRE) is False
+    assert audio.apply_audio_metadata_tags(SELECTION) is False
 
 
 def test_without_a_genre_every_genres_albums_are_applied(music_root, pipeline, sidecars):
@@ -573,6 +572,6 @@ def test_a_missing_album_metadata_file_reads_as_none(tmp_path):
 
 
 def test_a_genre_tag_policy_forces_the_genre():
-    force_tags, _ = audio.get_genre_tag_policy(GENRE)
+    force_tags = audio.get_genre_tag_policy(GENRE).force_tags
 
     assert force_tags == {"genre": GENRE.value}

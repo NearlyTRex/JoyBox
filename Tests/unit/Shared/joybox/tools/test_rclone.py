@@ -9,6 +9,7 @@ from joybox import release
 from joybox import programs
 from joybox import config
 from joybox.tools import rclone
+from fakes import flat_options
 
 HETZNER_SECRET = "hetzner-secret"
 GDRIVE_SECRET = "gdrive-secret"
@@ -24,7 +25,7 @@ class Recorder:
         self.results = list(results or [])
 
     def __call__(self, **kwargs):
-        self.calls.append(kwargs)
+        self.calls.append(flat_options(kwargs))
         return self.results.pop(0) if self.results else True
 
 

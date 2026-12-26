@@ -13,6 +13,7 @@ from joybox import gamecollection
 from joybox import gameinfo
 from joybox import hashing
 from joybox import metadata
+from joybox import runoptions
 from joybox.cli import verify_game_files
 
 
@@ -30,7 +31,7 @@ class FakeGameInfo:
 
     games: ClassVar[dict] = {}
 
-    def __init__(self, json_file, verbose = False, pretend_run = False, exit_on_failure = False):
+    def __init__(self, json_file, flags = runoptions.CallFlags()):
         self.data = FakeGameInfo.games[os.path.basename(json_file)[:-len(".json")]]
 
     def get_files(self):
@@ -50,8 +51,8 @@ class FakeMetadata:
     def import_from_metadata_file(self, metadata_file):
         self.metadata_file = metadata_file
 
-    def verify_files(self, verbose = False, exit_on_failure = False):
-        FakeMetadata.verified.append((self.metadata_file, verbose, exit_on_failure))
+    def verify_files(self, flags = runoptions.CallFlags()):
+        FakeMetadata.verified.append((self.metadata_file, flags.verbose, flags.exit_on_failure))
 
 
 def read_json(path):

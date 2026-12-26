@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import iso
 from joybox import arguments
@@ -37,13 +38,12 @@ def main():
     # Extract disc image files
     iso.extract_disc_images(
         input_path = input_path,
-        filesystem = args.filesystem,
-        extract_method = args.extract_method,
-        skip_existing = args.skip_existing,
-        delete_originals = args.delete_originals,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        extraction = iso.DiscExtraction(
+            filesystem = args.filesystem,
+            extract_method = args.extract_method,
+            skip_existing = args.skip_existing,
+            delete_original = args.delete_originals),
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

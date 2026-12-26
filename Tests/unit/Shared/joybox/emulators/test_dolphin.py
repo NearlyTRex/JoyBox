@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.emulators import dolphin
 from emulator_helpers import (
     SETUP_METHODS, Seams, check_configure_passes_the_setup_params_through,
@@ -135,12 +136,12 @@ def test_install_addons_installs_each_wad_into_the_nand(seams, tmp_path):
     dlc = make_packages(tmp_path / "dlc", "channel.wad", "readme.txt")
     update = make_packages(tmp_path / "update", "v1.wad")
 
-    assert seams.emulator().install_addons(dlc_dirs = [dlc], update_dirs = [update], verbose = True) is True
+    assert seams.emulator().install_addons(dlc_dirs = [dlc], update_dirs = [update], flags = runoptions.CallFlags(verbose = True)) is True
 
     assert installed.values("src_wad_file", "nand_dir") == [
         (dlc + "/channel.wad", "/emu/Dolphin/setup_dir/None/Wii"),
         (update + "/v1.wad", "/emu/Dolphin/setup_dir/None/Wii")]
-    assert installed.calls[0]["verbose"] is True
+    assert installed.calls[0]["flags"].verbose is True
 
 
 def test_install_addons_stops_at_the_first_failed_wad(seams, tmp_path):

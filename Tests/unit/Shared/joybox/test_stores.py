@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import storebase
 
 
@@ -328,11 +329,11 @@ def test_a_pretend_scrape_opens_no_browser_and_does_not_retry(store_list, monkey
     sleeps = []
 
     def web_connect(**kwargs):
-        connects.append(kwargs.get("pretend_run"))
+        connects.append(kwargs["flags"].pretend_run)
     monkeypatch.setattr(store, "web_connect", web_connect)
     monkeypatch.setattr(datautils.time, "sleep", sleeps.append)
 
-    assert getattr(store, method)(identifier, pretend_run = True) is None
+    assert getattr(store, method)(identifier, flags = runoptions.CallFlags(pretend_run = True)) is None
     assert connects == [True]
     assert sleeps == []
 
@@ -420,8 +421,8 @@ def test_a_store_is_logged_in_only_on_request(store_list, monkeypatch):
 
     stores.get_store_by_name(config.StoreType.DISC.val())
     assert logins == []
-    stores.get_store_by_name(config.StoreType.DISC.val(), login = True, verbose = True)
-    assert logins == [{"verbose": True, "pretend_run": False, "exit_on_failure": False}]
+    stores.get_store_by_name(config.StoreType.DISC.val(), login = True, flags = runoptions.CallFlags(verbose = True))
+    assert logins == [{"flags": runoptions.CallFlags(verbose = True)}]
     assert stores.prepare_store(None, login = True) is None
 
 

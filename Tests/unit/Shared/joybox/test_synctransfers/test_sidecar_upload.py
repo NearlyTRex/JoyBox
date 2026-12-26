@@ -8,6 +8,8 @@ import pytest
 from joybox import fileops
 from joybox import hashutil
 from joybox import logger
+from joybox import runoptions
+from joybox import sync
 from joybox import synctransfers
 from sync_helpers import REMOTE, REMOTE_TYPE, make_database, read_database
 
@@ -44,7 +46,7 @@ def silent(monkeypatch):
 
 def upload(local_path, remote_path = TARGET, **kwargs):
     return synctransfers.upload_hash_sidecar_files(
-        remote_name = REMOTE, remote_type = REMOTE_TYPE, remote_path = remote_path,
+        remote = sync.Remote(REMOTE, REMOTE_TYPE, remote_path),
         local_path = str(local_path), local_root = ROOT, **kwargs)
 
 
@@ -67,7 +69,7 @@ def test_a_recorded_file_carries_its_hash_size_and_time(tree, remote, temp_dirs)
 def test_the_database_goes_back_beside_the_sidecar_root(tree, remote, temp_dirs):
     upload(tree)
 
-    assert remote.uploads[0]["remote_path"] == ROOT
+    assert remote.uploads[0]["remote"].path == ROOT
     assert os.path.basename(remote.uploads[0]["local_path"]) == synctransfers.HASH_DATABASE_FILE
 
 
@@ -95,7 +97,7 @@ def test_existing_records_are_kept(tree, remote, temp_dirs):
     upload(tree)
 
     assert "Other/kept.zip" in read_database(remote.store)
-    assert remote.downloads[0]["remote_path"] == synctransfers.get_hash_database_path(ROOT)
+    assert remote.downloads[0]["remote"].path == synctransfers.get_hash_database_path(ROOT)
 
 
 def test_an_existing_record_is_refreshed_by_default(tree, remote, temp_dirs):
@@ -107,7 +109,7 @@ def test_an_existing_record_is_refreshed_by_default(tree, remote, temp_dirs):
 
 def test_an_existing_record_can_be_left_alone(tree, remote, temp_dirs):
     make_database(remote.store, [{"file_path": "Roms/top.zip", "hash": "stale"}])
-    upload(tree, skip_existing = True)
+    upload(tree, hashing = synctransfers.SidecarHashing(skip_existing = True))
     recorded = read_database(remote.store)
 
     assert recorded["Roms/top.zip"]["hash"] == "stale"
@@ -134,17 +136,17 @@ def test_a_download_that_leaves_no_database_is_a_failure(tree, remote, temp_dirs
 
 def test_the_download_hands_on_its_run_flags(tree, remote, temp_dirs):
     make_database(remote.store, [{"file_path": "Other/kept.zip", "hash": "kkkk"}])
-    upload(tree, exit_on_failure = True, verbose = True)
+    upload(tree, flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))
 
-    assert remote.downloads[0]["exit_on_failure"] is True
-    assert remote.downloads[0]["verbose"] is True
+    assert remote.downloads[0]["flags"].exit_on_failure is True
+    assert remote.downloads[0]["flags"].verbose is True
 
 
 def test_a_pretend_run_changes_nothing_and_cleans_up(tree, remote, temp_dirs):
     make_database(remote.store, [{"file_path": "Other/kept.zip", "hash": "kkkk"}])
 
-    assert upload(tree, pretend_run = True) is True
-    assert remote.uploads[0]["pretend_run"] is True
+    assert upload(tree, flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert remote.uploads[0]["flags"].pretend_run is True
     assert list(read_database(remote.store)) == ["Other/kept.zip"]
     assert not os.path.exists(temp_dirs[0])
 
@@ -235,7 +237,7 @@ def test_an_unhashable_file_fails_the_update_but_keeps_the_rest(tree, remote, te
 
 
 def test_an_unhashable_file_stops_the_update_when_asked(tree, remote, temp_dirs, unreadable):
-    assert upload(tree, exit_on_failure = True, parallel_dirs = 1) is False
+    assert upload(tree, flags = runoptions.CallFlags(exit_on_failure = True), hashing = synctransfers.SidecarHashing(parallel_dirs = 1)) is False
     assert remote.uploads == []
 
 
@@ -252,7 +254,7 @@ def test_an_unhashable_file_in_a_large_directory_fails_the_update(tree, remote, 
 
 
 def test_an_unhashable_file_in_a_large_directory_stops_the_update_when_asked(tree, remote, temp_dirs, all_large, unreadable):
-    assert upload(tree, exit_on_failure = True) is False
+    assert upload(tree, flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert remote.uploads == []
     assert not os.path.exists(temp_dirs[0])
 

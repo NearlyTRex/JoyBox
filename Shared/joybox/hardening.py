@@ -13,6 +13,7 @@ import re
 
 # Local imports
 from joybox import logger
+from joybox import runoptions
 from joybox import serialization
 
 # What a single check concluded
@@ -355,7 +356,7 @@ CHECKS = [
 ]
 
 # Run every check against a connection
-def verify_hardening(connection, domain = None, public_ports = None, verbose = False):
+def verify_hardening(connection, domain = None, public_ports = None, flags = runoptions.CallFlags()):
     results = []
     for check in CHECKS:
         if check is check_rate_limiting:
@@ -364,6 +365,6 @@ def verify_hardening(connection, domain = None, public_ports = None, verbose = F
             results += check(connection, allowed_ports = DEFAULT_PUBLIC_PORTS + list(public_ports or []))
         else:
             results += check(connection)
-    if verbose:
+    if flags.verbose:
         logger.log_info(format_results(results))
     return results

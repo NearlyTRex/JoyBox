@@ -12,6 +12,7 @@ import urllib.parse
 from joybox import config
 from joybox import datautils
 from joybox import programs
+from joybox import runoptions
 from joybox import text
 from joybox import logger
 from joybox import paths
@@ -76,7 +77,7 @@ class ScrapeFailed(Exception):
     pass
 
 # Retry a scrape with the configured attempts and backoff, cleaning up between tries
-def retry_scrape(func, cleanup_func = None, verbose = False, operation_name = None):
+def retry_scrape(func, cleanup_func = None, flags = runoptions.CallFlags(), operation_name = None):
     return datautils.retry_with_backoff(
         func = func,
         retry_on = (ScrapeFailed, get_selenium_errors().WebDriverException),
@@ -84,7 +85,7 @@ def retry_scrape(func, cleanup_func = None, verbose = False, operation_name = No
         max_retries = get_fetch_retries(),
         initial_delay = get_fetch_retry_delay_seconds(),
         backoff_factor = 2,
-        verbose = verbose,
+        flags = flags,
         operation_name = operation_name)
 
 ###########################################################
@@ -236,9 +237,7 @@ def create_chrome_web_driver(
     profile_dir = None,
     binary_location = None,
     make_headless = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     if not _find_webdriver_tool("ChromeDriver"):
@@ -246,9 +245,9 @@ def create_chrome_web_driver(
 
     # Create web driver
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Creating chrome web driver")
-        if not pretend_run:
+        if not flags.pretend_run:
             driver_manager = _get_webdriver_manager("chrome").ChromeDriverManager()
             service = _get_selenium("webdriver.chrome.service").Service(
                 executable_path = driver_manager.install(),
@@ -258,9 +257,9 @@ def create_chrome_web_driver(
             return start_browser(_get_selenium("webdriver").Chrome, service, options)
         return None
     except (get_selenium_errors().WebDriverException, OSError, ValueError) as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("CreateChromeWebDriver: Failed to create web driver: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to create chrome web driver")
             logger.log_error(e)
             runtime.quit_program()
@@ -273,9 +272,7 @@ def create_firefox_web_driver(
     profile_dir = None,
     binary_location = None,
     make_headless = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get tool
     if not _find_webdriver_tool("GeckoDriver"):
@@ -283,9 +280,9 @@ def create_firefox_web_driver(
 
     # Create web driver
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Creating firefox web driver")
-        if not pretend_run:
+        if not flags.pretend_run:
             driver_manager = _get_webdriver_manager("firefox").GeckoDriverManager()
             service = _get_selenium("webdriver.firefox.service").Service(
                 executable_path = driver_manager.install(),
@@ -295,9 +292,9 @@ def create_firefox_web_driver(
             return start_browser(_get_selenium("webdriver").Firefox, service, options)
         return None
     except (get_selenium_errors().WebDriverException, OSError, ValueError) as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("CreateFirefoxWebDriver: Failed to create web driver: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to create firefox web driver")
             logger.log_error(e)
             runtime.quit_program()
@@ -319,9 +316,7 @@ def create_web_driver(
     download_dir = None,
     profile_dir = None,
     make_headless = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     driver_type = resolve_driver_type(driver_type)
     if driver_type == config.WebDriverType.FIREFOX:
         return create_firefox_web_driver(
@@ -329,39 +324,31 @@ def create_web_driver(
             profile_dir = profile_dir,
             binary_location = programs.get_tool_program("Firefox"),
             make_headless = make_headless,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if driver_type == config.WebDriverType.CHROME:
         return create_chrome_web_driver(
             download_dir = download_dir,
             profile_dir = profile_dir,
             binary_location = programs.get_tool_program("Chrome"),
             make_headless = make_headless,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if driver_type == config.WebDriverType.BRAVE:
         return create_chrome_web_driver(
             download_dir = download_dir,
             profile_dir = profile_dir,
             binary_location = programs.get_tool_program("Brave"),
             make_headless = make_headless,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return None
 
 # Quit the browser and stop its driver's process group; False when quitting fails
 def destroy_web_driver(
     driver,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Destroying web driver")
-        if not pretend_run and driver:
+        if not flags.pretend_run and driver:
             group_id = get_service_group(getattr(driver, "service", None))
             try:
                 # quit closes every window and stops the driver service, even
@@ -371,9 +358,9 @@ def destroy_web_driver(
                 stop_browser_group(group_id)
         return True
     except (get_selenium_errors().WebDriverException, OSError) as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("DestroyWebDriver: Failed to destroy web driver: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to destroy web driver")
             logger.log_error(e)
             runtime.quit_program()
@@ -383,67 +370,65 @@ def destroy_web_driver(
 def load_url(
     driver,
     url,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
-        if not is_session_valid(driver, verbose):
+        if not is_session_valid(driver, flags):
             return False
         if not url or not isinstance(url, str):
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("LoadUrl: Invalid URL provided")
             return False
         logger.log_info("Loading url %s" % url)
-        if not pretend_run:
+        if not flags.pretend_run:
             wait_for_page_load_turn(url)
             driver.get(url)
         return True
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("LoadUrl: Failed to load URL '%s': %s" % (url, str(e)))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to load url %s" % url)
             logger.log_error(e)
             runtime.quit_program()
     return False
 
 # Url the browser is showing; None when the session is gone
-def get_current_page_url(driver, verbose = False):
+def get_current_page_url(driver, flags = runoptions.CallFlags()):
     try:
-        if not is_session_valid(driver, verbose):
+        if not is_session_valid(driver, flags):
             return None
         return driver.current_url
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetCurrentPageUrl: Failed to get current URL: %s" % str(e))
         return None
 
 # Check if page url is loaded
-def is_url_loaded(driver, url, verbose = False):
-    if not is_session_valid(driver, verbose):
+def is_url_loaded(driver, url, flags = runoptions.CallFlags()):
+    if not is_session_valid(driver, flags):
         return False
     if not url or not isinstance(url, str):
-        if verbose:
+        if flags.verbose:
             logger.log_warning("IsUrlLoaded: Invalid URL provided")
         return False
-    current_url = get_current_page_url(driver, verbose)
+    current_url = get_current_page_url(driver, flags)
     if isinstance(current_url, str):
         return current_url.startswith(url)
     return False
 
 # Check if the page is a Cloudflare bot challenge instead of the requested content
-def is_challenge_page(driver, verbose = False):
+def is_challenge_page(driver, flags = runoptions.CallFlags()):
     try:
         by = _get_selenium("webdriver.common.by").By
-        if not is_session_valid(driver, verbose):
+        if not is_session_valid(driver, flags):
             return False
         if driver.find_elements(by.ID, "challenge-error-text"):
-            if verbose:
-                logger.log_warning("IsChallengePage: Bot challenge served for %s" % get_current_page_url(driver, verbose))
+            if flags.verbose:
+                logger.log_warning("IsChallengePage: Bot challenge served for %s" % get_current_page_url(driver, flags))
             return True
         return False
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("IsChallengePage: Failed to check for a bot challenge: %s" % str(e))
         return False
 
@@ -480,31 +465,31 @@ class ElementLocator(collections.namedtuple("ElementLocator", ["by_type", "by_va
         return (self.by_type, self.by_value)
 
 # Wait until the locators match as combine, all_of or any_of, asks; what was found, or None on timeout
-def _wait_for_elements(driver, locators, combine, wait_time, verbose, exit_on_failure):
+def _wait_for_elements(driver, locators, combine, wait_time, flags):
     if wait_time is None:
         wait_time = get_element_wait_seconds()
     try:
         support_ui = _get_selenium("webdriver.support.ui")
         expected_conditions = _get_selenium("webdriver.support.expected_conditions")
         if not locators:
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("WaitForElements: No locators provided")
             return None
-        if not is_session_valid(driver, verbose):
+        if not is_session_valid(driver, flags):
             return None
-        if verbose:
+        if flags.verbose:
             logger.log_info("WaitForElements: Waiting for %s %d element(s) (timeout: %d seconds)" % (combine, len(locators), wait_time))
             for i, locator in enumerate(locators):
                 logger.log_info("  Locator %d: %s" % (i + 1, str(locator.get())))
         conditions = [expected_conditions.presence_of_element_located(locator.get()) for locator in locators]
         result = support_ui.WebDriverWait(driver, wait_time).until(getattr(expected_conditions, combine)(*conditions))
-        if verbose:
+        if flags.verbose:
             logger.log_info("WaitForElements: Found successfully")
         return result
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("WaitForElements: Failed to find %s: %s" % (combine, str(e)))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error(e)
             runtime.quit_program()
     return None
@@ -515,9 +500,8 @@ def wait_for_all_elements(
     driver,
     locators = None,
     wait_time = None,
-    verbose = False,
-    exit_on_failure = False):
-    return _wait_for_elements(driver, locators, "all_of", wait_time, verbose, exit_on_failure)
+    flags = runoptions.CallFlags()):
+    return _wait_for_elements(driver, locators, "all_of", wait_time, flags)
 
 # Wait until any locator matches; the first found, or None on timeout; the configured
 # element wait by default
@@ -525,24 +509,23 @@ def wait_for_any_element(
     driver,
     locators = None,
     wait_time = None,
-    verbose = False,
-    exit_on_failure = False):
-    return _wait_for_elements(driver, locators, "any_of", wait_time, verbose, exit_on_failure)
+    flags = runoptions.CallFlags()):
+    return _wait_for_elements(driver, locators, "any_of", wait_time, flags)
 
 # Check if session is valid for driver or element
 def is_session_valid(
     obj,
-    verbose = False):
+    flags = runoptions.CallFlags()):
     try:
         if not obj:
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("Object session is None")
             return False
         # Reading the URL raises once the browser session has gone away
         getattr(obj, "current_url", None)
         return True
     except get_selenium_errors().WebDriverException:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("Object session invalid")
         return False
 
@@ -551,31 +534,30 @@ def wait_for_element(
     driver,
     locator,
     wait_time = None,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if wait_time is None:
         wait_time = get_element_wait_seconds()
     try:
         support_ui = _get_selenium("webdriver.support.ui")
         expected_conditions = _get_selenium("webdriver.support.expected_conditions")
-        if verbose:
+        if flags.verbose:
             logger.log_info("WaitForElement: Waiting for element (timeout: %d seconds)" % wait_time)
             logger.log_info("  Locator: %s" % str(locator.get()))
-        if not is_session_valid(driver, verbose):
+        if not is_session_valid(driver, flags):
             return None
         element = support_ui.WebDriverWait(driver, wait_time).until(expected_conditions.presence_of_element_located(locator.get()))
-        if verbose:
+        if flags.verbose:
             logger.log_info("WaitForElement: Element found successfully")
         return element
     except get_selenium_errors().TimeoutException:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("WaitForElement: Timeout waiting for element after %d seconds" % wait_time)
             logger.log_warning("  Locator: %s" % str(locator.get()))
         return None
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("WaitForElement: WebDriver error: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error(e)
             runtime.quit_program()
         return None
@@ -585,115 +567,112 @@ def get_element(
     parent,
     locator,
     all_elements = False,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("GetElement: Searching for element%s" % (" (all instances)" if all_elements else ""))
             logger.log_info("  Locator: %s" % str(locator.get()))
-        if not is_session_valid(parent, verbose):
+        if not is_session_valid(parent, flags):
             return None
         if all_elements:
             elements = parent.find_elements(*locator.get())
-            if verbose:
+            if flags.verbose:
                 logger.log_info("GetElement: Found %d element(s)" % len(elements))
             return elements
         element = parent.find_element(*locator.get())
-        if verbose:
+        if flags.verbose:
             logger.log_info("GetElement: Element found successfully")
         return element
     except get_selenium_errors().NoSuchElementException:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetElement: Element not found")
             logger.log_warning("  Locator: %s" % str(locator.get()))
         return None
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetElement: WebDriver error: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error(e)
             runtime.quit_program()
         return None
 
 # Visible text of an element; None for a missing or stale element
-def get_element_text(element, verbose = False):
+def get_element_text(element, flags = runoptions.CallFlags()):
     try:
         if not element:
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("GetElementText: Element is None")
             return None
         return element.text
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetElementText: Failed to get element text: %s" % str(e))
         return None
 
 # Value of an element's attribute; None when the element or attribute name is missing
-def get_element_attribute(element, attribute_name, verbose = False):
+def get_element_attribute(element, attribute_name, flags = runoptions.CallFlags()):
     try:
         if not element:
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("GetElementAttribute: Element is None")
             return None
         if not attribute_name or not isinstance(attribute_name, str):
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("GetElementAttribute: Invalid attribute name")
             return None
         return element.get_attribute(attribute_name)
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetElementAttribute: Failed to get attribute '%s': %s" % (attribute_name, str(e)))
         return None
 
 # Readable text extracted from an element's inner HTML; None when it has none
-def get_element_children_text(element, verbose = False):
+def get_element_children_text(element, flags = runoptions.CallFlags()):
     if not element:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetElementChildrenText: Element is None")
         return None
-    attribute = get_element_attribute(element, "innerHTML", verbose)
+    attribute = get_element_attribute(element, "innerHTML", flags)
     if attribute:
         return text.extract_web_text(attribute)
     return None
 
 # href of the first link inside an element; None when it contains no link
-def get_element_link_url(element, verbose = False):
+def get_element_link_url(element, flags = runoptions.CallFlags()):
     try:
         if not element:
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("GetElementLinkUrl: Element is None")
             return None
-        link_element = get_element(parent = element, locator = ElementLocator({"tag": "a"}), verbose = verbose)
+        link_element = get_element(parent = element, locator = ElementLocator({"tag": "a"}), flags = flags.having(exit_on_failure = False))
         if link_element:
-            return get_element_attribute(link_element, "href", verbose)
+            return get_element_attribute(link_element, "href", flags)
         return None
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetElementLinkUrl: Failed to get element link URL: %s" % str(e))
         return None
 
 # Click an element unless pretending; False when it is missing or the click fails
 def click_element(
     element,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
         if not element:
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("ClickElement: Element is None")
             return False
-        if verbose:
+        if flags.verbose:
             logger.log_info("ClickElement: Attempting to click element")
-        if not pretend_run:
+        if not flags.pretend_run:
             element.click()
-        if verbose:
+        if flags.verbose:
             logger.log_info("ClickElement: Successfully clicked element")
         return True
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("ClickElement: Failed to click element: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to click element")
             logger.log_error(e)
             runtime.quit_program()
@@ -703,29 +682,27 @@ def click_element(
 def send_keys_to_element(
     element,
     keys,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
         if not element:
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("SendKeysToElement: Element is None")
             return False
         if keys is None:
-            if verbose:
+            if flags.verbose:
                 logger.log_warning("SendKeysToElement: Keys is None")
             return False
-        if verbose:
+        if flags.verbose:
             logger.log_info("SendKeysToElement: Attempting to send keys to element (%d characters)" % len(str(keys)))
-        if not pretend_run:
+        if not flags.pretend_run:
             element.send_keys(keys)
-        if verbose:
+        if flags.verbose:
             logger.log_info("SendKeysToElement: Successfully sent keys to element")
         return True
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("SendKeysToElement: Failed to send keys: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to send keys to element")
             logger.log_error(e)
             runtime.quit_program()
@@ -734,55 +711,51 @@ def send_keys_to_element(
 # Scroll the window to the bottom of the document; False when the session is gone
 def scroll_to_end_of_page(
     driver,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
-        if not is_session_valid(driver, verbose):
+        if not is_session_valid(driver, flags):
             return False
-        if verbose:
+        if flags.verbose:
             logger.log_info("Scrolling to end of page")
-        if not pretend_run:
+        if not flags.pretend_run:
             driver.execute_script("window.scrollTo(0, document.body.scrollHeight)")
         return True
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("ScrollToEndOfPage: Failed to scroll: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to scroll to end of page")
             logger.log_error(e)
             runtime.quit_program()
         return False
 
 # Load url in the driver for get_page_source; False when it is not a string or does not load
-def _load_page_url(driver, url, verbose, pretend_run, exit_on_failure):
+def _load_page_url(driver, url, flags):
     if not isinstance(url, str):
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetPageSource: Invalid URL provided")
         return False
-    return load_url(driver, url, verbose, pretend_run, exit_on_failure)
+    return load_url(driver, url, flags)
 
 # Current page HTML, loading url first when given; empty on a pretend run, None on failure
 def get_page_source(
     driver,
     url = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
-        if not is_session_valid(driver, verbose):
+        if not is_session_valid(driver, flags):
             return None
-        if url and not _load_page_url(driver, url, verbose, pretend_run, exit_on_failure):
+        if url and not _load_page_url(driver, url, flags):
             return None
-        if verbose:
+        if flags.verbose:
             logger.log_info("Getting page source")
-        if not pretend_run:
+        if not flags.pretend_run:
             return str(driver.page_source)
         return ""
     except get_selenium_errors().WebDriverException as e:
-        if verbose:
+        if flags.verbose:
             logger.log_warning("GetPageSource: Failed to get page source: %s" % str(e))
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to get page source")
             logger.log_error(e)
             runtime.quit_program()

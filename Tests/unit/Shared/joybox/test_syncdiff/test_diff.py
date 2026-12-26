@@ -8,12 +8,13 @@ import pytest
 from joybox import fileops
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import sync
 from joybox import syncdiff
 from joybox import synctransfers
 from joybox import fileedits
-from sync_helpers import REMOTE, REMOTE_TYPE, LOCAL, REMOTE_PATH
+from sync_helpers import LOCATION, LOCAL, REMOTE_PATH
 
 
 ###########################################################
@@ -22,8 +23,7 @@ from sync_helpers import REMOTE, REMOTE_TYPE, LOCAL, REMOTE_PATH
 
 def run_diff(tmp_path, **kwargs):
     defaults = dict(
-        remote_name = REMOTE, remote_type = REMOTE_TYPE,
-        remote_path = REMOTE_PATH, local_path = LOCAL)
+        remote = LOCATION, local_path = LOCAL)
     defaults.update(kwargs)
     return syncdiff.diff_files(**defaults)
 
@@ -65,13 +65,13 @@ def test_a_diff_without_report_paths_runs_a_plain_check(rclone, recording_comman
 
 def test_each_report_path_gets_its_flag(rclone, recording_command, quiet, tmp_path, sorted_files):
     reports = {
-        "diff_combined_path": "--combined",
-        "diff_intersected_path": "--differ",
-        "diff_missing_src_path": "--missing-on-src",
-        "diff_missing_dest_path": "--missing-on-dst",
-        "diff_error_path": "--error",
+        "combined": "--combined",
+        "intersected": "--differ",
+        "missing_src": "--missing-on-src",
+        "missing_dest": "--missing-on-dst",
+        "error": "--error",
     }
-    run_diff(tmp_path, **{name: str(tmp_path / name) for name in reports})
+    run_diff(tmp_path, diff_paths = syncdiff.DiffPaths(**{name: str(tmp_path / name) for name in reports}))
 
     values = {name: recording_command.value_after(flag) for name, flag in reports.items()}
 
@@ -85,7 +85,7 @@ def test_a_quick_diff_compares_sizes_only(rclone, recording_command, quiet, tmp_
 
 
 def test_a_verbose_diff_shows_progress(rclone, recording_command, quiet, tmp_path):
-    run_diff(tmp_path, verbose = True)
+    run_diff(tmp_path, flags = runoptions.CallFlags(verbose = True))
 
     assert "--progress" in recording_command.only()
 
@@ -100,7 +100,7 @@ def test_the_combined_report_is_summarised(rclone, recording_command, monkeypatc
     combined.write_text("= same\n- remote_only\n+ local_only\n* changed\n! broken\n? other\n= also_same\n")
     messages = []
     monkeypatch.setattr(logger, "log_info", messages.append)
-    run_diff(tmp_path, diff_combined_path = str(combined))
+    run_diff(tmp_path, diff_paths = syncdiff.DiffPaths(combined = str(combined)))
 
     assert "Number of unchanged files: 2" in messages
     assert "Number of changed files: 1" in messages
@@ -114,8 +114,8 @@ def test_every_written_report_is_sorted(rclone, recording_command, quiet, tmp_pa
     written.write_text("b\na\n")
     run_diff(
         tmp_path,
-        diff_combined_path = str(tmp_path / "never-written.txt"),
-        diff_intersected_path = str(written))
+        diff_paths = syncdiff.DiffPaths(
+            combined = str(tmp_path / "never-written.txt"), intersected = str(written)))
 
     assert sorted_files == [str(written)]
 
@@ -130,7 +130,8 @@ def transfers(monkeypatch):
 
     def recorder(kind):
         def record_call(**kwargs):
-            listed = kwargs.get("files_from")
+            listed = kwargs["files_from"] if "files_from" in kwargs else kwargs["options"].files_from
+            kwargs["list_path"] = listed
             kwargs["listed"] = None
             if listed and os.path.exists(listed):
                 with open(listed, encoding = "utf-8") as handle:
@@ -155,7 +156,7 @@ def generated_diffs(monkeypatch, transfers):
     def fake_diff(**kwargs):
         transfers["diff"].append(kwargs)
         for key, lines in reports.items():
-            with open(kwargs[key], "w", encoding = "utf-8") as handle:
+            with open(getattr(kwargs["diff_paths"], key), "w", encoding = "utf-8") as handle:
                 handle.write("".join(line + "\n" for line in lines))
         return True
 
@@ -163,16 +164,13 @@ def generated_diffs(monkeypatch, transfers):
     return reports
 
 
-def run_diff_sync(**kwargs):
-    defaults = dict(
-        remote_name = REMOTE, remote_type = REMOTE_TYPE,
-        remote_path = REMOTE_PATH, local_path = LOCAL)
-    defaults.update(kwargs)
-    return syncdiff.diff_sync_files(**defaults)
+def run_diff_sync(excludes = None, flags = runoptions.CallFlags(), **options):
+    return syncdiff.diff_sync_files(
+        LOCATION, LOCAL, excludes = excludes, options = syncdiff.DiffSyncOptions(**options), flags = flags)
 
 
 def test_without_a_diff_directory_the_diffs_are_generated(generated_diffs, transfers):
-    generated_diffs["diff_missing_dest_path"] = ["new.zip"]
+    generated_diffs["missing_dest"] = ["new.zip"]
 
     assert run_diff_sync() is True
     assert transfers["upload"][0]["listed"] == "new.zip"
@@ -181,17 +179,17 @@ def test_without_a_diff_directory_the_diffs_are_generated(generated_diffs, trans
 @pytest.mark.parametrize("diff_dir", [None, ""])
 def test_a_generated_diff_directory_is_removed_afterwards(generated_diffs, transfers, diff_dir):
     run_diff_sync(diff_dir = diff_dir)
-    used = os.path.dirname(transfers["diff"][0]["diff_combined_path"])
+    used = os.path.dirname(transfers["diff"][0]["diff_paths"].combined)
 
     assert not os.path.exists(used)
 
 
 def test_a_generated_diff_directory_is_removed_after_a_failure(generated_diffs, transfers, monkeypatch):
-    generated_diffs["diff_missing_dest_path"] = ["new.zip"]
+    generated_diffs["missing_dest"] = ["new.zip"]
     monkeypatch.setattr(synctransfers, "upload_files_to_remote", lambda **kwargs: False)
 
     assert run_diff_sync() is False
-    assert not os.path.exists(os.path.dirname(transfers["diff"][0]["diff_combined_path"]))
+    assert not os.path.exists(os.path.dirname(transfers["diff"][0]["diff_paths"].combined))
 
 
 def test_a_given_diff_directory_is_read_not_regenerated(generated_diffs, transfers, tmp_path):
@@ -210,21 +208,21 @@ def test_no_diff_directory_and_no_temporary_one_is_a_failure(transfers, monkeypa
 
 
 @pytest.mark.parametrize("kind,report,options", [
-    ("upload", "diff_missing_dest_path", {}),
-    ("download", "diff_missing_src_path", {}),
-    ("recycle", "diff_missing_src_path", {"recycle_missing": True}),
+    ("upload", "missing_dest", {}),
+    ("download", "missing_src", {}),
+    ("recycle", "missing_src", {"recycle_missing": True}),
 ])
 def test_transfer_lists_are_removed_afterwards(generated_diffs, transfers, kind, report, options):
     generated_diffs[report] = ["game.zip"]
     run_diff_sync(**options)
 
-    assert not os.path.exists(transfers[kind][0]["files_from"])
+    assert not os.path.exists(transfers[kind][0]["list_path"])
 
 
 @pytest.mark.parametrize("report,options", [
-    ("diff_missing_dest_path", {}),
-    ("diff_missing_src_path", {}),
-    ("diff_missing_src_path", {"recycle_missing": True}),
+    ("missing_dest", {}),
+    ("missing_src", {}),
+    ("missing_src", {"recycle_missing": True}),
 ])
 def test_a_transfer_list_that_cannot_be_created_stops_the_run(generated_diffs, transfers, monkeypatch, report, options):
     generated_diffs[report] = ["game.zip"]
@@ -236,7 +234,7 @@ def test_a_transfer_list_that_cannot_be_created_stops_the_run(generated_diffs, t
 
 def test_a_transfer_list_that_cannot_be_written_stops_the_run(generated_diffs, transfers, monkeypatch):
     # An empty list would read as nothing to transfer and report success.
-    generated_diffs["diff_missing_dest_path"] = ["game.zip"]
+    generated_diffs["missing_dest"] = ["game.zip"]
     monkeypatch.setattr(serialization, "write_text_file", lambda *args, **kwargs: False)
 
     assert run_diff_sync() is False
@@ -269,19 +267,19 @@ def test_the_callers_exclude_list_is_not_modified(generated_diffs, transfers):
 
 
 def test_a_verbose_diff_sync_explains_changed_files(generated_diffs, transfers, monkeypatch):
-    generated_diffs["diff_intersected_path"] = ["local.zip", "remote.zip", "unknown.zip"]
+    generated_diffs["intersected"] = ["local.zip", "remote.zip", "unknown.zip"]
     local_times = {"local.zip": 2000, "remote.zip": 1000, "unknown.zip": 0}
     remote_times = {"local.zip": 1000, "remote.zip": 2000, "unknown.zip": 1000}
     monkeypatch.setattr(
         paths, "get_file_mod_time", lambda path: local_times[os.path.basename(path)])
     monkeypatch.setattr(
         sync, "get_path_mod_time",
-        lambda remote_path, **kwargs: remote_times[os.path.basename(remote_path)])
+        lambda remote, **kwargs: remote_times[os.path.basename(remote.path)])
     messages = []
     monkeypatch.setattr(logger, "log_info", messages.append)
     monkeypatch.setattr(logger, "log_warning", messages.append)
 
-    assert run_diff_sync(verbose = True) is True
+    assert run_diff_sync(flags = runoptions.CallFlags(verbose = True)) is True
     assert "Local is newer: local.zip" in messages
     assert "Remote is newer: remote.zip" in messages
     assert "Could not get modtime for: unknown.zip" in messages

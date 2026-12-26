@@ -8,6 +8,7 @@ from joybox import asset
 from joybox import network
 from joybox import paths
 from joybox import locker
+from joybox import runoptions
 from joybox import stores
 from joybox import metadataassetcollector
 from .selection import iterate_selected_json_games
@@ -24,16 +25,12 @@ def does_metadata_asset_exist(game_info, asset_type):
 def find_reachable_asset_url(
     game_info,
     asset_type,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get store
     store_obj = stores.get_store_by_platform(
         store_platform = game_info.get_platform(),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Get latest asset url
     latest_asset_url = None
@@ -42,17 +39,13 @@ def find_reachable_asset_url(
             identifier = game_info.get_store_asset_identifier(),
             asset_type = asset_type,
             game_name = game_info.get_name(),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     else:
         latest_asset_url = metadataassetcollector.find_metadata_asset(
             game_platform = game_info.get_platform(),
             game_name = game_info.get_name(),
             asset_type = asset_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if not network.is_url_reachable(latest_asset_url):
         gamecollection.log_game_error(game_info, "No reachable url for asset %s " % (asset_type))
         return None
@@ -64,9 +57,7 @@ def _download_and_convert_asset(
     asset_type,
     asset_url,
     tmp_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get temp asset
     output_asset_ext = paths.get_filename_extension(game_info.get_asset_file(asset_type))
@@ -78,9 +69,7 @@ def _download_and_convert_asset(
         asset_url = asset_url,
         asset_file = tmp_asset_file_original,
         asset_type = asset_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         gamecollection.log_game_error(game_info, "Download failed for asset %s " % (asset_type))
         return None
@@ -90,9 +79,7 @@ def _download_and_convert_asset(
         asset_src = tmp_asset_file_original,
         asset_dest = tmp_asset_file_converted,
         asset_type = asset_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         gamecollection.log_game_error(game_info, "Convert failed for asset %s " % (asset_type))
         return None
@@ -103,17 +90,13 @@ def _fetch_asset(
     game_info,
     asset_type,
     tmp_dir,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get latest asset url
     latest_asset_url = find_reachable_asset_url(
         game_info = game_info,
         asset_type = asset_type,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not latest_asset_url:
         return None
 
@@ -123,9 +106,7 @@ def _fetch_asset(
             game_info.get_category(),
             game_info.get_subcategory(),
             asset_type),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Download and convert asset
     return _download_and_convert_asset(
@@ -133,9 +114,7 @@ def _fetch_asset(
         asset_type = asset_type,
         asset_url = latest_asset_url,
         tmp_dir = tmp_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Clean the converted asset and back it up to its locker path; False after logging the failed step
 def _clean_and_backup_asset(
@@ -144,16 +123,12 @@ def _clean_and_backup_asset(
     asset_file,
     locker_type = None,
     skip_existing = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Clean asset
     success = asset.clean_asset(
         asset_file = asset_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         gamecollection.log_game_error(game_info, "Clean failed for asset %s " % (asset_type))
         return False
@@ -164,11 +139,8 @@ def _clean_and_backup_asset(
         src = asset_file,
         dest_rel_path = dest_rel_path,
         locker_type = locker_type,
-        show_progress = True,
-        skip_existing = skip_existing,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(show_progress = True, skip_existing = skip_existing),
+        flags = flags)
     if not success:
         gamecollection.log_game_error(game_info, "Backup failed for asset %s " % (asset_type))
         return False
@@ -180,9 +152,7 @@ def download_metadata_asset(
     asset_type,
     skip_existing = False,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Check if asset exists
     asset_exists = does_metadata_asset_exist(
@@ -192,16 +162,14 @@ def download_metadata_asset(
         return True
 
     # Download into a temporary directory, removed whatever the outcome
-    with fileops.temporary_directory(verbose = verbose) as tmp_dir_result:
+    with fileops.temporary_directory(flags = flags.having(pretend_run = False)) as tmp_dir_result:
         if not tmp_dir_result:
             return False
         tmp_asset_file = _fetch_asset(
             game_info = game_info,
             asset_type = asset_type,
             tmp_dir = tmp_dir_result,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not tmp_asset_file:
             return False
         return _clean_and_backup_asset(
@@ -210,27 +178,21 @@ def download_metadata_asset(
             asset_file = tmp_asset_file,
             locker_type = locker_type,
             skip_existing = skip_existing,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Download every minimum asset type for one game; stops at the first failure
 def download_game_assets(
     game_info,
     locker_type = None,
     skip_existing = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for asset_type in config.AssetMinType.members():
         success = download_metadata_asset(
             game_info = game_info,
             asset_type = asset_type,
             skip_existing = skip_existing,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
@@ -241,25 +203,17 @@ def download_all_metadata_assets(
     subcategories = None,
     locker_type = None,
     skip_existing = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    for game_supercategory, game_category, game_subcategory, game_name in iterate_selected_json_games(
+    flags = runoptions.CallFlags()):
+    for game in iterate_selected_json_games(
         categories, subcategories, locker_type):
         game_info = gameinfo.GameInfo(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
-            game_name = game_name,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            game = game,
+            flags = flags.having(pretend_run = False))
         success = download_game_assets(
             game_info = game_info,
             locker_type = locker_type,
             skip_existing = skip_existing,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
@@ -272,17 +226,13 @@ def download_metadata_asset_for_games(
     asset_type,
     skip_existing = False,
     locker_type = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     for game_info in game_infos:
         success = download_metadata_asset(
             game_info = game_info,
             asset_type = asset_type,
             skip_existing = skip_existing,
             locker_type = locker_type,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             gamecollection.log_game_error_and_quit(game_info, "Download of metadata assets failed!")

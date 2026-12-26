@@ -325,7 +325,7 @@ def test_the_guest_gets_its_fixed_mac():
 
 
 def test_the_memory_and_processors_are_passed():
-    built = install_command(memory = 8192, vcpus = 4)
+    built = install_command(shape = virtualmachine.GuestShape(memory = 8192, vcpus = 4))
 
     assert built[built.index("--memory") + 1] == "8192"
     assert built[built.index("--vcpus") + 1] == "4"

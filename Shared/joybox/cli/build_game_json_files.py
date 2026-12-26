@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import gamecollection
 from joybox import collection
@@ -53,7 +54,7 @@ def main():
         locker_base_dir = locker_base_dir)
 
     # Show preview
-    details = [json_file for _, _, _, _, _, json_file in games_to_process]
+    details = [json_file for _, _, json_file in games_to_process]
     if not prompts.confirm_preview(args.no_preview, "Build game JSON files (source: %s)" % args.locker_type, details):
         return
 
@@ -62,9 +63,7 @@ def main():
         games = games_to_process,
         locker_type = args.locker_type,
         create_disc_playlists = args.create_playlists,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

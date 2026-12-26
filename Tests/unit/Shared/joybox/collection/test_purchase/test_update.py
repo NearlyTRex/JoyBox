@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
 from joybox.collection import purchase
 from purchase_helpers import FakeStore, a_purchase
 
@@ -38,9 +39,8 @@ def updates(collection, monkeypatch, tmp_path):
 
 def run_update(**kwargs):
     defaults = dict(
-        game_supercategory = config.Supercategory.ROMS,
-        game_category = config.Category.COMPUTER,
-        game_subcategory = config.subcategory_map[config.Category.COMPUTER][0])
+        game_categories = gameid.GameCategories(
+            config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0]))
     defaults.update(kwargs)
     return purchase.update_game_store_purchases(**defaults)
 
@@ -71,15 +71,15 @@ def test_a_given_listing_is_updated_without_asking_the_store(updates):
 
     assert run_update(purchases = [a_purchase()]) is True
     assert store.fetches == 0
-    assert updates["updated_json"][0]["game_name"] == "Half-Life 2"
+    assert updates["updated_json"][0]["game"].name == "Half-Life 2"
 
 
 def test_a_known_purchase_is_refreshed_by_its_game_name(updates):
     updates["store"] = FakeStore(purchases = [a_purchase()])
 
     assert run_update(keys = ["description"], force = True) is True
-    assert updates["updated_json"][0]["game_name"] == "Half-Life 2"
-    assert updates["updated_metadata"][0]["game_name"] == "Half-Life 2"
+    assert updates["updated_json"][0]["game"].name == "Half-Life 2"
+    assert updates["updated_metadata"][0]["game"].name == "Half-Life 2"
     assert updates["updated_metadata"][0]["keys"] == ["description"]
     assert updates["updated_metadata"][0]["force"] is True
 

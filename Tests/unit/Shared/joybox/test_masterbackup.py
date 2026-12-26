@@ -6,6 +6,7 @@ from joybox import config
 from joybox import lockerinfo
 from joybox import lockersync
 from joybox import masterbackup
+from joybox import runoptions
 
 
 ###########################################################
@@ -47,9 +48,9 @@ def test_the_default_destinations_are_hetzner_and_gdrive(sync_calls):
 def test_a_master_backup_never_prompts_and_keeps_remote_copies_by_default(sync_calls):
     masterbackup.run_master_backup()
 
-    assert sync_calls[0]["interactive"] is False
-    assert sync_calls[0]["recycle_orphans"] is False
-    assert sync_calls[0]["rebuild_sidecars"] is True
+    assert sync_calls[0]["options"].interactive is False
+    assert sync_calls[0]["options"].recycle_orphans is False
+    assert sync_calls[0]["options"].rebuild_sidecars is True
 
 
 def test_explicit_destinations_and_mirror_mode_pass_through(sync_calls):
@@ -57,10 +58,10 @@ def test_explicit_destinations_and_mirror_mode_pass_through(sync_calls):
         remote_locker_types = (config.LockerType.GDRIVE,),
         recycle_orphans = True,
         skip_cache = True,
-        pretend_run = True)
+        flags = runoptions.CallFlags(pretend_run = True))
 
     call = sync_calls[0]
     assert call["secondary_locker_types"] == [config.LockerType.GDRIVE]
-    assert call["recycle_orphans"] is True
-    assert call["skip_cache"] is True
-    assert call["pretend_run"] is True
+    assert call["options"].recycle_orphans is True
+    assert call["options"].skip_cache is True
+    assert call["flags"].pretend_run is True

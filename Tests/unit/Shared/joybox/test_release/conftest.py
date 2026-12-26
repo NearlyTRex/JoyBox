@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import release
+from fakes import flat_options
 
 # Helpers beside this file are imported by name, so this directory has to be
 # importable; appended so the suite's top level conftest is not shadowed.
@@ -32,7 +33,7 @@ def downloads(monkeypatch):
     calls = []
     monkeypatch.setattr(
         release, "download_general_release",
-        lambda **kwargs: calls.append(kwargs) or True)
+        lambda **kwargs: calls.append(flat_options(kwargs)) or True)
     return calls
 
 
@@ -72,7 +73,7 @@ def stored(monkeypatch):
     calls = []
     monkeypatch.setattr(
         release, "setup_general_release",
-        lambda **kwargs: calls.append(kwargs) or True)
+        lambda **kwargs: calls.append(flat_options(kwargs)) or True)
     return calls
 
 
@@ -89,7 +90,7 @@ def remote(monkeypatch, tmp_path):
         return state["download_ok"]
 
     def setup_general_release(**kwargs):
-        state["installs"].append(kwargs)
+        state["installs"].append(flat_options(kwargs))
         return state["install_ok"]
 
     monkeypatch.setattr(

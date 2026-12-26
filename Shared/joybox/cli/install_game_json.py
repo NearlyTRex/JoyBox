@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import collection
 from joybox import arguments
@@ -32,23 +33,19 @@ def main():
     args = setup.start_command(parser)
 
     # Prefer input file if it was specified
-    json_file = None
     if args.input_path:
         json_file = parser.get_input_path()
+    else:
+        json_file = collection.installing.get_named_game_json_file(args.game_category, args.game_subcategory, args.game_name)
 
     # Install the game, then its addons
     collection.installing.install_game_from_json(
         json_file = json_file,
-        game_category = args.game_category,
-        game_subcategory = args.game_subcategory,
-        game_name = args.game_name,
         locker_type = args.locker_type,
         keep_setup_files = args.keep_setup_files,
         install_addon_files = args.install_addon_files,
         show_preview = not args.no_preview,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

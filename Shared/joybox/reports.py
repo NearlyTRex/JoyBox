@@ -1,5 +1,6 @@
 # Local imports
 from joybox import logger
+from joybox import runoptions
 from joybox import serialization
 
 ###########################################################
@@ -26,8 +27,7 @@ def write_list_report(
     max_display = 20,
     indent = "  ",
     report_file = None,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
 
     # Log title if provided
     if title:
@@ -50,8 +50,7 @@ def write_list_report(
         success = serialization.write_text_file(
             src = report_file,
             contents = report_content,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags.having(exit_on_failure = False))
         if success:
             logger.log_info("Full list written to: %s" % report_file)
         else:

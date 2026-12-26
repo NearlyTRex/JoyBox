@@ -1,5 +1,6 @@
 # Imports
 from joybox import environment
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox.collection import scanning
@@ -30,8 +31,7 @@ def main():
 
     # Check the json, metadata and hash files against the locker
     scanning.verify_game_files(
-        verbose = args.verbose,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags(verbose = args.verbose, exit_on_failure = args.exit_on_failure))
 
 # Run through the shared error handling
 def run():

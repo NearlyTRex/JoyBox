@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox.nintendo import wii
 from nintendo_helpers import WAD_CONTENT, build_wad
 
@@ -63,7 +64,7 @@ def test_installing_a_wad_again_replaces_its_title(wad_file, nand_dir):
 
 
 def test_a_pretend_install_writes_nothing(wad_file, nand_dir, logged):
-    assert wii.install_wii_wad(wad_file, nand_dir, verbose = True, pretend_run = True) is True
+    assert wii.install_wii_wad(wad_file, nand_dir, flags = runoptions.CallFlags(verbose = True, pretend_run = True)) is True
 
     assert not os.path.exists(nand_dir)
     assert logged["info"][-1] == "Installing %s into NAND %s" % (wad_file, nand_dir)
@@ -73,7 +74,7 @@ def test_a_pretend_install_still_rejects_a_bad_wad(tmp_path, nand_dir, logged):
     bad = tmp_path / "bad.wad"
     bad.write_bytes(b"not a wad")
 
-    assert wii.install_wii_wad(str(bad), nand_dir, pretend_run = True) is False
+    assert wii.install_wii_wad(str(bad), nand_dir, flags = runoptions.CallFlags(pretend_run = True)) is False
 
 
 @pytest.mark.parametrize("exit_on_failure", [False, True])
@@ -81,7 +82,7 @@ def test_a_file_that_is_not_a_wad_is_not_installed(tmp_path, nand_dir, logged, e
     bad = tmp_path / "bad.wad"
     bad.write_bytes(b"not a wad")
 
-    assert wii.install_wii_wad(str(bad), nand_dir, exit_on_failure = exit_on_failure) is False
+    assert wii.install_wii_wad(str(bad), nand_dir, flags = runoptions.CallFlags(exit_on_failure = exit_on_failure)) is False
 
     assert not os.path.exists(nand_dir)
     assert logged["errors"][0] == "Unable to load WAD %s" % bad
@@ -113,6 +114,6 @@ def test_a_failed_nand_install_is_reported(wad_file, nand_dir, logged, monkeypat
 
     monkeypatch.setattr(libWiiPy.nand.EmuNAND, "install_title", refuse)
 
-    assert wii.install_wii_wad(wad_file, nand_dir, exit_on_failure = exit_on_failure) is False
+    assert wii.install_wii_wad(wad_file, nand_dir, flags = runoptions.CallFlags(exit_on_failure = exit_on_failure)) is False
     assert logged["errors"][0] == "Unable to install WAD %s" % wad_file
     assert logged["quits"] == [False, exit_on_failure]

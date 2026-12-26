@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import webpage
 from webpage_helpers import FakeDriver
 
@@ -161,21 +162,21 @@ def test_chrome_uses_an_existing_browser_binary(browsers, tmp_path):
 
 
 def test_pretending_creates_no_chrome(browsers):
-    assert webpage.create_chrome_web_driver(pretend_run = True, verbose = True) is None
+    assert webpage.create_chrome_web_driver(flags = runoptions.CallFlags(verbose = True, pretend_run = True)) is None
     assert browsers["created"] == []
 
 
 def test_a_chrome_that_fails_to_start_is_absent(browsers):
     browsers["error"] = exceptions.SessionNotCreatedException("no display")
 
-    assert webpage.create_chrome_web_driver(verbose = True) is None
+    assert webpage.create_chrome_web_driver(flags = runoptions.CallFlags(verbose = True)) is None
 
 
 def test_a_chrome_that_fails_to_start_can_quit_the_program(browsers):
     browsers["error"] = exceptions.SessionNotCreatedException("no display")
 
     with pytest.raises(SystemExit):
-        webpage.create_chrome_web_driver(exit_on_failure = True)
+        webpage.create_chrome_web_driver(flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -242,21 +243,21 @@ def test_firefox_uses_an_existing_browser_binary(browsers, tmp_path):
 
 
 def test_pretending_creates_no_firefox(browsers):
-    assert webpage.create_firefox_web_driver(pretend_run = True, verbose = True) is None
+    assert webpage.create_firefox_web_driver(flags = runoptions.CallFlags(verbose = True, pretend_run = True)) is None
     assert browsers["created"] == []
 
 
 def test_a_firefox_that_fails_to_start_is_absent(browsers):
     browsers["error"] = exceptions.SessionNotCreatedException("no display")
 
-    assert webpage.create_firefox_web_driver(verbose = True) is None
+    assert webpage.create_firefox_web_driver(flags = runoptions.CallFlags(verbose = True)) is None
 
 
 def test_a_firefox_that_fails_to_start_can_quit_the_program(browsers):
     browsers["error"] = exceptions.SessionNotCreatedException("no display")
 
     with pytest.raises(SystemExit):
-        webpage.create_firefox_web_driver(exit_on_failure = True)
+        webpage.create_firefox_web_driver(flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -294,12 +295,12 @@ def test_driver_options_are_passed_through(chosen):
     webpage.create_web_driver(
         driver_type = webpage.config.WebDriverType.FIREFOX,
         download_dir = "/downloads", profile_dir = "/profile", make_headless = True,
-        verbose = True, pretend_run = True, exit_on_failure = True)
+        flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     assert chosen[0][1] == {
         "download_dir": "/downloads", "profile_dir": "/profile",
         "binary_location": "/bin/firefox", "make_headless": True,
-        "verbose": True, "pretend_run": True, "exit_on_failure": True}
+        "flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}
 
 
 @pytest.mark.parametrize("name,kind", [("chrome", "chrome"), ("Brave", "chrome"), ("firefox", "firefox")])
@@ -387,14 +388,14 @@ def test_a_driver_whose_browser_already_died_is_still_shut_down():
     # the driver process running for the rest of the run.
     driver = FakeDriver(dead = True)
 
-    assert webpage.destroy_web_driver(driver, verbose = True) is True
+    assert webpage.destroy_web_driver(driver, flags = runoptions.CallFlags(verbose = True)) is True
     assert driver.quit_calls == 1
 
 
 def test_pretending_destroys_nothing():
     driver = FakeDriver()
 
-    assert webpage.destroy_web_driver(driver, pretend_run = True) is True
+    assert webpage.destroy_web_driver(driver, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert driver.quit_calls == 0
 
 
@@ -404,4 +405,4 @@ def test_a_failed_teardown_can_quit_the_program():
             raise exceptions.InvalidSessionIdException("already gone")
 
     with pytest.raises(SystemExit):
-        webpage.destroy_web_driver(Stubborn(), verbose = True, exit_on_failure = True)
+        webpage.destroy_web_driver(Stubborn(), flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))

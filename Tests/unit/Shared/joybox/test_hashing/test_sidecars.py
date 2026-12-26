@@ -5,6 +5,7 @@ import json
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import cryption, hashing
 
 
@@ -133,7 +134,7 @@ def test_writing_preserves_every_entry(sidecar):
 
 def test_pretend_run_does_not_write(sidecar):
     before = load(sidecar)
-    hashing.write_hash_file_json(sidecar, {}, pretend_run = True)
+    hashing.write_hash_file_json(sidecar, {}, flags = runoptions.CallFlags(pretend_run = True))
 
     assert load(sidecar) == before
 

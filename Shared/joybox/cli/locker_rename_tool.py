@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import lockerrename
 from joybox import arguments
@@ -43,9 +44,7 @@ def main():
         src = args.src,
         dest = args.dest,
         locker_type = args.locker_type,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
     if not success:
         logger.log_error("Rename of '%s' failed" % args.src, quit_program = True)
 

@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from joybox import asset, config
 from joybox import filebulk
+from joybox import runoptions
 
 
 ###########################################################
@@ -80,9 +81,9 @@ def test_a_successful_clean_is_reported(installed, recording_command):
 
 
 def test_pretending_still_builds_the_clean_command(installed, recording_command):
-    asset.clean_exif_data("/assets/boxfront.jpg", pretend_run = True)
+    asset.clean_exif_data("/assets/boxfront.jpg", flags = runoptions.CallFlags(pretend_run = True))
 
-    assert recording_command.calls[0]["kwargs"].get("pretend_run") is True
+    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True
 
 
 ###########################################################
@@ -144,14 +145,14 @@ def test_the_video_url_and_target_reach_the_video_downloader(downloads):
     kwargs = downloads[0][1]
 
     assert kwargs["video_url"] == "https://www.youtube.com/watch?v=abc123"
-    assert kwargs["output_file"] == "/assets/video.mp4"
+    assert kwargs["options"].output_file == "/assets/video.mp4"
 
 
 @pytest.mark.parametrize("url", ["https://www.youtube.com/watch?v=abc123", "https://example.com/trailer.mp4"])
 def test_a_pretend_run_reaches_every_downloader(downloads, url):
-    asset.download_asset(url, "/assets/video.mp4", config.AssetType.VIDEO, pretend_run = True)
+    asset.download_asset(url, "/assets/video.mp4", config.AssetType.VIDEO, flags = runoptions.CallFlags(pretend_run = True))
 
-    assert downloads[0][1]["pretend_run"] is True
+    assert downloads[0][1]["flags"].pretend_run is True
 
 
 def test_a_failed_download_is_reported(monkeypatch):
@@ -247,7 +248,7 @@ def test_an_existing_asset_is_not_overwritten_by_the_transfer(conversions):
         "/tmp/in.png", "/assets/out.jpg", config.AssetImageType.members()[0])
     transfer = [kwargs for name, kwargs in conversions if name == "transfer"][0]
 
-    assert transfer["skip_existing"] is True
+    assert transfer["transfer_options"].skip_existing is True
 
 
 @pytest.mark.parametrize("url, expected", [

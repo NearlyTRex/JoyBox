@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import synctransfers
 from joybox import arguments
@@ -53,25 +54,23 @@ def main():
     target = synctransfers.get_sidecar_rebuild_target(args.source_locker, args.dest_locker, args.path)
 
     # Show preview
+    hashing = synctransfers.SidecarHashing(
+        skip_existing = args.skip_existing,
+        parallel_dirs = args.parallel_dirs,
+        parallel_files = args.parallel_files)
     details = synctransfers.get_sidecar_rebuild_preview(
         target,
-        parallel_dirs = args.parallel_dirs,
-        parallel_files = args.parallel_files,
-        clear = args.clear,
-        skip_existing = args.skip_existing)
+        hashing = hashing,
+        clear = args.clear)
     if not prompts.confirm_preview(args.no_preview, "Rebuild hash sidecars", details):
         return
 
     # Rebuild, clearing the existing sidecar entries under the path first if requested
     synctransfers.rebuild_hash_sidecars(
         target,
-        parallel_dirs = args.parallel_dirs,
-        parallel_files = args.parallel_files,
+        hashing = hashing,
         clear = args.clear,
-        skip_existing = args.skip_existing,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

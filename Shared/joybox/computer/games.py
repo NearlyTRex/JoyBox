@@ -4,6 +4,7 @@ import os.path
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox import sandboxprefix
 from joybox import environment
 from joybox import fileops
@@ -17,22 +18,20 @@ from joybox import gui
 from joybox import platform_info
 
 # Run copy, move, extract and lowercase setup steps in order; False at the first that fails
-def run_setup_steps(setup_steps, token_map, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_setup_steps(setup_steps, token_map, flags = runoptions.CallFlags()):
     for setup_step in setup_steps:
-        if not setup_step.run(token_map = token_map, verbose = verbose, pretend_run = pretend_run, exit_on_failure = exit_on_failure):
+        if not setup_step.run(token_map = token_map, flags = flags):
             return False
     return True
 
 # Make the setup directory and a fresh setup prefix, and copy the game's files in;
 # the prefix's command options, or None on failure
-def _prepare_setup_prefix(game_setup_dir, source_file, verbose, pretend_run, exit_on_failure):
+def _prepare_setup_prefix(game_setup_dir, source_file, flags):
 
     # Make setup directory
     success = fileops.make_directory(
         src = game_setup_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return None
 
@@ -45,9 +44,7 @@ def _prepare_setup_prefix(game_setup_dir, source_file, verbose, pretend_run, exi
         is_wine_prefix = platform_info.is_wine_platform(),
         is_sandboxie_prefix = platform_info.is_sandboxie_platform(),
         prefix_name = config.PrefixType.SETUP,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return None
 
@@ -55,33 +52,28 @@ def _prepare_setup_prefix(game_setup_dir, source_file, verbose, pretend_run, exi
     success = filebulk.copy_contents(
         src = paths.get_filename_directory(source_file),
         dest = game_setup_dir,
-        show_progress = True,
-        skip_existing = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(show_progress = True, skip_existing = True),
+        flags = flags)
     if not success:
         return None
     return game_setup_options
 
 # Make the prefix's DOS C and D drives and its ScummVM folder
-def _make_prefix_drive_dirs(game_setup_options, verbose, pretend_run, exit_on_failure):
+def _make_prefix_drive_dirs(game_setup_options, flags):
     for get_drive_dir in (
         game_setup_options.get_prefix_dos_c_drive,
         game_setup_options.get_prefix_dos_d_drive,
         game_setup_options.get_prefix_scumm_dir):
         fileops.make_directory(
             src = get_drive_dir(),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Where a setup disc image mounts: a folder named after it in the setup directory
 def _get_disc_mount_dir(game_setup_dir, game_disc_file):
     return paths.join_paths(game_setup_dir, paths.get_filename_basename(game_disc_file))
 
 # Mount each disc image, copying it onto the DOS D drive too when the store keeps discs; False on failure
-def _mount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, game_keep_discs, verbose, pretend_run, exit_on_failure):
+def _mount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, game_keep_discs, flags):
     for game_disc_file in game_disc_files:
 
         # Mount disc
@@ -89,9 +81,7 @@ def _mount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, game
             src = game_disc_file,
             mount_dir = _get_disc_mount_dir(game_setup_dir, game_disc_file),
             options = game_setup_options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
 
@@ -100,49 +90,41 @@ def _mount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, game
             success = fileops.copy_file_or_directory(
                 src = game_disc_file,
                 dest = game_setup_options.get_prefix_dos_d_drive(),
-                verbose = verbose,
-                pretend_run = pretend_run,
-                exit_on_failure = exit_on_failure)
+                flags = flags)
             if not success:
                 return False
     return True
 
 # Unmount each disc image mounted for setup; False on failure
-def _unmount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, verbose, pretend_run, exit_on_failure):
+def _unmount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, flags):
     for game_disc_file in game_disc_files:
         success = sandboxdrives.unmount_disc_image(
             src = game_disc_file,
             mount_dir = _get_disc_mount_dir(game_setup_dir, game_disc_file),
             options = game_setup_options,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
     return True
 
 # Copy what setup left in the prefix's public profile onto its C drive's Public folder
-def _copy_public_profile(game_setup_options, verbose, pretend_run, exit_on_failure):
+def _copy_public_profile(game_setup_options, flags):
     prefix_public_profile_path = prefixlayout.get_public_profile_path(game_setup_options)
     if prefix_public_profile_path and os.path.exists(prefix_public_profile_path):
         fileops.make_directory(
             src = paths.join_paths(game_setup_options.get_prefix_c_drive_real(), "Public"),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         filebulk.copy_contents(
             src = prefix_public_profile_path,
             dest = paths.join_paths(game_setup_options.get_prefix_c_drive_real(), "Public"),
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Run the store's pre-install steps, setup programs and post-install steps, then copy
 # the public profile files; False at the first that fails
-def _run_store_setup(game_info, game_setup_options, game_token_map, verbose, pretend_run, exit_on_failure):
+def _run_store_setup(game_info, game_setup_options, game_token_map, flags):
 
     # Run pre-install steps
-    if not run_setup_steps(game_info.get_store_setup_preinstall_steps(), game_token_map, verbose, pretend_run, exit_on_failure):
+    if not run_setup_steps(game_info.get_store_setup_preinstall_steps(), game_token_map, flags):
         return False
 
     # Run setup programs
@@ -150,55 +132,47 @@ def _run_store_setup(game_info, game_setup_options, game_token_map, verbose, pre
         success = setup_program.run_setup(
             options = game_setup_options,
             token_map = game_token_map,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if not success:
             return False
 
     # Run post-install steps
-    if not run_setup_steps(game_info.get_store_setup_postinstall_steps(), game_token_map, verbose, pretend_run, exit_on_failure):
+    if not run_setup_steps(game_info.get_store_setup_postinstall_steps(), game_token_map, flags):
         return False
 
     # Copy public files
-    _copy_public_profile(game_setup_options, verbose, pretend_run, exit_on_failure)
+    _copy_public_profile(game_setup_options, flags)
     return True
 
 # Remove the setup prefix, and the setup directory unless its files are kept
-def _remove_setup_files(game_setup_options, game_setup_dir, keep_setup_files, verbose, pretend_run, exit_on_failure):
+def _remove_setup_files(game_setup_options, game_setup_dir, keep_setup_files, flags):
     fileops.remove_directory(
         src = game_setup_options.get_prefix_dir(),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not keep_setup_files:
         fileops.remove_directory(
             src = game_setup_dir,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
 
 # Pack the prefix's C drive into the install image, unmount the discs and clean up; False on failure
 def _finish_setup(
     game_setup_options, output_image, game_disc_files, game_setup_dir, keep_setup_files,
-    verbose, pretend_run, exit_on_failure):
+    flags):
 
     # Create install image
     success = install.pack_install_image(
         input_dir = game_setup_options.get_prefix_c_drive_real(),
         output_image = output_image,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
 
     # Unmount discs
-    if not _unmount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, verbose, pretend_run, exit_on_failure):
+    if not _unmount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, flags):
         return False
 
     # Cleanup
-    _remove_setup_files(game_setup_options, game_setup_dir, keep_setup_files, verbose, pretend_run, exit_on_failure)
+    _remove_setup_files(game_setup_options, game_setup_dir, keep_setup_files, flags)
     return True
 
 # Tokens for setup paths: the store install dir, setup and disc folders, the prefix C drive,
@@ -219,9 +193,7 @@ def setup_computer_game(
     source_file,
     output_image,
     keep_setup_files = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get game info
     game_name = game_info.get_name()
@@ -231,7 +203,7 @@ def setup_computer_game(
 
     # Get setup directory and prefix
     game_setup_dir = environment.get_cache_gaming_setup_dir(game_category, game_subcategory, game_name)
-    game_setup_options = _prepare_setup_prefix(game_setup_dir, source_file, verbose, pretend_run, exit_on_failure)
+    game_setup_options = _prepare_setup_prefix(game_setup_dir, source_file, flags)
     if not game_setup_options:
         return False
 
@@ -242,16 +214,16 @@ def setup_computer_game(
     game_token_map = _build_setup_token_map(game_info, game_setup_dir, game_setup_options, game_disc_files, game_keep_discs)
 
     # Make drives and mount discs
-    _make_prefix_drive_dirs(game_setup_options, verbose, pretend_run, exit_on_failure)
-    if not _mount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, game_keep_discs, verbose, pretend_run, exit_on_failure):
+    _make_prefix_drive_dirs(game_setup_options, flags)
+    if not _mount_setup_discs(game_disc_files, game_setup_dir, game_setup_options, game_keep_discs, flags):
         return False
 
     # Run the store setup, then pack and clean up
-    if not _run_store_setup(game_info, game_setup_options, game_token_map, verbose, pretend_run, exit_on_failure):
+    if not _run_store_setup(game_info, game_setup_options, game_token_map, flags):
         return False
     return _finish_setup(
         game_setup_options, output_image, game_disc_files, game_setup_dir, keep_setup_files,
-        verbose, pretend_run, exit_on_failure)
+        flags)
 
 # Link each top-level entry of the game's local cache into the prefix under its own name
 def _get_cache_mount_links(game_info):
@@ -264,7 +236,7 @@ def _get_cache_mount_links(game_info):
     return game_mount_links
 
 # Create the game's linked prefix over its save dir behind a loading window
-def _create_game_prefix(game_info, game_launch_options, game_mount_links, verbose, pretend_run, exit_on_failure):
+def _create_game_prefix(game_info, game_launch_options, game_mount_links, flags):
 
     # Create game prefix
     def create_game_prefix():
@@ -278,9 +250,7 @@ def _create_game_prefix(game_info, game_launch_options, game_mount_links, verbos
             linked_prefix = True,
             other_links = game_mount_links,
             clean_existing = False,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     gui.display_loading_window(
         title_text = "Creating game prefix",
         message_text = "Creating game prefix\n%s\n%s" % (game_info.get_name(), game_info.get_platform()),
@@ -302,16 +272,14 @@ def launch_computer_game(
     capture_type = None,
     capture_file = None,
     fullscreen = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get launch options
     game_launch_options = commandbase.create_command_options()
 
     # Create game prefix with mount links
     game_mount_links = _get_cache_mount_links(game_info)
-    _create_game_prefix(game_info, game_launch_options, game_mount_links, verbose, pretend_run, exit_on_failure)
+    _create_game_prefix(game_info, game_launch_options, game_mount_links, flags)
 
     # Build token map
     game_token_map = prefixlayout.build_token_map(
@@ -334,6 +302,4 @@ def launch_computer_game(
         capture_type = capture_type,
         capture_file = capture_file,
         fullscreen = fullscreen,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)

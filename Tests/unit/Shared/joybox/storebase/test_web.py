@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import storebase
 from joybox.storebase import web
 
@@ -116,7 +117,7 @@ def test_a_scrape_driver_that_cannot_start_fails_the_attempt(drivers):
 def test_a_pretend_scrape_driver_that_cannot_start_is_nothing(drivers):
     drivers["connect_ok"] = False
 
-    assert SampleStore().connect_scrape_driver(pretend_run = True) is None
+    assert SampleStore().connect_scrape_driver(flags = runoptions.CallFlags(pretend_run = True)) is None
 
 
 def test_a_scrape_returns_its_result_and_disconnects(drivers):
@@ -142,7 +143,7 @@ def test_a_pretend_scrape_without_a_driver_scrapes_nothing(drivers):
     drivers["connect_ok"] = False
     scraped = []
 
-    assert SampleStore().scrape_with_retries(scraped.append, "scrape", pretend_run = True) is None
+    assert SampleStore().scrape_with_retries(scraped.append, "scrape", flags = runoptions.CallFlags(pretend_run = True)) is None
     assert scraped == []
     assert drivers["disconnected"] == []
 

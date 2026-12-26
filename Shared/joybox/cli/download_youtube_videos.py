@@ -1,6 +1,7 @@
 # Imports
 import os
 import os.path
+from joybox import runoptions
 from joybox import system
 from joybox import google
 from joybox import arguments
@@ -32,15 +33,14 @@ def main():
     # Download videos
     google.download_video(
         video_url = args.youtube_url,
-        audio_only = args.audio_only,
-        output_file = args.output_file,
-        output_dir = args.output_dir,
-        download_archive = args.download_archive,
-        cookie_source = args.cookie_source,
-        sanitize_filenames = args.sanitize_filenames,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        options = google.VideoOptions(
+            audio_only = args.audio_only,
+            output_file = args.output_file,
+            output_dir = args.output_dir,
+            download_archive = args.download_archive,
+            cookie_source = args.cookie_source,
+            sanitize_filenames = args.sanitize_filenames),
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

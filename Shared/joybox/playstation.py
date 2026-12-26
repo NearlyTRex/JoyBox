@@ -11,6 +11,7 @@ from joybox import command
 from joybox import programs
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import fileops
 from joybox import fileedits
@@ -35,40 +36,36 @@ def get_ps3_decryption_key(dkey_file):
     return (serialization.read_text_file(dkey_file) or "").strip()
 
 # Run a conversion command, logging the failure given when it does not succeed
-def run_conversion_command(cmd, failure_message, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_conversion_command(cmd, failure_message, flags = runoptions.CallFlags()):
     code = command.run_returncode_command(
         cmd = cmd,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if code != 0:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error(failure_message, quit_program = True)
         return False
     return True
 
 # Finish a conversion: remove its source when asked, and check its result exists
-def finish_conversion(src, dest, delete_original = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def finish_conversion(src, dest, delete_original = False, flags = runoptions.CallFlags()):
     if delete_original:
         fileops.remove_file(
             src = src,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return os.path.exists(dest)
 
 # Encrypt or decrypt a ps3 iso with PS3Dec, in mode "e" or "d", using the key in a key file
-def crypt_ps3_iso(mode, src_iso_file, dest_iso_file, dkey_file, failure_message, verbose = False, pretend_run = False, exit_on_failure = False):
+def crypt_ps3_iso(mode, src_iso_file, dest_iso_file, dkey_file, failure_message, flags = runoptions.CallFlags()):
     crypt_tool = programs.find_tool_program("PS3Dec")
     if not crypt_tool:
         return False
     key = get_ps3_decryption_key(dkey_file)
     if len(key) == 0:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("PS3 key file '%s' is invalid" % dkey_file, quit_program = True)
         return False
     if not run_conversion_command(
-        [crypt_tool, mode, "key", key, src_iso_file, dest_iso_file], failure_message, verbose, pretend_run, exit_on_failure):
+        [crypt_tool, mode, "key", key, src_iso_file, dest_iso_file], failure_message, flags):
         return False
     return os.path.exists(dest_iso_file)
 
@@ -77,34 +74,30 @@ def encrypt_ps3_iso(
     iso_file_dec,
     iso_file_enc,
     dkey_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return crypt_ps3_iso(
         "e", iso_file_dec, iso_file_enc, dkey_file,
         "Unable to encrypt ps3 iso '%s' to '%s'" % (iso_file_dec, iso_file_enc),
-        verbose, pretend_run, exit_on_failure)
+        flags)
 
 # Decrypt a ps3 iso with PS3Dec and the .dkey key; True when the output exists
 def decrypt_ps3_iso(
     iso_file_enc,
     iso_file_dec,
     dkey_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return crypt_ps3_iso(
         "d", iso_file_enc, iso_file_dec, dkey_file,
         "Unable to decrypt ps3 iso '%s' to '%s'" % (iso_file_enc, iso_file_dec),
-        verbose, pretend_run, exit_on_failure)
+        flags)
 
 # Check a file extracted from a decrypted ps3 iso, when there, has the header it should;
 # a wrong one means the decryption key did not fit the iso
-def is_ps3_file_decrypted(extract_dir, rel_path, header, dkey_file, iso_file, exit_on_failure = False):
+def is_ps3_file_decrypted(extract_dir, rel_path, header, dkey_file, iso_file, flags = runoptions.CallFlags()):
     file_path = paths.join_paths(extract_dir, *rel_path)
     if not os.path.exists(file_path) or fileedits.is_file_correctly_headered(file_path, header):
         return True
-    if exit_on_failure:
+    if flags.exit_on_failure:
         logger.log_error("Decryption failure, %s '%s' has the wrong header (expected %s)." % (rel_path[-1], file_path, header))
         logger.log_error("It seems likely that the decryption key file '%s' is not compatible with '%s'" % (dkey_file, iso_file))
         runtime.quit_program()
@@ -117,51 +110,43 @@ def extract_ps3_iso(
     dkey_file,
     extract_dir,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Decrypt and extract, removing the decrypted scratch copy whatever the outcome
     iso_file_dec = paths.change_filename_extension(iso_file, ".dec.iso")
     try:
-        success = decrypt_and_extract_ps3_iso(iso_file, iso_file_dec, dkey_file, extract_dir, verbose, pretend_run, exit_on_failure)
+        success = decrypt_and_extract_ps3_iso(iso_file, iso_file_dec, dkey_file, extract_dir, flags)
     finally:
         fileops.remove_file(
             src = iso_file_dec,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     if not success:
         return False
-    return finish_conversion(iso_file, extract_dir, delete_original, verbose, pretend_run, exit_on_failure)
+    return finish_conversion(iso_file, extract_dir, delete_original, flags)
 
 # Decrypt a ps3 iso to iso_file_dec, extract that copy, and check the extracted headers prove the key fit
-def decrypt_and_extract_ps3_iso(iso_file, iso_file_dec, dkey_file, extract_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+def decrypt_and_extract_ps3_iso(iso_file, iso_file_dec, dkey_file, extract_dir, flags = runoptions.CallFlags()):
     success = decrypt_ps3_iso(
         iso_file_enc = iso_file,
         iso_file_dec = iso_file_dec,
         dkey_file = dkey_file,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     success = iso.extract_iso(
         iso_file = iso_file_dec,
         extract_dir = extract_dir,
         delete_original = False,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     for rel_path, header in PS3_DECRYPTED_HEADERS:
-        if not is_ps3_file_decrypted(extract_dir, rel_path, header, dkey_file, iso_file, exit_on_failure):
+        if not is_ps3_file_decrypted(extract_dir, rel_path, header, dkey_file, iso_file, flags):
             return False
     return True
 
 # Extract a ps3 chd within a scratch directory and decrypt it, checking the decryption held
-def extract_and_decrypt_ps3_chd(chd_file, tmp_dir, verbose = False, pretend_run = False, exit_on_failure = False):
+def extract_and_decrypt_ps3_chd(chd_file, tmp_dir, flags = runoptions.CallFlags()):
     iso_tmp_dir = paths.join_paths(tmp_dir, "iso")
     raw_tmp_dir = paths.join_paths(tmp_dir, "raw")
     chd_basename = paths.get_filename_basename(chd_file)
@@ -169,56 +154,46 @@ def extract_and_decrypt_ps3_chd(chd_file, tmp_dir, verbose = False, pretend_run 
     for directory in (iso_tmp_dir, raw_tmp_dir):
         fileops.make_directory(
             src = directory,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     success = chd.extract_disc_chd(
         chd_file = chd_file,
         binary_file = iso_bin_file,
         toc_file = paths.join_paths(iso_tmp_dir, chd_basename + ".toc"),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not success:
         return False
     return extract_ps3_iso(
         iso_file = iso_bin_file,
         dkey_file = paths.join_paths(paths.get_filename_directory(chd_file), chd_basename + ".dkey"),
         extract_dir = raw_tmp_dir,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Whether a ps3 chd extracts and decrypts cleanly with the .dkey beside it, working in a temporary directory
 def verify_ps3_chd(
     chd_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Extract and decrypt in a temporary directory
-    with fileops.temporary_directory(verbose = verbose, pretend_run = pretend_run) as tmp_dir:
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return False
-        return extract_and_decrypt_ps3_chd(chd_file, tmp_dir, verbose, pretend_run, exit_on_failure)
+        return extract_and_decrypt_ps3_chd(chd_file, tmp_dir, flags)
 
 # Unpack a psn pkg's content into extract_dir with PSNGetPkgInfo; True when the directory exists after
 def extract_psn_pkg(
     pkg_file,
     extract_dir,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     script_cmd = programs.get_python_script_command("PSNGetPkgInfo")
     if not script_cmd:
         return False
     if not run_conversion_command(
         script_cmd + ["--content", extract_dir, pkg_file],
         "Unable to extract psn pkg '%s' to '%s'" % (pkg_file, extract_dir),
-        verbose, pretend_run, exit_on_failure):
+        flags):
         return False
-    return finish_conversion(pkg_file, extract_dir, delete_original, verbose, pretend_run, exit_on_failure)
+    return finish_conversion(pkg_file, extract_dir, delete_original, flags)
 
 ######################################################
 # Sony PlayStation Vita
@@ -229,18 +204,16 @@ def strip_psv(
     src_psv_file,
     dest_psv_file,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     strip_tool = programs.find_tool_program("PSVStrip")
     if not strip_tool:
         return False
     if not run_conversion_command(
         [strip_tool, "-psvstrip", src_psv_file, dest_psv_file],
         "Unable to strip psv file '%s'" % src_psv_file,
-        verbose, pretend_run, exit_on_failure):
+        flags):
         return False
-    return finish_conversion(src_psv_file, dest_psv_file, delete_original, verbose, pretend_run, exit_on_failure)
+    return finish_conversion(src_psv_file, dest_psv_file, delete_original, flags)
 
 # Unstrip psv file
 def unstrip_psv(
@@ -248,66 +221,58 @@ def unstrip_psv(
     src_psve_file,
     dest_psv_file,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     unstrip_tool = programs.find_tool_program("PSVStrip")
     if not unstrip_tool:
         return False
     if not run_conversion_command(
         [unstrip_tool, "-applypsve", src_psv_file, dest_psv_file, src_psve_file],
         "Unable to unstrip psv file '%s'" % src_psv_file,
-        verbose, pretend_run, exit_on_failure):
+        flags):
         return False
-    return finish_conversion(src_psv_file, dest_psv_file, delete_original, verbose, pretend_run, exit_on_failure)
+    return finish_conversion(src_psv_file, dest_psv_file, delete_original, flags)
 
 # Run PSVTools with the arguments given, logging the failure given when it does not succeed
-def run_psv_tools(args, failure_message, verbose = False, pretend_run = False, exit_on_failure = False):
+def run_psv_tools(args, failure_message, flags = runoptions.CallFlags()):
     script_cmd = programs.get_python_script_command("PSVTools")
     if not script_cmd:
         return False
-    return run_conversion_command(script_cmd + args, failure_message, verbose, pretend_run, exit_on_failure)
+    return run_conversion_command(script_cmd + args, failure_message, flags)
 
 # Trim psv file
 def trim_psv(
     src_psv_file,
     dest_psv_file,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if not run_psv_tools(
         ["--trim", "-o", dest_psv_file, src_psv_file],
         "Unable to trim psv file '%s'" % src_psv_file,
-        verbose, pretend_run, exit_on_failure):
+        flags):
         return False
-    return finish_conversion(src_psv_file, dest_psv_file, delete_original, verbose, pretend_run, exit_on_failure)
+    return finish_conversion(src_psv_file, dest_psv_file, delete_original, flags)
 
 # Untrim psv file
 def untrim_psv(
     src_psv_file,
     dest_psv_file,
     delete_original = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     if not run_psv_tools(
         ["--expand", "-o", dest_psv_file, src_psv_file],
         "Unable to untrim psv file '%s'" % src_psv_file,
-        verbose, pretend_run, exit_on_failure):
+        flags):
         return False
-    return finish_conversion(src_psv_file, dest_psv_file, delete_original, verbose, pretend_run, exit_on_failure)
+    return finish_conversion(src_psv_file, dest_psv_file, delete_original, flags)
 
 # Verify psv file
 def verify_psv(
     psv_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     return run_psv_tools(
         ["--verify", psv_file],
         "Unable to verify psv file '%s'" % psv_file,
-        verbose, pretend_run, exit_on_failure)
+        flags)
 
 # Read param.sfo values
 def read_param_sfo(sfo_file):
@@ -414,17 +379,13 @@ def parse_psn_package_info(info_output):
 # Title, region, content id and the other fields PSNGetPkgInfo reports for a pkg; None when it fails
 def get_psn_package_info(
     pkg_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     script_cmd = programs.get_python_script_command("PSNGetPkgInfo")
     if not script_cmd:
         return None
     info_output = command.run_output_command(
         cmd = script_cmd + [pkg_file],
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if not info_output:
         return None
     return parse_psn_package_info(info_output)
@@ -432,26 +393,20 @@ def get_psn_package_info(
 # Rename a pkg to <content id>.pkg in place, leaving an existing target alone; False without an id
 def rename_psn_package_file(
     pkg_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     content_id = get_psn_package_content_id(pkg_file)
     if not content_id:
         return False
     return fileops.move_file_or_directory(
         src = pkg_file,
         dest = paths.join_paths(paths.get_filename_directory(pkg_file), content_id + ".pkg"),
-        skip_existing = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(skip_existing = True),
+        flags = flags)
 
 # Rename a rap to <content id>.rap using the pkg of the same base name beside it; False without that pkg
 def rename_psn_rap_file(
     rap_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     pkg_file = paths.change_filename_extension(rap_file, ".pkg")
     if not paths.is_path_file(pkg_file):
         return False
@@ -461,44 +416,34 @@ def rename_psn_rap_file(
     return fileops.move_file_or_directory(
         src = rap_file,
         dest = paths.join_paths(paths.get_filename_directory(rap_file), content_id + ".rap"),
-        skip_existing = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(skip_existing = True),
+        flags = flags)
 
 # Rename psn work.bin file
 def rename_psn_workbin_file(
     workbin_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     content_id = get_psn_workbin_content_id(workbin_file)
     if not content_id:
         return False
     return fileops.move_file_or_directory(
         src = workbin_file,
         dest = paths.join_paths(paths.get_filename_directory(workbin_file), content_id + ".work.bin"),
-        skip_existing = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(skip_existing = True),
+        flags = flags)
 
 # Rename psn fake.rif file
 def rename_psn_fakerif_file(
     fakerif_file,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     content_id = get_psn_fakerif_content_id(fakerif_file)
     if not content_id:
         return False
     return fileops.move_file_or_directory(
         src = fakerif_file,
         dest = paths.join_paths(paths.get_filename_directory(fakerif_file), content_id + ".fake.rif"),
-        skip_existing = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        transfer_options = fileops.TransferOptions(skip_existing = True),
+        flags = flags)
 
 ######################################################
 # Rom folders
@@ -542,43 +487,37 @@ def _process_psv_file(psv_file, action, delete_originals, flags):
             src_psv_file = psv_file,
             dest_psv_file = paths.join_paths(psv_dir, psv_basename + suffix),
             delete_original = delete_originals,
-            **flags)
+            flags = flags)
     elif action == "Unstrip":
         unstrip_psv(
             src_psv_file = psv_file,
             src_psve_file = paths.join_paths(psv_dir, psv_basename + ".psve"),
             dest_psv_file = paths.join_paths(psv_dir, psv_basename + "_unstripped.psv"),
             delete_original = delete_originals,
-            **flags)
+            flags = flags)
     elif action == "Verify":
-        verify_psv(psv_file = psv_file, **flags)
+        verify_psv(psv_file = psv_file, flags = flags)
 
 # Run a psv tool action, named as get_psv_action_name names it, on every .psv under input_path
 def process_psv_files(
     input_path,
     action,
     delete_originals = False,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    flags = {"verbose": verbose, "pretend_run": pretend_run, "exit_on_failure": exit_on_failure}
+    flags = runoptions.CallFlags()):
     for psv_file in paths.build_file_list_by_extensions(input_path, extensions = [".psv"]):
         _process_psv_file(psv_file, action, delete_originals, flags)
 
 # Rename every psn .rap, .pkg, .work.bin and .fake.rif under input_path to the content id it holds
 def rename_psn_files(
     input_path,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    flags = {"verbose": verbose, "pretend_run": pretend_run, "exit_on_failure": exit_on_failure}
+    flags = runoptions.CallFlags()):
     for rap_file in paths.build_file_list_by_extensions(input_path, extensions = [".rap"]):
-        rename_psn_rap_file(rap_file = rap_file, **flags)
+        rename_psn_rap_file(rap_file = rap_file, flags = flags)
     for pkg_file in paths.build_file_list_by_extensions(input_path, extensions = [".pkg"]):
-        rename_psn_package_file(pkg_file = pkg_file, **flags)
+        rename_psn_package_file(pkg_file = pkg_file, flags = flags)
     for bin_file in paths.build_file_list_by_extensions(input_path, extensions = [".bin"]):
         if bin_file.endswith(".work.bin"):
-            rename_psn_workbin_file(workbin_file = bin_file, **flags)
+            rename_psn_workbin_file(workbin_file = bin_file, flags = flags)
     for rif_file in paths.build_file_list_by_extensions(input_path, extensions = [".rif"]):
         if rif_file.endswith(".fake.rif"):
-            rename_psn_fakerif_file(fakerif_file = rif_file, **flags)
+            rename_psn_fakerif_file(fakerif_file = rif_file, flags = flags)

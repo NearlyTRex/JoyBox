@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import gamecollection
 from joybox import collection
@@ -32,16 +33,14 @@ def main():
         game_name = args.game_name)
 
     # Show preview
-    details = list({metadata_file for _, _, _, _, metadata_file in games_to_process})
+    details = list({metadata_file for _, metadata_file in games_to_process})
     if not prompts.confirm_preview(args.no_preview, "Build game metadata files", details):
         return
 
     # Build metadata files
     collection.metadata.build_metadata_entries_for_games(
         games = games_to_process,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

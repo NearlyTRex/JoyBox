@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import asset
 from joybox import arguments
@@ -24,9 +25,7 @@ def main():
     # Clean exif data
     asset.clean_exif_data(
         asset_file = input_path,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

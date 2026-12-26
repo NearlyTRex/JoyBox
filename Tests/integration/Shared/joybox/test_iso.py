@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import iso
+from joybox import runoptions
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_tool("XorrISO"), pytest.mark.slow]
 
@@ -100,7 +101,7 @@ def test_a_successful_create_deletes_the_source_when_asked(tmp_path, payload):
 
 def test_pretending_creates_nothing(tmp_path, payload):
     target = tmp_path / "game.iso"
-    iso.create_iso(str(target), source_dir = str(payload), pretend_run = True)
+    iso.create_iso(str(target), source_dir = str(payload), flags = runoptions.CallFlags(pretend_run = True))
 
     assert not target.exists()
 

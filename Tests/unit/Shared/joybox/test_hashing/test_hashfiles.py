@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import config, hashing, hashutil
 from hashing_helpers import write_file
 
@@ -79,7 +80,7 @@ def test_an_entry_can_be_built_from_a_full_path(tree):
 
 
 def test_a_pretend_entry_carries_no_hash(tree):
-    data = hashing.calculate_hash("one.bin", base_path = tree, pretend_run = True)
+    data = hashing.calculate_hash("one.bin", base_path = tree, flags = runoptions.CallFlags(pretend_run = True))
 
     assert data["filename"] == "one.bin"
     assert data["hash"] == ""
@@ -87,7 +88,7 @@ def test_a_pretend_entry_carries_no_hash(tree):
 
 
 def test_a_pretend_entry_does_not_need_the_file(tmp_path):
-    data = hashing.calculate_hash("absent.bin", base_path = str(tmp_path), pretend_run = True)
+    data = hashing.calculate_hash("absent.bin", base_path = str(tmp_path), flags = runoptions.CallFlags(pretend_run = True))
 
     assert data["filename"] == "absent.bin"
 
@@ -118,7 +119,7 @@ def test_a_manifest_can_be_written_as_csv(tree, tmp_path):
 
 
 def test_a_pretend_run_writes_no_manifest(tree, output_file):
-    assert hashing.hash_files(tree, output_file, pretend_run = True) is True
+    assert hashing.hash_files(tree, output_file, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(output_file)
 
 
@@ -312,7 +313,7 @@ def test_a_tree_can_be_hashed_against_an_explicit_base_path(tree, output_file):
 def test_a_verbose_rerun_reports_unchanged_files(tree, output_file, caplog):
     hashing.hash_files(tree, output_file)
     caplog.clear()
-    hashing.hash_files(tree, output_file, verbose = True)
+    hashing.hash_files(tree, output_file, flags = runoptions.CallFlags(verbose = True))
 
     assert "Skipping (unchanged): one.bin" in caplog.text
 

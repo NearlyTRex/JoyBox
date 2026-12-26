@@ -14,6 +14,7 @@ from joybox import config
 from joybox import logger
 from joybox import paths
 from joybox import platform_info
+from joybox import runoptions
 from joybox import serialization
 from joybox import settings
 from joybox import switchprofile
@@ -36,9 +37,9 @@ from joybox import switchprofile
 #   launch            how the program is started. An emulator's args after its
 #                     program, and fullscreen_args for a fullscreen launch, where
 #                     {game_file}, {game_dir}, {game_name} and {platform_config:<key>}
-#                     are filled in by joybox/emulatorbase.py. A tool's args, cwd and
+#                     are filled in by joybox/emulatorbase. A tool's args, cwd and
 #                     env, where {program_dir} and {command_path:<name>} are filled
-#                     in by joybox/toolbase.py
+#                     in by joybox/toolbase
 #
 # TOML has no null, so "<none>" stands for a value that is not set. A string
 # that is one {placeholder} is the value it names, as the settings ini has it; a
@@ -77,7 +78,7 @@ def load_family(family):
     loaded = {}
     for name in sorted(os.listdir(family_dir)):
         program_dir = paths.join_paths(family_dir, name)
-        data = serialization.read_toml_file(paths.join_paths(program_dir, "program.toml"), exit_on_failure = True)
+        data = serialization.read_toml_file(paths.join_paths(program_dir, "program.toml"), flags = runoptions.CallFlags(exit_on_failure = True))
         loaded[name] = {"dir": program_dir, "data": data}
     return loaded
 
@@ -238,7 +239,7 @@ def get_config_files(family, name):
         template = config_file.get("template")
         contents = ""
         if template:
-            contents = serialization.read_text_file(paths.join_paths(entry["dir"], template), exit_on_failure = True)
+            contents = serialization.read_text_file(paths.join_paths(entry["dir"], template), flags = runoptions.CallFlags(exit_on_failure = True))
         files[config_file["path"]] = contents
     return files
 

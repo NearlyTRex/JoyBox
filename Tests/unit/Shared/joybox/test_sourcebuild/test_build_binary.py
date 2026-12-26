@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import release
+from joybox import runoptions
 from joybox import sourcebuild
 from joybox import filebulk
 from file_helpers import tree
@@ -191,27 +192,27 @@ def test_a_failed_backup_still_removes_the_scratch_directory(builder, backups, m
 def test_a_pretend_build_reports_success_without_installing(builder):
     builder["outputs"]["make"] = {}
 
-    assert build_binary(builder, pretend_run = True) is True
+    assert build_binary(builder, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(builder["install_dir"])
 
 
 @pytest.mark.parametrize("flag", ["verbose", "pretend_run", "exit_on_failure"])
 def test_run_flags_reach_the_build_and_the_backup(builder, backups, flag):
-    build_binary(builder, backups_dir = "/locker/tools", **{flag: True})
+    build_binary(builder, backups_dir = "/locker/tools", flags = runoptions.CallFlags(**{flag: True}))
 
-    assert builder["commands"][-1]["kwargs"][flag] is True
-    assert backups[0][2][flag] is True
+    assert getattr(builder["commands"][-1]["kwargs"]["flags"], flag) is True
+    assert getattr(backups[0][2]["flags"], flag) is True
 
 
 def test_build_options_reach_the_source_build(builder, monkeypatch):
     seen = []
-    monkeypatch.setattr(sourcebuild, "build_from_source", lambda **kwargs: seen.append(kwargs) or None)
+    monkeypatch.setattr(sourcebuild, "build_from_source", lambda recipe, **kwargs: seen.append(recipe) or None)
     patches = [{"file": "fix.patch", "content": "x"}]
 
     assert build_binary(
         builder, release_branch = "stable", build_dir = "Build",
         webpage_url = "https://acme.example", source_patches = patches) is False
-    assert seen[0]["release_branch"] == "stable"
-    assert seen[0]["build_dir"] == "Build"
-    assert seen[0]["webpage_url"] == "https://acme.example"
-    assert seen[0]["source_patches"] == patches
+    assert seen[0].release_branch == "stable"
+    assert seen[0].build_dir == "Build"
+    assert seen[0].webpage_url == "https://acme.example"
+    assert seen[0].source_patches == patches

@@ -2,6 +2,9 @@
 import enum
 import typing
 
+# Local imports
+from joybox import runoptions
+
 # Type enum
 class EnumType(enum.Enum):
     cvalue: str
@@ -201,14 +204,10 @@ class SetupParams:
         self,
         locker_type = None,
         skip_autobackup = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
         self.locker_type = locker_type
         self.skip_autobackup = skip_autobackup
-        self.verbose = verbose
-        self.pretend_run = pretend_run
-        self.exit_on_failure = exit_on_failure
+        self.flags = flags
 
     # Build from parsed arguments, defaulting any missing attribute
     @classmethod
@@ -216,18 +215,17 @@ class SetupParams:
         return cls(
             locker_type = getattr(args, 'locker_type', None),
             skip_autobackup = getattr(args, 'skip_autobackup', False),
-            verbose = getattr(args, 'verbose', False),
-            pretend_run = getattr(args, 'pretend_run', False),
-            exit_on_failure = getattr(args, 'exit_on_failure', False))
+            flags = runoptions.CallFlags(
+                verbose = getattr(args, 'verbose', False),
+                pretend_run = getattr(args, 'pretend_run', False),
+                exit_on_failure = getattr(args, 'exit_on_failure', False)))
 
     # The parameters as a plain dict keyed by argument name
     def to_dict(self):
         return {
             'locker_type': self.locker_type,
             'skip_autobackup': self.skip_autobackup,
-            'verbose': self.verbose,
-            'pretend_run': self.pretend_run,
-            'exit_on_failure': self.exit_on_failure
+            'flags': self.flags
         }
 
 # Locker types

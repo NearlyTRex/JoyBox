@@ -134,7 +134,7 @@ def build(tmp_path, stock_image, **overrides):
     output_file = str(tmp_path / "ubuntu-autoinstall.iso")
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = profile) is True
     return output_file
 
@@ -299,7 +299,7 @@ def test_an_image_is_not_built_without_a_way_to_log_in(tmp_path, stock_image):
 
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE, password_hash = "", ssh_keys = [])) is False
     assert not os.path.exists(output_file)
 
@@ -309,7 +309,7 @@ def test_an_image_is_not_built_without_a_username(tmp_path, stock_image):
 
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE, username = "")) is False
     assert not os.path.exists(output_file)
 
@@ -429,9 +429,9 @@ def test_extra_software_reaches_the_image(tmp_path, stock_image, xorriso, overla
     output_file = str(tmp_path / "ubuntu-autoinstall.iso")
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE),
-        overlay_file = overlay_file) is True
+        seed = autoinstall.SeedFiles(overlay_file = overlay_file)) is True
 
     seed = read_from_image(xorriso, output_file, "/nocloud/user-data", tmp_path)
 
@@ -445,9 +445,9 @@ def test_extra_software_does_not_replace_what_the_install_needs(tmp_path, stock_
     output_file = str(tmp_path / "ubuntu-autoinstall.iso")
     autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE),
-        overlay_file = overlay_file)
+        seed = autoinstall.SeedFiles(overlay_file = overlay_file))
 
     seed = read_from_image(xorriso, output_file, "/nocloud/user-data", tmp_path)
 
@@ -463,9 +463,9 @@ def test_the_shipped_gpu_overlay_reaches_the_image(tmp_path, stock_image, xorris
     output_file = str(tmp_path / "ubuntu-autoinstall.iso")
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE),
-        overlay_file = overlay) is True
+        seed = autoinstall.SeedFiles(overlay_file = overlay)) is True
 
     seed = read_from_image(xorriso, output_file, "/nocloud/user-data", tmp_path)
 
@@ -485,7 +485,7 @@ def test_a_missing_output_directory_is_created(tmp_path, stock_image, xorriso):
 
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE)) is True
     assert os.path.isfile(output_file)
 
@@ -495,9 +495,9 @@ def test_an_overlay_that_cannot_be_read_stops_the_build(tmp_path, stock_image):
 
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE),
-        overlay_file = str(tmp_path / "absent.yaml")) is False
+        seed = autoinstall.SeedFiles(overlay_file = str(tmp_path / "absent.yaml"))) is False
     assert not os.path.exists(output_file)
 
 
@@ -509,9 +509,9 @@ def test_a_whole_seed_can_be_supplied_instead(tmp_path, stock_image, xorriso):
 
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE),
-        user_data_file = str(own_seed)) is True
+        seed = autoinstall.SeedFiles(user_data_file = str(own_seed))) is True
 
     seed = read_from_image(xorriso, output_file, "/nocloud/user-data", tmp_path)
     assert "hand-written" in seed
@@ -526,9 +526,9 @@ def test_a_supplied_seed_does_not_need_a_configured_profile(tmp_path, stock_imag
 
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE, username = "", password_hash = "", ssh_keys = []),
-        user_data_file = str(own_seed)) is True
+        seed = autoinstall.SeedFiles(user_data_file = str(own_seed))) is True
 
 
 def test_a_supplied_seed_that_is_missing_stops_the_build(tmp_path, stock_image):
@@ -536,9 +536,9 @@ def test_a_supplied_seed_that_is_missing_stops_the_build(tmp_path, stock_image):
 
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
-        source_file = stock_image,
+        stock = autoinstall.StockImage(source_file = stock_image),
         profile = dict(PROFILE),
-        user_data_file = str(tmp_path / "absent")) is False
+        seed = autoinstall.SeedFiles(user_data_file = str(tmp_path / "absent"))) is False
     assert not os.path.exists(output_file)
 
 

@@ -5,6 +5,7 @@ import os.path
 
 # Local imports
 from joybox import fileops
+from joybox import runoptions
 from joybox import settings
 from joybox import logger
 from joybox import paths
@@ -73,7 +74,7 @@ def send_message(
     model = None,
     max_tokens = None,
     system_prompt = None,
-    verbose = False):
+    flags = runoptions.CallFlags()):
 
     # Set defaults
     if not model:
@@ -92,7 +93,7 @@ def send_message(
         params = _build_message_params(prompt, model, max_tokens, system_prompt)
 
         # Send request
-        if verbose:
+        if flags.verbose:
             logger.log_info("Sending request to %s (max_tokens=%d)" % (model, max_tokens))
         response = client.messages.create(**params)
 
@@ -115,7 +116,7 @@ def process_file(
     model = None,
     max_tokens = None,
     system_prompt = None,
-    verbose = False):
+    flags = runoptions.CallFlags()):
 
     # Read file content
     file_content = serialization.read_text_file(input_file)
@@ -145,7 +146,7 @@ def process_file(
         model = model,
         max_tokens = max_tokens,
         system_prompt = system_prompt,
-        verbose = verbose)
+        flags = flags)
 
 # The files under input_path to process, only those with the given extensions when there are any
 def _get_files_to_process(input_path, extensions):
@@ -154,19 +155,19 @@ def _get_files_to_process(input_path, extensions):
     return paths.build_file_list(input_path)
 
 # Write Claude's result to the output file, making its directory first; whether the write worked
-def _write_result_file(output_file, result, verbose):
+def _write_result_file(output_file, result, flags):
     output_dir = os.path.dirname(output_file)
     if not paths.does_path_exist(output_dir):
         fileops.make_directory(
             src = output_dir,
-            verbose = verbose)
+            flags = runoptions.CallFlags(verbose = flags.verbose))
     return serialization.write_text_file(
         src = output_file,
         contents = result,
-        verbose = verbose)
+        flags = runoptions.CallFlags(verbose = flags.verbose))
 
 # Process one file into the same relative spot under output_path; "success", "skip" or "error"
-def _process_one_file(input_file, input_path, output_path, prompt_template, model, max_tokens, system_prompt, skip_existing, verbose, pretend_run):
+def _process_one_file(input_file, input_path, output_path, prompt_template, model, max_tokens, system_prompt, skip_existing, flags):
 
     # Calculate relative path and output path
     rel_path = os.path.relpath(input_file, input_path)
@@ -174,13 +175,13 @@ def _process_one_file(input_file, input_path, output_path, prompt_template, mode
 
     # Skip if exists and skip_existing is set
     if skip_existing and paths.does_path_exist(output_file):
-        if verbose:
+        if flags.verbose:
             logger.log_info("Skipping (exists): %s" % rel_path)
         return "skip"
 
     # Start processing file
     logger.log_info("Processing: %s" % rel_path)
-    if pretend_run:
+    if flags.pretend_run:
         logger.log_info("  Would write to: %s" % output_file)
         return "success"
 
@@ -193,21 +194,21 @@ def _process_one_file(input_file, input_path, output_path, prompt_template, mode
         model = model,
         max_tokens = max_tokens,
         system_prompt = system_prompt,
-        verbose = verbose)
+        flags = flags)
     if result is None:
         logger.log_warning("Failed to process: %s" % rel_path)
         return "error"
 
     # Write output file
-    return "success" if _write_result_file(output_file, result, verbose) else "error"
+    return "success" if _write_result_file(output_file, result, flags) else "error"
 
 # Process each file in turn; (success, skip, error) counts
-def _process_each_file(files_to_process, input_path, output_path, prompt_template, model, max_tokens, system_prompt, skip_existing, verbose, pretend_run):
+def _process_each_file(files_to_process, input_path, output_path, prompt_template, model, max_tokens, system_prompt, skip_existing, flags):
     counts = {"success": 0, "skip": 0, "error": 0}
     for input_file in files_to_process:
         status = _process_one_file(
             input_file, input_path, output_path, prompt_template, model, max_tokens, system_prompt,
-            skip_existing, verbose, pretend_run)
+            skip_existing, flags)
         counts[status] += 1
     return (counts["success"], counts["skip"], counts["error"])
 
@@ -221,8 +222,7 @@ def process_files(
     max_tokens = None,
     system_prompt = None,
     skip_existing = False,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
 
     # Get extensions
     extensions = [] if extensions is None else extensions
@@ -243,21 +243,20 @@ def process_files(
     if not paths.does_path_exist(output_path):
         fileops.make_directory(
             src = output_path,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags.having(exit_on_failure = False))
 
     # Process files
     return _process_each_file(
         files_to_process, input_path, output_path, prompt_template, model, max_tokens, system_prompt,
-        skip_existing, verbose, pretend_run)
+        skip_existing, flags)
 
 # Quit unless the prompt file is given and exists, and, outside a pretend run, an API key is set
-def check_process_requirements(prompt_file, pretend_run = False):
+def check_process_requirements(prompt_file, flags = runoptions.CallFlags()):
     if not prompt_file:
         logger.log_error("Prompt file is required (-f/--prompt_file)", quit_program = True)
     if not paths.does_path_exist(prompt_file):
         logger.log_error("Prompt file not found: %s" % prompt_file, quit_program = True)
-    if not pretend_run and not is_configured():
+    if not flags.pretend_run and not is_configured():
         logger.log_error("Anthropic API key not configured", quit_program = True)
 
 # The comma-separated extensions as a list, blanks dropped and each starting with a dot
@@ -290,8 +289,7 @@ def process_files_with_summary(
     model = None,
     max_tokens = None,
     skip_existing = False,
-    verbose = False,
-    pretend_run = False):
+    flags = runoptions.CallFlags()):
     success_count, skip_count, error_count = process_files(
         input_path = input_path,
         output_path = output_path,
@@ -300,8 +298,7 @@ def process_files_with_summary(
         model = model,
         max_tokens = max_tokens,
         skip_existing = skip_existing,
-        verbose = verbose,
-        pretend_run = pretend_run)
+        flags = flags)
     summary = "Completed: %d success, %d skipped, %d errors" % (success_count, skip_count, error_count)
     if error_count > 0:
         logger.log_warning(summary)

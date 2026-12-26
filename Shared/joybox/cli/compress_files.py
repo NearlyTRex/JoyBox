@@ -1,4 +1,5 @@
 # Imports
+from joybox import runoptions
 from joybox import system
 from joybox import archive
 from joybox import arguments
@@ -35,10 +36,10 @@ def main():
     archive.archive_files_in_directory(
         input_dir = input_path,
         file_types = args.file_types,
-        **options,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        archive_type = options["archive_type"],
+        compression = archive.CompressionOptions(options["password"], options["volume_size"]),
+        delete_originals = options["delete_originals"],
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

@@ -9,6 +9,7 @@ import tomllib
 from joybox import logger
 from joybox import paths
 from joybox import datautils
+from joybox import runoptions
 from joybox import runtime
 
 # Get yaml, imported on first use
@@ -20,14 +21,14 @@ def _get_yaml():
 ###########################################################
 
 # Whole file as a string; None when it cannot be opened or decoded
-def read_text_file(src, encoding = "utf-8", errors = "strict", verbose = False, exit_on_failure = False):
+def read_text_file(src, encoding = "utf-8", errors = "strict", flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Reading %s" % src)
         with open(src, "r", encoding = encoding, errors = errors) as input_file:
             return input_file.read()
     except (OSError, ValueError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -35,17 +36,17 @@ def read_text_file(src, encoding = "utf-8", errors = "strict", verbose = False, 
 
 # Read a text file as its lines, split only at newlines and without them, or None
 # when it cannot be read
-def read_text_lines(src, encoding = "utf-8", errors = "strict", verbose = False, exit_on_failure = False):
-    contents = read_text_file(src, encoding = encoding, errors = errors, verbose = verbose, exit_on_failure = exit_on_failure)
+def read_text_lines(src, encoding = "utf-8", errors = "strict", flags = runoptions.CallFlags()):
+    contents = read_text_file(src, encoding = encoding, errors = errors, flags = flags)
     if contents is None:
         return None
     lines = contents.split("\n")
     return lines[:-1] if lines[-1] == "" else lines
 
 # Bytes from offset, length of them or all the rest; None when the file cannot be read
-def read_binary_file(src, offset = 0, length = None, verbose = False, exit_on_failure = False):
+def read_binary_file(src, offset = 0, length = None, flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Reading %s" % src)
         with open(src, "rb") as input_file:
             input_file.seek(offset)
@@ -53,7 +54,7 @@ def read_binary_file(src, offset = 0, length = None, verbose = False, exit_on_fa
                 return input_file.read()
             return input_file.read(length)
     except OSError as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -66,16 +67,16 @@ def read_binary_chunks(src, chunk_size = 1024 * 1024):
         yield from iter(lambda: input_file.read(chunk_size), b"")
 
 # Write bytes to a file, False when it cannot be written
-def write_binary_file(src, contents, verbose = False, pretend_run = False, exit_on_failure = False):
+def write_binary_file(src, contents, flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Writing %s" % src)
-        if not pretend_run:
+        if not flags.pretend_run:
             with open(src, "wb") as output_file:
                 output_file.write(contents)
         return True
     except (OSError, TypeError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to write %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -94,17 +95,17 @@ def _copy_open_file_range(input_file, output_file, src, offset, length, chunk_si
         remaining -= len(chunk)
 
 # Copy length bytes, starting at offset, out of one binary file into another
-def copy_binary_range(src, dest, offset, length, chunk_size = 1024 * 1024, verbose = False, pretend_run = False, exit_on_failure = False):
+def copy_binary_range(src, dest, offset, length, chunk_size = 1024 * 1024, flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Copying %d bytes at %d from %s to %s" % (length, offset, src, dest))
-        if pretend_run:
+        if flags.pretend_run:
             return True
         with open(src, "rb") as input_file, open(dest, "wb") as output_file:
             _copy_open_file_range(input_file, output_file, src, offset, length, chunk_size)
         return True
     except (OSError, EOFError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to copy from %s to %s" % (src, dest))
             logger.log_error(e)
             runtime.quit_program()
@@ -129,13 +130,11 @@ def copy_binary_records(
     record_size,
     keep_size = None,
     records_per_read = 1024,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Copying %d records of %d bytes from %s to %s" % (record_count, record_size, src, dest))
-        if pretend_run:
+        if flags.pretend_run:
             return True
         with open(src, "rb") as input_file, open(dest, "wb") as output_file:
             input_file.seek(offset)
@@ -144,18 +143,18 @@ def copy_binary_records(
                 output_file.write(read_binary_records(input_file, count, record_size, keep_size or record_size))
         return True
     except (OSError, ValueError, EOFError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to copy records from %s to %s" % (src, dest))
             logger.log_error(e)
             runtime.quit_program()
         return False
 
 # Replace the file with contents, creating parent directories; False on failure
-def write_text_file(src, contents, encoding = "utf-8", newline: str | None = "\n", verbose = False, pretend_run = False, exit_on_failure = False):
+def write_text_file(src, contents, encoding = "utf-8", newline: str | None = "\n", flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Writing %s" % src)
-        if not pretend_run:
+        if not flags.pretend_run:
             parent_dir = os.path.dirname(src)
             if parent_dir and not os.path.exists(parent_dir):
                 os.makedirs(parent_dir)
@@ -163,7 +162,7 @@ def write_text_file(src, contents, encoding = "utf-8", newline: str | None = "\n
                 output_file.write(contents)
         return True
     except (OSError, ValueError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to write %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -174,14 +173,14 @@ def write_text_file(src, contents, encoding = "utf-8", newline: str | None = "\n
 ###########################################################
 
 # Decoded JSON value; an empty dict when the string is not valid JSON
-def parse_json_string(string, verbose = False, exit_on_failure = False):
+def parse_json_string(string, flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Parsing %s" % string)
         json_data = json.loads(string)
         return json_data
     except (ValueError, TypeError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read %s" % string)
             logger.log_error(e)
             runtime.quit_program()
@@ -196,11 +195,11 @@ def parse_json_or_none(string):
         return None
 
 # Decoded contents of a .json file; an empty dict for other extensions or on failure
-def read_json_file(src, verbose = False, exit_on_failure = False):
+def read_json_file(src, flags = runoptions.CallFlags()):
     try:
         if not src.endswith(".json"):
             return {}
-        if verbose:
+        if flags.verbose:
             logger.log_info("Reading %s" % src)
         json_data = {}
         with open(src, "r", encoding = "utf-8") as input_file:
@@ -208,20 +207,20 @@ def read_json_file(src, verbose = False, exit_on_failure = False):
             json_data = json.loads(file_contents)
         return json_data
     except (OSError, ValueError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read %s" % src)
             logger.log_error(e)
             runtime.quit_program()
         return {}
 
 # Write data as 4-space indented JSON, creating parent directories; False for non-.json paths
-def write_json_file(src, json_data, sort_keys = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def write_json_file(src, json_data, sort_keys = False, flags = runoptions.CallFlags()):
     try:
         if not src.endswith(".json"):
             return False
-        if verbose:
+        if flags.verbose:
             logger.log_info("Writing %s" % src)
-        if not pretend_run:
+        if not flags.pretend_run:
             parent_dir = os.path.dirname(src)
             if parent_dir and not os.path.exists(parent_dir):
                 os.makedirs(parent_dir)
@@ -230,7 +229,7 @@ def write_json_file(src, json_data, sort_keys = False, verbose = False, pretend_
                 output_file.write(json_string)
         return True
     except (OSError, ValueError, TypeError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to write %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -268,17 +267,17 @@ def _rewrite_json_file(src, sort_keys, remove_empty_values):
 
 # Rewrite a .json file reindented, optionally sorted and, for an object, without top-level
 # null, false or empty values
-def clean_json_file(src, sort_keys = False, remove_empty_values = False, verbose = False, pretend_run = False, exit_on_failure = False):
+def clean_json_file(src, sort_keys = False, remove_empty_values = False, flags = runoptions.CallFlags()):
     try:
         if not src.endswith(".json"):
             return False
-        if verbose:
+        if flags.verbose:
             logger.log_info("Cleaning %s" % src)
-        if not pretend_run:
+        if not flags.pretend_run:
             _rewrite_json_file(src, sort_keys, remove_empty_values)
         return True
     except (OSError, ValueError, TypeError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to clean %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -286,13 +285,12 @@ def clean_json_file(src, sort_keys = False, remove_empty_values = False, verbose
 
 # The .json files under src, each once, whose data contains any of the search values, limited
 # to search_keys when given
-def search_json_files(src, search_values = (), search_keys = None, verbose = False, exit_on_failure = False):
+def search_json_files(src, search_values = (), search_keys = None, flags = runoptions.CallFlags()):
     found_files = []
     for json_file in paths.build_file_list_by_extensions(src, extensions = [".json"]):
         json_data = read_json_file(
             src = json_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         if any(search_value and datautils.search_dictionary(
                 data = json_data,
                 search_value = search_value,
@@ -305,12 +303,12 @@ def search_json_files(src, search_values = (), search_keys = None, verbose = Fal
 ###########################################################
 
 # Safely loaded contents of a .yaml file, stripping stray 0x81/0x82 characters; an empty dict on failure
-def read_yaml_file(src, verbose = False, exit_on_failure = False):
+def read_yaml_file(src, flags = runoptions.CallFlags()):
     yaml = _get_yaml()
     try:
         if not src.endswith(".yaml"):
             return {}
-        if verbose:
+        if flags.verbose:
             logger.log_info("Reading %s" % src)
         yaml_data = {}
         with open(src, "r", encoding = "utf-8") as input_file:
@@ -320,7 +318,7 @@ def read_yaml_file(src, verbose = False, exit_on_failure = False):
             yaml_data = yaml.safe_load(file_contents)
         return yaml_data
     except (OSError, yaml.YAMLError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -342,18 +340,18 @@ def _read_csv_rows(input_file, headers):
     return csv_data
 
 # Rows of a .csv file as dicts keyed by headers; rows with a different field count are skipped
-def read_csv_file(src, headers, verbose = False, exit_on_failure = False):
+def read_csv_file(src, headers, flags = runoptions.CallFlags()):
     try:
         if not src.endswith(".csv"):
             return []
-        if verbose:
+        if flags.verbose:
             logger.log_info("Reading %s" % src)
         csv_data = []
         with open(src, mode="r", newline="", encoding="utf-8") as input_file:
             csv_data = _read_csv_rows(input_file, headers)
         return csv_data
     except (OSError, ValueError, csv.Error) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -361,32 +359,32 @@ def read_csv_file(src, headers, verbose = False, exit_on_failure = False):
 
 # Read a csv file whose first row names its columns, as one dict per row, or None
 # when it cannot be read
-def read_csv_records(src, verbose = False, exit_on_failure = False):
+def read_csv_records(src, flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Reading %s" % src)
         with open(src, mode = "r", newline = "", encoding = "utf-8") as input_file:
             return list(csv.DictReader(input_file))
     except (OSError, UnicodeDecodeError, csv.Error) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read %s" % src)
             logger.log_error(e)
             runtime.quit_program()
         return None
 
 # Write one csv row per record, under a row naming the columns
-def write_csv_records(src, columns, records, verbose = False, pretend_run = False, exit_on_failure = False):
+def write_csv_records(src, columns, records, flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Writing %s" % src)
-        if not pretend_run:
+        if not flags.pretend_run:
             with open(src, mode = "w", newline = "", encoding = "utf-8") as output_file:
                 writer = csv.DictWriter(output_file, fieldnames = columns)
                 writer.writeheader()
                 writer.writerows(records)
         return True
     except (OSError, ValueError, csv.Error) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to write %s" % src)
             logger.log_error(e)
             runtime.quit_program()
@@ -397,14 +395,14 @@ def write_csv_records(src, columns, records, verbose = False, pretend_run = Fals
 ###########################################################
 
 # Read toml file, or {} when it cannot be read
-def read_toml_file(src, verbose = False, exit_on_failure = False):
+def read_toml_file(src, flags = runoptions.CallFlags()):
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Reading %s" % src)
         with open(src, "rb") as input_file:
             return tomllib.load(input_file)
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read %s" % src)
             logger.log_error(e)
             runtime.quit_program()

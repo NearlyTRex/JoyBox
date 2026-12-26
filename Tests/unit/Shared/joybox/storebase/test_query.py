@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import command, commandbase, storebase
 
 
@@ -41,6 +42,6 @@ def test_a_query_keeps_the_callers_options_without_changing_them(queries):
 
 
 def test_a_query_passes_its_run_flags_through(queries):
-    storebase.StoreBase().run_query_command(["tool"], verbose = True, pretend_run = True, exit_on_failure = True)
+    storebase.StoreBase().run_query_command(["tool"], flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
-    assert (queries[0]["verbose"], queries[0]["pretend_run"], queries[0]["exit_on_failure"]) == (True, True, True)
+    assert (queries[0]["flags"].verbose, queries[0]["flags"].pretend_run, queries[0]["flags"].exit_on_failure) == (True, True, True)

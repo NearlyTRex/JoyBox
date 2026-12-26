@@ -266,7 +266,7 @@ def all_assets(monkeypatch):
     monkeypatch.setattr(asset.gamecollection, "find_json_game_names", find_json_game_names)
     monkeypatch.setattr(
         asset.gameinfo, "GameInfo",
-        lambda **kwargs: FakeGameInfo(name = kwargs["game_name"]))
+        lambda **kwargs: FakeGameInfo(name = kwargs["game"].name))
 
     def download_metadata_asset(game_info, asset_type, skip_existing, locker_type = None, **kwargs):
         state["backed_up_to"].add(locker_type)

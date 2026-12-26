@@ -6,6 +6,7 @@ import stat
 # Local imports
 from joybox import default_settings
 from joybox import platform_info
+from joybox import runoptions
 
 
 ###########################################################
@@ -161,5 +162,5 @@ def test_a_file_that_cannot_be_written_reports_failure(tmp_path):
 def test_a_pretend_run_writes_nothing(tmp_path):
     path = os.path.join(str(tmp_path), "JoyBox.ini")
 
-    assert default_settings.create_default_config_file(path, pretend_run = True) is True
+    assert default_settings.create_default_config_file(path, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(path)

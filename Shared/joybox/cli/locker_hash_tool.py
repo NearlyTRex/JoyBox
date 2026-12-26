@@ -2,6 +2,7 @@
 import sys
 from joybox import hashing
 from joybox import arguments
+from joybox import runoptions
 from joybox import setup
 from joybox import system
 
@@ -44,8 +45,7 @@ def main():
         exclude_filter = args.exclude_filter,
         include_hidden = args.include_hidden,
         depth = args.depth,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run)
+        flags = runoptions.CallFlags(verbose = args.verbose, pretend_run = args.pretend_run))
     if not success:
         sys.exit(1)
 

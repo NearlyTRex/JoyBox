@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.config.types import AssetType
 from joybox.config.types import EnumType
 from joybox.config.types import RemoteActionSyncType
@@ -323,9 +324,7 @@ def test_setup_params_default_to_off():
     assert SetupParams().to_dict() == {
         "locker_type": None,
         "skip_autobackup": False,
-        "verbose": False,
-        "pretend_run": False,
-        "exit_on_failure": False}
+        "flags": runoptions.CallFlags()}
 
 
 def test_setup_params_read_what_args_provide():
@@ -338,6 +337,4 @@ def test_setup_params_read_what_args_provide():
     assert params.to_dict() == {
         "locker_type": "Local",
         "skip_autobackup": False,
-        "verbose": True,
-        "pretend_run": False,
-        "exit_on_failure": False}
+        "flags": runoptions.CallFlags(verbose = True)}

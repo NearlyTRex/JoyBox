@@ -3,6 +3,8 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
+from joybox import archive
+from joybox import runoptions
 from joybox.cli import compress_folders
 
 ARCHIVE_PHRASE = "folder-archive-phrase"
@@ -38,12 +40,9 @@ def test_each_top_level_folder_without_an_archive_is_compressed(tool, folders):
     assert tool.create.calls == [{
         "archive_file": str(folders / "new.zip"),
         "source_dir": str(folders / "new"),
-        "password": None,
-        "volume_size": None,
+        "compression": archive.CompressionOptions(),
         "delete_original": False,
-        "verbose": False,
-        "pretend_run": False,
-        "exit_on_failure": False}]
+        "flags": runoptions.CallFlags()}]
 
 
 def test_archive_options_reach_the_archiver(tool, folders):
@@ -51,7 +50,7 @@ def test_archive_options_reach_the_archiver(tool, folders):
 
     assert tool.create.values("archive_file") == [str(folders / "done.7z"), str(folders / "new.7z")]
     call = tool.create.calls[0]
-    assert (call["password"], call["volume_size"], call["delete_original"]) == (ARCHIVE_PHRASE, "100m", True)
+    assert (call["compression"], call["delete_original"]) == (archive.CompressionOptions(ARCHIVE_PHRASE, "100m"), True)
 
 
 def test_the_preview_shows_the_archive_type(tool, folders):

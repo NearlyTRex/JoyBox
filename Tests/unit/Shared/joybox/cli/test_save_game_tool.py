@@ -181,7 +181,7 @@ def test_pack_and_export_receive_the_locker(run, tmp_path):
 
     kwargs = run.handled[0][1]
     assert kwargs["locker_type"] == config.LockerType.HETZNER
-    assert (kwargs["verbose"], kwargs["pretend_run"], kwargs["exit_on_failure"]) == (False, True, True)
+    assert (kwargs["flags"].verbose, kwargs["flags"].pretend_run, kwargs["flags"].exit_on_failure) == (False, True, True)
 
 
 def test_unpack_receives_no_locker(run, tmp_path):

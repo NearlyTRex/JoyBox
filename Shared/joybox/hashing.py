@@ -10,6 +10,7 @@ from joybox import fileops
 from joybox import hashutil
 from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import cryption
 
@@ -77,12 +78,10 @@ def get_file_groupings(filenames, max_group_size):
 # Entries of a JSON hash file keyed by dir/filename, with missing encryption fields filled; empty when the file is not a list
 def read_hash_file_json(
     src,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     json_hashes = serialization.read_json_file(
         src = src,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     hash_contents = {}
     if isinstance(json_hashes, list):
         for json_hash in json_hashes:
@@ -100,9 +99,7 @@ def read_hash_file_json(
 def write_hash_file_json(
     src,
     hash_contents,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     json_hashes = []
     for hash_key in sorted(hash_contents.keys()):
         json_hashes.append(hash_contents[hash_key])
@@ -110,9 +107,7 @@ def write_hash_file_json(
         src = src,
         json_data = json_hashes,
         sort_keys = True,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return success
 
 # The columns of a csv hash file, in order
@@ -121,15 +116,14 @@ HASH_FILE_COLUMNS = ["dir", "filename", "hash", "size", "mtime"]
 # Entries of a CSV hash file keyed by dir/filename, size and mtime as ints; empty when the file is missing
 def read_hash_file_csv(
     src,
-    verbose = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
     hash_contents = {}
     try:
-        if verbose:
+        if flags.verbose:
             logger.log_info("Reading CSV hash file: %s" % src)
         if not paths.does_path_exist(src):
             return hash_contents
-        rows = serialization.read_csv_records(src, exit_on_failure = exit_on_failure)
+        rows = serialization.read_csv_records(src, flags = flags.having(verbose = False))
         for row in rows or []:
             file_location = paths.join_paths(row["dir"], row["filename"])
             hash_contents[file_location] = {
@@ -140,7 +134,7 @@ def read_hash_file_csv(
                 "mtime": int(row["mtime"])
             }
     except (KeyError, ValueError) as e:
-        if exit_on_failure:
+        if flags.exit_on_failure:
             logger.log_error("Unable to read CSV hash file: %s" % src)
             logger.log_error(e, quit_program = True)
     return hash_contents
@@ -149,40 +143,31 @@ def read_hash_file_csv(
 def write_hash_file_csv(
     src,
     hash_contents,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if verbose:
+    flags = runoptions.CallFlags()):
+    if flags.verbose:
         logger.log_info("Writing CSV hash file: %s" % src)
-    if pretend_run:
+    if flags.pretend_run:
         return True
     fileops.make_directory(
         src = paths.get_filename_directory(src),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     records = [{column: hash_contents[hash_key][column] for column in HASH_FILE_COLUMNS}
                for hash_key in sorted(hash_contents.keys())]
-    return serialization.write_csv_records(src, HASH_FILE_COLUMNS, records, exit_on_failure = exit_on_failure)
+    return serialization.write_csv_records(src, HASH_FILE_COLUMNS, records, flags = runoptions.CallFlags(exit_on_failure = flags.exit_on_failure))
 
 # Rewrite a JSON hash file with its entries in key order
 def sort_hash_file(
     src,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
-    if verbose:
+    flags = runoptions.CallFlags()):
+    if flags.verbose:
         logger.log_info("Sorting hash file %s" % src)
     hash_contents = read_hash_file_json(
         src = src,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     return write_hash_file_json(
         src = src,
         hash_contents = hash_contents,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
 # Hash entry fields that default to an empty string, and those held as ints
 HASH_ENTRY_STRING_FIELDS = ["dir", "filename", "filename_enc", "hash", "hash_enc"]
@@ -265,15 +250,13 @@ def _get_pretend_hash_data(path_dir, path_file, include_enc_fields):
 
 # Hash data of an encrypted file from its embedded plaintext info, with the encrypted file's
 # name, MD5 and size; empty when the embedded info can't be read
-def _get_encrypted_hash_data(path_full, path_dir, path_file, passphrase, verbose, pretend_run, exit_on_failure):
+def _get_encrypted_hash_data(path_full, path_dir, path_file, passphrase, flags):
     hash_data = {}
     file_info = cryption.get_embedded_file_info(
         src = path_full,
         passphrase = passphrase,
         hasher = hashutil.calculate_file_xxh3,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if file_info:
         hash_data["dir"] = path_dir
         hash_data["filename"] = file_info["filename"]
@@ -281,9 +264,7 @@ def _get_encrypted_hash_data(path_full, path_dir, path_file, passphrase, verbose
         hash_data["hash"] = file_info["hash"]
         hash_data["hash_enc"] = hashutil.calculate_file_md5(
             src = path_full,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
         hash_data["size"] = file_info["size"]
         hash_data["size_enc"] = os.path.getsize(path_full)
         hash_data["mtime"] = file_info["mtime"]
@@ -291,15 +272,13 @@ def _get_encrypted_hash_data(path_full, path_dir, path_file, passphrase, verbose
 
 # Hash data of an unencrypted file: its XXH3, size and mtime, plus a generated encrypted name
 # and empty encrypted fields when requested
-def _get_plain_hash_data(path_full, path_dir, path_file, include_enc_fields, verbose, pretend_run, exit_on_failure):
+def _get_plain_hash_data(path_full, path_dir, path_file, include_enc_fields, flags):
     hash_data = {}
     hash_data["dir"] = path_dir
     hash_data["filename"] = path_file
     hash_data["hash"] = hashutil.calculate_file_xxh3(
         src = path_full,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     hash_data["size"] = paths.get_file_size(path_full)
     hash_data["mtime"] = paths.get_file_mod_time(path_full)
 
@@ -316,9 +295,7 @@ def calculate_hash(
     base_path = None,
     passphrase = None,
     include_enc_fields = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get path info
     path_file = paths.get_filename_file(src)
@@ -329,22 +306,22 @@ def calculate_hash(
         path_full = src
 
     # Log action
-    if verbose:
-        if pretend_run:
+    if flags.verbose:
+        if flags.pretend_run:
             logger.log_info("[pretend] Would hash file %s" % path_full)
         else:
             logger.log_info("Hashing file %s ..." % path_full)
 
     # Handle pretend run
-    if pretend_run:
+    if flags.pretend_run:
         return _get_pretend_hash_data(path_dir, path_file, include_enc_fields)
 
     # Handle encrypted files
     if include_enc_fields and cryption.is_file_encrypted(path_full) and cryption.is_passphrase_valid(passphrase):
-        return _get_encrypted_hash_data(path_full, path_dir, path_file, passphrase, verbose, pretend_run, exit_on_failure)
+        return _get_encrypted_hash_data(path_full, path_dir, path_file, passphrase, flags)
 
     # Handle unencrypted files
-    return _get_plain_hash_data(path_full, path_dir, path_file, include_enc_fields, verbose, pretend_run, exit_on_failure)
+    return _get_plain_hash_data(path_full, path_dir, path_file, include_enc_fields, flags)
 
 # (read, write) functions for the hash file format, JSON unless it is CSV
 def get_hash_file_funcs(hash_format = None):
@@ -397,9 +374,7 @@ def _hash_listed_file(
     offset,
     passphrase,
     include_enc_fields,
-    verbose,
-    pretend_run,
-    exit_on_failure):
+    flags):
 
     # Skip the output file itself
     full_path = paths.join_paths(base_path, file_path)
@@ -409,7 +384,7 @@ def _hash_listed_file(
     # Check if file needs to be hashed
     hash_key = _get_offset_hash_key(offset, file_path)
     if not does_file_need_to_be_hashed(hash_key, base_path, hash_contents, file_path = file_path):
-        if verbose:
+        if flags.verbose:
             logger.log_info("Skipping (unchanged): %s" % file_path)
         return
 
@@ -419,9 +394,7 @@ def _hash_listed_file(
         base_path = base_path,
         passphrase = passphrase,
         include_enc_fields = include_enc_fields,
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
     if hash_data:
         _store_hash_data(hash_contents, hash_data, offset)
 
@@ -437,32 +410,29 @@ def _store_hash_data(hash_contents, hash_data, offset):
 
 # Create the output file's folder and read its existing hash entries; empty when it is not
 # a file yet
-def _prepare_hash_output_file(read_func, output_file, verbose, pretend_run, exit_on_failure):
+def _prepare_hash_output_file(read_func, output_file, flags):
 
     # Make sure output directory exists
     fileops.make_directory(
         src = paths.get_filename_directory(output_file),
-        verbose = verbose,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags)
 
     # Load existing hash contents
     hash_contents = {}
     if paths.is_path_file(output_file):
         hash_contents = read_func(
             src = output_file,
-            verbose = verbose,
-            exit_on_failure = exit_on_failure)
+            flags = flags.having(pretend_run = False))
     return hash_contents
 
 # Run _hash_listed_file over each file in file_list, updating hash_contents
 def _hash_listed_files(
     file_list, output_file, hash_contents, base_path, offset, passphrase,
-    include_enc_fields, verbose, pretend_run, exit_on_failure):
+    include_enc_fields, flags):
     for file_path in file_list:
         _hash_listed_file(
             file_path, output_file, hash_contents, base_path, offset, passphrase,
-            include_enc_fields, verbose, pretend_run, exit_on_failure)
+            include_enc_fields, flags)
 
 # Hash files in a directory and write to output file
 def hash_files(
@@ -473,9 +443,7 @@ def hash_files(
     passphrase = None,
     hash_format = None,
     include_enc_fields = True,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Determine read/write functions, then base path and file list
     read_func, write_func = get_hash_file_funcs(hash_format)
@@ -485,31 +453,29 @@ def hash_files(
     file_list, base_path = hash_inputs
 
     # Make sure output directory exists and load existing hash contents
-    hash_contents = _prepare_hash_output_file(read_func, output_file, verbose, pretend_run, exit_on_failure)
+    hash_contents = _prepare_hash_output_file(read_func, output_file, flags)
 
     # Hash each file
     _hash_listed_files(
         file_list, output_file, hash_contents, base_path, offset, passphrase,
-        include_enc_fields, verbose, pretend_run, exit_on_failure)
+        include_enc_fields, flags)
 
     # Write hash file
-    if not pretend_run and hash_contents:
+    if not flags.pretend_run and hash_contents:
         return write_func(
             src = output_file,
             hash_contents = hash_contents,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return True
 
 # Remove the entries whose files are missing under locker_root; whether any were removed
-def remove_missing_hash_entries(hash_contents, locker_root, verbose = False):
+def remove_missing_hash_entries(hash_contents, locker_root, flags = runoptions.CallFlags()):
     modified = False
     for key in list(hash_contents.keys()):
         entry = hash_contents[key]
         file_path = paths.join_paths(locker_root, entry["dir"], entry["filename"])
         if not paths.is_path_file(file_path):
-            if verbose:
+            if flags.verbose:
                 logger.log_info("Removing (missing): %s" % key)
             del hash_contents[key]
             modified = True
@@ -520,9 +486,7 @@ def clean_missing_hash_entries(
     hash_file,
     locker_root,
     hash_format = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Determine read/write functions
     read_func, write_func = get_hash_file_funcs(hash_format)
@@ -532,20 +496,17 @@ def clean_missing_hash_entries(
         return True
     hash_contents = read_func(
         src = hash_file,
-        verbose = verbose,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(pretend_run = False))
 
     # Check each entry and remove if file doesn't exist
-    modified = remove_missing_hash_entries(hash_contents, locker_root, verbose)
+    modified = remove_missing_hash_entries(hash_contents, locker_root, flags)
 
     # Write hash file if modified
-    if modified and not pretend_run:
+    if modified and not flags.pretend_run:
         return write_func(
             src = hash_file,
             hash_contents = hash_contents,
-            verbose = verbose,
-            pretend_run = pretend_run,
-            exit_on_failure = exit_on_failure)
+            flags = flags)
     return True
 
 # hashutil function name for each hash type build_hash_map supports; any other type uses MD5
@@ -564,7 +525,7 @@ def get_hash_func(hash_type):
     return hashutil.calculate_file_md5
 
 # A hash map entry for one file: name, directory, hash, size and mtime
-def _build_hash_map_entry(full_path, rel_path, hash_func, pretend_run, exit_on_failure):
+def _build_hash_map_entry(full_path, rel_path, hash_func, flags):
 
     # Get file info
     file_size = paths.get_file_size(full_path)
@@ -575,9 +536,7 @@ def _build_hash_map_entry(full_path, rel_path, hash_func, pretend_run, exit_on_f
     # Calculate hash
     file_hash = hash_func(
         src = full_path,
-        verbose = False,
-        pretend_run = pretend_run,
-        exit_on_failure = exit_on_failure)
+        flags = flags.having(verbose = False))
     return {
         "filename": file_name,
         "dir": file_dir,
@@ -587,7 +546,7 @@ def _build_hash_map_entry(full_path, rel_path, hash_func, pretend_run, exit_on_f
     }
 
 # The hash map entry for a listed path; None when it is excluded or not a file
-def _get_hash_map_file_entry(src_path, rel_path, excludes, hash_func, pretend_run, exit_on_failure):
+def _get_hash_map_file_entry(src_path, rel_path, excludes, hash_func, flags):
 
     # Check exclusions
     if paths.matches_exclude_pattern(rel_path, excludes):
@@ -599,16 +558,14 @@ def _get_hash_map_file_entry(src_path, rel_path, excludes, hash_func, pretend_ru
         return None
 
     # Calculate hash
-    return _build_hash_map_entry(full_path, rel_path, hash_func, pretend_run, exit_on_failure)
+    return _build_hash_map_entry(full_path, rel_path, hash_func, flags)
 
 # Hash every file under a path with the chosen algorithm (MD5 by default), keyed by relative path with size and mtime; empty when the path is missing
 def build_hash_map(
     src_path,
     hash_type = None,
     excludes = None,
-    verbose = False,
-    pretend_run = False,
-    exit_on_failure = False):
+    flags = runoptions.CallFlags()):
 
     # Get excludes
     excludes = [] if excludes is None else excludes
@@ -627,16 +584,16 @@ def build_hash_map(
     total_files = len(file_list)
 
     # Build hash map
-    if verbose:
+    if flags.verbose:
         logger.log_info("Building hash map for: %s" % src_path)
     for idx, rel_path in enumerate(file_list):
-        hash_map_entry = _get_hash_map_file_entry(src_path, rel_path, excludes, hash_func, pretend_run, exit_on_failure)
+        hash_map_entry = _get_hash_map_file_entry(src_path, rel_path, excludes, hash_func, flags)
         if hash_map_entry is None:
             continue
         hash_map[rel_path] = hash_map_entry
-        if verbose and (idx + 1) % 100 == 0:
+        if flags.verbose and (idx + 1) % 100 == 0:
             logger.log_info("Processed %d/%d files" % (idx + 1, total_files))
-    if verbose:
+    if flags.verbose:
         logger.log_info("Hash map complete: %d files" % len(hash_map))
     return hash_map
 
@@ -670,7 +627,7 @@ def _log_locker_hash_sources(base_dir, include_patterns, exclude_patterns):
         logger.log_info("Exclude patterns: %s" % exclude_patterns)
 
 # Hash each group of locker files into its CSV; (hash files written, hash files that failed)
-def _write_locker_hash_groups(files_by_hash_file, base_dir, verbose = False, pretend_run = False):
+def _write_locker_hash_groups(files_by_hash_file, base_dir, flags = runoptions.CallFlags()):
     hash_files_processed = []
     failed_hash_files = []
     for hash_file, files in files_by_hash_file.items():
@@ -681,8 +638,7 @@ def _write_locker_hash_groups(files_by_hash_file, base_dir, verbose = False, pre
             base_path = base_dir,
             hash_format = config.HashFormatType.CSV,
             include_enc_fields = False,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags.having(exit_on_failure = False))
         if not success:
             logger.log_error("  Failed to write: %s" % hash_file)
             failed_hash_files.append(hash_file)
@@ -692,7 +648,7 @@ def _write_locker_hash_groups(files_by_hash_file, base_dir, verbose = False, pre
     return hash_files_processed, failed_hash_files
 
 # Drop the entries of files gone from the locker from each hash file; the ones that failed
-def _clean_locker_hash_files(hash_file_list, base_dir, verbose = False, pretend_run = False):
+def _clean_locker_hash_files(hash_file_list, base_dir, flags = runoptions.CallFlags()):
     failed_hash_files = []
     logger.log_info("Cleaning missing entries...")
     for hash_file in hash_file_list:
@@ -700,8 +656,7 @@ def _clean_locker_hash_files(hash_file_list, base_dir, verbose = False, pretend_
             hash_file = hash_file,
             locker_root = base_dir,
             hash_format = config.HashFormatType.CSV,
-            verbose = verbose,
-            pretend_run = pretend_run)
+            flags = flags.having(exit_on_failure = False))
         if not success:
             logger.log_error("Failed to clean: %s" % hash_file)
             failed_hash_files.append(hash_file)
@@ -718,7 +673,7 @@ def _group_files_by_hash_file(file_list, depth):
 # Write the XXH3 hash, size and mtime of each filtered file in the locker directory to CSVs
 # grouped by its leading folders, quitting on a bad depth or directory; False, logged, when any
 # hash file could not be written or cleaned
-def hash_locker_files(locker_base_directory, include_filter = None, exclude_filter = None, include_hidden = False, depth = 2, verbose = False, pretend_run = False):
+def hash_locker_files(locker_base_directory, include_filter = None, exclude_filter = None, include_hidden = False, depth = 2, flags = runoptions.CallFlags()):
     if depth < 1:
         logger.log_error("Depth must be at least 1", quit_program = True)
     base_dir = paths.expand_path(locker_base_directory)
@@ -735,8 +690,8 @@ def hash_locker_files(locker_base_directory, include_filter = None, exclude_filt
     logger.log_info("Found %d files" % len(file_list))
 
     # Write and clean the hash files
-    hash_files_processed, failed_hash_files = _write_locker_hash_groups(_group_files_by_hash_file(file_list, depth), base_dir, verbose = verbose, pretend_run = pretend_run)
-    failed_hash_files += _clean_locker_hash_files(hash_files_processed, base_dir, verbose = verbose, pretend_run = pretend_run)
+    hash_files_processed, failed_hash_files = _write_locker_hash_groups(_group_files_by_hash_file(file_list, depth), base_dir, flags = flags)
+    failed_hash_files += _clean_locker_hash_files(hash_files_processed, base_dir, flags = flags)
     if failed_hash_files:
         logger.log_error("%d hash files could not be written" % len(failed_hash_files))
         return False

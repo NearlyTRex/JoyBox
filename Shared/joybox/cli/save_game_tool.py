@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox.collection import saves
@@ -40,8 +41,7 @@ def main():
     games_to_process = saves.get_save_action_games(
         parser = parser,
         action = args.action,
-        verbose = args.verbose,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
     # Show preview
     details = ["%s/%s/%s" % (g.get_category(), g.get_subcategory(), g.get_name()) for g in games_to_process]
@@ -53,9 +53,7 @@ def main():
         games = games_to_process,
         action = args.action,
         locker_type = args.locker_type,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run,
-        exit_on_failure = args.exit_on_failure)
+        flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import runoptions
 from joybox.stores import amazon
 from amazon_helpers import NILE, PYTHON
 
@@ -69,11 +70,11 @@ def test_login_authenticates_then_refreshes_once(amazon_store, tools, recording_
 
 
 def test_login_passes_its_flags_through(amazon_store, tools, recording_command):
-    amazon_store.login(verbose = True, pretend_run = True, exit_on_failure = True)
+    amazon_store.login(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
 
     # The login, then the refresh
     assert [call["kwargs"] for call in recording_command.calls] == [
-        {"verbose": True, "pretend_run": True, "exit_on_failure": True}] * 2
+        {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}] * 2
 
 
 def test_a_failed_login_skips_the_refresh(amazon_store, tools, recording_command):

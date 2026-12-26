@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import webpage
 from webpage_helpers import LOCATOR, ClickableElement, FakeDriver, FakeElement, FakeParent
 
@@ -57,7 +58,7 @@ def test_a_lookup_the_driver_fails_can_quit_the_program():
     parent = FakeParent(error = exceptions.WebDriverException("disconnected"))
 
     with pytest.raises(SystemExit):
-        webpage.get_element(parent, LOCATOR, exit_on_failure = True)
+        webpage.get_element(parent, LOCATOR, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -120,7 +121,7 @@ def test_a_failed_group_wait_can_quit_the_program(waits, waiter):
     waits["error"] = exceptions.TimeoutException("timed out")
 
     with pytest.raises(SystemExit):
-        waiter(FakeDriver(), [LOCATOR], exit_on_failure = True)
+        waiter(FakeDriver(), [LOCATOR], flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -141,7 +142,7 @@ def test_nothing_is_clicked_when_there_is_no_element():
 def test_pretending_clicks_nothing():
     element = ClickableElement()
 
-    assert webpage.click_element(element, pretend_run = True) is True
+    assert webpage.click_element(element, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert element.clicks == 0
 
 
@@ -155,7 +156,7 @@ def test_a_failed_click_can_quit_the_program():
     element = ClickableElement(error = exceptions.WebDriverException("gone"))
 
     with pytest.raises(SystemExit):
-        webpage.click_element(element, exit_on_failure = True)
+        webpage.click_element(element, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_keys_are_sent_to_an_element():
@@ -180,7 +181,7 @@ def test_nothing_is_sent_when_there_are_no_keys():
 def test_pretending_sends_no_keys():
     element = ClickableElement()
 
-    assert webpage.send_keys_to_element(element, "text", pretend_run = True) is True
+    assert webpage.send_keys_to_element(element, "text", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert element.keys == []
 
 
@@ -194,7 +195,7 @@ def test_failing_to_send_keys_can_quit_the_program():
     element = ClickableElement(error = exceptions.WebDriverException("detached"))
 
     with pytest.raises(SystemExit):
-        webpage.send_keys_to_element(element, "text", exit_on_failure = True)
+        webpage.send_keys_to_element(element, "text", flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -231,4 +232,4 @@ def test_a_dead_session_has_no_page_source():
 
 
 def test_pretending_reads_no_source():
-    assert webpage.get_page_source(FakeDriver(), pretend_run = True) == ""
+    assert webpage.get_page_source(FakeDriver(), flags = runoptions.CallFlags(pretend_run = True)) == ""

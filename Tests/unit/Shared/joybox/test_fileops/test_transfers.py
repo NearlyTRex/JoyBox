@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 
 # Third-party imports
@@ -6,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import fileops
+from joybox import runoptions
 from file_helpers import write
 from fileops_helpers import read, tree, fail, mode
 
@@ -17,7 +19,7 @@ from fileops_helpers import read, tree, fail, mode
 def test_copy_a_file(tmp_path):
     src = write(tmp_path / "src.txt", "data")
     dest = str(tmp_path / "dest.txt")
-    assert fileops.copy_file_or_directory(src, dest, verbose = True)
+    assert fileops.copy_file_or_directory(src, dest, flags = runoptions.CallFlags(verbose = True))
     assert read(dest) == "data"
     assert os.path.exists(src)
 
@@ -48,7 +50,7 @@ def test_copy_an_excluded_file_is_a_quiet_no_op(tmp_path):
 def test_copy_skips_an_existing_destination(tmp_path):
     src = write(tmp_path / "src.txt", "new")
     dest = write(tmp_path / "dest.txt", "old")
-    assert fileops.copy_file_or_directory(src, dest, skip_existing = True, verbose = True)
+    assert fileops.copy_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_existing = True), flags = runoptions.CallFlags(verbose = True))
     assert read(dest) == "old"
 
 
@@ -56,27 +58,27 @@ def test_copy_skips_an_identical_destination(tmp_path, monkeypatch):
     src = write(tmp_path / "src.txt", "same")
     dest = write(tmp_path / "dest.txt", "same")
     monkeypatch.setattr(fileops.shutil, "copy", fail)
-    assert fileops.copy_file_or_directory(src, dest, skip_identical = True, verbose = True)
+    assert fileops.copy_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_identical = True), flags = runoptions.CallFlags(verbose = True))
 
 
 def test_copy_replaces_a_different_destination_when_skipping_identical(tmp_path):
     src = write(tmp_path / "src.txt", "new")
     dest = write(tmp_path / "dest.txt", "old")
-    assert fileops.copy_file_or_directory(src, dest, skip_identical = True)
+    assert fileops.copy_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_identical = True))
     assert read(dest) == "new"
 
 
 def test_copy_in_a_pretend_run(tmp_path):
     src = write(tmp_path / "src.txt")
     dest = tmp_path / "dest.txt"
-    assert fileops.copy_file_or_directory(src, str(dest), pretend_run = True)
+    assert fileops.copy_file_or_directory(src, str(dest), flags = runoptions.CallFlags(pretend_run = True))
     assert not dest.exists()
 
 
 def test_copy_failure_is_logged_when_skipping_errors(tmp_path):
     log = tmp_path / "errors.txt"
     src = str(tmp_path / "missing.txt")
-    assert not fileops.copy_file_or_directory(src, str(tmp_path / "dest.txt"), skip_on_error = True, error_log_path = str(log))
+    assert not fileops.copy_file_or_directory(src, str(tmp_path / "dest.txt"), transfer_options = fileops.TransferOptions(skip_on_error = True, error_log_path = str(log)))
     assert read(log) == src + "\n"
 
 
@@ -84,13 +86,13 @@ def test_copy_failure_exits_when_asked(tmp_path):
     src = str(tmp_path / "missing.txt")
     assert not fileops.copy_file_or_directory(src, str(tmp_path / "dest.txt"))
     with pytest.raises(SystemExit):
-        fileops.copy_file_or_directory(src, str(tmp_path / "dest.txt"), exit_on_failure = True)
+        fileops.copy_file_or_directory(src, str(tmp_path / "dest.txt"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_move_a_file(tmp_path):
     src = write(tmp_path / "src.txt", "data")
     dest = str(tmp_path / "dest.txt")
-    assert fileops.move_file_or_directory(src, dest, verbose = True)
+    assert fileops.move_file_or_directory(src, dest, flags = runoptions.CallFlags(verbose = True))
     assert read(dest) == "data"
     assert not os.path.exists(src)
 
@@ -98,14 +100,14 @@ def test_move_a_file(tmp_path):
 def test_move_skips_existing_and_identical_destinations(tmp_path):
     src = write(tmp_path / "src.txt", "same")
     dest = write(tmp_path / "dest.txt", "same")
-    assert fileops.move_file_or_directory(src, dest, skip_existing = True)
-    assert fileops.move_file_or_directory(src, dest, skip_identical = True)
+    assert fileops.move_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_existing = True))
+    assert fileops.move_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_identical = True))
     assert os.path.exists(src)
 
 
 def test_move_in_a_pretend_run(tmp_path):
     src = write(tmp_path / "src.txt")
-    assert fileops.move_file_or_directory(src, str(tmp_path / "dest.txt"), pretend_run = True)
+    assert fileops.move_file_or_directory(src, str(tmp_path / "dest.txt"), flags = runoptions.CallFlags(pretend_run = True))
     assert os.path.exists(src)
 
 
@@ -114,10 +116,10 @@ def test_move_failure(tmp_path):
     dest = str(tmp_path / "dest.txt")
     log = tmp_path / "errors.txt"
     assert not fileops.move_file_or_directory(src, dest)
-    assert not fileops.move_file_or_directory(src, dest, skip_on_error = True, error_log_path = str(log))
+    assert not fileops.move_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_on_error = True, error_log_path = str(log)))
     assert read(log) == src + "\n"
     with pytest.raises(SystemExit):
-        fileops.move_file_or_directory(src, dest, exit_on_failure = True)
+        fileops.move_file_or_directory(src, dest, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 ###########################################################
@@ -129,7 +131,7 @@ def test_transfer_copies_contents_and_mode(tmp_path, monkeypatch):
     src = write(tmp_path / "src.bin", "0123456789")
     os.chmod(src, 0o750)
     dest = str(tmp_path / "dest.bin")
-    assert fileops.transfer_file(src, dest, verbose = True)
+    assert fileops.transfer_file(src, dest, flags = runoptions.CallFlags(verbose = True))
     assert read(dest) == "0123456789"
     assert mode(dest) == 0o750
     assert os.path.exists(src)
@@ -157,7 +159,7 @@ def test_transfer_reports_progress_and_closes_the_bar(tmp_path, monkeypatch):
     monkeypatch.setattr(tqdm, "tqdm", RecordingBar)
     monkeypatch.setattr(fileops.config, "TRANSFER_CHUNK_SIZE", 4)
     src = write(tmp_path / "src.bin", "0123456789")
-    assert fileops.transfer_file(src, str(tmp_path / "dest.bin"), show_progress = True)
+    assert fileops.transfer_file(src, str(tmp_path / "dest.bin"), transfer_options = fileops.TransferOptions(show_progress = True))
     assert bars[0].total == 10
     assert bars[0].updates == [4, 4, 2]
     assert bars[0].closed
@@ -172,15 +174,15 @@ def test_transfer_onto_itself_is_a_no_op(tmp_path):
 def test_transfer_skips_existing_and_identical_destinations(tmp_path):
     src = write(tmp_path / "src.bin", "same")
     dest = write(tmp_path / "dest.bin", "same")
-    assert fileops.transfer_file(src, dest, skip_existing = True)
-    assert fileops.transfer_file(src, dest, skip_identical = True, delete_afterwards = True)
+    assert fileops.transfer_file(src, dest, transfer_options = fileops.TransferOptions(skip_existing = True))
+    assert fileops.transfer_file(src, dest, transfer_options = fileops.TransferOptions(skip_identical = True), delete_afterwards = True)
     assert os.path.exists(src)
 
 
 def test_transfer_in_a_pretend_run(tmp_path):
     src = write(tmp_path / "src.bin")
     dest = tmp_path / "dest.bin"
-    assert fileops.transfer_file(src, str(dest), delete_afterwards = True, pretend_run = True)
+    assert fileops.transfer_file(src, str(dest), delete_afterwards = True, flags = runoptions.CallFlags(pretend_run = True))
     assert not dest.exists()
     assert os.path.exists(src)
 
@@ -190,17 +192,17 @@ def test_transfer_failure(tmp_path):
     dest = str(tmp_path / "dest.bin")
     log = tmp_path / "errors.txt"
     assert not fileops.transfer_file(src, dest)
-    assert not fileops.transfer_file(src, dest, skip_on_error = True, error_log_path = str(log))
+    assert not fileops.transfer_file(src, dest, transfer_options = fileops.TransferOptions(skip_on_error = True, error_log_path = str(log)))
     assert read(log) == src + "\n"
     with pytest.raises(SystemExit):
-        fileops.transfer_file(src, dest, exit_on_failure = True)
+        fileops.transfer_file(src, dest, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_transfer_removes_a_partial_destination(tmp_path, monkeypatch):
     src = write(tmp_path / "src.bin")
     dest = tmp_path / "dest.bin"
     monkeypatch.setattr(fileops.shutil, "copymode", fail)
-    assert not fileops.transfer_file(src, str(dest), skip_on_error = True)
+    assert not fileops.transfer_file(src, str(dest), transfer_options = fileops.TransferOptions(skip_on_error = True))
     assert not dest.exists()
 
 
@@ -212,7 +214,7 @@ def test_a_copy_quietly_skips_an_existing_destination(tmp_path):
     src = write(tmp_path / "src.txt", "new")
     dest = write(tmp_path / "dest.txt", "old")
 
-    assert fileops.copy_file_or_directory(src, dest, skip_existing = True)
+    assert fileops.copy_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_existing = True))
     assert read(dest) == "old"
 
 
@@ -221,13 +223,36 @@ def test_a_copy_quietly_skips_an_identical_destination(tmp_path, monkeypatch):
     dest = write(tmp_path / "dest.txt", "same")
     monkeypatch.setattr(fileops.shutil, "copy2", fail)
 
-    assert fileops.copy_file_or_directory(src, dest, skip_identical = True)
+    assert fileops.copy_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_identical = True))
 
 
 def test_a_move_goes_ahead_when_the_destination_differs(tmp_path):
     src = write(tmp_path / "src.txt", "new")
     dest = write(tmp_path / "dest.txt", "old")
 
-    assert fileops.move_file_or_directory(src, dest, skip_identical = True)
+    assert fileops.move_file_or_directory(src, dest, transfer_options = fileops.TransferOptions(skip_identical = True))
     assert read(dest) == "new"
     assert not os.path.exists(src)
+
+
+###########################################################
+# TransferOptions
+###########################################################
+
+def test_transfer_options_overwrite_and_stop_on_errors_by_default():
+    options = fileops.TransferOptions()
+
+    assert (options.skip_existing, options.skip_identical, options.skip_on_error) == (False, False, False)
+    assert options.case_sensitive_paths is True
+
+
+def test_changed_transfer_options_leave_the_first_alone():
+    options = fileops.TransferOptions(skip_existing = True, skip_on_error = True, error_log_path = "/errors.txt")
+
+    assert options.having(skip_on_error = False, error_log_path = None) == fileops.TransferOptions(skip_existing = True)
+    assert options.skip_on_error is True
+
+
+def test_transfer_options_cannot_be_changed_in_place():
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        fileops.TransferOptions().skip_existing = True

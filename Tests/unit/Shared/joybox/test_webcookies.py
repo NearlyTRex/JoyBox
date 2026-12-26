@@ -5,6 +5,7 @@ import json
 import pytest
 
 # Local imports
+from joybox import runoptions
 from joybox import webpage
 from joybox import webcookies
 from webpage_helpers import FakeDriver
@@ -128,7 +129,7 @@ def test_pretending_loads_no_cookies(tmp_path):
     target = tmp_path / ("store" + webcookies.config.COOKIE_SUFFIX_PATH)
     target.write_text(json.dumps(COOKIES))
     driver = FakeDriver()
-    webcookies.load_cookie(driver, str(target), pretend_run = True)
+    webcookies.load_cookie(driver, str(target), flags = runoptions.CallFlags(pretend_run = True))
 
     assert driver.added_cookies == []
 
@@ -152,7 +153,7 @@ def test_a_cookie_file_is_written_with_its_directory(tmp_path):
 def test_adding_cookies_counts_those_the_browser_took():
     driver = FakeDriver()
 
-    assert webcookies.add_cookies(driver, [{"bad": "cookie"}] + COOKIES, verbose = True) == len(COOKIES)
+    assert webcookies.add_cookies(driver, [{"bad": "cookie"}] + COOKIES, flags = runoptions.CallFlags(verbose = True)) == len(COOKIES)
     assert driver.added_cookies == COOKIES
 
 
@@ -283,7 +284,7 @@ def test_a_session_login_waits_for_the_cookie_on_the_site(signing_in, tmp_path, 
         (SITE + "library", SESSION[:1], False),
         (SITE + "library", SESSION, False)]
 
-    assert login_session(signing_in, target, verbose = verbose) is True
+    assert login_session(signing_in, target, flags = runoptions.CallFlags(verbose = verbose)) is True
     assert signing_in.steps == []
     assert json.loads(target.read_text()) == SESSION
     assert target.stat().st_mode & 0o777 == 0o600
@@ -291,7 +292,7 @@ def test_a_session_login_waits_for_the_cookie_on_the_site(signing_in, tmp_path, 
 
 @pytest.mark.parametrize("verbose", [False, True])
 def test_a_session_login_that_never_signs_in_saves_nothing(signing_in, tmp_path, verbose):
-    assert login_session(signing_in, tmp_path / "store.json", verbose = verbose) is False
+    assert login_session(signing_in, tmp_path / "store.json", flags = runoptions.CallFlags(verbose = verbose)) is False
     assert not (tmp_path / "store.json").exists()
 
 
@@ -308,7 +309,7 @@ def test_a_browser_lost_while_reading_cookies_ends_a_session_login(signing_in, t
         raise webpage.get_selenium_errors().WebDriverException("gone")
     monkeypatch.setattr(signing_in, "get_cookies", get_cookies)
 
-    assert login_session(signing_in, tmp_path / "store.json", verbose = verbose) is False
+    assert login_session(signing_in, tmp_path / "store.json", flags = runoptions.CallFlags(verbose = verbose)) is False
 
 
 def test_a_session_page_that_will_not_load_saves_nothing(session):
@@ -326,7 +327,7 @@ def test_a_session_page_that_will_not_load_saves_nothing(session):
 def test_a_verbose_save_writes_the_cookies(tmp_path):
     target = tmp_path / "store.json"
 
-    assert webcookies.save_cookie(FakeDriver(cookies = COOKIES), str(target), verbose = True) is True
+    assert webcookies.save_cookie(FakeDriver(cookies = COOKIES), str(target), flags = runoptions.CallFlags(verbose = True)) is True
     assert json.loads(target.read_text()) == COOKIES
 
 
@@ -334,7 +335,7 @@ def test_a_verbose_save_writes_the_cookies(tmp_path):
 def test_a_verbose_save_with_nothing_to_write_saves_nothing(tmp_path, cookies, path):
     target = str(tmp_path / path) if path else path
 
-    assert webcookies.save_cookie(FakeDriver(cookies = cookies), target, verbose = True) is False
+    assert webcookies.save_cookie(FakeDriver(cookies = cookies), target, flags = runoptions.CallFlags(verbose = True)) is False
 
 
 @pytest.mark.parametrize("verbose", [False, True])
@@ -342,7 +343,7 @@ def test_a_cookie_directory_that_cannot_be_made_saves_nothing(tmp_path, monkeypa
     monkeypatch.setattr(webcookies.fileops, "make_directory", lambda **kwargs: False)
     target = tmp_path / "store.json"
 
-    assert webcookies.save_cookie(FakeDriver(cookies = COOKIES), str(target), verbose = verbose) is False
+    assert webcookies.save_cookie(FakeDriver(cookies = COOKIES), str(target), flags = runoptions.CallFlags(verbose = verbose)) is False
     assert not target.exists()
 
 
@@ -350,14 +351,14 @@ def test_a_cookie_directory_that_cannot_be_made_saves_nothing(tmp_path, monkeypa
 def test_cookies_that_cannot_be_written_as_json_are_not_saved(tmp_path, verbose):
     driver = FakeDriver(cookies = [{"name": "session", "value": object()}])
 
-    assert webcookies.save_cookie(driver, str(tmp_path / "store.json"), verbose = verbose) is False
+    assert webcookies.save_cookie(driver, str(tmp_path / "store.json"), flags = runoptions.CallFlags(verbose = verbose)) is False
 
 
 def test_a_failed_save_can_quit_the_program(tmp_path):
     driver = FakeDriver(cookies = [{"name": "session", "value": object()}])
 
     with pytest.raises(SystemExit):
-        webcookies.save_cookie(driver, str(tmp_path / "store.json"), exit_on_failure = True)
+        webcookies.save_cookie(driver, str(tmp_path / "store.json"), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def test_save_options_are_passed_to_the_file_writes(tmp_path, monkeypatch):
@@ -374,9 +375,9 @@ def test_save_options_are_passed_to_the_file_writes(tmp_path, monkeypatch):
     target = str(tmp_path / "store.json")
 
     assert webcookies.save_cookie(
-        FakeDriver(cookies = COOKIES), target, pretend_run = True, exit_on_failure = True) is True
+        FakeDriver(cookies = COOKIES), target, flags = runoptions.CallFlags(pretend_run = True, exit_on_failure = True)) is True
     for name, kwargs in calls:
-        assert (kwargs["pretend_run"], kwargs["exit_on_failure"]) == (True, True), name
+        assert (kwargs["flags"].pretend_run, kwargs["flags"].exit_on_failure) == (True, True), name
 
 
 def write_cookies(tmp_path, cookies):
@@ -388,7 +389,7 @@ def write_cookies(tmp_path, cookies):
 def test_a_verbose_load_adds_the_cookies(tmp_path):
     driver = FakeDriver()
 
-    assert webcookies.load_cookie(driver, write_cookies(tmp_path, COOKIES), verbose = True) is True
+    assert webcookies.load_cookie(driver, write_cookies(tmp_path, COOKIES), flags = runoptions.CallFlags(verbose = True)) is True
     assert driver.added_cookies == COOKIES
 
 
@@ -401,20 +402,20 @@ def test_a_cookie_file_with_no_usable_cookies_loads_nothing(tmp_path, cookies, v
     # Reporting success here sends the scraper on as if it were signed in.
     driver = FakeDriver()
 
-    assert webcookies.load_cookie(driver, write_cookies(tmp_path, cookies), verbose = verbose) is False
+    assert webcookies.load_cookie(driver, write_cookies(tmp_path, cookies), flags = runoptions.CallFlags(verbose = verbose)) is False
     assert driver.added_cookies == []
 
 
 def test_pretending_to_load_cookies_succeeds(tmp_path):
-    assert webcookies.load_cookie(FakeDriver(), write_cookies(tmp_path, COOKIES), pretend_run = True) is True
+    assert webcookies.load_cookie(FakeDriver(), write_cookies(tmp_path, COOKIES), flags = runoptions.CallFlags(pretend_run = True)) is True
 
 
 def test_a_verbose_missing_cookie_file_loads_nothing(tmp_path):
-    assert webcookies.load_cookie(FakeDriver(), str(tmp_path / "absent.json"), verbose = True) is False
+    assert webcookies.load_cookie(FakeDriver(), str(tmp_path / "absent.json"), flags = runoptions.CallFlags(verbose = True)) is False
 
 
 def test_a_verbose_cookie_file_that_is_not_a_list_is_refused(tmp_path):
-    assert webcookies.load_cookie(FakeDriver(), write_cookies(tmp_path, {"name": "x"}), verbose = True) is False
+    assert webcookies.load_cookie(FakeDriver(), write_cookies(tmp_path, {"name": "x"}), flags = runoptions.CallFlags(verbose = True)) is False
 
 
 def write_garbled_cookies(tmp_path):
@@ -425,9 +426,9 @@ def write_garbled_cookies(tmp_path):
 
 @pytest.mark.parametrize("verbose", [False, True])
 def test_a_cookie_file_that_cannot_be_read_loads_nothing(tmp_path, verbose):
-    assert webcookies.load_cookie(FakeDriver(), write_garbled_cookies(tmp_path), verbose = verbose) is False
+    assert webcookies.load_cookie(FakeDriver(), write_garbled_cookies(tmp_path), flags = runoptions.CallFlags(verbose = verbose)) is False
 
 
 def test_a_failed_cookie_load_can_quit_the_program(tmp_path):
     with pytest.raises(SystemExit):
-        webcookies.load_cookie(FakeDriver(), write_garbled_cookies(tmp_path), exit_on_failure = True)
+        webcookies.load_cookie(FakeDriver(), write_garbled_cookies(tmp_path), flags = runoptions.CallFlags(exit_on_failure = True))

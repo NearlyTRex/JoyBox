@@ -7,6 +7,7 @@ from joybox.audiometadata.audiofile import load_audio_file
 from joybox import config
 from joybox import image
 from joybox import paths
+from joybox import runoptions
 
 # AudioMetadata's ID3 tag methods for MP3 files and raw ADTS .aac streams, over
 # the mutagen classes and frame mappings its constructor loads
@@ -19,15 +20,14 @@ class Id3TagsMixin(AdtsTagsMixin):
         include_artwork = True,
         exclude_comments = False,
         artwork_format = None,
-        verbose = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Default artwork format to JPEG
         if artwork_format is None:
             artwork_format = config.ImageFileType.JPEG
 
         # Read tags from audio file
-        audio = self.load_id3_file(audio_file, f"Reading ID3 tags from {audio_file}", verbose, exit_on_failure)
+        audio = self.load_id3_file(audio_file, f"Reading ID3 tags from {audio_file}", flags)
         if audio is None:
             return None
         if audio.tags is None:
@@ -105,26 +105,24 @@ class Id3TagsMixin(AdtsTagsMixin):
         audio_file,
         tags,
         clear_existing = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Load audio file
-        audio = self.load_id3_file(audio_file, f"Setting ID3 tags on {audio_file}", verbose, exit_on_failure)
+        audio = self.load_id3_file(audio_file, f"Setting ID3 tags on {audio_file}", flags)
         if audio is None:
             return False
 
         # Add ID3 tags if they don"t exist
-        self.ensure_tags(audio)
+        id3_tags = self.ensure_tags(audio)
 
         # Clear existing tags if requested
         if clear_existing:
-            audio.tags.clear()
+            id3_tags.clear()
 
         # Set text frames
         for tag_name, frame_class in self.id3_frame_classes_by_key.items():
             if tag_name in tags:
-                audio.tags[frame_class.__name__] = frame_class(encoding = 3, text = str(tags[tag_name]))
+                id3_tags[frame_class.__name__] = frame_class(encoding = 3, text = str(tags[tag_name]))
 
         # Set comments
         if "comments" in tags:
@@ -135,7 +133,7 @@ class Id3TagsMixin(AdtsTagsMixin):
             self.write_id3_artwork(audio, tags["artwork"])
 
         # Save changes
-        if not pretend_run:
+        if not flags.pretend_run:
             audio.save()
         return True
 
@@ -164,17 +162,15 @@ class Id3TagsMixin(AdtsTagsMixin):
         self,
         audio_file,
         preserve_artwork = False,
-        verbose = False,
-        pretend_run = False,
-        exit_on_failure = False):
+        flags = runoptions.CallFlags()):
 
         # Load audio file
-        audio = self.load_id3_file(audio_file, f"Removing ID3 tags from {audio_file}", verbose, exit_on_failure)
+        audio = self.load_id3_file(audio_file, f"Removing ID3 tags from {audio_file}", flags)
         if audio is None:
             return False
 
         # No tags to remove
-        if audio.tags is None or pretend_run:
+        if audio.tags is None or flags.pretend_run:
             return True
 
         # Preserve artwork if requested
@@ -199,10 +195,10 @@ class Id3TagsMixin(AdtsTagsMixin):
 
     # The file opened for its ID3 tag, logging the action when verbose; None, after
     # logging the error, when the file is missing or unreadable
-    def load_id3_file(self, audio_file, action_message, verbose, exit_on_failure):
+    def load_id3_file(self, audio_file, action_message, flags):
         return load_audio_file(
             audio_file, self.open_id3_file, self.mutagen.MutagenError, "Failed to load MP3 file",
-            action_message, verbose = verbose, exit_on_failure = exit_on_failure)
+            action_message, flags = flags)
 
     # The file's audio and ID3 tag: an ADTS stream's standalone tag for a raw .aac, else the MP3 reader
     def open_id3_file(self, audio_file):

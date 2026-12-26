@@ -6,6 +6,7 @@ import pytest
 
 # Local imports
 from joybox import hashutil
+from joybox import runoptions
 from joybox.nintendo import switch
 from nintendo_helpers import VALID_ID, read_dat
 
@@ -31,7 +32,7 @@ def test_a_profiles_dat_is_written(tmp_path):
 def test_a_pretend_profiles_dat_succeeds_without_writing(tmp_path):
     target = tmp_path / "profiles.dat"
 
-    assert switch.create_switch_profiles_dat(str(target), VALID_ID, "yuzu", pretend_run = True) is True
+    assert switch.create_switch_profiles_dat(str(target), VALID_ID, "yuzu", flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not target.exists()
 
 
@@ -131,7 +132,7 @@ def test_an_invalid_profile_writes_nothing(tmp_path, user_id, account_name):
 def test_pretending_writes_nothing(tmp_path):
     target = tmp_path / "profiles.dat"
     switch.create_switch_profiles_dat(
-        str(target), VALID_ID, "yuzu", pretend_run = True)
+        str(target), VALID_ID, "yuzu", flags = runoptions.CallFlags(pretend_run = True))
 
     assert not target.exists()
 

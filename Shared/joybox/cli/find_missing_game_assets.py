@@ -1,6 +1,7 @@
 # Imports
 from joybox import environment
 from joybox import metadata
+from joybox import runoptions
 from joybox import system
 from joybox import arguments
 from joybox import setup
@@ -35,8 +36,7 @@ def main():
     metadata.report_missing_game_assets(
         assets_dir = assets_dir,
         metadata_dir = metadata_dir,
-        verbose = args.verbose,
-        pretend_run = args.pretend_run)
+        flags = runoptions.CallFlags(verbose = args.verbose, pretend_run = args.pretend_run))
 
 # Run through the shared error handling
 def run():
