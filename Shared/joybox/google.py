@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import shutil
 
 # Local imports
@@ -345,18 +346,27 @@ def _get_download_format_args(audio_only):
         "--recode-video", "mp4"
     ]
 
-# The yt-dlp download command for the urls, with concurrency, format, output, archive and
-# cookie arguments; pretend runs only simulate
+# What a yt-dlp download makes and where it goes: mp3 audio or mp4 video, its output file or folder,
+# and whether to sanitize the names. Videos listed in download_archive are skipped, and cookie_source
+# is a browser name or a cookies file
+@dataclasses.dataclass(frozen = True)
+class VideoOptions:
+    audio_only: bool = False
+    output_file: str | None = None
+    output_dir: str | None = None
+    download_archive: str | None = None
+    cookie_source: str | None = None
+    concurrent_fragments: int = 1
+    sanitize_filenames: bool = False
+
+# The yt-dlp download command for the urls, with concurrency (clamped to a safe
+# range), format, output, archive and cookie arguments; pretend runs only simulate
 def _build_download_command(
     youtube_tool,
     video_urls,
-    audio_only,
-    output_file,
-    output_dir,
-    download_archive,
-    cookie_source,
-    concurrent_fragments,
+    options,
     flags):
+    concurrent_fragments = _clamp_concurrent_fragments(options.concurrent_fragments)
     download_cmd = [
         youtube_tool,
         "--windows-filenames",
@@ -368,20 +378,20 @@ def _build_download_command(
     if concurrent_fragments > 1:
         download_cmd += ["--concurrent-fragments", str(concurrent_fragments)]
     download_cmd += get_javascript_runtime_args()
-    download_cmd += _get_download_format_args(audio_only)
+    download_cmd += _get_download_format_args(options.audio_only)
     if flags.verbose:
         download_cmd += ["--progress"]
     if flags.pretend_run:
         download_cmd += ["--simulate"]
-    if paths.is_path_valid(output_dir):
-        download_cmd += ["-P", output_dir]
-    if paths.is_path_valid(output_file):
-        download_cmd += ["-o", output_file]
+    if paths.is_path_valid(options.output_dir):
+        download_cmd += ["-P", options.output_dir]
+    if paths.is_path_valid(options.output_file):
+        download_cmd += ["-o", options.output_file]
     else:
         download_cmd += ["-o", "%(upload_date)s - %(title).200s.%(ext)s"]
-    if paths.is_path_valid(download_archive):
-        download_cmd += ["--download-archive", download_archive]
-    download_cmd += get_cookie_args(cookie_source)
+    if paths.is_path_valid(options.download_archive):
+        download_cmd += ["--download-archive", options.download_archive]
+    download_cmd += get_cookie_args(options.cookie_source)
     download_cmd += video_urls
     return download_cmd
 
@@ -422,19 +432,15 @@ def _run_and_check_download(youtube_tool, download_cmd, output_dir, flags):
 
 # Sanitize the downloaded mp3 or mp4 filenames in the output file's folder or the output
 # directory; False when sanitizing fails, True (with a warning) when there is no folder
-def _sanitize_downloaded_filenames(
-    audio_only,
-    output_file,
-    output_dir,
-    flags):
+def _sanitize_downloaded_filenames(options, flags):
     logger.log_info("Starting filename sanitization...")
 
     # Get sanitize dir
     sanitize_dir = None
-    if paths.is_path_file(output_file):
-        sanitize_dir = paths.get_filename_directory(output_file)
-    elif paths.is_path_directory(output_dir):
-        sanitize_dir = output_dir
+    if paths.is_path_file(options.output_file):
+        sanitize_dir = paths.get_filename_directory(options.output_file)
+    elif paths.is_path_directory(options.output_dir):
+        sanitize_dir = options.output_dir
     if not sanitize_dir:
         logger.log_warning("No sanitization directory found")
         return True
@@ -443,7 +449,7 @@ def _sanitize_downloaded_filenames(
     logger.log_info(f"Sanitizing filenames in directory: {sanitize_dir}")
     success = fileops.sanitize_filenames(
         path = sanitize_dir,
-        extension = ".mp3" if audio_only else ".mp4",
+        extension = ".mp3" if options.audio_only else ".mp4",
         flags = flags)
     if not success:
         logger.log_error("Filename sanitization failed")
@@ -473,13 +479,7 @@ def _run_download_command(youtube_tool, download_cmd, flags):
 # Download videos (or mp3 audio) with yt-dlp, optionally sanitizing filenames after; False on a serious yt-dlp error or failed sanitize
 def download_video(
     video_url,
-    audio_only = False,
-    output_file = None,
-    output_dir = None,
-    download_archive = None,
-    cookie_source = None,
-    concurrent_fragments = 1,
-    sanitize_filenames = False,
+    options = VideoOptions(),
     flags = runoptions.CallFlags()):
 
     # Get tool
@@ -492,18 +492,13 @@ def download_video(
     if not video_urls:
         return False
 
-    # Get download command, with concurrency clamped to a safe range
-    download_cmd = _build_download_command(
-        youtube_tool, video_urls, audio_only, output_file, output_dir, download_archive,
-        cookie_source, _clamp_concurrent_fragments(concurrent_fragments), flags)
-
     # Run download command and check what was downloaded
-    if not _run_and_check_download(youtube_tool, download_cmd, output_dir, flags):
+    download_cmd = _build_download_command(youtube_tool, video_urls, options, flags)
+    if not _run_and_check_download(youtube_tool, download_cmd, options.output_dir, flags):
         return False
 
     # Sanitize filenames
-    if sanitize_filenames and not _sanitize_downloaded_filenames(
-        audio_only, output_file, output_dir, flags):
+    if options.sanitize_filenames and not _sanitize_downloaded_filenames(options, flags):
         return False
 
     # Return success

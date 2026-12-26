@@ -50,9 +50,7 @@ def main():
     # Tag one genre using its policy
     def run_for_genre(genre_type):
         return audio.tag_genre_with_policy(
-            genre_type = genre_type,
-            album_name = args.album,
-            artist_name = args.artist,
+            selection = audio.AlbumSelection(genre_type, args.album, args.artist),
             extra_force_tags = extra_force_tags,
             apply_tags = not args.no_apply,
             clear_existing = args.clear_existing,

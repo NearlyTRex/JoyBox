@@ -60,7 +60,7 @@ def download_asset(
         if is_youtube_url(asset_url):
             success = google.download_video(
                 video_url = asset_url,
-                output_file = asset_file,
+                options = google.VideoOptions(output_file = asset_file),
                 flags = flags)
             return success
 

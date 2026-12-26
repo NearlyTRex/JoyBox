@@ -1,9 +1,21 @@
+# Imports
+import dataclasses
+
 # Local imports
 from joybox.audiometadata.anyformat import AnyFormatTagsMixin
 from joybox import logger
 from joybox import hashutil
 from joybox import paths
 from joybox import runoptions
+
+# How an album's tags are read: whether to keep artwork that differs between tracks, leave comments out
+# or number tracks by position, and the tags forced over what the files hold
+@dataclasses.dataclass(frozen = True)
+class TagReadOptions:
+    store_individual_artwork: bool = False
+    exclude_comments: bool = False
+    use_index_for_track_number: bool = False
+    force_tags: dict | None = None
 
 # The track's own artwork (kept only when individual artwork is stored and it differs
 # from the album's), plus the album artwork and its hash, taken from the first track that has any
@@ -118,9 +130,7 @@ def assemble_album_tracks(
     tagged_tracks,
     default_album,
     genre_type,
-    store_individual_artwork = False,
-    use_index_for_track_number = False,
-    force_tags = None):
+    options = TagReadOptions()):
     tracks = []
     album_info = {}
     album_artwork = None
@@ -132,15 +142,15 @@ def assemble_album_tracks(
             tags,
             album_artwork,
             album_artwork_hash,
-            store_individual_artwork)
+            options.store_individual_artwork)
 
         # Store track info
-        track_tags = build_track_tags(tags, track_index, default_album, use_index_for_track_number, force_tags)
+        track_tags = build_track_tags(tags, track_index, default_album, options.use_index_for_track_number, options.force_tags)
         tracks.append(build_track_info(audio_file, track_tags, track_artwork))
 
         # Collect album-level info from first track
         if not album_info:
-            album_info = build_album_info(tags, default_album, genre_type, force_tags)
+            album_info = build_album_info(tags, default_album, genre_type, options.force_tags)
     return tracks, album_info, album_artwork
 
 # AudioMetadata's methods for a whole album directory: reading, setting and clearing
@@ -152,10 +162,7 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
         self,
         album_dir,
         genre_type,
-        store_individual_artwork = False,
-        exclude_comments = False,
-        use_index_for_track_number = False,
-        force_tags = None,
+        options = TagReadOptions(),
         flags = runoptions.CallFlags()):
 
         # Check album exists
@@ -176,10 +183,7 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
             audio_files,
             default_album,
             genre_type,
-            store_individual_artwork = store_individual_artwork,
-            exclude_comments = exclude_comments,
-            use_index_for_track_number = use_index_for_track_number,
-            force_tags = force_tags,
+            options = options,
             flags = flags)
 
         # Build result
@@ -192,22 +196,17 @@ class AlbumTagsMixin(AnyFormatTagsMixin):
         audio_files,
         default_album,
         genre_type,
-        store_individual_artwork = False,
-        exclude_comments = False,
-        use_index_for_track_number = False,
-        force_tags = None,
+        options = TagReadOptions(),
         flags = runoptions.CallFlags()):
         tagged_tracks = self.read_track_tags(
             audio_files,
-            exclude_comments = exclude_comments,
+            exclude_comments = options.exclude_comments,
             flags = flags)
         return assemble_album_tracks(
             tagged_tracks,
             default_album,
             genre_type,
-            store_individual_artwork = store_individual_artwork,
-            use_index_for_track_number = use_index_for_track_number,
-            force_tags = force_tags)
+            options = options)
 
     # (track number by position, file, tags with artwork) for each file whose tags can be read
     def read_track_tags(self, audio_files, exclude_comments = False, flags = runoptions.CallFlags()):

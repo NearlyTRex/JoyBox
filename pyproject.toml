@@ -229,7 +229,7 @@ pylint-source = 0
 # What the architecture and design rules found when they were turned on
 component-cycles = 0
 god-modules = 0
-parameters = 85
+parameters = 71
 class-size = 0
 dead-code = 295
 types = 0

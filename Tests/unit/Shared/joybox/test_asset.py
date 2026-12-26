@@ -145,7 +145,7 @@ def test_the_video_url_and_target_reach_the_video_downloader(downloads):
     kwargs = downloads[0][1]
 
     assert kwargs["video_url"] == "https://www.youtube.com/watch?v=abc123"
-    assert kwargs["output_file"] == "/assets/video.mp4"
+    assert kwargs["options"].output_file == "/assets/video.mp4"
 
 
 @pytest.mark.parametrize("url", ["https://www.youtube.com/watch?v=abc123", "https://example.com/trailer.mp4"])

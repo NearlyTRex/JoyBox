@@ -38,12 +38,12 @@ def main():
     # Download the genre's audio
     return audio.download_genre_audio_files(
         genre_type = args.genre_type,
-        channel_name = args.channel_name,
-        oldest_first = args.oldest_first,
-        newest_first = args.newest_first,
-        cookie_source = args.cookie_source,
-        locker_type = args.locker_type,
-        output_path = args.output_path,
+        options = audio.ChannelOptions(
+            channel_name = args.channel_name,
+            oldest_first = audio.resolve_download_order(args.oldest_first, args.newest_first),
+            cookie_source = args.cookie_source,
+            locker_type = args.locker_type,
+            output_path = args.output_path),
         flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling

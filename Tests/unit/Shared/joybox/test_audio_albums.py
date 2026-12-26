@@ -24,6 +24,7 @@ pytestmark = pytest.mark.slow
 MP3_FRAME = b"\xff\xfb\x90\x00" + b"\x00" * 413
 
 GENRE = config.AudioGenreType.members()[0]
+SELECTION = audio.AlbumSelection(GENRE)
 
 
 @pytest.fixture(autouse = True)
@@ -102,7 +103,7 @@ def test_an_album_is_written_to_a_metadata_file(library, metadata):
     album_dir = make_album(library)
     tag(metadata, album_dir, "01 - First.mp3", title = "First")
 
-    assert audio.build_audio_metadata_files(genre_type = GENRE) is True
+    assert audio.build_audio_metadata_files(SELECTION) is True
     assert built_json(library).is_file()
 
 
@@ -111,7 +112,7 @@ def test_every_track_reaches_the_metadata_file(library, metadata):
     tag(metadata, album_dir, "01 - First.mp3", title = "First")
     tag(metadata, album_dir, "02 - Second.mp3", title = "Second")
 
-    audio.build_audio_metadata_files(genre_type = GENRE)
+    audio.build_audio_metadata_files(SELECTION)
     with open(str(built_json(library)), encoding = "utf-8") as handle:
         data = json.load(handle)
 
@@ -123,7 +124,7 @@ def test_a_tracks_tags_are_recorded(library, metadata):
     album_dir = make_album(library)
     tag(metadata, album_dir, "01 - First.mp3", title = "First", artist = "An Artist")
 
-    audio.build_audio_metadata_files(genre_type = GENRE)
+    audio.build_audio_metadata_files(SELECTION)
     with open(str(built_json(library)), encoding = "utf-8") as handle:
         data = json.load(handle)
 
@@ -138,7 +139,7 @@ def test_an_album_under_an_artist_is_filed_under_that_artist(library, metadata):
     album_dir = make_album(library, artist = "An Artist")
     tag(metadata, album_dir, "01 - First.mp3", title = "First")
 
-    audio.build_audio_metadata_files(genre_type = GENRE)
+    audio.build_audio_metadata_files(SELECTION)
 
     assert built_json(library, artist = "An Artist").is_file()
 
@@ -150,7 +151,7 @@ def test_track_numbers_can_be_taken_from_the_running_order(library, metadata):
     tag(metadata, album_dir, "01 - First.mp3", track_number = "1")
     tag(metadata, album_dir, "02 - Second.mp3", track_number = "1")
 
-    audio.build_audio_metadata_files(genre_type = GENRE, use_index_for_track_number = True)
+    audio.build_audio_metadata_files(SELECTION, audiometadata.TagReadOptions(use_index_for_track_number = True))
     with open(str(built_json(library)), encoding = "utf-8") as handle:
         data = json.load(handle)
 
@@ -161,7 +162,7 @@ def test_original_track_numbers_are_kept_by_default(library, metadata):
     album_dir = make_album(library)
     tag(metadata, album_dir, "01 - First.mp3", track_number = "7")
 
-    audio.build_audio_metadata_files(genre_type = GENRE)
+    audio.build_audio_metadata_files(SELECTION)
     with open(str(built_json(library)), encoding = "utf-8") as handle:
         data = json.load(handle)
 
@@ -173,7 +174,7 @@ def test_a_forced_tag_overrides_what_the_file_carried(library, metadata):
     tag(metadata, album_dir, "01 - First.mp3", genre = "Whatever The Source Said")
 
     audio.build_audio_metadata_files(
-        genre_type = GENRE, force_tags = {"genre": "Chosen Genre"})
+        SELECTION, audiometadata.TagReadOptions(force_tags = {"genre": "Chosen Genre"}))
     with open(str(built_json(library)), encoding = "utf-8") as handle:
         data = json.load(handle)
 
@@ -181,7 +182,7 @@ def test_a_forced_tag_overrides_what_the_file_carried(library, metadata):
 
 
 def test_a_genre_with_no_albums_builds_nothing(library):
-    assert audio.build_audio_metadata_files(genre_type = GENRE) is False
+    assert audio.build_audio_metadata_files(SELECTION) is False
 
 
 def test_an_album_with_no_audio_files_fails_the_build(library):
@@ -189,7 +190,7 @@ def test_an_album_with_no_audio_files_fails_the_build(library):
     album_dir.mkdir(parents = True)
     (album_dir / "notes.txt").write_text("not audio")
 
-    assert audio.build_audio_metadata_files(genre_type = GENRE) is False
+    assert audio.build_audio_metadata_files(SELECTION) is False
 
 
 ###########################################################
@@ -200,7 +201,7 @@ def test_metadata_is_written_back_onto_the_tracks(library, metadata):
     album_dir = make_album(library)
     tag(metadata, album_dir, "01 - First.mp3", title = "Original")
     tag(metadata, album_dir, "02 - Second.mp3", title = "Second")
-    audio.build_audio_metadata_files(genre_type = GENRE)
+    audio.build_audio_metadata_files(SELECTION)
 
     # Stand in for the hand edit the json file exists for
     path = built_json(library)
@@ -210,7 +211,7 @@ def test_metadata_is_written_back_onto_the_tracks(library, metadata):
     with open(str(path), "w", encoding = "utf-8") as handle:
         json.dump(data, handle)
 
-    assert audio.apply_audio_metadata_tags(genre_type = GENRE) is True
+    assert audio.apply_audio_metadata_tags(SELECTION) is True
     assert metadata.get_id3_tags(str(album_dir / "01 - First.mp3"))["title"] == "Corrected"
 
 
@@ -218,9 +219,9 @@ def test_applying_leaves_the_other_tracks_as_they_were(library, metadata):
     album_dir = make_album(library)
     tag(metadata, album_dir, "01 - First.mp3", title = "First")
     tag(metadata, album_dir, "02 - Second.mp3", title = "Second")
-    audio.build_audio_metadata_files(genre_type = GENRE)
+    audio.build_audio_metadata_files(SELECTION)
 
-    audio.apply_audio_metadata_tags(genre_type = GENRE)
+    audio.apply_audio_metadata_tags(SELECTION)
 
     assert metadata.get_id3_tags(str(album_dir / "02 - Second.mp3"))["title"] == "Second"
 
@@ -230,8 +231,8 @@ def test_a_build_and_apply_round_trip_changes_nothing(library, metadata):
     # stable when nothing was edited.
     album_dir = make_album(library)
     tag(metadata, album_dir, "01 - First.mp3", title = "First", artist = "An Artist")
-    audio.build_audio_metadata_files(genre_type = GENRE)
-    audio.apply_audio_metadata_tags(genre_type = GENRE)
+    audio.build_audio_metadata_files(SELECTION)
+    audio.apply_audio_metadata_tags(SELECTION)
 
     tags = metadata.get_id3_tags(str(album_dir / "01 - First.mp3"))
 
@@ -242,23 +243,23 @@ def test_a_build_and_apply_round_trip_changes_nothing(library, metadata):
 def test_applying_without_a_metadata_file_is_refused(library, metadata):
     make_album(library)
 
-    assert audio.apply_audio_metadata_tags(genre_type = GENRE) is False
+    assert audio.apply_audio_metadata_tags(SELECTION) is False
 
 
 def test_applying_to_a_genre_with_no_albums_is_refused(library):
-    assert audio.apply_audio_metadata_tags(genre_type = GENRE) is False
+    assert audio.apply_audio_metadata_tags(SELECTION) is False
 
 
 def test_a_track_named_in_the_metadata_but_missing_fails_the_apply(library, metadata):
     # A renamed file would otherwise be skipped silently and left untagged.
     album_dir = make_album(library)
     tag(metadata, album_dir, "01 - First.mp3", title = "First")
-    audio.build_audio_metadata_files(genre_type = GENRE)
+    audio.build_audio_metadata_files(SELECTION)
     os.remove(str(album_dir / "01 - First.mp3"))
     os.remove(str(album_dir / "02 - Second.mp3"))
     (album_dir / "03 - Renamed.mp3").write_bytes(MP3_FRAME * 40)
 
-    assert audio.apply_audio_metadata_tags(genre_type = GENRE) is False
+    assert audio.apply_audio_metadata_tags(SELECTION) is False
 
 
 ###########################################################
@@ -269,7 +270,7 @@ def test_an_albums_tags_are_cleared(library, metadata):
     album_dir = make_album(library)
     tag(metadata, album_dir, "01 - First.mp3", title = "First")
 
-    assert audio.clear_audio_metadata_tags(genre_type = GENRE) is True
+    assert audio.clear_audio_metadata_tags(SELECTION) is True
     assert not metadata.get_id3_tags(str(album_dir / "01 - First.mp3")).get("title")
 
 
@@ -278,10 +279,10 @@ def test_clearing_takes_every_track(library, metadata):
     tag(metadata, album_dir, "01 - First.mp3", title = "First")
     tag(metadata, album_dir, "02 - Second.mp3", title = "Second")
 
-    audio.clear_audio_metadata_tags(genre_type = GENRE)
+    audio.clear_audio_metadata_tags(SELECTION)
 
     assert not metadata.get_id3_tags(str(album_dir / "02 - Second.mp3")).get("title")
 
 
 def test_clearing_a_genre_with_no_albums_is_refused(library):
-    assert audio.clear_audio_metadata_tags(genre_type = GENRE) is False
+    assert audio.clear_audio_metadata_tags(SELECTION) is False

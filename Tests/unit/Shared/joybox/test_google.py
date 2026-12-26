@@ -406,9 +406,10 @@ def test_download_video_builds_mp4_command(ytdlp, no_js_runtime, recording_comma
     archive = tmp_path / "archive.txt"
     assert google.download_video(
         "https://yt.test/a",
-        output_dir = str(tmp_path),
-        download_archive = str(archive),
-        cookie_source = "firefox") is True
+        google.VideoOptions(
+            output_dir = str(tmp_path),
+            download_archive = str(archive),
+            cookie_source = "firefox")) is True
     cmd = recording_command.only()
     assert cmd[0] == YTDLP
     assert recording_command.value_after("--recode-video") == "mp4"
@@ -425,7 +426,7 @@ def test_download_video_builds_mp4_command(ytdlp, no_js_runtime, recording_comma
 
 
 def test_download_audio_builds_mp3_command_with_all_targets(ytdlp, no_js_runtime, recording_command):
-    google.download_video(("https://yt.test/a", "https://yt.test/b"), audio_only = True, output_file = "/out/song.%(ext)s")
+    google.download_video(("https://yt.test/a", "https://yt.test/b"), google.VideoOptions(audio_only = True, output_file = "/out/song.%(ext)s"))
     cmd = recording_command.only()
     assert recording_command.value_after("--audio-format") == "mp3"
     assert "--embed-metadata" in cmd
@@ -451,25 +452,25 @@ def test_download_includes_javascript_runtime(ytdlp, monkeypatch, recording_comm
 
 @pytest.mark.parametrize("requested, sent", [(4, "4"), ("3", "3"), (50, "8")])
 def test_download_passes_clamped_concurrent_fragments(ytdlp, no_js_runtime, recording_command, requested, sent):
-    google.download_video("https://yt.test/a", concurrent_fragments = requested)
+    google.download_video("https://yt.test/a", google.VideoOptions(concurrent_fragments = requested))
     assert recording_command.value_after("--concurrent-fragments") == sent
 
 
 @pytest.mark.parametrize("requested", [0, -3, None, "many", 1])
 def test_download_runs_single_fragment_for_unusable_concurrency(ytdlp, no_js_runtime, recording_command, requested):
-    google.download_video("https://yt.test/a", concurrent_fragments = requested)
+    google.download_video("https://yt.test/a", google.VideoOptions(concurrent_fragments = requested))
     assert "--concurrent-fragments" not in recording_command.only()
 
 
 @pytest.mark.parametrize("returncode, success", [(0, True), (1, True), (2, False), (-9, False)])
 def test_download_result_follows_ytdlp_exit_code(ytdlp, no_js_runtime, monkeypatch, tmp_path, returncode, success):
     FileWritingCommand(monkeypatch, returncode = returncode)
-    assert google.download_video("https://yt.test/a", output_dir = str(tmp_path)) is success
+    assert google.download_video("https://yt.test/a", google.VideoOptions(output_dir = str(tmp_path))) is success
 
 
 def test_download_partial_failure_with_new_files_succeeds(ytdlp, no_js_runtime, monkeypatch, tmp_path):
     FileWritingCommand(monkeypatch, returncode = 1, writes = [tmp_path / "new.mp3"])
-    assert google.download_video("https://yt.test/a", output_dir = str(tmp_path)) is True
+    assert google.download_video("https://yt.test/a", google.VideoOptions(output_dir = str(tmp_path))) is True
 
 
 def test_download_counts_only_files_created_by_this_run(ytdlp, no_js_runtime, monkeypatch, tmp_path):
@@ -477,14 +478,14 @@ def test_download_counts_only_files_created_by_this_run(ytdlp, no_js_runtime, mo
     FileWritingCommand(monkeypatch, returncode = 1, writes = [tmp_path / "new.mp4", tmp_path / "notes.txt"])
     messages = []
     monkeypatch.setattr(google.logger, "log_info", messages.append)
-    google.download_video("https://yt.test/a", output_dir = str(tmp_path))
+    google.download_video("https://yt.test/a", google.VideoOptions(output_dir = str(tmp_path)))
     assert "Found 1 new media files after download" in messages
 
 
 def test_download_warns_when_requested_output_dir_is_missing(ytdlp, no_js_runtime, monkeypatch, recording_command, tmp_path):
     warnings = []
     monkeypatch.setattr(google.logger, "log_warning", warnings.append)
-    assert google.download_video("https://yt.test/a", output_dir = str(tmp_path / "missing")) is True
+    assert google.download_video("https://yt.test/a", google.VideoOptions(output_dir = str(tmp_path / "missing"))) is True
     assert any("Output directory" in warning for warning in warnings)
 
 
@@ -509,7 +510,7 @@ class FakeSanitize:
 
 def test_download_sanitizes_audio_in_output_dir(ytdlp, no_js_runtime, monkeypatch, recording_command, tmp_path):
     sanitize = FakeSanitize(monkeypatch)
-    assert google.download_video("https://yt.test/a", audio_only = True, output_dir = str(tmp_path), sanitize_filenames = True,
+    assert google.download_video("https://yt.test/a", google.VideoOptions(audio_only = True, output_dir = str(tmp_path), sanitize_filenames = True),
         flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)) is True
     assert sanitize.calls == [{"path": str(tmp_path), "extension": ".mp3", "flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}]
 
@@ -518,24 +519,24 @@ def test_download_sanitizes_directory_of_existing_output_file(ytdlp, no_js_runti
     output_file = tmp_path / "video.mp4"
     output_file.write_text("")
     sanitize = FakeSanitize(monkeypatch)
-    assert google.download_video("https://yt.test/a", output_file = str(output_file), sanitize_filenames = True) is True
+    assert google.download_video("https://yt.test/a", google.VideoOptions(output_file = str(output_file), sanitize_filenames = True)) is True
     assert sanitize.calls[0]["path"] == str(tmp_path)
     assert sanitize.calls[0]["extension"] == ".mp4"
 
 
 def test_download_skips_sanitizing_without_a_directory(ytdlp, no_js_runtime, monkeypatch, recording_command):
     sanitize = FakeSanitize(monkeypatch)
-    assert google.download_video("https://yt.test/a", sanitize_filenames = True) is True
+    assert google.download_video("https://yt.test/a", google.VideoOptions(sanitize_filenames = True)) is True
     assert sanitize.calls == []
 
 
 def test_download_fails_when_sanitizing_fails(ytdlp, no_js_runtime, monkeypatch, recording_command, tmp_path):
     FakeSanitize(monkeypatch, result = False)
-    assert google.download_video("https://yt.test/a", output_dir = str(tmp_path), sanitize_filenames = True) is False
+    assert google.download_video("https://yt.test/a", google.VideoOptions(output_dir = str(tmp_path), sanitize_filenames = True)) is False
 
 
 def test_failed_download_is_not_sanitized(ytdlp, no_js_runtime, monkeypatch, tmp_path):
     FileWritingCommand(monkeypatch, returncode = 2)
     sanitize = FakeSanitize(monkeypatch)
-    assert google.download_video("https://yt.test/a", output_dir = str(tmp_path), sanitize_filenames = True) is False
+    assert google.download_video("https://yt.test/a", google.VideoOptions(output_dir = str(tmp_path), sanitize_filenames = True)) is False
     assert sanitize.calls == []
