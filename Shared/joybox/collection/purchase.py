@@ -3,6 +3,7 @@ import os
 
 # Local imports
 from joybox import config
+from joybox import gameid
 from joybox import logger
 from joybox import paths
 from joybox import prompts
@@ -25,14 +26,9 @@ from .jsondata import update_game_json_file
 
 # Sign in to the store for these categories; True when there is no store or it has no login of its own
 def login_game_store(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     flags = runoptions.CallFlags()):
-    store_obj = stores.get_store_by_categories(
-        store_supercategory = game_supercategory,
-        store_category = game_category,
-        store_subcategory = game_subcategory)
+    store_obj = stores.get_store_by_categories(*game_categories)
     if not store_obj:
         return True
 
@@ -45,11 +41,9 @@ def login_game_store(
 # Sign in to the store of every ROM category; stops at the first failure
 def login_all_game_stores(
     flags = runoptions.CallFlags()):
-    for game_supercategory, game_category, game_subcategory in gamecollection.iterate_rom_categories():
+    for game_categories in gamecollection.iterate_rom_categories():
         success = login_game_store(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
+            game_categories = game_categories,
             flags = flags)
         if not success:
             return False
@@ -57,11 +51,15 @@ def login_all_game_stores(
 
 ############################################################
 
+# The categories a store's games are kept under
+def _get_store_categories(store_obj):
+    return gameid.GameCategories(store_obj.get_supercategory(), store_obj.get_category(), store_obj.get_subcategory())
+
 # The store for these categories when it can import purchases; None otherwise
-def get_importable_store(game_supercategory, game_category, game_subcategory):
+def get_importable_store(game_categories):
 
     # Get store
-    store_obj = stores.get_store_by_categories(game_supercategory, game_category, game_subcategory)
+    store_obj = stores.get_store_by_categories(*game_categories)
     if not store_obj:
         return None
 
@@ -87,22 +85,18 @@ def _load_purchases_and_ignores(
     # Get all ignores
     logger.log_info("Fetching ignore entries for %s" % store_obj.get_type())
     ignores = get_game_json_ignore_entries(
-        game_supercategory = store_obj.get_supercategory(),
-        game_category = store_obj.get_category(),
-        game_subcategory = store_obj.get_subcategory(),
+        game_categories = _get_store_categories(store_obj),
         flags = flags)
     return purchases, ignores
 
 # The importable store for these categories with its purchases and ignore entries; None when there is nothing to do
 def _load_store_purchases(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     purchases = None,
     flags = runoptions.CallFlags()):
 
     # Get store
-    store_obj = get_importable_store(game_supercategory, game_category, game_subcategory)
+    store_obj = get_importable_store(game_categories)
     if not store_obj:
         return None
 
@@ -129,10 +123,7 @@ def _search_purchase_json_files(store_obj, purchase, ignores, flags = runoptions
 
     # Find matching json files
     json_matches = serialization.search_json_files(
-        src = environment.get_json_metadata_dir(
-            game_supercategory = store_obj.get_supercategory(),
-            game_category = store_obj.get_category(),
-            game_subcategory = store_obj.get_subcategory()),
+        src = environment.get_json_metadata_dir(*_get_store_categories(store_obj)),
         search_values = purchase_identifiers,
         search_keys = config.json_keys_store_appdata,
         flags = flags.having(verbose = False))
@@ -158,9 +149,7 @@ def _ignore_purchase(
     purchase_name,
     flags = runoptions.CallFlags()):
     success = add_game_json_ignore_entry(
-        game_supercategory = store_obj.get_supercategory(),
-        game_category = store_obj.get_category(),
-        game_subcategory = store_obj.get_subcategory(),
+        game_categories = _get_store_categories(store_obj),
         game_identifier = info_identifier,
         game_name = purchase_name,
         flags = flags)
@@ -205,10 +194,7 @@ def _create_purchase_entries(
 
     # Create json file
     success = create_game_json_file(
-        game_supercategory = store_obj.get_supercategory(),
-        game_category = store_obj.get_category(),
-        game_subcategory = store_obj.get_subcategory(),
-        game_name = entry_name,
+        game = _get_store_categories(store_obj).named(entry_name),
         initial_data = {store_obj.get_key(): purchase.get_data_copy()},
         flags = flags)
     if not success:
@@ -217,10 +203,7 @@ def _create_purchase_entries(
 
     # Create metadata entry
     success = create_game_metadata_entry(
-        game_supercategory = store_obj.get_supercategory(),
-        game_category = store_obj.get_category(),
-        game_subcategory = store_obj.get_subcategory(),
-        game_name = entry_name,
+        game = _get_store_categories(store_obj).named(entry_name),
         game_url = purchase_appurl,
         flags = flags)
     if not success:
@@ -264,14 +247,12 @@ def _import_purchase(
 
 # Prompt for each store purchase with no JSON file or ignore entry: import it as a JSON file and metadata entry, skip it, or ignore it
 def import_game_store_purchases(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     purchases = None,
     flags = runoptions.CallFlags()):
 
     # Get store, purchases and ignores
-    loaded = _load_store_purchases(game_supercategory, game_category, game_subcategory, purchases, flags)
+    loaded = _load_store_purchases(game_categories, purchases, flags)
     if not loaded:
         return True
     store_obj, purchases, ignores = loaded
@@ -294,37 +275,28 @@ def import_game_store_purchases(
 
 # Update the named game's JSON file and metadata entry; False after logging the failed step
 def _update_purchase_entries(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    game_name,
+    game,
     keys = None,
     force = False,
     flags = runoptions.CallFlags()):
 
     # Update json file
     success = update_game_json_file(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
-        game_name = game_name,
+        game = game,
         game_root = None,
         flags = flags)
     if not success:
-        logger.log_error("Unable to update json file for game '%s'" % game_name)
+        logger.log_error("Unable to update json file for game '%s'" % game.name)
         return False
 
     # Update metadata entry
     success = update_game_metadata_entry(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
-        game_name = game_name,
+        game = game,
         keys = keys,
         force = force,
         flags = flags)
     if not success:
-        logger.log_error("Unable to update metadata entry for game '%s'" % game_name)
+        logger.log_error("Unable to update metadata entry for game '%s'" % game.name)
         return False
     return True
 
@@ -333,9 +305,6 @@ def _update_purchase(
     store_obj,
     purchase,
     ignores,
-    game_supercategory,
-    game_category,
-    game_subcategory,
     keys = None,
     force = False,
     flags = runoptions.CallFlags()):
@@ -353,26 +322,21 @@ def _update_purchase(
 
     # Update json file and metadata entry
     return _update_purchase_entries(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
-        game_name = paths.get_filename_basename(json_file),
+        game = _get_store_categories(store_obj).named(paths.get_filename_basename(json_file)),
         keys = keys,
         force = force,
         flags = flags)
 
 # Refresh the JSON file and metadata entry of each store purchase that already has a JSON file
 def update_game_store_purchases(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     purchases = None,
     keys = None,
     force = False,
     flags = runoptions.CallFlags()):
 
     # Get store, purchases and ignores
-    loaded = _load_store_purchases(game_supercategory, game_category, game_subcategory, purchases, flags)
+    loaded = _load_store_purchases(game_categories, purchases, flags)
     if not loaded:
         return True
     store_obj, purchases, ignores = loaded
@@ -384,9 +348,6 @@ def update_game_store_purchases(
             store_obj = store_obj,
             purchase = purchase,
             ignores = ignores,
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
             keys = keys,
             force = force,
             flags = flags)
@@ -422,20 +383,18 @@ def get_game_store_purchases(
 
 # Fetch the store's purchases once, import the new ones and update the known ones; True when the store is skipped for no sign-in
 def build_game_store_purchases(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     keys = None,
     force = False,
     skipped_stores = None,
     flags = runoptions.CallFlags()):
 
     # Get store
-    store_obj = stores.get_store_by_categories(game_supercategory, game_category, game_subcategory)
+    store_obj = stores.get_store_by_categories(*game_categories)
     if not store_obj or not store_obj.can_import_purchases():
         return True
     logger.log_info("Building store purchases [Category: '%s', Subcategory: '%s'] ..." %
-        (game_category, game_subcategory))
+        (game_categories.category, game_categories.subcategory))
 
     # Get purchases once for both the import and the update
     purchases = get_game_store_purchases(
@@ -447,9 +406,7 @@ def build_game_store_purchases(
 
     # Import new purchases, then update known ones
     selection = {
-        "game_supercategory": game_supercategory,
-        "game_category": game_category,
-        "game_subcategory": game_subcategory,
+        "game_categories": game_categories,
         "purchases": purchases,
         "flags": flags}
     if not import_game_store_purchases(**selection):
@@ -464,11 +421,9 @@ def build_all_game_store_purchases(
     force = False,
     flags = runoptions.CallFlags()):
     skipped_stores = []
-    for game_supercategory, game_category, game_subcategory in iterate_selected_subcategories(categories, subcategories):
+    for game_categories in iterate_selected_subcategories(categories, subcategories):
         success = build_game_store_purchases(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
+            game_categories = game_categories,
             keys = keys,
             force = force,
             skipped_stores = skipped_stores,
@@ -569,16 +524,14 @@ def download_all_game_store_purchases(
 def build_store_purchases_for_categories(
     categories,
     flags = runoptions.CallFlags()):
-    for game_supercategory, game_category, game_subcategory in categories:
+    for game_categories in categories:
         success = build_game_store_purchases(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
+            game_categories = game_categories,
             flags = flags)
         if not success:
             logger.log_error(
                 message = "Build of store purchases failed!",
-                game_supercategory = game_supercategory,
-                game_category = game_category,
-                game_subcategory = game_subcategory,
+                game_supercategory = game_categories.supercategory,
+                game_category = game_categories.category,
+                game_subcategory = game_categories.subcategory,
                 quit_program = True)

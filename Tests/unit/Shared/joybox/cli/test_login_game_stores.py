@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox import config
+from joybox import gameid
 from joybox.cli import login_game_stores
 
 
@@ -12,8 +13,8 @@ from joybox.cli import login_game_stores
 ###########################################################
 
 STORES = [
-    (config.Supercategory.ROMS, config.Category.COMPUTER, config.Subcategory.COMPUTER_STEAM),
-    (config.Supercategory.ROMS, config.Category.COMPUTER, config.Subcategory.COMPUTER_GOG),
+    gameid.GameCategories(config.Supercategory.ROMS, config.Category.COMPUTER, config.Subcategory.COMPUTER_STEAM),
+    gameid.GameCategories(config.Supercategory.ROMS, config.Category.COMPUTER, config.Subcategory.COMPUTER_GOG),
 ]
 
 
@@ -28,9 +29,9 @@ def tool(monkeypatch):
         harness.modes.append(generation_mode)
         return iter(STORES)
 
-    def login(game_supercategory, game_category, game_subcategory, **kwargs):
-        harness.logged_in.append(game_subcategory)
-        return game_subcategory not in harness.failing
+    def login(game_categories, **kwargs):
+        harness.logged_in.append(game_categories.subcategory)
+        return game_categories.subcategory not in harness.failing
 
     monkeypatch.setattr(login_game_stores.gamecollection, "iterate_selected_game_categories", categories)
     monkeypatch.setattr(login_game_stores.collection, "login_game_store", login)

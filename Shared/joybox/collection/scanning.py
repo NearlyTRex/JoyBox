@@ -101,8 +101,8 @@ def _verify_metadata_files(flags):
 
 # Quit on a file a game's json names, its files plus its transform or else launch file,
 # that is missing from the game's locker directory; a game without a json file is skipped
-def _check_json_game_files(game_supercategory, game_category, game_subcategory, game_name, flags):
-    json_file = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, game_name)
+def _check_json_game_files(game, flags):
+    json_file = environment.get_game_json_metadata_file(*game)
     if not paths.is_path_file(json_file):
         return
     game_info = gameinfo.GameInfo(
@@ -117,14 +117,14 @@ def _check_json_game_files(game_supercategory, game_category, game_subcategory, 
         files_to_check.append(json_launch_file)
     for file_to_check in files_to_check:
         stored_file = paths.join_paths(
-            environment.get_locker_gaming_files_dir(game_supercategory, game_category, game_subcategory, game_name),
+            environment.get_locker_gaming_files_dir(*game),
             file_to_check)
         if not os.path.exists(stored_file):
             logger.log_error("File '%s' referenced in json file not found" % file_to_check, quit_program = True)
 
 # Quit on a file a category's hash file names that is missing from the locker; a category without one is skipped
-def _check_hash_file_references(game_supercategory, game_category, game_subcategory):
-    hash_file_path = environment.get_game_hashes_metadata_file(game_supercategory, game_category, game_subcategory)
+def _check_hash_file_references(game_categories):
+    hash_file_path = environment.get_game_hashes_metadata_file(*game_categories)
     if not os.path.exists(hash_file_path):
         return
     logger.log_info("Checking hash file '%s' ..." % hash_file_path)
@@ -139,8 +139,8 @@ def _check_hash_file_references(game_supercategory, game_category, game_subcateg
 def verify_game_files(flags = runoptions.CallFlags()):
     _check_json_files_have_games()
     _verify_metadata_files(flags)
-    for game_supercategory, game_category, game_subcategory in gamecollection.iterate_all_categories():
-        for game_name in gamecollection.find_json_game_names(game_supercategory, game_category, game_subcategory):
-            _check_json_game_files(game_supercategory, game_category, game_subcategory, game_name, flags)
-    for game_supercategory, game_category, game_subcategory in gamecollection.iterate_all_categories():
-        _check_hash_file_references(game_supercategory, game_category, game_subcategory)
+    for game_categories in gamecollection.iterate_all_categories():
+        for game_name in gamecollection.find_json_game_names(*game_categories):
+            _check_json_game_files(game_categories.named(game_name), flags)
+    for game_categories in gamecollection.iterate_all_categories():
+        _check_hash_file_references(game_categories)

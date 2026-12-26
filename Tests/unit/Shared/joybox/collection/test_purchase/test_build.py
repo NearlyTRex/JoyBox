@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
 from joybox.collection import purchase
 from purchase_helpers import FakeStore, a_purchase
 
@@ -32,9 +33,7 @@ def steps(monkeypatch):
 
 def run_build(**kwargs):
     return purchase.build_game_store_purchases(
-        config.Supercategory.ROMS,
-        config.Category.COMPUTER,
-        config.subcategory_map[config.Category.COMPUTER][0],
+        gameid.GameCategories(config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0]),
         **kwargs)
 
 
@@ -114,9 +113,9 @@ def builds(monkeypatch):
     state["warnings"] = []
 
     def build_game_store_purchases(**kwargs):
-        state["visited"].append((kwargs["game_category"], kwargs["game_subcategory"]))
-        if kwargs["game_subcategory"] in state["skip"]:
-            kwargs["skipped_stores"].append(kwargs["game_subcategory"])
+        state["visited"].append(kwargs["game_categories"][1:])
+        if kwargs["game_categories"].subcategory in state["skip"]:
+            kwargs["skipped_stores"].append(kwargs["game_categories"].subcategory)
         return state["ok"]
 
     monkeypatch.setattr(purchase, "build_game_store_purchases", build_game_store_purchases)

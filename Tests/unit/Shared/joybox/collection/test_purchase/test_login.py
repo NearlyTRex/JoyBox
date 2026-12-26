@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
 from joybox import runoptions
 from joybox.collection import purchase
 from purchase_helpers import FakeStore
@@ -25,12 +26,10 @@ class LoginStore(FakeStore):
 
 
 def test_logging_into_a_category_without_a_store_succeeds(monkeypatch):
-    monkeypatch.setattr(purchase.stores, "get_store_by_categories", lambda **kwargs: None)
+    monkeypatch.setattr(purchase.stores, "get_store_by_categories", lambda *args: None)
 
     assert purchase.login_game_store(
-        config.Supercategory.ROMS,
-        config.Category.COMPUTER,
-        config.subcategory_map[config.Category.COMPUTER][0]) is True
+        gameid.GameCategories(config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0])) is True
 
 
 def test_a_store_without_its_own_login_has_nothing_to_log_into(monkeypatch):
@@ -38,23 +37,19 @@ def test_a_store_without_its_own_login_has_nothing_to_log_into(monkeypatch):
         pass
 
     monkeypatch.setattr(
-        purchase.stores, "get_store_by_categories", lambda **kwargs: NoLoginStore())
+        purchase.stores, "get_store_by_categories", lambda *args: NoLoginStore())
 
     assert purchase.login_game_store(
-        config.Supercategory.ROMS,
-        config.Category.COMPUTER,
-        config.subcategory_map[config.Category.COMPUTER][0]) is True
+        gameid.GameCategories(config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0])) is True
 
 
 @pytest.mark.parametrize("result", [True, False])
 def test_logging_in_reports_the_stores_result(monkeypatch, result):
     store = LoginStore(login_result = result)
-    monkeypatch.setattr(purchase.stores, "get_store_by_categories", lambda **kwargs: store)
+    monkeypatch.setattr(purchase.stores, "get_store_by_categories", lambda *args: store)
 
     assert purchase.login_game_store(
-        config.Supercategory.ROMS,
-        config.Category.COMPUTER,
-        config.subcategory_map[config.Category.COMPUTER][0],
+        gameid.GameCategories(config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0]),
         flags = runoptions.CallFlags(verbose = True)) is result
     assert store.login_calls[0]["flags"].verbose is True
 
@@ -63,7 +58,7 @@ def test_logging_into_every_store_visits_every_subcategory(monkeypatch):
     visited = []
 
     def login_game_store(**kwargs):
-        visited.append((kwargs["game_category"], kwargs["game_subcategory"]))
+        visited.append(kwargs["game_categories"])
         return True
 
     monkeypatch.setattr(purchase, "login_game_store", login_game_store)

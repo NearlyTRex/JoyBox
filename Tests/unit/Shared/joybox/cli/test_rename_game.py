@@ -5,6 +5,7 @@ import pytest
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox import collection
 from joybox import config
+from joybox import gameid
 from joybox import runoptions
 from joybox.cli import rename_game
 
@@ -25,10 +26,9 @@ def test_a_rom_is_renamed_in_every_locker_by_default(tool):
     tool.main(*SELECTION)
 
     assert tool.rename.calls == [{
-        "game_supercategory": config.Supercategory.ROMS,
-        "game_category": config.Category.OTHER,
-        "game_subcategory": config.Subcategory.OTHER_ARCADE,
-        "old_name": OLD, "new_name": NEW, "locker_type": config.LockerType.ALL,
+        "game": gameid.GameId(
+            config.Supercategory.ROMS, config.Category.OTHER, config.Subcategory.OTHER_ARCADE, OLD),
+        "new_name": NEW, "locker_type": config.LockerType.ALL,
         "flags": runoptions.CallFlags()}]
 
 
@@ -36,7 +36,7 @@ def test_the_supercategory_locker_and_run_flags_are_passed_through(tool):
     tool.main(*SELECTION, "-u", "DLC", "-l", "Local", "-p", "-v", "-x")
 
     call = tool.rename.calls[0]
-    assert (call["game_supercategory"], call["locker_type"]) == (config.Supercategory.DLC, config.LockerType.LOCAL)
+    assert (call["game"].supercategory, call["locker_type"]) == (config.Supercategory.DLC, config.LockerType.LOCAL)
     assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
 
 

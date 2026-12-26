@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox import collection, config
+from joybox import gameid
 from joybox.cli import build_game_json_files
 
 
@@ -14,7 +15,7 @@ from joybox.cli import build_game_json_files
 # neither) wherever collection looks it up; a failed build stops the run.
 ###########################################################
 
-CATEGORIES = (config.Supercategory.ROMS, config.Category.NINTENDO, config.Subcategory.NINTENDO_SWITCH)
+CATEGORIES = gameid.GameCategories(config.Supercategory.ROMS, config.Category.NINTENDO, config.Subcategory.NINTENDO_SWITCH)
 
 
 @pytest.fixture
@@ -27,12 +28,12 @@ def tool(monkeypatch, isolated_settings):
     module = build_game_json_files
     monkeypatch.setattr(module.gamecollection, "iterate_selected_game_categories", lambda **kwargs: iter([CATEGORIES]))
 
-    def find_names(*args):
-        harness.listed.append(args)
+    def find_names(*args, locker_type, locker_base_dir):
+        harness.listed.append((*args, locker_type, locker_base_dir))
         return ["Alpha", "Beta"]
 
     def build(**kwargs):
-        harness.built.append((kwargs["game_name"], kwargs["game_root"], kwargs["locker_type"]))
+        harness.built.append((kwargs["game"].name, kwargs["game_root"], kwargs["locker_type"]))
         harness.playlists.append(kwargs["create_disc_playlists"])
         return harness.result
 

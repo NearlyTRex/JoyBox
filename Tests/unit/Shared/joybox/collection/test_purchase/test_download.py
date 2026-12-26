@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
 from joybox import runoptions
 from joybox.collection import purchase
 from purchase_helpers import FakeStore
@@ -200,6 +201,6 @@ def test_only_a_store_that_imports_purchases_is_importable(monkeypatch, found, c
     store = FakeStore(can_import = can_import)
     monkeypatch.setattr(purchase.stores, "get_store_by_categories", lambda *args: store if found else None)
 
-    result = purchase.get_importable_store(config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0])
+    result = purchase.get_importable_store(gameid.GameCategories(config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0]))
 
     assert result is (store if importable else None)

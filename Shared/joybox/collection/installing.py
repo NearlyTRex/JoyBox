@@ -363,20 +363,15 @@ def _install_game_and_addons(game_info, json_file, locker_type = None, keep_setu
             title_text = "Json file addons failed to install",
             message_text = "Json file '%s' addons failed to install" % paths.get_filename_file(json_file))
 
-# After an optional preview, install the game of a JSON file, or of the one category, subcategory
-# and name point to, into the local cache, then its addons when asked
+# After an optional preview, install the game of a JSON file into the local cache, then its
+# addons when asked
 def install_game_from_json(
-    json_file = None,
-    game_category = None,
-    game_subcategory = None,
-    game_name = None,
+    json_file,
     locker_type = None,
     keep_setup_files = False,
     install_addon_files = False,
     show_preview = True,
     flags = runoptions.CallFlags()):
-    if not json_file:
-        json_file = get_named_game_json_file(game_category, game_subcategory, game_name)
     check_game_json_file(json_file)
     game_info = gameinfo.GameInfo(
         json_file = json_file,

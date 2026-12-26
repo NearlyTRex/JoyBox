@@ -78,17 +78,17 @@ def test_the_default_game_root_is_the_locker_files_dir(upload, monkeypatch):
     asked = []
     monkeypatch.setattr(
         uploading.environment, "get_locker_gaming_files_dir",
-        lambda **kwargs: asked.append(kwargs) or str(upload["root"]))
+        lambda *args, **kwargs: asked.append(args) or str(upload["root"]))
 
     assert uploading.upload_game_files(FakeGameInfo()) is True
-    assert asked[0]["game_name"] == "Game"
+    assert asked[0][3] == "Game"
     assert upload["synced"] == [str(upload["root"])]
 
 
 def test_a_missing_game_root_uploads_nothing(upload, monkeypatch):
     monkeypatch.setattr(
         uploading.environment, "get_locker_gaming_files_dir",
-        lambda **kwargs: str(upload["root"] / "absent"))
+        lambda *args, **kwargs: str(upload["root"] / "absent"))
 
     assert uploading.upload_game_files(FakeGameInfo()) is False
     assert upload["encrypted"] == []

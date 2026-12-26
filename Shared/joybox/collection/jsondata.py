@@ -28,18 +28,15 @@ def are_game_json_file_possible(
 
 # Load the game's JSON metadata file as a JsonData for its platform; None when the supercategory has none or the file is missing
 def read_game_json_data(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    game_name,
+    game,
     flags = runoptions.CallFlags()):
 
     # Check categories
-    if not are_game_json_file_possible(game_supercategory):
+    if not are_game_json_file_possible(game.supercategory):
         return None
 
     # Get json file path
-    json_file_path = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, game_name)
+    json_file_path = environment.get_game_json_metadata_file(*game)
     if not paths.does_path_exist(json_file_path):
         return None
 
@@ -49,7 +46,7 @@ def read_game_json_data(
         flags = flags)
 
     # Get platform
-    game_platform = gamenaming.derive_game_platform_from_categories(game_subcategory)
+    game_platform = gamenaming.derive_game_platform_from_categories(game.subcategory)
 
     # Return json data object
     json_obj = jsondata.JsonData(
@@ -81,24 +78,21 @@ def write_new_json_file(
 
 # Write the game's JSON file from the initial data; True without writing when it exists or the supercategory takes none
 def create_game_json_file(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    game_name,
+    game,
     initial_data = None,
     flags = runoptions.CallFlags()):
 
     # Check categories
-    if not are_game_json_file_possible(game_supercategory):
+    if not are_game_json_file_possible(game.supercategory):
         return True
 
     # Get json file path
-    json_file_path = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, game_name)
+    json_file_path = environment.get_game_json_metadata_file(*game)
     if paths.does_path_exist(json_file_path):
         return True
 
     # Get platform
-    game_platform = gamenaming.derive_game_platform_from_categories(game_subcategory)
+    game_platform = gamenaming.derive_game_platform_from_categories(game.subcategory)
 
     # Build json data
     json_file_data = {}
@@ -297,22 +291,20 @@ def _get_game_set_name(json_obj):
 # Fill a ROM game's store or launch keys and merge the store's latest json; other supercategories are left alone
 def _fill_rom_keys(
     json_obj,
-    game_supercategory,
-    game_category,
-    game_name,
+    game,
     best_game_file,
     flags = runoptions.CallFlags()):
 
     # Get store
-    if game_supercategory not in [config.Supercategory.ROMS]:
+    if game.supercategory not in [config.Supercategory.ROMS]:
         return
     store_obj = stores.get_store_by_platform(
         store_platform = json_obj.get_platform(),
         flags = flags)
 
     # Set computer keys, or other platforms' launch file
-    if game_category == config.Category.COMPUTER:
-        _fill_computer_store_keys(json_obj, store_obj, game_name)
+    if game.category == config.Category.COMPUTER:
+        _fill_computer_store_keys(json_obj, store_obj, game.name)
     elif isinstance(best_game_file, str) and len(best_game_file) > 0:
         json_obj.fill_value(config.JSON_KEY_LAUNCH_FILE, best_game_file)
 
@@ -353,9 +345,7 @@ def write_and_clean_json_file(
 def _refill_and_write_game_json(
     json_obj,
     json_file_path,
-    game_supercategory,
-    game_category,
-    game_name,
+    game,
     game_root,
     locker_type = None,
     flags = runoptions.CallFlags()):
@@ -363,7 +353,7 @@ def _refill_and_write_game_json(
     # Fill file keys
     best_game_file = _fill_game_file_keys(
         json_obj = json_obj,
-        game_supercategory = game_supercategory,
+        game_supercategory = game.supercategory,
         game_root = game_root,
         locker_type = locker_type,
         flags = flags)
@@ -371,9 +361,7 @@ def _refill_and_write_game_json(
     # Fill rom keys
     _fill_rom_keys(
         json_obj = json_obj,
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_name = game_name,
+        game = game,
         best_game_file = best_game_file,
         flags = flags)
 
@@ -385,23 +373,20 @@ def _refill_and_write_game_json(
 
 # Refill the game's JSON with its file, DLC, update, extra and launch entries from the game root, merge the store's latest data, and write it sorted
 def update_game_json_file(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    game_name,
+    game,
     game_root,
     locker_type = None,
     flags = runoptions.CallFlags()):
 
     # Check categories
-    if not are_game_json_file_possible(game_supercategory):
+    if not are_game_json_file_possible(game.supercategory):
         return True
 
     # Read json data
-    json_file_path = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, game_name)
+    json_file_path = environment.get_game_json_metadata_file(*game)
     json_obj = read_game_json_obj(
         json_file_path = json_file_path,
-        game_subcategory = game_subcategory,
+        game_subcategory = game.subcategory,
         flags = flags)
     if not json_obj:
         return False
@@ -410,9 +395,7 @@ def update_game_json_file(
     return _refill_and_write_game_json(
         json_obj = json_obj,
         json_file_path = json_file_path,
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_name = game_name,
+        game = game,
         game_root = game_root,
         locker_type = locker_type,
         flags = flags)
@@ -421,30 +404,21 @@ def update_game_json_file(
 
 # Create then update the game's json file from the game root
 def _create_and_update_game_json_file(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    game_name,
+    game,
     game_root,
     locker_type = None,
     flags = runoptions.CallFlags()):
 
     # Create json file
     success = create_game_json_file(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
-        game_name = game_name,
+        game = game,
         flags = flags)
     if not success:
         return False
 
     # Update json file
     success = update_game_json_file(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
-        game_name = game_name,
+        game = game,
         game_root = game_root,
         locker_type = locker_type,
         flags = flags)
@@ -452,60 +426,48 @@ def _create_and_update_game_json_file(
 
 # Write the disc playlist when asked, so the json picks it as the game file, then create and update the json
 def _build_game_json_in_root(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    game_name,
+    game,
     game_root,
     locker_type = None,
     create_disc_playlists = False,
     flags = runoptions.CallFlags()):
 
     # Create disc playlist, so the json picks it as the game file
-    if create_disc_playlists and game_supercategory == config.Supercategory.ROMS:
+    if create_disc_playlists and game.supercategory == config.Supercategory.ROMS:
         success = playlist.generate_disc_playlist(
             source_dir = game_root,
-            playlist_name = game_name,
+            playlist_name = game.name,
             flags = flags)
         if not success:
             return False
 
     # Create and update json file
     return _create_and_update_game_json_file(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
-        game_name = game_name,
+        game = game,
         game_root = game_root,
         locker_type = locker_type,
         flags = flags)
 
 # Create and refresh the game's JSON from its locker folder, first writing a disc playlist when asked; False when the folder is missing
 def build_game_json_file(
-    game_supercategory,
-    game_category,
-    game_subcategory,
-    game_name,
+    game,
     game_root = None,
     locker_type = None,
     create_disc_playlists = False,
     flags = runoptions.CallFlags()):
 
     # Get game root
-    game_root = gamecollection.resolve_game_root(game_supercategory, game_category, game_subcategory, game_name, game_root, locker_type)
+    game_root = gamecollection.resolve_game_root(game, game_root, locker_type)
     if not paths.is_path_directory(game_root):
         return False
 
     # Log categories
     logger.log_info("Building json [Category: '%s', Subcategory: '%s', Name: '%s'] ..." %
-        (game_category, game_subcategory, game_name))
+        (game.category, game.subcategory, game.name))
 
     # Build json file in the game root
     return _build_game_json_in_root(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
-        game_name = game_name,
+        game = game,
         game_root = game_root,
         locker_type = locker_type,
         create_disc_playlists = create_disc_playlists,
@@ -518,13 +480,10 @@ def build_all_game_json_files(
     subcategories = None,
     create_disc_playlists = False,
     flags = runoptions.CallFlags()):
-    for game_supercategory, game_category, game_subcategory, game_name in iterate_selected_locker_games(
+    for game in iterate_selected_locker_games(
         categories, subcategories, locker_type):
         success = build_game_json_file(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
-            game_name = game_name,
+            game = game,
             locker_type = locker_type,
             create_disc_playlists = create_disc_playlists,
             flags = flags)
@@ -536,17 +495,15 @@ def build_all_game_json_files(
 
 # The identifier-to-name map of the category's JSON ignore file, created empty when missing; {} when the supercategory takes none
 def get_game_json_ignore_entries(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     flags = runoptions.CallFlags()):
 
     # Check categories
-    if not are_game_json_file_possible(game_supercategory):
+    if not are_game_json_file_possible(game_categories.supercategory):
         return {}
 
     # Get json file path
-    json_file_path = environment.get_game_json_metadata_ignore_file(game_supercategory, game_category, game_subcategory)
+    json_file_path = environment.get_game_json_metadata_ignore_file(*game_categories)
 
     # Create file if necessary
     if not paths.does_path_exist(json_file_path):
@@ -584,33 +541,29 @@ def _write_game_json_ignore_entries(
 
 # Record an identifier and game name in the category's JSON ignore file, creating it when missing
 def add_game_json_ignore_entry(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     game_identifier,
     game_name,
     flags = runoptions.CallFlags()):
 
     # Check categories
-    if not are_game_json_file_possible(game_supercategory):
+    if not are_game_json_file_possible(game_categories.supercategory):
         return True
 
     # Read json data
     json_file_data = get_game_json_ignore_entries(
-        game_supercategory = game_supercategory,
-        game_category = game_category,
-        game_subcategory = game_subcategory,
+        game_categories = game_categories,
         flags = flags)
 
     # Create json data object and add entry
     json_obj = jsondata.JsonData(
         json_data = json_file_data,
-        json_platform = gamenaming.derive_game_platform_from_categories(game_subcategory))
+        json_platform = gamenaming.derive_game_platform_from_categories(game_categories.subcategory))
     json_obj.set_value(game_identifier, game_name)
 
     # Write json file
     return _write_game_json_ignore_entries(
-        json_file_path = environment.get_game_json_metadata_ignore_file(game_supercategory, game_category, game_subcategory),
+        json_file_path = environment.get_game_json_metadata_ignore_file(*game_categories),
         json_obj = json_obj,
         flags = flags)
 
@@ -618,45 +571,36 @@ def add_game_json_ignore_entry(
 
 # The directory to build a game's JSON from: the input path when given, else the game's folder
 # under the locker base's Gaming folder when given, else None for its locker folder
-def _get_json_game_root(game_supercategory, game_category, game_subcategory, game_name, input_path, locker_base_dir):
+def _get_json_game_root(game, input_path, locker_base_dir):
     if input_path:
         return input_path
     if locker_base_dir:
-        game_offset = environment.get_locker_gaming_files_offset(
-            game_supercategory,
-            game_category,
-            game_subcategory,
-            game_name)
+        game_offset = environment.get_locker_gaming_files_offset(*game)
         return paths.join_paths(locker_base_dir, config.LockerFolderType.GAMING, game_offset)
     return None
 
-# (supercategory, category, subcategory, name, game_root, json_file) for each game stored in the
+# (GameId, game_root, json_file) for each game stored in the
 # locker, or under the locker base, for the given categories; only game_name when it is given
 def get_json_build_games(categories, game_name = None, input_path = None, locker_type = None, locker_base_dir = None):
     games = []
-    for game_supercategory, game_category, game_subcategory in categories:
+    for game_categories in categories:
         game_names = gamecollection.find_locker_game_names(
-            game_supercategory,
-            game_category,
-            game_subcategory,
-            locker_type,
-            locker_base_dir)
+            *game_categories,
+            locker_type = locker_type,
+            locker_base_dir = locker_base_dir)
         if game_name:
             game_names = [g for g in game_names if g == game_name]
         for name in game_names:
-            game_root = _get_json_game_root(game_supercategory, game_category, game_subcategory, name, input_path, locker_base_dir)
-            json_file = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, name)
-            games.append((game_supercategory, game_category, game_subcategory, name, game_root, json_file))
+            game = game_categories.named(name)
+            game_root = _get_json_game_root(game, input_path, locker_base_dir)
+            games.append((game, game_root, environment.get_game_json_metadata_file(*game)))
     return games
 
 # Build the JSON file of each game from get_json_build_games; quits at the first failure
 def build_json_files_for_games(games, locker_type = None, create_disc_playlists = False, flags = runoptions.CallFlags()):
-    for game_supercategory, game_category, game_subcategory, game_name, game_root, _ in games:
+    for game, game_root, _ in games:
         success = build_game_json_file(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
-            game_name = game_name,
+            game = game,
             game_root = game_root,
             locker_type = locker_type,
             create_disc_playlists = create_disc_playlists,
@@ -664,22 +608,19 @@ def build_json_files_for_games(games, locker_type = None, create_disc_playlists 
         if not success:
             logger.log_error(
                 message = "Build of json file failed!",
-                game_supercategory = game_supercategory,
-                game_category = game_category,
-                game_subcategory = game_subcategory,
-                game_name = game_name,
+                game_supercategory = game.supercategory,
+                game_category = game.category,
+                game_subcategory = game.subcategory,
+                game_name = game.name,
                 quit_program = True)
 
 # The JSON files of every game in every category: (those listing no files, those not marked playable)
 def find_problem_game_json_files(flags = runoptions.CallFlags()):
     json_files_no_files = []
     json_files_unplayable = []
-    for game_supercategory, game_category, game_subcategory, game_name in gamecollection.iterate_all_json_game_names():
+    for game in gamecollection.iterate_all_json_game_names():
         game_info = gameinfo.GameInfo(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
-            game_name = game_name,
+            game = game,
             flags = flags.having(pretend_run = False))
         game_files = game_info.get_files()
         if isinstance(game_files, list) and len(game_files) == 0:
@@ -708,8 +649,8 @@ def analyze_game_json_files(mode = config.AnalyzeModeType.ALL, flags = runoption
 # The JSON metadata files that exist for the games in every category
 def find_existing_game_json_files():
     json_files = []
-    for game_supercategory, game_category, game_subcategory, game_name in gamecollection.iterate_all_json_game_names():
-        json_file = environment.get_game_json_metadata_file(game_supercategory, game_category, game_subcategory, game_name)
+    for game in gamecollection.iterate_all_json_game_names():
+        json_file = environment.get_game_json_metadata_file(*game)
         if paths.is_path_file(json_file):
             json_files.append(json_file)
     return json_files

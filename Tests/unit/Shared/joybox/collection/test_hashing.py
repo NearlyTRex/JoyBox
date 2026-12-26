@@ -5,6 +5,7 @@ import types
 import pytest
 
 # Local imports
+from joybox import gameid
 from joybox import runoptions
 from joybox.collection import hashing
 
@@ -58,7 +59,7 @@ def test_hashing_passes_the_locker_passphrase(hashed, tmp_path):
 
 def test_a_missing_game_root_hashes_nothing(hashed, monkeypatch, tmp_path):
     monkeypatch.setattr(
-        hashing.environment, "get_locker_gaming_files_dir", lambda **kwargs: str(tmp_path / "absent"))
+        hashing.environment, "get_locker_gaming_files_dir", lambda *args, **kwargs: str(tmp_path / "absent"))
 
     assert hashing.build_hash_files(FakeGameInfo()) is False
     assert hashed == []
@@ -68,10 +69,10 @@ def test_the_default_game_root_is_the_locker_files_dir(hashed, monkeypatch, tmp_
     asked = []
     monkeypatch.setattr(
         hashing.environment, "get_locker_gaming_files_dir",
-        lambda **kwargs: asked.append(kwargs) or str(tmp_path))
+        lambda *args, **kwargs: asked.append(args) or str(tmp_path))
 
     assert hashing.build_hash_files(FakeGameInfo()) is True
-    assert asked[0]["game_name"] == "Game"
+    assert asked[0][3] == "Game"
     assert hashed[0]["offset"].endswith("Game")
 
 
@@ -103,13 +104,13 @@ def hash_files(monkeypatch, tmp_path):
 
 
 def test_cleaning_an_existing_hash_file_uses_the_locker_root(hash_files):
-    assert hashing.clean_missing_hash_entries("Roms", "Nintendo", "Nintendo NES", "/locker") is True
+    assert hashing.clean_missing_hash_entries(gameid.GameCategories("Roms", "Nintendo", "Nintendo NES"), "/locker") is True
     assert hash_files["calls"][0][1]["hash_file"] == hash_files["present"]
     assert hash_files["calls"][0][1]["locker_root"] == "/locker"
 
 
 def test_cleaning_without_a_hash_file_has_nothing_to_do(hash_files):
-    assert hashing.clean_missing_hash_entries("Roms", "Nintendo", "Nintendo SNES", "/locker") is True
+    assert hashing.clean_missing_hash_entries(gameid.GameCategories("Roms", "Nintendo", "Nintendo SNES"), "/locker") is True
     assert hash_files["calls"] == []
 
 

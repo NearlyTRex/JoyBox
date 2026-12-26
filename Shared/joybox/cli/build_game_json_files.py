@@ -54,7 +54,7 @@ def main():
         locker_base_dir = locker_base_dir)
 
     # Show preview
-    details = [json_file for _, _, _, _, _, json_file in games_to_process]
+    details = [json_file for _, _, json_file in games_to_process]
     if not prompts.confirm_preview(args.no_preview, "Build game JSON files (source: %s)" % args.locker_type, details):
         return
 

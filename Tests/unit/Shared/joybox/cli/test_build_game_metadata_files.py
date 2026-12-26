@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox import collection, config, environment
+from joybox import gameid
 from joybox.cli import build_game_metadata_files
 
 
@@ -24,12 +25,12 @@ def tool(monkeypatch):
     harness.failing = set()
     names = {SWITCH: ["Alpha", "Beta"], WII: ["Gamma"]}
 
-    def build(game_supercategory, game_category, game_subcategory, game_name, **kwargs):
-        harness.built.append(game_name)
-        return game_name not in harness.failing
+    def build(game, **kwargs):
+        harness.built.append(game.name)
+        return game.name not in harness.failing
 
     monkeypatch.setattr(build_game_metadata_files.gamecollection, "iterate_selected_game_categories",
-        lambda parser, generation_mode: iter([(ROMS, NINTENDO, SWITCH), (ROMS, NINTENDO, WII)]))
+        lambda parser, generation_mode: iter([gameid.GameCategories(ROMS, NINTENDO, SWITCH), gameid.GameCategories(ROMS, NINTENDO, WII)]))
     monkeypatch.setattr(build_game_metadata_files.gamecollection, "find_json_game_names",
         lambda supercategory, category, subcategory: list(names[subcategory]))
     monkeypatch.setattr(environment, "get_game_metadata_file",

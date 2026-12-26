@@ -25,8 +25,8 @@ GAMES = {
 
 class FakeGameInfo:
 
-    def __init__(self, game_name, **kwargs):
-        self.name = game_name
+    def __init__(self, game, **kwargs):
+        self.name = game.name
 
     def get_files(self):
         return GAMES[self.name][0]

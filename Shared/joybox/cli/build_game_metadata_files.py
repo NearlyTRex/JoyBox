@@ -33,7 +33,7 @@ def main():
         game_name = args.game_name)
 
     # Show preview
-    details = list({metadata_file for _, _, _, _, metadata_file in games_to_process})
+    details = list({metadata_file for _, metadata_file in games_to_process})
     if not prompts.confirm_preview(args.no_preview, "Build game metadata files", details):
         return
 

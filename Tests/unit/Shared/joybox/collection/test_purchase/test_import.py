@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config
+from joybox import gameid
 from joybox.collection import purchase
 from purchase_helpers import FakeStore, a_purchase
 
@@ -17,9 +18,8 @@ from purchase_helpers import FakeStore, a_purchase
 
 def run_import(**kwargs):
     defaults = dict(
-        game_supercategory = config.Supercategory.ROMS,
-        game_category = config.Category.COMPUTER,
-        game_subcategory = config.subcategory_map[config.Category.COMPUTER][0])
+        game_categories = gameid.GameCategories(
+            config.Supercategory.ROMS, config.Category.COMPUTER, config.subcategory_map[config.Category.COMPUTER][0]))
     defaults.update(kwargs)
     return purchase.import_game_store_purchases(**defaults)
 
@@ -74,7 +74,7 @@ def test_an_imported_entry_takes_the_chosen_name(collection):
 
     run_import()
 
-    assert collection["created_json"][0]["game_name"] == "Half-Life 2"
+    assert collection["created_json"][0]["game"].name == "Half-Life 2"
 
 
 def test_an_imported_entry_carries_the_store_data(collection):
@@ -101,8 +101,8 @@ def test_an_imported_entry_is_filed_under_the_stores_categories(collection):
 
     run_import()
 
-    assert collection["created_json"][0]["game_category"] == store.get_category()
-    assert collection["created_json"][0]["game_subcategory"] == store.get_subcategory()
+    assert collection["created_json"][0]["game"].category == store.get_category()
+    assert collection["created_json"][0]["game"].subcategory == store.get_subcategory()
 
 
 ###########################################################
@@ -273,7 +273,7 @@ def test_a_purchase_without_a_name_takes_the_typed_name(collection):
     collection["answers"] = ["y", "Typed Name"]
 
     assert run_import() is True
-    assert collection["created_json"][0]["game_name"] == "Typed Name"
+    assert collection["created_json"][0]["game"].name == "Typed Name"
 
 
 def test_a_purchase_without_a_name_is_skipped_when_none_is_typed(collection):

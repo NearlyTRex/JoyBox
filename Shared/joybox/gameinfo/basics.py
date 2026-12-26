@@ -73,21 +73,14 @@ class GameInfoBasics(jsonfile.GameInfoJson):
     def __init__(
         self,
         json_file = None,
-        game_supercategory = None,
-        game_category = None,
-        game_subcategory = None,
-        game_name = None,
+        game = None,
         remote_locker_type = None,
         flags = runoptions.CallFlags()):
 
         # Json info
         super().__init__(json_file)
-        if not paths.is_path_file(self.json_file) and game_name is not None:
-            self.json_file = environment.get_game_json_metadata_file(
-                game_supercategory = game_supercategory,
-                game_category = game_category,
-                game_subcategory = game_subcategory,
-                game_name = game_name)
+        if not paths.is_path_file(self.json_file) and game is not None:
+            self.json_file = environment.get_game_json_metadata_file(*game)
         if not paths.is_path_file(self.json_file):
             raise FileNotFoundError("Unable to find associated json file: %s" % self.json_file)
 
@@ -95,10 +88,10 @@ class GameInfoBasics(jsonfile.GameInfoJson):
         self.metadata_file = None
 
         # Game info
-        self.game_supercategory = game_supercategory
-        self.game_category = game_category
-        self.game_subcategory = game_subcategory
-        self.game_name = game_name
+        self.game_supercategory = None
+        self.game_category = None
+        self.game_subcategory = None
+        self.game_name = None
         self.game_platform = None
 
         # Parse json file

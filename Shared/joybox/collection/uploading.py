@@ -44,8 +44,7 @@ def upload_game_files(
     flags = runoptions.CallFlags()):
 
     # Get game root
-    game_root = gamecollection.resolve_game_root(
-        game_info.get_supercategory(), game_info.get_category(), game_info.get_subcategory(), game_info.get_name(), game_root, locker_type)
+    game_root = gamecollection.resolve_game_info_root(game_info, game_root, locker_type)
     if not paths.is_path_directory(game_root):
         return False
 

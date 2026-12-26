@@ -1,5 +1,6 @@
 # Local imports
 from joybox import config
+from joybox import gameid
 from joybox import paths
 from joybox import environment
 from joybox import hashing
@@ -20,8 +21,7 @@ def build_hash_files(
     flags = runoptions.CallFlags()):
 
     # Get game root
-    game_root = gamecollection.resolve_game_root(
-        game_info.get_supercategory(), game_info.get_category(), game_info.get_subcategory(), game_info.get_name(), game_root, locker_type)
+    game_root = gamecollection.resolve_game_info_root(game_info, game_root, locker_type)
     if not paths.is_path_directory(game_root):
         return False
 
@@ -46,14 +46,12 @@ def build_hash_files(
 
 # Drop entries from a category's hash file whose files are gone from the locker root; True when there is no hash file
 def clean_missing_hash_entries(
-    game_supercategory,
-    game_category,
-    game_subcategory,
+    game_categories,
     locker_root,
     flags = runoptions.CallFlags()):
 
     # Get hash file
-    hash_file = environment.get_game_hashes_metadata_file(game_supercategory, game_category, game_subcategory)
+    hash_file = environment.get_game_hashes_metadata_file(*game_categories)
     if not paths.is_path_file(hash_file):
         return True
 
@@ -96,11 +94,8 @@ def sort_hash_file(
 
 # Yield each existing hash file across all supercategories, categories and subcategories
 def iterate_existing_hash_files():
-    for game_supercategory, game_category, game_subcategory in gamecollection.iterate_all_categories():
-        hash_file = environment.get_game_hashes_metadata_file(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory)
+    for game_categories in gamecollection.iterate_all_categories():
+        hash_file = environment.get_game_hashes_metadata_file(*game_categories)
         if paths.is_path_file(hash_file):
             yield hash_file
 
@@ -166,9 +161,7 @@ def clean_missing_hash_entries_for_games(game_infos, locker_type = None, locker_
             continue
         subcategories_cleaned.add(subcategory_key)
         success = clean_missing_hash_entries(
-            game_supercategory = game_info.get_supercategory(),
-            game_category = game_info.get_category(),
-            game_subcategory = game_info.get_subcategory(),
+            game_categories = gameid.GameCategories(game_info.get_supercategory(), game_info.get_category(), game_info.get_subcategory()),
             locker_root = locker_root,
             flags = flags)
         if not success:

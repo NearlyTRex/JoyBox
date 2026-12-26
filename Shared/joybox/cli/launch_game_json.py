@@ -37,17 +37,16 @@ def main():
     args = setup.start_command(parser)
 
     # Prefer input file if it was specified
-    json_file = None
-    if args.input_path:
-        json_file = parser.get_input_path()
+    json_file = collection.launching.select_game_json_file(
+        json_file = parser.get_input_path() if args.input_path else None,
+        game_category = args.game_category,
+        game_subcategory = args.game_subcategory,
+        game_name = args.game_name,
+        fill_with_random = args.fill_with_random)
 
     # Launch the game
     collection.launching.launch_game_from_json(
         json_file = json_file,
-        game_category = args.game_category,
-        game_subcategory = args.game_subcategory,
-        game_name = args.game_name,
-        fill_with_random = args.fill_with_random,
         locker_type = args.locker_type,
         capture_type = args.capture_type,
         fullscreen = args.fullscreen,

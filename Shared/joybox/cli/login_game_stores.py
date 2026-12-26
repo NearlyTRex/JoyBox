@@ -25,20 +25,18 @@ def main():
     args = setup.start_command(parser)
 
     # Login game stores
-    for game_supercategory, game_category, game_subcategory in gamecollection.iterate_selected_game_categories(
+    for game_categories in gamecollection.iterate_selected_game_categories(
         parser = parser,
         generation_mode = args.generation_mode):
         success = collection.login_game_store(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
+            game_categories = game_categories,
             flags = runoptions.CallFlags.of(args))
         if not success:
             logger.log_error(
                 message = "Login of store failed!",
-                game_supercategory = game_supercategory,
-                game_category = game_category,
-                game_subcategory = game_subcategory,
+                game_supercategory = game_categories.supercategory,
+                game_category = game_categories.category,
+                game_subcategory = game_categories.subcategory,
                 quit_program = True)
 
 # Run through the shared error handling

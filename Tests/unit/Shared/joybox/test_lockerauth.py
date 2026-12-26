@@ -154,9 +154,17 @@ def test_built_options_keep_extras_and_drop_service_accounts():
     stored = {"team_drive": "keep", "service_account_file": "/sa.json",
         "service_account_credentials": "{}", "client_id": "old"}
 
-    assert lockerauth.build_options(stored, CLIENT, FOLDER, TOKEN) == {
+    assert lockerauth.SignInDetails(stored, CLIENT, FOLDER).with_token(TOKEN) == {
         "team_drive": "keep", "client_id": CLIENT[0], "client_secret": CLIENT[1],
         "token": TOKEN, "root_folder_id": FOLDER}
+
+
+def test_sign_in_details_never_print_their_secrets():
+    printed = repr(lockerauth.SignInDetails({"token": "old-token"}, CLIENT, FOLDER))
+
+    assert FOLDER in printed
+    assert "old-token" not in printed
+    assert CLIENT[1] not in printed
 
 
 @pytest.fixture
@@ -182,7 +190,7 @@ def remote_calls(drive_locker, monkeypatch):
 
 
 def sign_in(**kwargs):
-    return lockerauth.sign_in_locker("Gdrive", REMOTE, REFERENCE, {"team_drive": "keep"}, CLIENT, FOLDER, **kwargs)
+    return lockerauth.sign_in_locker("Gdrive", REMOTE, REFERENCE, lockerauth.SignInDetails({"team_drive": "keep"}, CLIENT, FOLDER), **kwargs)
 
 
 def test_signing_in_checks_the_new_options_then_stores_them(remote_calls):

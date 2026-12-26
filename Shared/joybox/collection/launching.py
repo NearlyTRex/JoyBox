@@ -317,19 +317,14 @@ def select_game_json_file(json_file = None, game_category = None, game_subcatego
         return choose_random_game_json_file(game_category, game_subcategory)
     return None
 
-# Launch the playable game of the selected JSON file, installing it and restoring its save first;
+# Launch the playable game of the JSON file, installing it and restoring its save first;
 # an error popup quits when there is no such file or game, or the launch fails
 def launch_game_from_json(
-    json_file = None,
-    game_category = None,
-    game_subcategory = None,
-    game_name = None,
-    fill_with_random = False,
+    json_file,
     locker_type = None,
     capture_type = None,
     fullscreen = False,
     flags = runoptions.CallFlags()):
-    json_file = select_game_json_file(json_file, game_category, game_subcategory, game_name, fill_with_random)
     installing.check_game_json_file(json_file)
     game_info = gameinfo.GameInfo(
         json_file = json_file,

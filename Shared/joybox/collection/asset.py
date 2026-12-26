@@ -204,13 +204,10 @@ def download_all_metadata_assets(
     locker_type = None,
     skip_existing = False,
     flags = runoptions.CallFlags()):
-    for game_supercategory, game_category, game_subcategory, game_name in iterate_selected_json_games(
+    for game in iterate_selected_json_games(
         categories, subcategories, locker_type):
         game_info = gameinfo.GameInfo(
-            game_supercategory = game_supercategory,
-            game_category = game_category,
-            game_subcategory = game_subcategory,
-            game_name = game_name,
+            game = game,
             flags = flags.having(pretend_run = False))
         success = download_game_assets(
             game_info = game_info,

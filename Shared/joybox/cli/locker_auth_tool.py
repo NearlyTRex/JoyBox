@@ -47,9 +47,7 @@ def main():
         locker_type = args.locker_type,
         remote = remote,
         reference = reference,
-        options = options,
-        client = client,
-        folder_id = folder_id,
+        details = lockerauth.SignInDetails(options, client, folder_id),
         open_browser = not args.no_browser,
         flags = runoptions.CallFlags(verbose = args.verbose))
 
