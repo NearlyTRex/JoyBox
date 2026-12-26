@@ -259,7 +259,7 @@ def test_building_an_environment_does_not_connect(monkeypatch):
         connected.append(connection)
     monkeypatch.setattr(connection_ssh.ConnectionSSH, "setup", record_setup)
 
-    environment = env_remote_ubuntu.RemoteUbuntu(ssh_host = None)
+    environment = env_remote_ubuntu.RemoteUbuntu()
 
     assert environment.get_available_components()
     assert connected == []

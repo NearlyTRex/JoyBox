@@ -82,11 +82,11 @@ def retry_scrape(func, cleanup_func = None, flags = runoptions.CallFlags(), oper
         func = func,
         retry_on = (ScrapeFailed, get_selenium_errors().WebDriverException),
         cleanup_func = cleanup_func,
-        max_retries = get_fetch_retries(),
-        initial_delay = get_fetch_retry_delay_seconds(),
-        backoff_factor = 2,
-        flags = flags,
-        operation_name = operation_name)
+        options = datautils.RetryOptions(
+            max_retries = get_fetch_retries(),
+            initial_delay = get_fetch_retry_delay_seconds(),
+            operation_name = operation_name),
+        flags = flags)
 
 ###########################################################
 

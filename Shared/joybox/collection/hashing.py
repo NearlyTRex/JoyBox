@@ -1,3 +1,6 @@
+# Imports
+import dataclasses
+
 # Local imports
 from joybox import config
 from joybox import gameid
@@ -37,10 +40,10 @@ def build_hash_files(
     success = hashing.hash_files(
         src = game_root,
         output_file = hash_file,
-        offset = hash_offset,
-        passphrase = locker_info.get_passphrase(),
+        options = hashing.HashOptions(
+            offset = hash_offset,
+            passphrase = locker_info.get_passphrase()),
         hash_format = config.HashFormatType.JSON,
-        include_enc_fields = True,
         flags = flags)
     return success
 
@@ -172,20 +175,26 @@ def clean_missing_hash_entries_for_games(game_infos, locker_type = None, locker_
                 game_subcategory = game_info.get_subcategory(),
                 quit_program = True)
 
+# Where the games to hash are read from: one folder for them all, or else each game's folder in
+# the locker, or under a locker root used in its place
+@dataclasses.dataclass(frozen = True)
+class HashSource:
+    input_path: object = None
+    locker_type: object = None
+    locker_base_dir: object = None
+
 # After a preview of the directories, hash each game from the one get_hash_game_root picks,
 # then, when delete_missing, drop the entries of files gone from each subcategory's hash file;
 # quits at the first failure
 def build_selected_hash_files(
     game_infos,
-    input_path = None,
-    locker_type = None,
-    locker_base_dir = None,
+    source = HashSource(),
     delete_missing = False,
     show_preview = True,
     flags = runoptions.CallFlags()):
 
     # Collect games to process
-    games_to_process = get_hash_game_roots(game_infos, input_path, locker_type, locker_base_dir)
+    games_to_process = get_hash_game_roots(game_infos, source.input_path, source.locker_type, source.locker_base_dir)
 
     # Show preview
     if show_preview:
@@ -195,7 +204,7 @@ def build_selected_hash_files(
             return
 
     # Build hash files, then clean missing hash entries
-    build_hash_files_for_games(games_to_process, locker_type, flags)
+    build_hash_files_for_games(games_to_process, source.locker_type, flags)
     if delete_missing:
         selected_game_infos = [game_info for game_info, _ in games_to_process]
-        clean_missing_hash_entries_for_games(selected_game_infos, locker_type, locker_base_dir, flags)
+        clean_missing_hash_entries_for_games(selected_game_infos, source.locker_type, source.locker_base_dir, flags)

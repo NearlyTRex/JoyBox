@@ -20,6 +20,7 @@ from joybox.collection.hashing import (
     build_all_hash_files,
     sort_hash_file,
     sort_all_hash_files,
+    HashSource,
     get_hash_game_root,
     get_hash_game_roots,
     build_hash_files_for_games,
@@ -148,6 +149,7 @@ from joybox.collection.selection import (
     iterate_selected_json_games,
     iterate_selected_locker_games)
 from joybox.collection.scanning import (
+    ScanOptions,
     check_scan_filters,
     scan_game_files,
     verify_game_files)
@@ -258,6 +260,7 @@ __all__ = [
     "find_reachable_asset_url",
     "download_game_assets",
     "backup_game_infos",
+    "HashSource",
     "get_hash_game_root",
     "get_hash_game_roots",
     "build_hash_files_for_games",
@@ -302,6 +305,7 @@ __all__ = [
     "download_latest_store_build",
     "get_save_action_games",
     "run_save_action",
+    "ScanOptions",
     "check_scan_filters",
     "scan_game_files",
     "verify_game_files",

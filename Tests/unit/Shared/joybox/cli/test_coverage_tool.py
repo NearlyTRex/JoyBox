@@ -26,8 +26,8 @@ def test_report_is_the_default_action(tool):
 
     call = tool.action.calls[0]
     assert call["action"] == coverage_tool.testcoverage.ACTION_REPORT
-    assert (call["module"], call["limit"], call["output_file"]) == (None, 20, None)
-    assert (call["show_source"], call["include_integration"]) == (False, False)
+    assert (call["report_options"].module, call["report_options"].limit, call["report_options"].output_file) == (None, 20, None)
+    assert (call["report_options"].show_source, call["include_integration"]) == (False, False)
 
 
 def test_options_reach_the_action(tool):
@@ -35,8 +35,8 @@ def test_options_reach_the_action(tool):
 
     call = tool.action.calls[0]
     assert call["action"] == "run"
-    assert (call["module"], call["limit"], call["output_file"]) == ("cli/backup_tool.py", 5, "report.md")
-    assert (call["show_source"], call["include_integration"]) == (True, True)
+    assert (call["report_options"].module, call["report_options"].limit, call["report_options"].output_file) == ("cli/backup_tool.py", 5, "report.md")
+    assert (call["report_options"].show_source, call["include_integration"]) == (True, True)
     assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
 
 

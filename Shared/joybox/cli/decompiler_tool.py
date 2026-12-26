@@ -50,14 +50,16 @@ def main():
     # List, launch or run a script
     return decompiler.run_decompiler_action(
         action = args.action,
-        preset_name = args.preset,
-        preset_script_name = args.script,
-        project_dir = parser.get_path("project_dir"),
-        project_name = args.project_name,
-        program_name = args.program_name,
-        script_path = parser.get_path("script_path"),
-        script_name = args.script_name,
-        script_args = args.script_args,
+        request = decompiler.ScriptRequest(
+            preset_name = args.preset,
+            preset_script_name = args.script,
+            manual_script = decompiler.ProjectScript(
+                project_dir = parser.get_path("project_dir"),
+                project_name = args.project_name,
+                program_name = args.program_name,
+                script_path = parser.get_path("script_path"),
+                script_name = args.script_name),
+            script_args = args.script_args),
         list_presets_only = args.list_presets,
         list_scripts_only = args.list_scripts,
         flags = runoptions.CallFlags.of(args))

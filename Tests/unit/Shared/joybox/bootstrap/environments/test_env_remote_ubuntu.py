@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 import joybox.bootstrap.constants as constants
+from joybox.connection import SshLogin
 from joybox.bootstrap.environments import env_remote_ubuntu
 from joybox import runoptions
 from fakes import RecordingConnection
@@ -19,7 +20,7 @@ from fakes import RecordingInstaller
 
 def build(autoremove = False, aptget_results = None, installed = False, extra = None):
     environment = env_remote_ubuntu.RemoteUbuntu(
-        ssh_host = "server.test",
+        login = SshLogin(host = "server.test"),
         flags = runoptions.RunFlags(verbose = False, autoremove = autoremove, exit_on_failure = False))
     environment.connection = RecordingConnection()
     aptget = RecordingAptGet("aptget", installed = installed, results = aptget_results)

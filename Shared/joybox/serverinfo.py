@@ -7,7 +7,7 @@
 # Local imports
 from joybox import settings
 from joybox import runoptions
-from joybox.connection import ConnectionLocal, ConnectionSSH
+from joybox.connection import ConnectionLocal, ConnectionSSH, SshLogin
 
 # Section holding the server entries
 SECTION = "UserData.Servers"
@@ -133,15 +133,14 @@ class ServerInfo:
     def is_configured(self):
         return bool(self.host)
 
-    # The keyword arguments a ConnectionSSH takes
-    def get_connection_options(self):
-        return {
-            "ssh_host": self.host,
-            "ssh_port": self.port,
-            "ssh_user": self.user,
-            "ssh_password": self.password,
-            "ssh_key_filepath": self.key_filepath,
-        }
+    # The SSH login a connection to this server uses
+    def get_ssh_login(self):
+        return SshLogin(
+            host = self.host,
+            port = self.port,
+            user = self.user,
+            password = self.password,
+            key_filepath = self.key_filepath)
 
 # Record the server this run targets, for the installers that configure it
 def select_server(server_index):
@@ -181,5 +180,4 @@ def get_connection(server_index = None, flags = None, options = None):
     server = ServerInfo(server_index)
     if not server.is_configured():
         return None
-    return ConnectionSSH(flags = flags, options = options,
-                         **server.get_connection_options())
+    return ConnectionSSH(login = server.get_ssh_login(), flags = flags, options = options)

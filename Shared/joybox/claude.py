@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import importlib
 import os
 import os.path
@@ -18,6 +19,21 @@ def _get_anthropic():
 # Default model
 DEFAULT_MODEL = "claude-sonnet-4-20250514"
 DEFAULT_MAX_TOKENS = 8192
+
+# How to ask Claude: the model and reply size, the defaults when None, and an optional system prompt
+@dataclasses.dataclass(frozen = True)
+class MessageOptions:
+    model: object = None
+    max_tokens: object = None
+    system_prompt: object = None
+
+# Which files of a tree to process (every extension when none are listed), whether to leave
+# existing outputs alone, and how to ask Claude about each
+@dataclasses.dataclass(frozen = True)
+class ProcessOptions:
+    extensions: object = ()
+    skip_existing: bool = False
+    message: MessageOptions = MessageOptions()
 
 # Get API key from ini
 def get_api_key():
@@ -71,16 +87,12 @@ def _describe_api_error(error_str):
 # Send message to Claude
 def send_message(
     prompt,
-    model = None,
-    max_tokens = None,
-    system_prompt = None,
+    options = MessageOptions(),
     flags = runoptions.CallFlags()):
 
     # Set defaults
-    if not model:
-        model = DEFAULT_MODEL
-    if not max_tokens:
-        max_tokens = DEFAULT_MAX_TOKENS
+    model = options.model or DEFAULT_MODEL
+    max_tokens = options.max_tokens or DEFAULT_MAX_TOKENS
 
     # Create client
     client = create_client()
@@ -90,7 +102,7 @@ def send_message(
 
     try:
         # Build message parameters
-        params = _build_message_params(prompt, model, max_tokens, system_prompt)
+        params = _build_message_params(prompt, model, max_tokens, options.system_prompt)
 
         # Send request
         if flags.verbose:
@@ -113,9 +125,7 @@ def process_file(
     prompt_template,
     input_dir = None,
     output_dir = None,
-    model = None,
-    max_tokens = None,
-    system_prompt = None,
+    options = MessageOptions(),
     flags = runoptions.CallFlags()):
 
     # Read file content
@@ -143,9 +153,7 @@ def process_file(
     # Send to Claude
     return send_message(
         prompt = prompt,
-        model = model,
-        max_tokens = max_tokens,
-        system_prompt = system_prompt,
+        options = options,
         flags = flags)
 
 # The files under input_path to process, only those with the given extensions when there are any
@@ -167,14 +175,14 @@ def _write_result_file(output_file, result, flags):
         flags = runoptions.CallFlags(verbose = flags.verbose))
 
 # Process one file into the same relative spot under output_path; "success", "skip" or "error"
-def _process_one_file(input_file, input_path, output_path, prompt_template, model, max_tokens, system_prompt, skip_existing, flags):
+def _process_one_file(input_file, input_path, output_path, prompt_template, options, flags):
 
     # Calculate relative path and output path
     rel_path = os.path.relpath(input_file, input_path)
     output_file = os.path.join(output_path, rel_path)
 
-    # Skip if exists and skip_existing is set
-    if skip_existing and paths.does_path_exist(output_file):
+    # Skip if it exists and existing outputs are left alone
+    if options.skip_existing and paths.does_path_exist(output_file):
         if flags.verbose:
             logger.log_info("Skipping (exists): %s" % rel_path)
         return "skip"
@@ -191,9 +199,7 @@ def _process_one_file(input_file, input_path, output_path, prompt_template, mode
         prompt_template = prompt_template,
         input_dir = input_path,
         output_dir = output_path,
-        model = model,
-        max_tokens = max_tokens,
-        system_prompt = system_prompt,
+        options = options.message,
         flags = flags)
     if result is None:
         logger.log_warning("Failed to process: %s" % rel_path)
@@ -203,12 +209,11 @@ def _process_one_file(input_file, input_path, output_path, prompt_template, mode
     return "success" if _write_result_file(output_file, result, flags) else "error"
 
 # Process each file in turn; (success, skip, error) counts
-def _process_each_file(files_to_process, input_path, output_path, prompt_template, model, max_tokens, system_prompt, skip_existing, flags):
+def _process_each_file(files_to_process, input_path, output_path, prompt_template, options, flags):
     counts = {"success": 0, "skip": 0, "error": 0}
     for input_file in files_to_process:
         status = _process_one_file(
-            input_file, input_path, output_path, prompt_template, model, max_tokens, system_prompt,
-            skip_existing, flags)
+            input_file, input_path, output_path, prompt_template, options, flags)
         counts[status] += 1
     return (counts["success"], counts["skip"], counts["error"])
 
@@ -217,15 +222,8 @@ def process_files(
     input_path,
     output_path,
     prompt_file,
-    extensions = None,
-    model = None,
-    max_tokens = None,
-    system_prompt = None,
-    skip_existing = False,
+    options = ProcessOptions(),
     flags = runoptions.CallFlags()):
-
-    # Get extensions
-    extensions = [] if extensions is None else extensions
 
     # Read prompt template
     prompt_template = serialization.read_text_file(prompt_file)
@@ -234,7 +232,7 @@ def process_files(
         return (0, 0, 0)
 
     # Build file list
-    files_to_process = _get_files_to_process(input_path, extensions)
+    files_to_process = _get_files_to_process(input_path, options.extensions)
     if not files_to_process:
         logger.log_warning("No files found to process")
         return (0, 0, 0)
@@ -247,8 +245,7 @@ def process_files(
 
     # Process files
     return _process_each_file(
-        files_to_process, input_path, output_path, prompt_template, model, max_tokens, system_prompt,
-        skip_existing, flags)
+        files_to_process, input_path, output_path, prompt_template, options, flags)
 
 # Quit unless the prompt file is given and exists, and, outside a pretend run, an API key is set
 def check_process_requirements(prompt_file, flags = runoptions.CallFlags()):
@@ -285,19 +282,13 @@ def process_files_with_summary(
     input_path,
     output_path,
     prompt_file,
-    extensions = None,
-    model = None,
-    max_tokens = None,
-    skip_existing = False,
+    options = ProcessOptions(),
     flags = runoptions.CallFlags()):
     success_count, skip_count, error_count = process_files(
         input_path = input_path,
         output_path = output_path,
         prompt_file = prompt_file,
-        extensions = extensions,
-        model = model,
-        max_tokens = max_tokens,
-        skip_existing = skip_existing,
+        options = options,
         flags = flags)
     summary = "Completed: %d success, %d skipped, %d errors" % (success_count, skip_count, error_count)
     if error_count > 0:

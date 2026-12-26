@@ -2,6 +2,7 @@
 # verifying that the generated files point at real game files.
 
 # Imports
+import dataclasses
 import os
 
 # Local imports
@@ -45,6 +46,15 @@ def _run_scan_step(start_message, failure_message, step, **kwargs):
     if not step(**kwargs):
         logger.log_error(failure_message, quit_program = True)
 
+# Which optional steps a scan takes: leaving out the store purchases, loading the save location
+# manifest, writing playlists for multi-disc games and downloading metadata assets
+@dataclasses.dataclass(frozen = True)
+class ScanOptions:
+    skip_purchases: bool = False
+    load_manifest: bool = False
+    create_playlists: bool = False
+    download_assets: bool = False
+
 # Build store purchases unless skipped, then json files, metadata files, metadata assets
 # when asked, and publish the metadata; with purchases skipped, metadata and assets cover
 # only the locker's games. Quits on the first step that fails.
@@ -52,24 +62,21 @@ def scan_game_files(
     categories = None,
     subcategories = None,
     locker_type = None,
-    skip_purchases = False,
-    load_manifest = False,
-    create_playlists = False,
-    download_assets = False,
+    options = ScanOptions(),
     flags = runoptions.CallFlags()):
     filters = {"categories": categories, "subcategories": subcategories}
-    scanned_locker_type = (locker_type or config.LockerType.LOCAL) if skip_purchases else None
-    if load_manifest:
+    scanned_locker_type = (locker_type or config.LockerType.LOCAL) if options.skip_purchases else None
+    if options.load_manifest:
         logger.log_info("Loading manifest ...")
         manifest.get_manifest_instance().load(flags = flags)
-    if not skip_purchases:
+    if not options.skip_purchases:
         _run_scan_step("Building store purchases ...", "Building store purchases failed",
             build_all_game_store_purchases, **filters, flags = flags)
     _run_scan_step("Building json files ...", "Building json files failed",
-        build_all_game_json_files, locker_type = locker_type, **filters, create_disc_playlists = create_playlists, flags = flags)
+        build_all_game_json_files, locker_type = locker_type, **filters, create_disc_playlists = options.create_playlists, flags = flags)
     _run_scan_step("Building metadata files ...", "Building metadata files failed",
         build_all_game_metadata_entries, **filters, locker_type = scanned_locker_type, flags = flags)
-    if download_assets:
+    if options.download_assets:
         _run_scan_step("Downloading metadata assets ...", "Downloading metadata assets failed",
             download_all_metadata_assets, **filters, locker_type = scanned_locker_type, skip_existing = True, flags = flags)
     _run_scan_step("Publishing metadata files ...", "Publishing metadata files failed",

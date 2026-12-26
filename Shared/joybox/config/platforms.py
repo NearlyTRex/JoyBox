@@ -221,18 +221,16 @@ def add_platform(
     category,
     launcher,
     addons = (),
-    autofill = (keys.JSON_KEY_FILES,),
-    fillonce = (),
-    merge = ()):
+    json_keys = keys.PlatformJsonKeys()):
     platforms[platform] = {
         keys.PLATFORM_KEY_SUPERCATEGORY: categories.Supercategory.ROMS,
         keys.PLATFORM_KEY_CATEGORY: category,
         keys.PLATFORM_KEY_SUBCATEGORY: categories.Subcategory[platform.name],
         keys.PLATFORM_KEY_ADDONS: list(addons),
         keys.PLATFORM_KEY_LAUNCHER: [launcher],
-        keys.PLATFORM_KEY_AUTOFILL_JSON: list(autofill),
-        keys.PLATFORM_KEY_FILLONCE_JSON: list(fillonce),
-        keys.PLATFORM_KEY_MERGE_JSON: list(merge)
+        keys.PLATFORM_KEY_AUTOFILL_JSON: list(json_keys.autofill),
+        keys.PLATFORM_KEY_FILLONCE_JSON: list(json_keys.fillonce),
+        keys.PLATFORM_KEY_MERGE_JSON: list(json_keys.merge)
     }
 
 # Add computer platform section, merging its store's json key
@@ -241,9 +239,10 @@ def add_computer_platform(platform, store_key):
         platform,
         categories.Category.COMPUTER,
         types.LaunchType.LAUNCH_FILE,
-        autofill = json_keys_autofill_computer,
-        fillonce = json_keys_fillonce_computer,
-        merge = json_keys_merge_computer + [store_key])
+        json_keys = keys.PlatformJsonKeys(
+            autofill = json_keys_autofill_computer,
+            fillonce = json_keys_fillonce_computer,
+            merge = json_keys_merge_computer + [store_key]))
 
 # Computer - Amazon Games
 add_computer_platform(Platform.COMPUTER_AMAZON_GAMES, keys.JSON_KEY_AMAZON)
@@ -286,15 +285,16 @@ add_platform(
     Platform.MICROSOFT_MSX,
     categories.Category.MICROSOFT,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Microsoft Xbox
 add_platform(
     Platform.MICROSOFT_XBOX,
     categories.Category.MICROSOFT,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
-    fillonce = [keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(
+        autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
+        fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Microsoft Xbox 360
 add_platform(
@@ -302,8 +302,9 @@ add_platform(
     categories.Category.MICROSOFT,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
-    fillonce = [keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(
+        autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
+        fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Microsoft Xbox 360 GOD
 add_platform(
@@ -311,7 +312,7 @@ add_platform(
     categories.Category.MICROSOFT,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    fillonce = [keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Microsoft Xbox 360 XBLA
 add_platform(
@@ -319,14 +320,14 @@ add_platform(
     categories.Category.MICROSOFT,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    fillonce = [keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Microsoft Xbox 360 XIG
 add_platform(
     Platform.MICROSOFT_XBOX_360_XIG,
     categories.Category.MICROSOFT,
     types.LaunchType.LAUNCH_FILE,
-    fillonce = [keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Microsoft Xbox One
 add_platform(
@@ -346,7 +347,7 @@ add_platform(
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo 3DS Apps
 add_platform(
@@ -360,14 +361,14 @@ add_platform(
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo 64
 add_platform(
     Platform.NINTENDO_64,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Amiibo
 add_platform(
@@ -381,98 +382,98 @@ add_platform(
     Platform.NINTENDO_DS,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo DSi
 add_platform(
     Platform.NINTENDO_DSI,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Famicom
 add_platform(
     Platform.NINTENDO_FAMICOM,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Game Boy
 add_platform(
     Platform.NINTENDO_GAME_BOY,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Game Boy Advance
 add_platform(
     Platform.NINTENDO_GAME_BOY_ADVANCE,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Game Boy Advance e-Reader
 add_platform(
     Platform.NINTENDO_GAME_BOY_ADVANCE_EREADER,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Game Boy Color
 add_platform(
     Platform.NINTENDO_GAME_BOY_COLOR,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Gamecube
 add_platform(
     Platform.NINTENDO_GAMECUBE,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo NES
 add_platform(
     Platform.NINTENDO_NES,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo SNES
 add_platform(
     Platform.NINTENDO_SNES,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo SNES MSU-1
 add_platform(
     Platform.NINTENDO_SNES_MSU1,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Super Famicom
 add_platform(
     Platform.NINTENDO_SUPER_FAMICOM,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Super Game Boy
 add_platform(
     Platform.NINTENDO_SUPER_GAME_BOY,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Super Game Boy Color
 add_platform(
     Platform.NINTENDO_SUPER_GAME_BOY_COLOR,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Switch
 add_platform(
@@ -480,7 +481,7 @@ add_platform(
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Switch eShop
 add_platform(
@@ -488,14 +489,14 @@ add_platform(
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Virtual Boy
 add_platform(
     Platform.NINTENDO_VIRTUAL_BOY,
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Wii
 add_platform(
@@ -503,7 +504,7 @@ add_platform(
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Wii U
 add_platform(
@@ -511,7 +512,7 @@ add_platform(
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo Wii U eShop
 add_platform(
@@ -519,7 +520,7 @@ add_platform(
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo WiiWare
 add_platform(
@@ -527,7 +528,7 @@ add_platform(
     categories.Category.NINTENDO,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Apple iOS
 add_platform(
@@ -540,98 +541,98 @@ add_platform(
     Platform.OTHER_APPLE_MACOS_8,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Arcade
 add_platform(
     Platform.OTHER_ARCADE,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_NAME,
-    fillonce = [keys.JSON_KEY_LAUNCH_NAME])
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_NAME]))
 
 # Atari 800
 add_platform(
     Platform.OTHER_ATARI_800,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Atari 2600
 add_platform(
     Platform.OTHER_ATARI_2600,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Atari 5200
 add_platform(
     Platform.OTHER_ATARI_5200,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Atari 7800
 add_platform(
     Platform.OTHER_ATARI_7800,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Atari Jaguar
 add_platform(
     Platform.OTHER_ATARI_JAGUAR,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Atari Jaguar CD
 add_platform(
     Platform.OTHER_ATARI_JAGUAR_CD,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Atari Lynx
 add_platform(
     Platform.OTHER_ATARI_LYNX,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Bandai WonderSwan
 add_platform(
     Platform.OTHER_BANDAI_WONDERSWAN,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Bandai WonderSwan Color
 add_platform(
     Platform.OTHER_BANDAI_WONDERSWAN_COLOR,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Coleco ColecoVision
 add_platform(
     Platform.OTHER_COLECO_COLECOVISION,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Commodore 64
 add_platform(
     Platform.OTHER_COMMODORE_64,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Commodore Amiga
 add_platform(
     Platform.OTHER_COMMODORE_AMIGA,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Google Android
 add_platform(
@@ -644,175 +645,175 @@ add_platform(
     Platform.OTHER_JAKKS_PACIFIC_TV_GAMES,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_NAME,
-    fillonce = [keys.JSON_KEY_LAUNCH_NAME])
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_NAME]))
 
 # Magnavox Odyssey 2
 add_platform(
     Platform.OTHER_MAGNAVOX_ODYSSEY_2,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Mattel Intellivision
 add_platform(
     Platform.OTHER_MATTEL_INTELLIVISION,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # NEC PC-Engine
 add_platform(
     Platform.OTHER_NEC_PCENGINE,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # NEC PC-Engine CD
 add_platform(
     Platform.OTHER_NEC_PCENGINE_CD,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # NEC SuperGrafx
 add_platform(
     Platform.OTHER_NEC_SUPERGRAFX,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # NEC TurboGrafx-16
 add_platform(
     Platform.OTHER_NEC_TURBOGRAFX_16,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # NEC TurboGrafx CD
 add_platform(
     Platform.OTHER_NEC_TURBOGRAFX_CD,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nokia N-Gage
 add_platform(
     Platform.OTHER_NOKIA_NGAGE,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_NAME,
-    fillonce = [keys.JSON_KEY_LAUNCH_NAME])
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_NAME]))
 
 # Panasonic 3DO
 add_platform(
     Platform.OTHER_PANASONIC_3DO,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Philips CDi
 add_platform(
     Platform.OTHER_PHILIPS_CDI,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # SNK Neo Geo Pocket Color
 add_platform(
     Platform.OTHER_SNK_NEOGEO_POCKET_COLOR,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sega 32X
 add_platform(
     Platform.OTHER_SEGA_32X,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sega CD
 add_platform(
     Platform.OTHER_SEGA_CD,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sega CD 32X
 add_platform(
     Platform.OTHER_SEGA_CD_32X,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sega Dreamcast
 add_platform(
     Platform.OTHER_SEGA_DREAMCAST,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sega Game Gear
 add_platform(
     Platform.OTHER_SEGA_GAME_GEAR,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sega Genesis
 add_platform(
     Platform.OTHER_SEGA_GENESIS,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sega Master System
 add_platform(
     Platform.OTHER_SEGA_MASTER_SYSTEM,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sega Saturn
 add_platform(
     Platform.OTHER_SEGA_SATURN,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sinclair ZX Spectrum
 add_platform(
     Platform.OTHER_SINCLAIR_ZX_SPECTRUM,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Texas Instruments TI-99-4A
 add_platform(
     Platform.OTHER_TEXAS_INSTRUMENTS_TI994A,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Tiger Game.com
 add_platform(
     Platform.OTHER_TIGER_GAMECOM,
     categories.Category.OTHER,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation
 add_platform(
     Platform.SONY_PLAYSTATION,
     categories.Category.SONY,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation 2
 add_platform(
     Platform.SONY_PLAYSTATION_2,
     categories.Category.SONY,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation 3
 add_platform(
@@ -820,8 +821,9 @@ add_platform(
     categories.Category.SONY,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
-    fillonce = [keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(
+        autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
+        fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation 4
 add_platform(
@@ -836,8 +838,9 @@ add_platform(
     categories.Category.SONY,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
-    fillonce = [keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(
+        autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
+        fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation Network - PlayStation 4
 add_platform(
@@ -852,14 +855,14 @@ add_platform(
     categories.Category.SONY,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation Network - PlayStation Portable Minis
 add_platform(
     Platform.SONY_PLAYSTATION_NETWORK_PSPM,
     categories.Category.SONY,
     types.LaunchType.LAUNCH_FILE,
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation Network - PlayStation Vita
 add_platform(
@@ -867,8 +870,9 @@ add_platform(
     categories.Category.SONY,
     types.LaunchType.LAUNCH_NAME,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
-    fillonce = [keys.JSON_KEY_LAUNCH_NAME])
+    json_keys = keys.PlatformJsonKeys(
+        autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_TRANSFORM_FILE],
+        fillonce = [keys.JSON_KEY_LAUNCH_NAME]))
 
 # Sony PlayStation Portable
 add_platform(
@@ -876,7 +880,7 @@ add_platform(
     categories.Category.SONY,
     types.LaunchType.LAUNCH_FILE,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE])
+    json_keys = keys.PlatformJsonKeys(autofill = [keys.JSON_KEY_FILES, keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation Portable Video
 add_platform(
@@ -890,4 +894,4 @@ add_platform(
     categories.Category.SONY,
     types.LaunchType.LAUNCH_NAME,
     addons = [types.AddonType.DLC, types.AddonType.UPDATES],
-    fillonce = [keys.JSON_KEY_LAUNCH_NAME])
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_NAME]))

@@ -426,7 +426,7 @@ def test_a_module_report_is_written_to_a_file_when_asked(action, tmp_path):
     empty_file(action["data_file"])
     output = tmp_path / "out" / "brief.md"
 
-    assert testcoverage.run_action(module = "mod", show_source = True, output_file = str(output)) is True
+    assert testcoverage.run_action(report_options = testcoverage.ReportOptions(module = "mod", show_source = True, output_file = str(output))) is True
     assert output.read_text() == action["written"][0]
     assert "### unused" in output.read_text()
 
@@ -434,7 +434,7 @@ def test_a_module_report_is_written_to_a_file_when_asked(action, tmp_path):
 def test_an_unknown_module_fails(action):
     empty_file(action["data_file"])
 
-    assert testcoverage.run_action(module = "nothing.py") is False
+    assert testcoverage.run_action(report_options = testcoverage.ReportOptions(module = "nothing.py")) is False
     assert action["written"] == []
 
 
@@ -578,7 +578,7 @@ def test_an_ambiguous_module_fails(action, monkeypatch):
         return True
     monkeypatch.setattr(testcoverage, "export_json", export_json)
 
-    assert testcoverage.run_action(module = "mod") is False
+    assert testcoverage.run_action(report_options = testcoverage.ReportOptions(module = "mod")) is False
     assert errors == ["'mod' matches several files: Shared/joybox/cli/mod.py, Shared/joybox/mod.py"]
 
 
@@ -586,5 +586,5 @@ def test_an_unwritable_report_file_fails(action, tmp_path, monkeypatch):
     empty_file(action["data_file"])
     monkeypatch.setattr(testcoverage.serialization, "write_text_file", lambda *args, **kwargs: False)
 
-    assert testcoverage.run_action(output_file = str(tmp_path / "report.md")) is False
+    assert testcoverage.run_action(report_options = testcoverage.ReportOptions(output_file = str(tmp_path / "report.md"))) is False
     assert len(action["written"]) == 1

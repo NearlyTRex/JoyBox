@@ -45,10 +45,11 @@ def main():
     return audible.decrypt_aax_path(
         input_path = parser.get_input_path(),
         output_path = args.output_path,
-        activation_bytes = args.activation_bytes,
-        authcode_file = args.authcode_file,
+        options = audible.DecryptOptions(
+            activation_bytes = args.activation_bytes,
+            authcode_file = args.authcode_file,
+            overwrite = args.overwrite),
         recursive = args.recursive,
-        overwrite = args.overwrite,
         flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling

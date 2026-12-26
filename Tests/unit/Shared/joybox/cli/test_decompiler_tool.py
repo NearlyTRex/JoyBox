@@ -133,10 +133,13 @@ def test_a_manual_script_runs_and_reports_its_result(tool, manual, result):
 
     assert tool.main(*manual["argv"]) is result
     assert tool.calls == [("run_script", {
-        "project_dir": os.path.realpath(manual["project_dir"]),
-        "project_name": "Project", "program_name": "game.exe",
-        "script_path": os.path.realpath(manual["script_path"]),
-        "script_name": "export.py", "script_args": None,
+        "script": decompiler_tool.decompiler.ProjectScript(
+            project_dir = os.path.realpath(manual["project_dir"]),
+            project_name = "Project",
+            program_name = "game.exe",
+            script_path = os.path.realpath(manual["script_path"]),
+            script_name = "export.py"),
+        "script_args": None,
         "flags": runoptions.CallFlags()})]
 
 

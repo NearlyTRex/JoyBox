@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import importlib
 import os
 import shutil
@@ -149,6 +150,15 @@ def prune_child_paths(paths):
             new_paths.add(path)
     return strings.sort_strings(new_paths)
 
+# How files are listed: as absolute paths, or relative ones under new_relative_path; and whether
+# links to files are left out and links to directories are entered
+@dataclasses.dataclass(frozen = True)
+class ListingOptions:
+    use_relative_paths: bool = False
+    new_relative_path: str = ""
+    ignore_symlinks: bool = False
+    follow_symlink_dirs: bool = False
+
 # A listed location as is, or relative to absolute_root under new_relative_path when relative paths are asked for
 def _format_listed_path(location, absolute_root, new_relative_path, use_relative_paths):
     if not use_relative_paths:
@@ -158,37 +168,37 @@ def _format_listed_path(location, absolute_root, new_relative_path, use_relative
     return new_relative_path + os.path.relpath(location, absolute_root)
 
 # Files in the directory tree at root, in walk order, formatted as build_file_list lists them
-def _list_tree_files(root, new_relative_path, use_relative_paths, ignore_symlinks, follow_symlink_dirs):
+def _list_tree_files(root, options):
     absolute_root = os.path.abspath(root)
     files = []
-    for base, _, filenames in os.walk(root, followlinks = follow_symlink_dirs):
+    for base, _, filenames in os.walk(root, followlinks = options.follow_symlink_dirs):
         for filename in filenames:
             location = os.path.abspath(os.path.join(base, filename))
-            if ignore_symlinks and os.path.islink(location):
+            if options.ignore_symlinks and os.path.islink(location):
                 continue
-            files.append(_format_listed_path(location, absolute_root, new_relative_path, use_relative_paths))
+            files.append(_format_listed_path(location, absolute_root, options.new_relative_path, options.use_relative_paths))
     return files
 
 # Sorted files under root, recursing, as absolute paths or relative ones under new_relative_path; empty for an invalid root
-def build_file_list(root, excludes = None, new_relative_path = "", use_relative_paths = False, ignore_symlinks = False, follow_symlink_dirs = False):
+def build_file_list(root, excludes = None, options = ListingOptions()):
     excludes = [] if excludes is None else excludes
     files = []
     if not is_path_valid(root):
         return files
     if os.path.isdir(root):
-        files = _list_tree_files(root, new_relative_path, use_relative_paths, ignore_symlinks, follow_symlink_dirs)
+        files = _list_tree_files(root, options)
     elif os.path.isfile(root):
         location = os.path.abspath(root)
-        if not ignore_symlinks or not os.path.islink(location):
+        if not options.ignore_symlinks or not os.path.islink(location):
             files.append(location)
     return prune_paths(files, excludes)
 
 # Files from build_file_list whose extension matches one listed, in any case; every file when none are listed
-def build_file_list_by_extensions(root, excludes = None, extensions = None, new_relative_path = "", use_relative_paths = False, ignore_symlinks = False, follow_symlink_dirs = False):
+def build_file_list_by_extensions(root, excludes = None, extensions = None, options = ListingOptions()):
     excludes = [] if excludes is None else excludes
     extensions = [] if extensions is None else extensions
     files = []
-    for file in build_file_list(root, excludes, new_relative_path, use_relative_paths, ignore_symlinks, follow_symlink_dirs):
+    for file in build_file_list(root, excludes, options):
         _, ext = get_filename_split(file)
         if isinstance(extensions, list) and len(extensions) > 0:
             if ext in extensions or ext.lower() in extensions or ext.upper() in extensions:

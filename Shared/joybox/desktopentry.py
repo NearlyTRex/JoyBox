@@ -5,6 +5,7 @@
 # bootstrap. Both are built the same way.
 
 # Imports
+import dataclasses
 import os
 
 # Local imports
@@ -13,6 +14,15 @@ from joybox import paths
 from joybox import platform_info
 from joybox import commandpaths
 from joybox import runoptions
+
+# An app menu launcher: its file name, and the name, description, JoyBox command and icon it shows and runs
+@dataclasses.dataclass(frozen = True)
+class Launcher:
+    filename: str
+    name: str
+    description: str
+    command: str
+    icon: str
 
 # Build the text of a desktop entry that runs a JoyBox command
 def build_desktop_entry(name, description, command, extra_lines = ()):
@@ -36,17 +46,10 @@ def get_launcher_path(filename):
 # Put a launcher in the app menu, or take it out again, so a tool configured on
 # a machine whose role no longer needs it leaves nothing behind. Only Linux
 # desktops read these.
-def set_launcher(
-    enabled,
-    filename,
-    name,
-    description,
-    command,
-    icon,
-    flags = runoptions.CallFlags()):
+def set_launcher(enabled, launcher, flags = runoptions.CallFlags()):
     if not platform_info.is_linux_platform():
         return True
-    launcher_path = get_launcher_path(filename)
+    launcher_path = get_launcher_path(launcher.filename)
     if not enabled:
         if not paths.does_path_exist(launcher_path):
             return True
@@ -55,6 +58,6 @@ def set_launcher(
             flags = flags)
     return fileops.touch_file(
         src = launcher_path,
-        contents = build_desktop_entry(name, description, command,
-            ["Icon=%s" % icon, "Categories=Game;", "Terminal=false"]),
+        contents = build_desktop_entry(launcher.name, launcher.description, launcher.command,
+            ["Icon=%s" % launcher.icon, "Categories=Game;", "Terminal=false"]),
         flags = flags)

@@ -184,7 +184,7 @@ def test_a_described_script_does_not_see_the_callers_environment(tmp_path, share
         "import os\n"
         "import joybox.arguments as arguments\n"
         "def build_parser():\n"
-        "    parser = arguments.ArgumentParser(description = 'Tool')\n"
+        "    parser = arguments.ArgumentParser(help_text = arguments.CommandHelp(description = 'Tool'))\n"
         "    parser.add_string_argument(args = ('-k', '--key'), default = os.environ.get('JOYBOX_TEST_SECRET'), description = 'Key')\n"
         "    return parser\n")
 

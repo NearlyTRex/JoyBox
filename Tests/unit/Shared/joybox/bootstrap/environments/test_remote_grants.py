@@ -53,7 +53,8 @@ def test_the_component_list_was_found():
 @pytest.mark.parametrize("component", COMPONENTS)
 def test_a_remote_component_needs_only_granted_sudo(isolated_settings, component):
     from joybox.bootstrap.environments import env_remote_ubuntu
-    environment = env_remote_ubuntu.RemoteUbuntu(ssh_host = "server.test")
+    from joybox.connection import SshLogin
+    environment = env_remote_ubuntu.RemoteUbuntu(SshLogin(host = "server.test"))
     installer = environment.available_components[component]
     connection = RecordingConnection()
     installer.connection = connection
@@ -73,6 +74,7 @@ def test_a_remote_component_needs_only_granted_sudo(isolated_settings, component
 
 def test_public_ports_are_what_components_open(isolated_settings):
     from joybox.bootstrap.environments import env_remote_ubuntu
-    environment = env_remote_ubuntu.RemoteUbuntu(ssh_host = "server.test")
+    from joybox.connection import SshLogin
+    environment = env_remote_ubuntu.RemoteUbuntu(SshLogin(host = "server.test"))
 
     assert environment.get_public_ports() == ["5190"]

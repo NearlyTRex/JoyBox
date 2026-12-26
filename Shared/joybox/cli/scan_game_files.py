@@ -52,10 +52,11 @@ def main():
         categories = args.categories,
         subcategories = args.subcategories,
         locker_type = args.locker_type,
-        skip_purchases = args.skip_purchases,
-        load_manifest = args.load_manifest,
-        create_playlists = args.create_playlists,
-        download_assets = args.download_assets,
+        options = scanning.ScanOptions(
+            skip_purchases = args.skip_purchases,
+            load_manifest = args.load_manifest,
+            create_playlists = args.create_playlists,
+            download_assets = args.download_assets),
         flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling

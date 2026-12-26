@@ -3,6 +3,7 @@
 # Imports
 import copy
 import dataclasses
+import typing
 
 ###########################################################
 # Run flags
@@ -26,27 +27,17 @@ class CallFlags:
         return dataclasses.replace(self, **changes)
 
 # How a run behaves: what it logs, whether it changes anything and how it treats failures
+@dataclasses.dataclass(eq = False)
 class RunFlags:
-    def __init__(
-        self,
-        verbose = True,
-        force = False,
-        pretend_run = False,
-        exit_on_failure = True,
-        skip_existing = False,
-        autoremove = False,
-        purge_data = False,
-        backup_id = None,
-        confirm = None):
-        self.verbose = verbose
-        self.force = force
-        self.pretend_run = pretend_run
-        self.exit_on_failure = exit_on_failure
-        self.skip_existing = skip_existing
-        self.autoremove = autoremove
-        self.purge_data = purge_data
-        self.backup_id = backup_id
-        self.confirm = confirm
+    verbose: bool = True
+    force: bool = False
+    pretend_run: bool = False
+    exit_on_failure: bool = True
+    skip_existing: bool = False
+    autoremove: bool = False
+    purge_data: bool = False
+    backup_id: object = None
+    confirm: object = None
 
     # A deep copy, so changes to it leave these flags alone
     def copy(self):
@@ -64,25 +55,21 @@ class RunFlags:
 ###########################################################
 # Run options
 ###########################################################
+
+# How a command is run: its directory, environment, shell and output streams
+@dataclasses.dataclass(eq = False)
 class RunOptions:
-    def __init__(
-        self,
-        cwd = None,
-        env = None,
-        shell = False,
-        creationflags = 0,
-        stdout = None,
-        stderr = None,
-        include_stderr = False):
-        self.cwd = cwd
-        if not env:
-            env = {}
-        self.env = env
-        self.shell = shell
-        self.creationflags = creationflags
-        self.stdout = stdout
-        self.stderr = stderr
-        self.include_stderr = include_stderr
+    cwd: typing.Any = None
+    env: typing.Any = dataclasses.field(default = None, repr = False)
+    shell: bool = False
+    creationflags: int = 0
+    stdout: typing.Any = None
+    stderr: typing.Any = None
+    include_stderr: bool = False
+
+    # Give each its own environment when none is given
+    def __post_init__(self):
+        self.env = self.env or {}
 
     # A deep copy, so changes to it leave these options alone
     def copy(self):

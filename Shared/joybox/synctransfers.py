@@ -188,7 +188,7 @@ def build_hash_sidecar_data(local_path, file_list = None, parallel_files = 4, fl
 
     # Every file below the directory unless a list is given
     if file_list is None:
-        file_list = paths.build_file_list(local_path, use_relative_paths = True)
+        file_list = paths.build_file_list(local_path, options = paths.ListingOptions(use_relative_paths = True))
     total_files = len(file_list)
     if flags.verbose and total_files > 0:
         logger.log_info("  Hashing %d files..." % total_files)

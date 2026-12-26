@@ -194,7 +194,7 @@ def test_a_successful_call_is_not_retried():
         calls.append(1)
         return "value"
 
-    assert datautils.retry_with_backoff(succeed, retry_on = (RuntimeError,), max_retries = 3, initial_delay = 0) == "value"
+    assert datautils.retry_with_backoff(succeed, retry_on = (RuntimeError,), options = datautils.RetryOptions(max_retries = 3, initial_delay = 0)) == "value"
     assert len(calls) == 1
 
 
@@ -205,7 +205,7 @@ def test_a_first_attempt_returning_none_is_accepted():
     def find_nothing():
         calls.append(1)
 
-    assert datautils.retry_with_backoff(find_nothing, retry_on = (RuntimeError,), max_retries = 3, initial_delay = 0) is None
+    assert datautils.retry_with_backoff(find_nothing, retry_on = (RuntimeError,), options = datautils.RetryOptions(max_retries = 3, initial_delay = 0)) is None
     assert len(calls) == 1, "a clean empty result must not trigger a retry storm"
 
 
@@ -218,7 +218,7 @@ def test_an_exception_is_retried_until_it_succeeds():
             raise RuntimeError("boom")
         return "recovered"
 
-    assert datautils.retry_with_backoff(flaky, retry_on = (RuntimeError,), max_retries = 5, initial_delay = 0) == "recovered"
+    assert datautils.retry_with_backoff(flaky, retry_on = (RuntimeError,), options = datautils.RetryOptions(max_retries = 5, initial_delay = 0)) == "recovered"
     assert len(attempts) == 3
 
 
@@ -230,7 +230,7 @@ def test_an_error_outside_retry_on_is_not_retried():
         raise KeyError("bug")
 
     with pytest.raises(KeyError):
-        datautils.retry_with_backoff(broken, retry_on = (RuntimeError,), max_retries = 3, initial_delay = 0)
+        datautils.retry_with_backoff(broken, retry_on = (RuntimeError,), options = datautils.RetryOptions(max_retries = 3, initial_delay = 0))
     assert len(attempts) == 1
 
 
@@ -241,7 +241,7 @@ def test_retries_give_up_and_return_none():
         attempts.append(1)
         raise RuntimeError("boom")
 
-    assert datautils.retry_with_backoff(always_raise, retry_on = (RuntimeError,), max_retries = 3, initial_delay = 0) is None
+    assert datautils.retry_with_backoff(always_raise, retry_on = (RuntimeError,), options = datautils.RetryOptions(max_retries = 3, initial_delay = 0)) is None
     assert len(attempts) == 3
 
 
@@ -254,7 +254,7 @@ def test_none_after_an_exception_keeps_retrying():
         if len(attempts) == 1:
             raise RuntimeError("boom")
 
-    assert datautils.retry_with_backoff(raise_then_none, retry_on = (RuntimeError,), max_retries = 4, initial_delay = 0) is None
+    assert datautils.retry_with_backoff(raise_then_none, retry_on = (RuntimeError,), options = datautils.RetryOptions(max_retries = 4, initial_delay = 0)) is None
     assert len(attempts) > 2, "a None after a failure should not end the run early"
 
 
@@ -268,8 +268,7 @@ def test_cleanup_runs_after_a_failed_attempt():
         always_raise,
         retry_on = (RuntimeError,),
         cleanup_func = lambda: cleanups.append(1),
-        max_retries = 3,
-        initial_delay = 0)
+        options = datautils.RetryOptions(max_retries = 3, initial_delay = 0))
 
     assert len(cleanups) == 3
 
@@ -281,8 +280,7 @@ def test_cleanup_does_not_run_when_the_call_succeeds():
         lambda: "value",
         retry_on = (RuntimeError,),
         cleanup_func = lambda: cleanups.append(1),
-        max_retries = 3,
-        initial_delay = 0)
+        options = datautils.RetryOptions(max_retries = 3, initial_delay = 0))
 
     assert cleanups == []
 
@@ -304,8 +302,7 @@ def test_a_failing_cleanup_does_not_mask_the_retry():
         flaky,
         retry_on = (RuntimeError,),
         cleanup_func = bad_cleanup,
-        max_retries = 3,
-        initial_delay = 0) == "recovered"
+        options = datautils.RetryOptions(max_retries = 3, initial_delay = 0)) == "recovered"
 
 
 def test_a_none_retry_cleans_up_and_backs_off(monkeypatch):
@@ -323,9 +320,7 @@ def test_a_none_retry_cleans_up_and_backs_off(monkeypatch):
         raise_then_none,
         retry_on = (RuntimeError,),
         cleanup_func = lambda: cleanups.append(1),
-        max_retries = 3,
-        initial_delay = 1,
-        backoff_factor = 2) is None
+        options = datautils.RetryOptions(max_retries = 3, initial_delay = 1, backoff_factor = 2)) is None
     assert len(attempts) == 3
     assert len(cleanups) == 3
     assert delays == [1, 2]
@@ -349,9 +344,8 @@ def test_verbose_retries_report_each_attempt_and_the_final_failure(monkeypatch, 
         always_raise,
         retry_on = (RuntimeError,),
         cleanup_func = bad_cleanup,
-        max_retries = 2,
-        flags = runoptions.CallFlags(verbose = True),
-        operation_name = operation_name) is None
+        options = datautils.RetryOptions(max_retries = 2, operation_name = operation_name),
+        flags = runoptions.CallFlags(verbose = True)) is None
     assert warnings[0].startswith("%s failed (attempt 1/2): boom" % label)
     assert "Cleanup failed: stuck" in warnings
     assert errors == ["%s failed after 2 attempts" % label]
@@ -361,5 +355,5 @@ def test_verbose_retries_report_each_attempt_and_the_final_failure(monkeypatch, 
 def test_zero_retries_never_calls():
     calls = []
 
-    assert datautils.retry_with_backoff(lambda: calls.append(1), retry_on = (RuntimeError,), max_retries = 0) is None
+    assert datautils.retry_with_backoff(lambda: calls.append(1), retry_on = (RuntimeError,), options = datautils.RetryOptions(max_retries = 0)) is None
     assert calls == []

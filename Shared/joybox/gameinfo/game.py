@@ -131,8 +131,9 @@ def scan_launch_programs(base_dir):
     runnable_files_all = paths.build_file_list_by_extensions(
         root = base_dir,
         extensions = config.WindowsProgramFileType.cvalues(),
-        use_relative_paths = True,
-        follow_symlink_dirs = True)
+        options = paths.ListingOptions(
+            use_relative_paths = True,
+            follow_symlink_dirs = True))
 
     # Parse down the complete list to the ones most likely to be games
     runnable_files_likely = []

@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import importlib
 import time
 import collections.abc
@@ -108,6 +109,15 @@ def search_dictionary(data, search_value, search_keys = None):
 # Retry utilities
 ###########################################################
 
+# How often to try, the seconds before the second try, how much longer each later wait is, and
+# what messages call the operation
+@dataclasses.dataclass(frozen = True)
+class RetryOptions:
+    max_retries: int = 3
+    initial_delay: float = 1
+    backoff_factor: float = 2
+    operation_name: object = None
+
 # Run the cleanup between attempts, warning instead of raising when it fails with a retry_on error
 def _run_retry_cleanup(cleanup_func, retry_on, flags):
     try:
@@ -129,12 +139,9 @@ def retry_with_backoff(
     func,
     retry_on,
     cleanup_func = None,
-    max_retries = 3,
-    initial_delay = 1,
-    backoff_factor = 2,
-    flags = runoptions.CallFlags(),
-    operation_name = None):
-    for attempt in range(max_retries):
+    options = RetryOptions(),
+    flags = runoptions.CallFlags()):
+    for attempt in range(options.max_retries):
         try:
             result = func()
             if result is not None or attempt == 0:
@@ -142,16 +149,16 @@ def retry_with_backoff(
             reason = "no result"
         except retry_on as e:
             reason = str(e)
-        if flags.verbose and operation_name:
-            logger.log_warning("%s failed (attempt %d/%d): %s" % (operation_name, attempt + 1, max_retries, reason))
+        if flags.verbose and options.operation_name:
+            logger.log_warning("%s failed (attempt %d/%d): %s" % (options.operation_name, attempt + 1, options.max_retries, reason))
         elif flags.verbose:
-            logger.log_warning("Operation failed (attempt %d/%d): %s" % (attempt + 1, max_retries, reason))
+            logger.log_warning("Operation failed (attempt %d/%d): %s" % (attempt + 1, options.max_retries, reason))
         if cleanup_func:
             _run_retry_cleanup(cleanup_func, retry_on, flags)
-        if attempt == max_retries - 1:
-            _log_retries_exhausted(operation_name, max_retries, flags)
+        if attempt == options.max_retries - 1:
+            _log_retries_exhausted(options.operation_name, options.max_retries, flags)
             return None
-        delay = initial_delay * (backoff_factor ** attempt)
+        delay = options.initial_delay * (options.backoff_factor ** attempt)
         if flags.verbose:
             logger.log_info("Retrying in %.1f seconds..." % delay)
         time.sleep(delay)

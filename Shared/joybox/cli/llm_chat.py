@@ -30,19 +30,22 @@ def main():
 
     # Chat, or answer one question
     return llmchat.run_llm_chat(
-        backend_kind = args.backend,
-        model = args.model,
-        endpoint = args.endpoint,
-        api_key = args.api_key,
-        system_file = args.system_file,
-        system = args.system,
-        attachments = args.attach,
-        outlines = args.outline,
+        backend = llmchat.BackendOptions(
+            kind = args.backend,
+            endpoint = args.endpoint,
+            api_key = args.api_key,
+            model = args.model),
+        seed = llmchat.SeedOptions(
+            system_file = args.system_file,
+            system = args.system,
+            attachments = args.attach or (),
+            outlines = args.outline or ()),
+        reply = llmchat.ReplyOptions(
+            max_tokens = args.max_tokens,
+            num_ctx = args.num_ctx,
+            temperature = args.temperature),
         code = args.code,
-        question = args.ask,
-        max_tokens = args.max_tokens,
-        num_ctx = args.num_ctx,
-        temperature = args.temperature)
+        question = args.ask)
 
 # Run through the shared error handling
 def run():

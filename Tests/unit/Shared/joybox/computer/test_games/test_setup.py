@@ -164,8 +164,8 @@ def test_a_setup_uses_a_setup_prefix(world):
     world.run()
     created = world.options.prefix_calls[0]
 
-    assert created["prefix_name"] == config.PrefixType.SETUP
-    assert (created["is_wine_prefix"], created["is_sandboxie_prefix"]) == (True, False)
+    assert created["identity"].prefix_name == config.PrefixType.SETUP
+    assert (created["identity"].is_wine_prefix, created["identity"].is_sandboxie_prefix) == (True, False)
 
 
 def test_a_setup_copies_the_download_beside_it(world):
@@ -212,8 +212,8 @@ def test_the_token_map_points_at_the_setup(world):
     assert built["store_install_dir"] == "/store/Game"
     assert built["setup_base_dir"] == world.setup_dir
     assert built["hdd_base_dir"] == world.options.get_prefix_c_drive_real()
-    assert built["disc_files"] == ["/setup/disc1.chd"]
-    assert built["use_drive_letters"] is True
+    assert built["discs"].files == ["/setup/disc1.chd"]
+    assert built["discs"].use_drive_letters is True
 
 
 def test_discs_are_mounted_and_unmounted(world):

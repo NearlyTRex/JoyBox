@@ -219,7 +219,7 @@ def book(tmp_path):
 
 
 def test_a_book_is_decrypted_beside_itself(ffmpeg, book):
-    assert audible.decrypt_aax_to_m4a(book, activation_bytes = KEY_BYTES) is True
+    assert audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is True
     assert ffmpeg["command"].only() == [
         "/bin/ffmpeg", "-activation_bytes", KEY_BYTES, "-i", book,
         "-c", "copy", "-n", book[:-4] + ".m4a"]
@@ -231,7 +231,7 @@ def test_overwriting_is_passed_to_ffmpeg(ffmpeg, book, tmp_path):
     output.write_bytes(b"old")
 
     assert audible.decrypt_aax_to_m4a(
-        book, str(output), activation_bytes = KEY_BYTES, overwrite = True) is True
+        book, str(output), options = audible.DecryptOptions(activation_bytes = KEY_BYTES, overwrite = True)) is True
     assert "-y" in ffmpeg["command"].only()
 
 
@@ -239,19 +239,19 @@ def test_an_existing_output_is_skipped(ffmpeg, book, tmp_path):
     output = tmp_path / "book.m4a"
     output.write_bytes(b"old")
 
-    assert audible.decrypt_aax_to_m4a(book, activation_bytes = KEY_BYTES) is True
+    assert audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is True
     assert ffmpeg["command"].ran() is False
 
 
 def test_the_output_directory_is_created(ffmpeg, book, tmp_path):
     output = tmp_path / "new" / "book.m4a"
 
-    assert audible.decrypt_aax_to_m4a(book, str(output), activation_bytes = KEY_BYTES) is True
+    assert audible.decrypt_aax_to_m4a(book, str(output), options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is True
     assert output.parent.is_dir()
 
 
 def test_an_output_without_a_directory_is_written_in_place(ffmpeg, book):
-    assert audible.decrypt_aax_to_m4a(book, "book.m4a", activation_bytes = KEY_BYTES) is True
+    assert audible.decrypt_aax_to_m4a(book, "book.m4a", options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is True
     assert ffmpeg["command"].only()[-1] == "book.m4a"
 
 
@@ -263,7 +263,7 @@ def test_the_key_is_looked_up_when_not_given(ffmpeg, book, monkeypatch):
 
 
 def test_a_pretend_run_does_not_run_ffmpeg(ffmpeg, book):
-    assert audible.decrypt_aax_to_m4a(book, activation_bytes = KEY_BYTES, flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = KEY_BYTES), flags = runoptions.CallFlags(pretend_run = True)) is True
     assert ffmpeg["command"].ran() is False
 
 
@@ -274,12 +274,12 @@ def failing_ffmpeg(ffmpeg):
 
 
 def test_a_failed_ffmpeg_run_is_a_failure(failing_ffmpeg, book):
-    assert audible.decrypt_aax_to_m4a(book, activation_bytes = KEY_BYTES) is False
+    assert audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is False
 
 
 def test_a_failed_ffmpeg_run_can_exit(failing_ffmpeg, book):
     with pytest.raises(SystemExit):
-        audible.decrypt_aax_to_m4a(book, activation_bytes = KEY_BYTES, flags = runoptions.CallFlags(exit_on_failure = True))
+        audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = KEY_BYTES), flags = runoptions.CallFlags(exit_on_failure = True))
 
 
 def missing_input(tmp_path):
@@ -298,9 +298,9 @@ def test_an_unusable_input_is_refused(ffmpeg, tmp_path, make_input, exit_on_fail
     source = make_input(tmp_path)
     if exit_on_failure:
         with pytest.raises(SystemExit):
-            audible.decrypt_aax_to_m4a(source, activation_bytes = KEY_BYTES, flags = runoptions.CallFlags(exit_on_failure = True))
+            audible.decrypt_aax_to_m4a(source, options = audible.DecryptOptions(activation_bytes = KEY_BYTES), flags = runoptions.CallFlags(exit_on_failure = True))
     else:
-        assert audible.decrypt_aax_to_m4a(source, activation_bytes = KEY_BYTES) is False
+        assert audible.decrypt_aax_to_m4a(source, options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is False
     assert ffmpeg["command"].ran() is False
 
 
@@ -308,7 +308,7 @@ def test_an_aa_book_is_accepted(ffmpeg, tmp_path):
     target = tmp_path / "BOOK.AA"
     target.write_bytes(b"aa")
 
-    assert audible.decrypt_aax_to_m4a(str(target), activation_bytes = KEY_BYTES) is True
+    assert audible.decrypt_aax_to_m4a(str(target), options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is True
 
 
 @pytest.mark.parametrize("key", [None, "1a2b3c4", "1a2b3c4g"])
@@ -316,9 +316,9 @@ def test_an_aa_book_is_accepted(ffmpeg, tmp_path):
 def test_a_missing_or_malformed_key_is_refused(ffmpeg, book, key, exit_on_failure):
     if exit_on_failure:
         with pytest.raises(SystemExit):
-            audible.decrypt_aax_to_m4a(book, activation_bytes = key, flags = runoptions.CallFlags(exit_on_failure = True))
+            audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = key), flags = runoptions.CallFlags(exit_on_failure = True))
     else:
-        assert audible.decrypt_aax_to_m4a(book, activation_bytes = key) is False
+        assert audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = key)) is False
     assert ffmpeg["command"].ran() is False
 
 
@@ -327,9 +327,9 @@ def test_a_missing_ffmpeg_is_refused(ffmpeg, book, exit_on_failure):
     ffmpeg["installed"] = False
     if exit_on_failure:
         with pytest.raises(SystemExit):
-            audible.decrypt_aax_to_m4a(book, activation_bytes = KEY_BYTES, flags = runoptions.CallFlags(exit_on_failure = True))
+            audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = KEY_BYTES), flags = runoptions.CallFlags(exit_on_failure = True))
     else:
-        assert audible.decrypt_aax_to_m4a(book, activation_bytes = KEY_BYTES) is False
+        assert audible.decrypt_aax_to_m4a(book, options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is False
     assert ffmpeg["command"].ran() is False
 
 
@@ -350,14 +350,14 @@ def decrypted(monkeypatch):
 
 def test_every_file_is_decrypted_into_the_output_directory(decrypted):
     assert audible.decrypt_aax_files_to_m4a(
-        ["/in/a.aax", "/in/b.aa"], output_dir = "/out", activation_bytes = KEY_BYTES) is True
+        ["/in/a.aax", "/in/b.aa"], output_dir = "/out", options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is True
     assert [call[1] for call in decrypted["calls"]] == ["/out/a.m4a", "/out/b.m4a"]
-    assert decrypted["calls"][0][2]["activation_bytes"] == KEY_BYTES
+    assert decrypted["calls"][0][2]["options"].activation_bytes == KEY_BYTES
     assert decrypted["calls"][0][2]["flags"].exit_on_failure is False
 
 
 def test_without_an_output_directory_each_file_is_decrypted_in_place(decrypted):
-    audible.decrypt_aax_files_to_m4a(["/in/a.aax"], activation_bytes = KEY_BYTES)
+    audible.decrypt_aax_files_to_m4a(["/in/a.aax"], options = audible.DecryptOptions(activation_bytes = KEY_BYTES))
 
     assert decrypted["calls"][0][1] is None
 
@@ -366,14 +366,14 @@ def test_the_key_is_looked_up_once_for_the_batch(decrypted, monkeypatch, no_ambi
     monkeypatch.setenv("AUDIBLE_ACTIVATION_BYTES", "deadbeef")
 
     assert audible.decrypt_aax_files_to_m4a(["/in/a.aax"]) is True
-    assert decrypted["calls"][0][2]["activation_bytes"] == "deadbeef"
+    assert decrypted["calls"][0][2]["options"].activation_bytes == "deadbeef"
 
 
 def test_one_failure_fails_the_batch(decrypted):
     decrypted["fail"] = {"/in/a.aax"}
 
     assert audible.decrypt_aax_files_to_m4a(
-        ["/in/a.aax", "/in/b.aax"], activation_bytes = KEY_BYTES) is False
+        ["/in/a.aax", "/in/b.aax"], options = audible.DecryptOptions(activation_bytes = KEY_BYTES)) is False
     assert len(decrypted["calls"]) == 2
 
 
@@ -382,7 +382,7 @@ def test_a_failure_can_stop_the_batch(decrypted):
 
     with pytest.raises(SystemExit):
         audible.decrypt_aax_files_to_m4a(
-            ["/in/a.aax", "/in/b.aax"], activation_bytes = KEY_BYTES, flags = runoptions.CallFlags(exit_on_failure = True))
+            ["/in/a.aax", "/in/b.aax"], options = audible.DecryptOptions(activation_bytes = KEY_BYTES), flags = runoptions.CallFlags(exit_on_failure = True))
     assert len(decrypted["calls"]) == 1
 
 
@@ -483,3 +483,7 @@ def test_a_decrypted_book_is_named_after_its_input_in_the_output_directory():
 
 def test_without_an_output_directory_there_is_no_output_file():
     assert audible.get_m4a_output_file("/books/one.aax", None) is None
+
+
+def test_the_options_do_not_show_the_activation_bytes():
+    assert KEY_BYTES not in repr(audible.DecryptOptions(KEY_BYTES))

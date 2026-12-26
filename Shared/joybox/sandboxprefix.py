@@ -4,6 +4,7 @@
 # for a prefix would need the very prefix being made.
 
 # Imports
+import dataclasses
 import os
 import os.path
 
@@ -22,6 +23,24 @@ from joybox import commandkinds
 from joybox import symlinks
 
 ###########################################################
+
+# Which prefix a command gets: its type and name, and its folder and the general prefix's,
+# the first from the prefix layout when not given
+@dataclasses.dataclass(frozen = True)
+class PrefixIdentity:
+    is_wine_prefix: object
+    is_sandboxie_prefix: object
+    prefix_name: object
+    prefix_dir: object = None
+    general_prefix_dir: object = None
+
+# How a prefix is filled: whether its user folders link to the general prefix, the other links
+# into its C drive, and whether an existing prefix is cleaned first
+@dataclasses.dataclass(frozen = True)
+class PrefixContents:
+    linked_prefix: bool = False
+    other_links: object = ()
+    clean_existing: bool = True
 
 # Make the prefix directory, run wineboot, then winetricks with the options' tricks; False on any non-zero exit
 def create_wine_prefix(
@@ -305,49 +324,38 @@ def _link_other_paths(other_links, prefix_c_drive, flags):
 # Set up a prefix on the options and create it, then record its user profile and C drive
 def create_prefix(
     options,
-    is_wine_prefix,
-    is_sandboxie_prefix,
-    prefix_name,
-    prefix_dir = None,
-    general_prefix_dir = None,
-    linked_prefix = False,
-    other_links = None,
-    clean_existing = True,
+    identity,
+    contents = PrefixContents(),
     flags = runoptions.CallFlags()):
-
-    # Get other links
-    other_links = [] if other_links is None else other_links
 
     # Setup prefix
     options.setup_prefix(
-        is_wine_prefix = is_wine_prefix,
-        is_sandboxie_prefix = is_sandboxie_prefix,
-        prefix_name = prefix_name,
-        prefix_dir = prefix_dir,
-        general_prefix_dir = general_prefix_dir)
+        is_wine_prefix = identity.is_wine_prefix,
+        is_sandboxie_prefix = identity.is_sandboxie_prefix,
+        prefix_name = identity.prefix_name,
+        prefix_dir = identity.prefix_dir,
+        general_prefix_dir = identity.general_prefix_dir)
 
     # Create prefix
     success = _create_linked_or_basic_prefix(
         options = options,
-        linked_prefix = linked_prefix,
-        other_links = other_links,
-        clean_existing = clean_existing,
+        contents = contents,
         flags = flags)
     if not success:
         return False
     return _record_prefix_locations(options)
 
-# Create the prefix linked to the general prefix when linked_prefix is set, otherwise standalone
-def _create_linked_or_basic_prefix(options, linked_prefix, other_links, clean_existing, flags):
-    if linked_prefix:
+# Create the prefix linked to the general prefix when its contents say so, otherwise standalone
+def _create_linked_or_basic_prefix(options, contents, flags):
+    if contents.linked_prefix:
         return create_linked_prefix(
             options = options,
-            other_links = other_links,
-            clean_existing = clean_existing,
+            other_links = contents.other_links,
+            clean_existing = contents.clean_existing,
             flags = flags)
     return create_basic_prefix(
         options = options,
-        clean_existing = clean_existing,
+        clean_existing = contents.clean_existing,
         flags = flags)
 
 # Store the created prefix's user profile and C drive on the options; False when either is missing

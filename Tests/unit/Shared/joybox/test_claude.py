@@ -128,7 +128,9 @@ def test_a_message_uses_the_defaults(client):
 
 def test_a_message_carries_its_options(client):
     claude.send_message(
-        "hello", model = "other", max_tokens = 10, system_prompt = "be brief", flags = runoptions.CallFlags(verbose = True))
+        "hello",
+        options = claude.MessageOptions(model = "other", max_tokens = 10, system_prompt = "be brief"),
+        flags = runoptions.CallFlags(verbose = True))
 
     assert client.requests[0]["model"] == "other"
     assert client.requests[0]["max_tokens"] == 10
@@ -186,9 +188,10 @@ def test_the_template_is_filled_from_the_file(tmp_path, sent):
     template = "{file_content}|{filename}|{file_basename}|{file_extension}|{input_file}|{input_dir}|{output_dir}"
 
     assert claude.process_file(
-        str(source), template, input_dir = "in", output_dir = "out", model = "m") == "result"
+        str(source), template, input_dir = "in", output_dir = "out",
+        options = claude.MessageOptions(model = "m")) == "result"
     assert sent[0]["prompt"] == "body|notes.txt|notes|.txt|%s|in|out" % source
-    assert sent[0]["model"] == "m"
+    assert sent[0]["options"] == claude.MessageOptions(model = "m")
 
 
 def test_directories_are_left_unfilled_when_not_given(tmp_path, sent):
@@ -248,7 +251,7 @@ def test_every_file_is_written_beside_its_relative_path(tree):
 
 
 def test_extensions_narrow_the_file_list(tree):
-    assert run(tree, extensions = [".md"]) == (1, 0, 0)
+    assert run(tree, options = claude.ProcessOptions(extensions = [".md"])) == (1, 0, 0)
     assert tree["seen"] == [os.path.join("sub", "b.md")]
 
 
@@ -257,7 +260,7 @@ def test_an_existing_output_is_skipped_when_asked(tree):
     with open(os.path.join(tree["output"], "a.txt"), "w", encoding = "utf-8") as handle:
         handle.write("kept")
 
-    assert run(tree, skip_existing = True, flags = runoptions.CallFlags(verbose = True)) == (1, 1, 0)
+    assert run(tree, options = claude.ProcessOptions(skip_existing = True), flags = runoptions.CallFlags(verbose = True)) == (1, 1, 0)
     assert output_text(tree, "a.txt") == "kept"
 
 
@@ -266,7 +269,7 @@ def test_an_existing_output_is_skipped_quietly(tree):
     with open(os.path.join(tree["output"], "a.txt"), "w", encoding = "utf-8") as handle:
         handle.write("kept")
 
-    assert run(tree, skip_existing = True) == (1, 1, 0)
+    assert run(tree, options = claude.ProcessOptions(skip_existing = True)) == (1, 1, 0)
 
 
 def test_a_pretend_run_writes_nothing(tree):

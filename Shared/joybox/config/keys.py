@@ -1,3 +1,7 @@
+# Imports
+import dataclasses
+import typing
+
 # Platform keys
 PLATFORM_KEY_SUPERCATEGORY = "supercategory"
 PLATFORM_KEY_CATEGORY = "category"
@@ -263,3 +267,10 @@ json_keys_store_subdata = [
 persistent_json_keys = []
 persistent_json_keys += json_keys_general
 persistent_json_keys += json_keys_store
+
+# The json keys a platform fills in from its game files each time, fills in once, and merges
+@dataclasses.dataclass(frozen = True)
+class PlatformJsonKeys:
+    autofill: typing.Sequence = (JSON_KEY_FILES,)
+    fillonce: typing.Sequence = ()
+    merge: typing.Sequence = ()

@@ -30,14 +30,19 @@ def main():
     # Get input path
     input_path = parser.get_input_path()
 
-    # Determine action
-    action = threeds.get_3ds_action_name(
-        args.cia_to_cci, args.cci_to_cia, args.trim_cci, args.untrim_cci, args.extract_cia, args.info)
+    # Get the chosen actions
+    actions = threeds.RomActions(
+        cia_to_cci = args.cia_to_cci,
+        cci_to_cia = args.cci_to_cia,
+        trim_cci = args.trim_cci,
+        untrim_cci = args.untrim_cci,
+        extract_cia = args.extract_cia,
+        info = args.info)
 
     # Show preview
     details = [
         "Path: %s" % input_path,
-        "Action: %s" % action
+        "Action: %s" % threeds.get_3ds_action_name(actions)
     ]
     if not prompts.confirm_preview(args.no_preview, "3DS ROM tool", details):
         return
@@ -45,8 +50,7 @@ def main():
     # Run the chosen actions on the roms
     threeds.process_3ds_roms(
         input_path = input_path,
-        cia_to_cci = args.cia_to_cci, cci_to_cia = args.cci_to_cia, trim_cci = args.trim_cci,
-        untrim_cci = args.untrim_cci, extract_cia = args.extract_cia, info = args.info,
+        actions = actions,
         flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling

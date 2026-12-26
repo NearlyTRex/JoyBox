@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 import re
 
@@ -13,6 +14,14 @@ from joybox import programs
 from joybox import serialization
 from joybox import settings
 from joybox import runtime
+
+# How to decrypt books: the activation bytes, looked up when not given, a file that may hold
+# them, and whether to replace existing outputs
+@dataclasses.dataclass(frozen = True)
+class DecryptOptions:
+    activation_bytes: object = dataclasses.field(default = None, repr = False)
+    authcode_file: object = None
+    overwrite: bool = False
 
 # Extract activation bytes from text (finds 8 hex character sequence)
 def extract_activation_bytes(text):
@@ -162,9 +171,7 @@ def _run_ffmpeg_decrypt(
 def decrypt_aax_to_m4a(
     input_file,
     output_file = None,
-    activation_bytes = None,
-    authcode_file = None,
-    overwrite = False,
+    options = DecryptOptions(),
     flags = runoptions.CallFlags()):
 
     # Validate input file
@@ -176,12 +183,12 @@ def decrypt_aax_to_m4a(
         output_file = paths.change_filename_extension(input_file, ".m4a")
 
     # Check if output already exists
-    if paths.is_path_file(output_file) and not overwrite:
+    if paths.is_path_file(output_file) and not options.overwrite:
         logger.log_warning(f"Output file already exists, skipping: {output_file}")
         return True
 
     # Get activation bytes
-    activation_bytes = _resolve_activation_bytes(activation_bytes, authcode_file, flags)
+    activation_bytes = _resolve_activation_bytes(options.activation_bytes, options.authcode_file, flags)
     if not _check_activation_bytes(activation_bytes, flags):
         return False
 
@@ -190,7 +197,7 @@ def decrypt_aax_to_m4a(
         input_file = input_file,
         output_file = output_file,
         activation_bytes = activation_bytes,
-        overwrite = overwrite,
+        overwrite = options.overwrite,
         flags = flags)
 
 # The .m4a path in output_dir named after the input file; None without an output_dir
@@ -205,9 +212,7 @@ def get_m4a_output_file(input_file, output_dir):
 def decrypt_aax_files_to_m4a(
     input_files,
     output_dir = None,
-    activation_bytes = None,
-    authcode_file = None,
-    overwrite = False,
+    options = DecryptOptions(),
     flags = runoptions.CallFlags()):
 
     # Validate input
@@ -215,7 +220,7 @@ def decrypt_aax_files_to_m4a(
         return _fail("No input files provided", flags)
 
     # Get activation bytes once for all files
-    activation_bytes = _resolve_activation_bytes(activation_bytes, authcode_file, flags)
+    activation_bytes = _resolve_activation_bytes(options.activation_bytes, options.authcode_file, flags)
     if not activation_bytes:
         return _fail("Activation bytes not provided", flags)
 
@@ -223,8 +228,7 @@ def decrypt_aax_files_to_m4a(
     success_count, fail_count = _decrypt_each_file(
         input_files = input_files,
         output_dir = output_dir,
-        activation_bytes = activation_bytes,
-        overwrite = overwrite,
+        options = dataclasses.replace(options, activation_bytes = activation_bytes),
         flags = flags)
 
     # Log summary
@@ -232,7 +236,7 @@ def decrypt_aax_files_to_m4a(
     return fail_count == 0
 
 # Decrypt each file in turn, quitting on the first failure when asked; (succeeded, failed) counts
-def _decrypt_each_file(input_files, output_dir, activation_bytes, overwrite, flags):
+def _decrypt_each_file(input_files, output_dir, options, flags):
     success_count = 0
     fail_count = 0
     for input_file in input_files:
@@ -241,8 +245,7 @@ def _decrypt_each_file(input_files, output_dir, activation_bytes, overwrite, fla
         success = decrypt_aax_to_m4a(
             input_file = input_file,
             output_file = get_m4a_output_file(input_file, output_dir),
-            activation_bytes = activation_bytes,
-            overwrite = overwrite,
+            options = options,
             flags = flags.having(exit_on_failure = False))
         if success:
             success_count += 1
@@ -274,10 +277,8 @@ def find_aax_files(input_dir, recursive = False):
 def decrypt_aax_directory(
     input_dir,
     output_dir = None,
-    activation_bytes = None,
-    authcode_file = None,
+    options = DecryptOptions(),
     recursive = False,
-    overwrite = False,
     flags = runoptions.CallFlags()):
 
     # Validate input directory
@@ -303,9 +304,7 @@ def decrypt_aax_directory(
     return decrypt_aax_files_to_m4a(
         input_files = aax_files,
         output_dir = output_dir,
-        activation_bytes = activation_bytes,
-        authcode_file = authcode_file,
-        overwrite = overwrite,
+        options = options,
         flags = flags)
 
 # Decrypt a directory of AAX files or a single one, by what the input path is; False, with
@@ -313,27 +312,21 @@ def decrypt_aax_directory(
 def decrypt_aax_path(
     input_path,
     output_path = None,
-    activation_bytes = None,
-    authcode_file = None,
+    options = DecryptOptions(),
     recursive = False,
-    overwrite = False,
     flags = runoptions.CallFlags()):
     if paths.is_path_directory(input_path):
         return decrypt_aax_directory(
             input_dir = input_path,
             output_dir = output_path,
-            activation_bytes = activation_bytes,
-            authcode_file = authcode_file,
+            options = options,
             recursive = recursive,
-            overwrite = overwrite,
             flags = flags)
     if paths.is_path_file(input_path):
         return decrypt_aax_to_m4a(
             input_file = input_path,
             output_file = output_path,
-            activation_bytes = activation_bytes,
-            authcode_file = authcode_file,
-            overwrite = overwrite,
+            options = options,
             flags = flags)
     logger.log_error(f"Input is not a file or directory: {input_path}")
     return False

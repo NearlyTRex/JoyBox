@@ -4,6 +4,7 @@ import pytest
 # Local imports
 import joybox.bootstrap.constants as constants
 from joybox.bootstrap import runner
+from joybox import connection
 from joybox import runoptions
 from joybox import serverinfo
 
@@ -62,8 +63,8 @@ def test_a_remote_environment_connects_to_the_server_entry(isolated_settings, bu
     environment = runner.create_environment(constants.EnvironmentType.REMOTE_UBUNTU, server_index = 1)
 
     assert environment is built[0]
-    assert built[0].kwargs["ssh_host"] == "server.test"
-    assert built[0].kwargs["ssh_user"] == "deploy"
+    assert built[0].kwargs["login"].host == "server.test"
+    assert built[0].kwargs["login"].user == "deploy"
     assert built[0].kwargs["options"].shell
     assert serverinfo.get_selected_server().get_index() == 1
 
@@ -74,13 +75,13 @@ def test_an_explicit_key_wins_over_the_server_entry(isolated_settings, built):
     runner.create_environment(
         constants.EnvironmentType.REMOTE_UBUNTU, server_index = 1, ssh_key_filepath = "/keys/explicit")
 
-    assert built[0].kwargs["ssh_key_filepath"] == "/keys/explicit"
+    assert built[0].kwargs["login"].key_filepath == "/keys/explicit"
 
 
 def test_a_remote_environment_without_a_server_index_uses_no_entry(isolated_settings, built):
     runner.create_environment(constants.EnvironmentType.REMOTE_UBUNTU)
 
-    assert "ssh_host" not in built[0].kwargs
+    assert built[0].kwargs["login"] == connection.SshLogin()
 
 
 def test_an_unconfigured_server_is_refused(isolated_settings, built):

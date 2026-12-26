@@ -109,8 +109,6 @@ def open_editor_for_actions(
     suffix = ".txt",
     prefix = "actions_",
     editor = None,
-    comment_char = "#",
-    arrow_separator = " -> ",
     flags = runoptions.CallFlags()):
     result = open_editor(
         content = content,
@@ -120,10 +118,7 @@ def open_editor_for_actions(
         flags = flags)
     if result is None:
         return None
-    return parse_action_lines(
-        content = result,
-        comment_char = comment_char,
-        arrow_separator = arrow_separator)
+    return parse_action_lines(result)
 
 # Generate a standard action file with sections
 def generate_action_file(

@@ -56,5 +56,5 @@ def test_the_menu_launcher_is_named_after_the_tool(monkeypatch, made, expected, 
     monkeypatch.setattr(logger, "log_error", logged.append)
 
     assert Named().set_menu_launcher(True, "thing.desktop", "Does things", "launch_thing", "icon", config.SetupParams()) is expected
-    assert (launchers[0]["name"], launchers[0]["command"], launchers[0]["filename"]) == ("Thing", "launch_thing", "thing.desktop")
+    assert (launchers[0]["launcher"].name, launchers[0]["launcher"].command, launchers[0]["launcher"].filename) == ("Thing", "launch_thing", "thing.desktop")
     assert logged == errors

@@ -23,11 +23,12 @@ def main():
 
     # Setup the selected tools, after checking their names
     success = packagesetup.setup_tools(
-        offline = args.offline,
-        configure = args.configure,
-        clean = args.clean,
-        force = args.force,
-        packages = parser.get_selected_packages([package.get_name() for package in tools.get_tool_list()], "tool"),
+        options = packagesetup.InstallOptions(
+            offline = args.offline,
+            configure = args.configure,
+            clean = args.clean,
+            force = args.force,
+            packages = parser.get_selected_packages([package.get_name() for package in tools.get_tool_list()], "tool")),
         setup_params = config.SetupParams.from_args(args))
     if not success:
         logger.log_error("Setup of tools failed", quit_program = True)

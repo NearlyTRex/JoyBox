@@ -143,6 +143,7 @@ from joybox.config.general import (
     web_text_replacements,
     path_text_replacements)
 from joybox.config.keys import (
+    PlatformJsonKeys,
     PLATFORM_KEY_SUPERCATEGORY,
     PLATFORM_KEY_CATEGORY,
     PLATFORM_KEY_SUBCATEGORY,
@@ -689,6 +690,7 @@ __all__ = [
     "json_keys_fillonce_computer",
     "json_keys_merge_computer",
     "platforms",
+    "PlatformJsonKeys",
     "add_platform",
     "add_computer_platform",
     "presets_option_groups",

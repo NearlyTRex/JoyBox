@@ -52,9 +52,9 @@ def hashed(monkeypatch, tmp_path):
 
 def test_hashing_passes_the_locker_passphrase(hashed, tmp_path):
     assert hashing.build_hash_files(FakeGameInfo(), game_root = str(tmp_path)) is True
-    assert hashed[0]["passphrase"] == HASH_PHRASE
+    assert hashed[0]["options"].passphrase == HASH_PHRASE
     assert hashed[0]["src"] == str(tmp_path)
-    assert hashed[0]["include_enc_fields"] is True
+    assert hashed[0]["options"].include_enc_fields is True
 
 
 def test_a_missing_game_root_hashes_nothing(hashed, monkeypatch, tmp_path):
@@ -73,7 +73,7 @@ def test_the_default_game_root_is_the_locker_files_dir(hashed, monkeypatch, tmp_
 
     assert hashing.build_hash_files(FakeGameInfo()) is True
     assert asked[0][3] == "Game"
-    assert hashed[0]["offset"].endswith("Game")
+    assert hashed[0]["options"].offset.endswith("Game")
 
 
 ###########################################################

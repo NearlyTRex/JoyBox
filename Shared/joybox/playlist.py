@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import re
 
 # Local imports
@@ -8,6 +9,14 @@ from joybox import strings
 from joybox import logger
 from joybox import paths
 from joybox import serialization
+
+# What a generated playlist lists: files of the given extensions; and whether one is written
+# when nothing, or a single file, matches
+@dataclasses.dataclass(frozen = True)
+class PlaylistOptions:
+    extensions: object = None
+    allow_empty_lists: bool = False
+    allow_single_lists: bool = False
 
 # Check if a file is a playlist
 def is_playlist_file(path):
@@ -65,26 +74,21 @@ def list_directory_playlist_entries(source_dir, extensions, only_keep_ends):
 def generate_playlist(
     source_dir,
     output_file,
-    extensions = None,
+    options = PlaylistOptions(),
     recursive = False,
-    allow_empty_lists = False,
-    allow_single_lists = False,
     only_keep_ends = False,
     flags = runoptions.CallFlags()):
 
-    # Get extensions
-    extensions = [] if extensions is None else extensions
-
     # Generate playlist contents
     if recursive:
-        playlist_contents = list_tree_playlist_entries(source_dir, extensions, only_keep_ends)
+        playlist_contents = list_tree_playlist_entries(source_dir, options.extensions, only_keep_ends)
     else:
-        playlist_contents = list_directory_playlist_entries(source_dir, extensions, only_keep_ends)
+        playlist_contents = list_directory_playlist_entries(source_dir, options.extensions, only_keep_ends)
 
     # Check length
-    if not allow_empty_lists and len(playlist_contents) == 0:
+    if not options.allow_empty_lists and len(playlist_contents) == 0:
         return True
-    if not allow_single_lists and len(playlist_contents) == 1:
+    if not options.allow_single_lists and len(playlist_contents) == 1:
         return True
 
     # Write playlist
@@ -97,42 +101,34 @@ def generate_playlist(
 def generate_tree_playlist(
     source_dir,
     output_file,
-    extensions = None,
-    allow_empty_lists = False,
-    allow_single_lists = False,
+    options = PlaylistOptions(),
     flags = runoptions.CallFlags()):
     return generate_playlist(
         source_dir = source_dir,
         output_file = output_file,
-        extensions = extensions,
+        options = options,
         recursive = True,
-        allow_empty_lists = allow_empty_lists,
-        allow_single_lists = allow_single_lists,
         flags = flags)
 
 # Write a <dirname>.m3u of bare file names into each directory under source_dir that directly holds matching files
 def generate_local_playlists(
     source_dir,
-    extensions = None,
-    allow_empty_lists = False,
-    allow_single_lists = False,
+    options = PlaylistOptions(),
     flags = runoptions.CallFlags()):
 
     # Check each directory for the requested files
     for input_dir in paths.build_directory_list(source_dir):
         if paths.does_directory_contain_files_by_extensions(
             path = input_dir,
-            extensions = extensions,
+            extensions = options.extensions,
             recursive = False):
 
             # Generate local playlist
             success = generate_playlist(
                 source_dir = input_dir,
                 output_file = paths.join_paths(input_dir, paths.get_directory_name(input_dir) + ".m3u"),
-                extensions = extensions,
+                options = options,
                 recursive = False,
-                allow_empty_lists = allow_empty_lists,
-                allow_single_lists = allow_single_lists,
                 only_keep_ends = True,
                 flags = flags)
             if not success:

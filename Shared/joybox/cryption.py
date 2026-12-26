@@ -2,6 +2,7 @@
 import dataclasses
 import os
 import os.path
+import typing
 
 # Local imports
 from joybox import config
@@ -193,16 +194,22 @@ def _finish_gpg_output(src, output_file, action, delete_original, flags):
     # Check result
     return os.path.exists(output_file)
 
-# Run the gpg command the builder makes for src and output, logging when it fails, then finish
+# A gpg action: its name in messages, and what builds its command from the tool, source and output
+@dataclasses.dataclass(frozen = True)
+class GpgAction:
+    name: str
+    build_command: typing.Callable
+
+# Run the action's gpg command for src and output, logging when it fails, then finish
 # the output as _finish_gpg_output does; False when gpg is missing or the run fails
-def _run_gpg_to_output(build_command, action, src, output_file, passphrase, delete_original, flags):
+def _run_gpg_to_output(action, src, output_file, passphrase, delete_original, flags):
     gpg_tool = programs.find_tool_program("Gpg")
     if not gpg_tool:
         return False
-    if not _run_gpg_command(build_command(gpg_tool, src, output_file), passphrase, flags):
-        logger.log_error("Unable to %s file '%s'" % (action, src))
+    if not _run_gpg_command(action.build_command(gpg_tool, src, output_file), passphrase, flags):
+        logger.log_error("Unable to %s file '%s'" % (action.name, src))
         return False
-    return _finish_gpg_output(src, output_file, action, delete_original, flags)
+    return _finish_gpg_output(src, output_file, action.name, delete_original, flags)
 
 # The gpg command encrypting src with AES256 to the output, keeping its file name inside
 def _build_encrypt_command(gpg_tool, src, output_file):
@@ -231,6 +238,10 @@ def _build_decrypt_command(gpg_tool, src, output_file):
         "--decrypt",
         src
     ]
+
+# The gpg actions
+ENCRYPT_ACTION = GpgAction("encrypt", _build_encrypt_command)
+DECRYPT_ACTION = GpgAction("decrypt", _build_decrypt_command)
 
 # Encrypt with gpg AES256 under the passphrase, to the hashed .enc path unless given one;
 # copies already-encrypted files, keeps an existing output, and can delete the original
@@ -261,7 +272,7 @@ def encrypt_file(
         return _copy_unchanged(src, output_file, flags)
 
     # Run encrypt command
-    return _run_gpg_to_output(_build_encrypt_command, "encrypt", src, output_file, passphrase, delete_original, flags)
+    return _run_gpg_to_output(ENCRYPT_ACTION, src, output_file, passphrase, delete_original, flags)
 
 # Decrypt with gpg to the embedded name unless given an output; copies unencrypted files,
 # keeps an existing output, and can delete the original
@@ -292,7 +303,7 @@ def decrypt_file(
         return _copy_unchanged(src, output_file, flags)
 
     # Run decrypt command
-    return _run_gpg_to_output(_build_decrypt_command, "decrypt", src, output_file, passphrase, delete_original, flags)
+    return _run_gpg_to_output(DECRYPT_ACTION, src, output_file, passphrase, delete_original, flags)
 
 # Encrypt every file under the source to its hashed .enc path; returns the outputs that succeeded
 def encrypt_files(

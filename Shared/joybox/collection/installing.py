@@ -91,7 +91,7 @@ def _cache_game_from_dir(
         title_text = "Installing to cache",
         message_text = message_text,
         failure_text = "Unable to install game to cache",
-        image_file = game_info.get_boxfront_asset(),
+        style = gui.WindowStyle(image_file = game_info.get_boxfront_asset()),
         run_func = install_cached_game)
 
 # Quit with a popup unless the cache now holds the game (a pretend run caches nothing)

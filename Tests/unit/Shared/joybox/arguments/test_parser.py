@@ -275,12 +275,13 @@ def test_describe_reports_an_enum_default_as_its_display_value():
 
 def test_describe_carries_the_page_fields():
     parser = arguments.ArgumentParser(
-        description = "Tool",
-        details = "More",
-        examples = [("Run it", "tool -x")],
-        notes = ["Careful"],
-        see_also = ["other"],
-        section = "Section")
+        help_text = arguments.CommandHelp(
+            description = "Tool",
+            details = "More",
+            examples = [("Run it", "tool -x")],
+            notes = ["Careful"],
+            see_also = ["other"],
+            section = "Section"))
 
     described = parser.describe()
 
@@ -289,7 +290,9 @@ def test_describe_carries_the_page_fields():
 
 
 def test_help_shows_examples_on_their_own_lines(argv, capsys):
-    parser = arguments.ArgumentParser(description = "Tool", examples = [("Run it", "tool --flag value")])
+    parser = arguments.ArgumentParser(help_text = arguments.CommandHelp(
+                                          description = "Tool",
+                                          examples = [("Run it", "tool --flag value")]))
     argv("--help")
 
     with pytest.raises(SystemExit):

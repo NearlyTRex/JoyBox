@@ -32,13 +32,13 @@ def test_file_list_is_absolute_by_default(tmp_path):
 
 def test_file_list_can_be_relative(tmp_path):
     root = make_tree(tmp_path / "root")
-    assert paths.build_file_list(root, use_relative_paths = True) == [
+    assert paths.build_file_list(root, options = paths.ListingOptions(use_relative_paths = True)) == [
         "a.txt", os.path.join("sub", "b.ISO"), os.path.join("sub", "deeper", "c.iso")]
 
 
 def test_file_list_can_be_rebased_under_a_new_relative_path(tmp_path):
     root = make_tree(tmp_path / "root")
-    listed = paths.build_file_list(root, new_relative_path = "Games", use_relative_paths = True)
+    listed = paths.build_file_list(root, options = paths.ListingOptions(new_relative_path = "Games", use_relative_paths = True))
     assert listed[0] == "Games/a.txt"
 
 
@@ -47,7 +47,7 @@ def test_relative_file_list_strips_only_the_leading_root(tmp_path):
     root = str(tmp_path / "root")
     inner = os.path.join(root, "backup") + root
     write(os.path.join(inner, "save.dat"))
-    listed = paths.build_file_list(root, use_relative_paths = True)
+    listed = paths.build_file_list(root, options = paths.ListingOptions(use_relative_paths = True))
     assert listed == [os.path.join("backup" + root, "save.dat")]
 
 
@@ -55,17 +55,17 @@ def test_file_list_of_a_single_file(tmp_path):
     path = write(tmp_path / "rom.iso")
     assert paths.build_file_list(path) == [path]
     # Callers join each entry onto their base, so a file root comes back absolute
-    assert paths.build_file_list(path, new_relative_path = "Games", use_relative_paths = True) == [path]
+    assert paths.build_file_list(path, options = paths.ListingOptions(new_relative_path = "Games", use_relative_paths = True)) == [path]
     os.symlink(path, tmp_path / "link.iso")
-    assert paths.build_file_list(str(tmp_path / "link.iso"), ignore_symlinks = True) == []
+    assert paths.build_file_list(str(tmp_path / "link.iso"), options = paths.ListingOptions(ignore_symlinks = True)) == []
 
 
 def test_file_list_can_skip_symlinks(tmp_path):
     root = make_tree(tmp_path / "root")
     os.symlink(os.path.join(root, "a.txt"), os.path.join(root, "link.txt"))
-    listed = paths.build_file_list(root, use_relative_paths = True, ignore_symlinks = True)
+    listed = paths.build_file_list(root, options = paths.ListingOptions(use_relative_paths = True, ignore_symlinks = True))
     assert "link.txt" not in listed
-    assert "link.txt" in paths.build_file_list(root, use_relative_paths = True)
+    assert "link.txt" in paths.build_file_list(root, options = paths.ListingOptions(use_relative_paths = True))
 
 
 def test_file_list_of_nothing(tmp_path):
@@ -75,7 +75,7 @@ def test_file_list_of_nothing(tmp_path):
 
 def test_file_list_by_extension_ignores_case(tmp_path):
     root = make_tree(tmp_path / "root")
-    listed = paths.build_file_list_by_extensions(root, extensions = [".iso"], use_relative_paths = True)
+    listed = paths.build_file_list_by_extensions(root, extensions = [".iso"], options = paths.ListingOptions(use_relative_paths = True))
     assert listed == [os.path.join("sub", "b.ISO"), os.path.join("sub", "deeper", "c.iso")]
     assert len(paths.build_file_list_by_extensions(root)) == 3
 

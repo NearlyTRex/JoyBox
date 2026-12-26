@@ -271,7 +271,7 @@ def signing_in(monkeypatch):
 
 def login_session(driver, path, **kwargs):
     return webcookies.login_session_website(
-        driver, SITE + "library", SITE, str(path), "session_", wait_time = 10, **kwargs)
+        driver, webcookies.SessionSite(SITE + "library", SITE, "session_"), str(path), wait_time = 10, **kwargs)
 
 
 @pytest.mark.parametrize("verbose", [False, True])
@@ -316,7 +316,7 @@ def test_a_session_page_that_will_not_load_saves_nothing(session):
     session["loads_ok"] = False
 
     assert webcookies.login_session_website(
-        FakeDriver(cookies = SESSION), SITE, SITE, "/cookies/store.json", "session_") is False
+        FakeDriver(cookies = SESSION), webcookies.SessionSite(SITE, SITE, "session_"), "/cookies/store.json") is False
     assert session["saved"] == []
 
 

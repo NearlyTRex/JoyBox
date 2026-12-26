@@ -115,10 +115,11 @@ class HumbleBundle(storebase.StoreBase):
         return self.login_with_web_driver(
             login_func = lambda web_driver: webcookies.login_session_website(
                 driver = web_driver,
-                url = LIBRARY_URL,
-                site_url = SITE_URL,
+                site = webcookies.SessionSite(
+                    url = LIBRARY_URL,
+                    site_url = SITE_URL,
+                    cookie_prefix = SESSION_COOKIE_PREFIX),
                 cookie = self.get_cookie_file(),
-                cookie_prefix = SESSION_COOKIE_PREFIX,
                 flags = runoptions.CallFlags(verbose = flags.verbose)),
             flags = flags)
 

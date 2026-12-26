@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 from io import StringIO
 
 # Local imports
@@ -45,26 +46,26 @@ class RememberNewHostKeyPolicy:
         client.get_host_keys().add(hostname, key.get_name(), key)
         logger.log_info("Trusting the %s host key of %s, seen for the first time" % (key.get_name(), hostname))
 
+# Where and as whom to log in over SSH, with a key (as text or a file) or else a password
+@dataclasses.dataclass(frozen = True)
+class SshLogin:
+    host: object = None
+    port: int = 22
+    user: object = None
+    password: object = dataclasses.field(default = None, repr = False)
+    key_filepath: object = None
+    key_str: object = dataclasses.field(default = None, repr = False)
+
 # Logs in to an SSH host and keeps the session its commands and transfers run over
 class SSHSession(session.ConnectionSession):
 
     def __init__(
         self,
-        ssh_host,
-        ssh_port = 22,
-        ssh_user = None,
-        ssh_key_filepath = None,
-        ssh_key_str = None,
-        ssh_password = None,
+        login,
         flags = runoptions.RunFlags(),
         options = runoptions.RunOptions()):
         super().__init__(flags, options)
-        self.ssh_host = ssh_host
-        self.ssh_port = ssh_port
-        self.ssh_user = ssh_user
-        self.ssh_key_filepath = ssh_key_filepath
-        self.ssh_key_str = ssh_key_str
-        self.ssh_password = ssh_password
+        self.login = login
         self.remote_home_directory = None
         self.ssh_client = None
 
@@ -79,29 +80,29 @@ class SSHSession(session.ConnectionSession):
             self.ssh_client.set_missing_host_key_policy(RememberNewHostKeyPolicy(known_hosts_path))
         if self.is_connected():
             return
-        if self.ssh_key_str or self.ssh_key_filepath:
+        if self.login.key_str or self.login.key_filepath:
             private_key = _load_private_key(
-                filepath = self.ssh_key_filepath if not self.ssh_key_str else None,
-                key_str = self.ssh_key_str)
+                filepath = self.login.key_filepath if not self.login.key_str else None,
+                key_str = self.login.key_str)
             self.ssh_client.connect(
-                self.ssh_host,
-                port = self.ssh_port,
-                username = self.ssh_user,
+                self.login.host,
+                port = self.login.port,
+                username = self.login.user,
                 pkey = private_key,
                 timeout = timeout,
                 allow_agent = False,
                 look_for_keys = False
             )
-        elif self.ssh_password:
+        elif self.login.password:
             self.ssh_client.connect(
-                self.ssh_host,
-                port = self.ssh_port,
-                username = self.ssh_user,
-                password = self.ssh_password,
+                self.login.host,
+                port = self.login.port,
+                username = self.login.user,
+                password = self.login.password,
                 timeout = timeout
             )
         else:
-            raise ValueError("Either ssh_key_str, ssh_key_filepath, or ssh_password must be provided.")
+            raise ValueError("An SSH login needs a key_str, key_filepath or password.")
 
     # Connect, logging and re-raising any failure
     def setup(self):

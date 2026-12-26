@@ -2,6 +2,7 @@
 # and installing CIAs into an emulated NAND.
 
 # Imports
+import dataclasses
 import os
 
 # Local imports
@@ -242,23 +243,20 @@ THREEDS_ACTION_NAMES = [
     ("info", "Print info"),
 ]
 
-# The name of the first 3DS tool action set; None when none is
-def get_3ds_action_name(
-    cia_to_cci = False,
-    cci_to_cia = False,
-    trim_cci = False,
-    untrim_cci = False,
-    extract_cia = False,
-    info = False):
-    selected = {
-        "cia_to_cci": cia_to_cci,
-        "cci_to_cia": cci_to_cia,
-        "trim_cci": trim_cci,
-        "untrim_cci": untrim_cci,
-        "extract_cia": extract_cia,
-        "info": info}
+# Which 3DS tool actions are selected
+@dataclasses.dataclass(frozen = True)
+class RomActions:
+    cia_to_cci: bool = False
+    cci_to_cia: bool = False
+    trim_cci: bool = False
+    untrim_cci: bool = False
+    extract_cia: bool = False
+    info: bool = False
+
+# The name of the first 3DS tool action selected; None when none is
+def get_3ds_action_name(actions):
     for action, name in THREEDS_ACTION_NAMES:
-        if selected[action]:
+        if getattr(actions, action):
             return name
     return None
 
@@ -275,39 +273,32 @@ def _get_3ds_output_paths(rom_file):
 
 # The first selected conversion a rom's suffix allows, as its function and output keyword
 # arguments; None and no arguments when none applies
-def _get_3ds_conversion(rom_file, conversions, outputs):
-    cia_to_cci, cci_to_cia, trim_cci, untrim_cci, extract_cia = conversions
-    if cia_to_cci and rom_file.endswith(".cia"):
+def _get_3ds_conversion(rom_file, actions, outputs):
+    if actions.cia_to_cci and rom_file.endswith(".cia"):
         return convert_3ds_cia_to_cci, {"dest_3ds_file": outputs["trimmed_3ds"]}
-    if cci_to_cia and rom_file.endswith(".3ds"):
+    if actions.cci_to_cia and rom_file.endswith(".3ds"):
         return convert_3ds_cci_to_cia, {"dest_3ds_file": outputs["cia"]}
-    if trim_cci and rom_file.endswith(".3ds") and ".trim" not in rom_file:
+    if actions.trim_cci and rom_file.endswith(".3ds") and ".trim" not in rom_file:
         return trim_3ds_cci, {"dest_3ds_file": outputs["trimmed_3ds"]}
-    if untrim_cci and rom_file.endswith(".trim.3ds"):
+    if actions.untrim_cci and rom_file.endswith(".trim.3ds"):
         return untrim_3ds_cci, {"dest_3ds_file": outputs["3ds"]}
-    if extract_cia and rom_file.endswith(".cia"):
+    if actions.extract_cia and rom_file.endswith(".cia"):
         return extract_3ds_cia, {"extract_dir": outputs["extract_dir"]}
     return None, {}
 
 # Convert one rom by the first selected conversion its suffix allows, or else log its info when asked
-def _process_3ds_rom(rom_file, conversions, info, flags):
-    conversion, outputs = _get_3ds_conversion(rom_file, conversions, _get_3ds_output_paths(rom_file))
+def _process_3ds_rom(rom_file, actions, flags):
+    conversion, outputs = _get_3ds_conversion(rom_file, actions, _get_3ds_output_paths(rom_file))
     if conversion:
         conversion(src_3ds_file = rom_file, **outputs, flags = flags)
-    elif info:
+    elif actions.info:
         logger.log_info(get_3ds_file_info(src_3ds_file = rom_file, flags = flags))
 
 # Convert, trim, untrim or extract every .cia and .3ds under input_path, each by the
 # first selected action its suffix allows, or log CtrTool's info for each
 def process_3ds_roms(
     input_path,
-    cia_to_cci = False,
-    cci_to_cia = False,
-    trim_cci = False,
-    untrim_cci = False,
-    extract_cia = False,
-    info = False,
+    actions,
     flags = runoptions.CallFlags()):
-    conversions = (cia_to_cci, cci_to_cia, trim_cci, untrim_cci, extract_cia)
     for rom_file in paths.build_file_list_by_extensions(input_path, extensions = [".cia", ".3ds"]):
-        _process_3ds_rom(rom_file, conversions, info, flags)
+        _process_3ds_rom(rom_file, actions, flags)

@@ -2,6 +2,7 @@
 # a site once so later visits reuse its cookies.
 
 # Imports
+import dataclasses
 import json
 import time
 
@@ -151,27 +152,33 @@ def wait_for_cookie(driver, url, cookie_prefix, wait_time, flags = runoptions.Ca
         logger.log_warning("WaitForCookie: Timeout waiting for cookie after %d seconds" % wait_time)
     return False
 
+# A site signed in to in the browser: the page to open, which redirects to the login when signed
+# out, the address it is under, and how the name of its session cookie starts
+@dataclasses.dataclass(frozen = True)
+class SessionSite:
+    url: str
+    site_url: str
+    cookie_prefix: str
+
 # Open a page that redirects to the login when signed out, wait for the user to sign in until the
-# site at site_url has its session cookie, then save the session's cookies
+# site has its session cookie, then save the session's cookies
 def login_session_website(
     driver,
-    url,
-    site_url,
+    site,
     cookie,
-    cookie_prefix,
     wait_time = 1000,
     flags = runoptions.CallFlags()):
 
     # Load the page
     success = webpage.load_url(
         driver = driver,
-        url = url,
+        url = site.url,
         flags = flags)
     if not success:
         return False
 
     # Wait for the sign-in
-    if not wait_for_cookie(driver, site_url, cookie_prefix, wait_time, flags = flags):
+    if not wait_for_cookie(driver, site.site_url, site.cookie_prefix, wait_time, flags = flags):
         return False
 
     # Save cookie
