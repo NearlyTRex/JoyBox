@@ -4,7 +4,9 @@ import pytest
 
 # Local imports
 from joybox import network
+from joybox import programsetup
 from joybox import runoptions
+from fakes import flat_options
 
 
 ###########################################################
@@ -36,7 +38,7 @@ def pipeline(monkeypatch, tmp_path):
         return (state["temp_ok"], str(work))
 
     def download_github_repository(**kwargs):
-        state["downloads"].append(kwargs)
+        state["downloads"].append(flat_options(kwargs))
         return state["download_ok"]
 
     def create_archive_from_folder(archive_file, **kwargs):
@@ -68,9 +70,9 @@ def pipeline(monkeypatch, tmp_path):
 
 
 def archive(**kwargs):
-    options = {"output_dir": "/locker/Github/NearlyTRex/Nile", "locker_type": "local"}
+    options = {"github_user": "NearlyTRex", "github_repo": "Nile", "output_dir": "/locker/Github/NearlyTRex/Nile", "locker_type": "local"}
     options.update(kwargs)
-    return network.archive_github_repository("NearlyTRex", "Nile", **options)
+    return network.archive_github_repository(**programsetup.group_arguments("github_archive", options))
 
 
 def test_an_archived_repository_is_backed_up_under_a_timestamped_name(pipeline):

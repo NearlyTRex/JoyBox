@@ -237,7 +237,7 @@ def _download_git_source(release_url, release_branch, source_base_dir, flags):
         url = release_url,
         output_dir = source_dir,
         branch = release_branch if release_branch else None,
-        clean = True,
+        clone = network.CloneOptions(clean = True),
         flags = flags)
     if not success:
         logger.log_error("Unable to download release from '%s'" % release_url)

@@ -1,6 +1,7 @@
 # Imports
 import importlib
 import base64
+import dataclasses
 import ctypes
 import os
 import os.path
@@ -239,6 +240,12 @@ def download_url(
     # Check result
     return is_url_downloaded(url, output_dir, output_file)
 
+# How a repository is cloned: with its submodules or not, and into an emptied folder or not
+@dataclasses.dataclass(frozen = True)
+class CloneOptions:
+    recursive: bool = True
+    clean: bool = False
+
 # Open up and empty an existing clone directory so it can be cloned into afresh
 def clear_git_output_dir(output_dir, flags = runoptions.CallFlags()):
     fileops.chmod_file_or_directory(
@@ -270,13 +277,12 @@ def download_git_url(
     url,
     output_dir,
     branch = None,
-    recursive = True,
-    clean = False,
+    clone = CloneOptions(),
     env_vars = None,
     flags = runoptions.CallFlags()):
 
     # Clear output dir
-    if clean and paths.is_path_directory(output_dir):
+    if clone.clean and paths.is_path_directory(output_dir):
         clear_git_output_dir(output_dir, flags = flags)
 
     # Check output dir
@@ -289,7 +295,7 @@ def download_git_url(
         return False
 
     # Run clone command
-    download_cmd = build_git_clone_cmd(download_tool, url, output_dir, branch, recursive)
+    download_cmd = build_git_clone_cmd(download_tool, url, output_dir, branch, clone.recursive)
     options = commandbase.create_command_options(
         cwd = os.path.expanduser("~"),
         env = {**os.environ, **(env_vars or {})},
@@ -488,6 +494,32 @@ def mount_network_share(
 # Github
 ###########################################################
 
+# A GitHub repository, the token used to reach it, and the branch to take, its default when None
+@dataclasses.dataclass(frozen = True)
+class GithubRepository:
+    github_user: str
+    github_repo: str
+    github_token: str | None = dataclasses.field(default = None, repr = False)
+    github_branch: str | None = None
+
+# Which of a user's repositories to list; no include_repos means every one
+@dataclasses.dataclass(frozen = True)
+class RepositoryFilter:
+    include_repos: list | tuple = ()
+    exclude_repos: list | tuple = ()
+    exclude_forks: bool = False
+    exclude_private: bool = False
+
+    # Whether a repository from the GitHub API passes every filter
+    def selects(self, repo):
+        if self.exclude_forks and repo.fork:
+            return False
+        if self.exclude_private and repo.private:
+            return False
+        if len(self.include_repos) > 0 and repo.name not in self.include_repos:
+            return False
+        return repo.name not in self.exclude_repos
+
 # Repository object for user/repo from the GitHub API; None on an API error
 def get_github_repository(
     github_user,
@@ -507,20 +539,11 @@ def get_github_repository(
             logger.log_error(e, quit_program = True)
         return None
 
-# Whether the repository's name is one to include and not one to exclude; an empty include list means all
-def _is_repository_selected(repo_name, include_repos, exclude_repos):
-    if len(include_repos) > 0 and repo_name not in include_repos:
-        return False
-    return repo_name not in exclude_repos
-
-# Repositories the token's user owns under github_user, filtered by the include, exclude, fork and private options
+# Repositories the token's user owns under github_user that the filter selects
 def get_github_repositories(
     github_user,
     github_token = None,
-    include_repos = (),
-    exclude_repos = (),
-    exclude_forks = False,
-    exclude_private = False,
+    repository_filter = RepositoryFilter(),
     flags = runoptions.CallFlags()):
     github = _get_github()
     try:
@@ -530,13 +553,7 @@ def get_github_repositories(
         user = gh.get_user()
         repositories = []
         for repo in user.get_repos(visibility = 'all'):
-            if repo.owner.login != github_user:
-                continue
-            if exclude_forks and repo.fork:
-                continue
-            if exclude_private and repo.private:
-                continue
-            if _is_repository_selected(repo.name, include_repos, exclude_repos):
+            if repo.owner.login == github_user and repository_filter.selects(repo):
                 repositories.append(repo)
         return repositories
     except (github.GithubException, OSError) as e:
@@ -555,37 +572,33 @@ def get_github_auth_env(github_token):
         "GIT_CONFIG_VALUE_0": "Authorization: Basic %s" % credentials
     }
 
-# Clone a GitHub repo over HTTPS, authenticating with the token when one is given
+# Clone a GitHub repo over HTTPS, authenticating with its token when it has one
 def download_github_repository(
-    github_user,
-    github_repo,
-    github_token = None,
-    github_branch = None,
+    repository,
     output_dir = "",
-    recursive = True,
-    clean = False,
+    clone = CloneOptions(),
     flags = runoptions.CallFlags()):
     env_vars = None
+    github_token = repository.github_token
     if github_token and isinstance(github_token, str) and len(github_token):
         env_vars = get_github_auth_env(github_token)
     return download_git_url(
-        url = "https://github.com/%s/%s.git" % (github_user, github_repo),
+        url = "https://github.com/%s/%s.git" % (repository.github_user, repository.github_repo),
         output_dir = output_dir,
-        branch = github_branch,
-        recursive = recursive,
-        clean = clean,
+        branch = repository.github_branch,
+        clone = clone,
         env_vars = env_vars,
         flags = flags)
 
 # Log whether a merge-upstream response reports an update or an already current branch
-def log_github_update_response(github_user, github_repo, update_response):
+def log_github_update_response(repository, update_response):
     if "message" not in update_response:
         return
     update_message = update_response["message"]
     if "success" in update_message.lower():
-        logger.log_info("Repository '%s' - '%s' was successfully updated from upstream" % (github_user, github_repo))
+        logger.log_info("Repository '%s' - '%s' was successfully updated from upstream" % (repository.github_user, repository.github_repo))
     if "branch is not behind" in update_message.lower():
-        logger.log_info("Repository '%s' - '%s' was already up to date with upstream" % (github_user, github_repo))
+        logger.log_info("Repository '%s' - '%s' was already up to date with upstream" % (repository.github_user, repository.github_repo))
 
 # Headers for a GitHub REST API call authenticated with the token, pinned to the 2022-11-28 API version
 def get_github_api_headers(github_token):
@@ -598,51 +611,44 @@ def get_github_api_headers(github_token):
 # Sync a fork branch with its upstream through the GitHub merge-upstream API; False without a
 # token, which the API requires, or when the call fails
 def update_github_repository(
-    github_user,
-    github_repo,
-    github_branch,
-    github_token = None,
+    repository,
     flags = runoptions.CallFlags()):
 
     # The API refuses an unauthenticated merge
-    if not github_token:
-        logger.log_error("Updating repository '%s' - '%s' from upstream needs a GitHub token" % (github_user, github_repo))
+    if not repository.github_token:
+        logger.log_error("Updating repository '%s' - '%s' from upstream needs a GitHub token" % (repository.github_user, repository.github_repo))
         return False
 
     # A pretend run must not merge anything
     if flags.pretend_run:
-        logger.log_info("Would update repository '%s' - '%s' from upstream" % (github_user, github_repo))
+        logger.log_info("Would update repository '%s' - '%s' from upstream" % (repository.github_user, repository.github_repo))
         return True
 
     # Get update url
-    update_url = "https://api.github.com/repos/%s/%s/merge-upstream" % (github_user, github_repo)
+    update_url = "https://api.github.com/repos/%s/%s/merge-upstream" % (repository.github_user, repository.github_repo)
 
     # Post update json
     update_response = post_remote_json(
         url = update_url,
-        headers = get_github_api_headers(github_token),
+        headers = get_github_api_headers(repository.github_token),
         data = {
-            "branch": github_branch
+            "branch": repository.github_branch
         },
         flags = flags)
     if not update_response:
         return False
 
     # Print response
-    log_github_update_response(github_user, github_repo, update_response)
+    log_github_update_response(repository, update_response)
 
     # Should be successful
     return True
 
 # Clone a GitHub repo, zip it with a timestamped name and back the zip up to the locker
 def archive_github_repository(
-    github_user,
-    github_repo,
-    github_token = None,
-    github_branch = None,
+    repository,
     output_dir = "",
-    recursive = True,
-    clean = False,
+    clone = CloneOptions(),
     locker_type = None,
     flags = runoptions.CallFlags()):
 
@@ -652,13 +658,9 @@ def archive_github_repository(
             return False
         return archive_github_repository_via(
             tmp_dir = tmp_dir_result,
-            github_user = github_user,
-            github_repo = github_repo,
-            github_token = github_token,
-            github_branch = github_branch,
+            repository = repository,
             output_dir = output_dir,
-            recursive = recursive,
-            clean = clean,
+            clone = clone,
             locker_type = locker_type,
             flags = flags)
 
@@ -676,40 +678,31 @@ def backup_github_repository_archive(
     tmp_file_archive,
     out_file_archive,
     locker_type,
-    github_user,
-    github_repo,
+    repository,
     flags = runoptions.CallFlags()):
     dest_rel_path = locker.convert_to_relative_path(out_file_archive)
     success = locker.backup_if_absent(
         tmp_file_archive, dest_rel_path, locker_type, flags = flags)
     if not success:
-        logger.log_error("Backup failed for archive of repository '%s' - '%s'" % (github_user, github_repo))
+        logger.log_error("Backup failed for archive of repository '%s' - '%s'" % (repository.github_user, repository.github_repo))
         return False
     return True
 
 # Clone the repo into the download dir, dropping its .git folder on a clean clone; False with an error when the clone fails
 def download_github_repository_snapshot(
     tmp_dir_download,
-    github_user,
-    github_repo,
-    github_token = None,
-    github_branch = None,
-    recursive = True,
-    clean = False,
+    repository,
+    clone = CloneOptions(),
     flags = runoptions.CallFlags()):
     success = download_github_repository(
-        github_user = github_user,
-        github_repo = github_repo,
-        github_token = github_token,
-        github_branch = github_branch,
+        repository = repository,
         output_dir = tmp_dir_download,
-        recursive = recursive,
-        clean = clean,
+        clone = clone,
         flags = flags)
     if not success:
-        logger.log_error("Unable to download repository '%s' - '%s'" % (github_user, github_repo))
+        logger.log_error("Unable to download repository '%s' - '%s'" % (repository.github_user, repository.github_repo))
         return False
-    if not clean:
+    if not clone.clean:
         return True
     return fileops.remove_directory(
         src = paths.join_paths(tmp_dir_download, ".git"),
@@ -719,21 +712,20 @@ def download_github_repository_snapshot(
 def zip_github_repository_download(
     tmp_file_archive,
     tmp_dir_download,
-    github_user,
-    github_repo,
+    repository,
     flags = runoptions.CallFlags()):
     archive.create_archive_from_folder(
         archive_file = tmp_file_archive,
         source_dir = tmp_dir_download,
         flags = flags)
     if not flags.pretend_run and not os.path.exists(tmp_file_archive):
-        logger.log_error("Unable to archive repository '%s' - '%s'" % (github_user, github_repo))
+        logger.log_error("Unable to archive repository '%s' - '%s'" % (repository.github_user, repository.github_repo))
         return False
     success = archive.test_archive(
         archive_file = tmp_file_archive,
         flags = flags)
     if not success:
-        logger.log_error("Validation failed for archive of repository '%s' - '%s'" % (github_user, github_repo))
+        logger.log_error("Validation failed for archive of repository '%s' - '%s'" % (repository.github_user, repository.github_repo))
         return False
     return True
 
@@ -744,13 +736,9 @@ def get_github_repository_archive_path(output_dir, github_repo):
 # Archive github repository via a temporary directory
 def archive_github_repository_via(
     tmp_dir,
-    github_user,
-    github_repo,
-    github_token = None,
-    github_branch = None,
+    repository,
     output_dir = "",
-    recursive = True,
-    clean = False,
+    clone = CloneOptions(),
     locker_type = None,
     flags = runoptions.CallFlags()):
 
@@ -762,18 +750,17 @@ def archive_github_repository_via(
 
     # Download repository
     if not download_github_repository_snapshot(
-        tmp_dir_download, github_user, github_repo,
-        github_token = github_token, github_branch = github_branch, recursive = recursive, clean = clean,
+        tmp_dir_download, repository, clone,
         flags = flags):
         return False
 
     # Archive repository
     if not zip_github_repository_download(
-        tmp_file_archive, tmp_dir_download, github_user, github_repo,
+        tmp_file_archive, tmp_dir_download, repository,
         flags = flags):
         return False
 
     # Backup archive
     return backup_github_repository_archive(
-        tmp_file_archive, get_github_repository_archive_path(output_dir, github_repo), locker_type, github_user, github_repo,
+        tmp_file_archive, get_github_repository_archive_path(output_dir, repository.github_repo), locker_type, repository,
         flags = flags)

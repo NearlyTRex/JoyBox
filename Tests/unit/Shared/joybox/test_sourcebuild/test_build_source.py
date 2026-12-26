@@ -42,7 +42,7 @@ def test_a_git_source_is_checked_out_under_its_repo_name(builder):
 def test_a_git_checkout_starts_clean(builder):
     build_source()
 
-    assert builder["git"][0]["clean"] is True
+    assert builder["git"][0]["clone"].clean is True
 
 
 def test_a_git_branch_is_checked_out_when_named(builder):

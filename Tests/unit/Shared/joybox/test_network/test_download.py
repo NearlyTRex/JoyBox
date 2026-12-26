@@ -108,7 +108,7 @@ def test_a_clone_can_leave_submodules_out(installed, recording_command, tmp_path
     target = tmp_path / "repo"
     target.mkdir()
 
-    network.download_git_url("https://example.test/repo.git", str(target), recursive = False)
+    network.download_git_url("https://example.test/repo.git", str(target), clone = network.CloneOptions(recursive = False))
 
     assert "--recursive" not in recording_command.only()
 
@@ -126,7 +126,7 @@ def test_a_fork_is_cloned_from_its_configured_branch(installed, recording_comman
     target = tmp_path / "repo"
     target.mkdir()
 
-    network.download_github_repository("NearlyTRex", "Nile", github_branch = "dev", output_dir = str(target))
+    network.download_github_repository(network.GithubRepository("NearlyTRex", "Nile", github_branch = "dev"), output_dir = str(target))
 
     assert recording_command.value_after("--branch") == "dev"
 
@@ -135,7 +135,7 @@ def test_a_fork_without_a_branch_uses_its_default(installed, recording_command, 
     target = tmp_path / "repo"
     target.mkdir()
 
-    network.download_github_repository("NearlyTRex", "Nile", output_dir = str(target))
+    network.download_github_repository(network.GithubRepository("NearlyTRex", "Nile"), output_dir = str(target))
 
     assert "--branch" not in recording_command.only()
 
@@ -170,7 +170,7 @@ def test_a_clean_clone_empties_the_destination_first(installed, recording_comman
     target.mkdir()
     (target / "README.md").write_text("stale")
 
-    network.download_git_url("https://example.test/repo.git", str(target), clean = True)
+    network.download_git_url("https://example.test/repo.git", str(target), clone = network.CloneOptions(clean = True))
 
     assert emptied == [str(target)]
 
@@ -185,7 +185,7 @@ def test_a_first_clean_clone_has_nothing_to_clear(installed, recording_command, 
     monkeypatch.setattr(network.fileops, "remove_directory_contents", fail)
 
     network.download_git_url(
-        "https://example.test/repo.git", str(tmp_path / "absent"), clean = True)
+        "https://example.test/repo.git", str(tmp_path / "absent"), clone = network.CloneOptions(clean = True))
 
     assert recording_command.ran() is True
 

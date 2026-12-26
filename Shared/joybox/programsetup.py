@@ -68,6 +68,8 @@ STEP_OPTIONS = {
         "recipe": sourcebuild.SourceRecipe, "output": sourcebuild.BuiltOutput, "target": release.InstallTarget},
     "stored_release": {
         "target": release.InstallTarget, "contents": release.ReleaseContents, "choice": release.StoredChoice},
+    "github_repository": {"repository": network.GithubRepository, "clone": network.CloneOptions},
+    "github_archive": {"repository": network.GithubRepository, "clone": network.CloneOptions},
 }
 
 # Kinds that download a release or build one, filed under the backups dir

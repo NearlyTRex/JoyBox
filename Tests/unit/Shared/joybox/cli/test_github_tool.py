@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox import config
+from joybox import network
 from joybox.cli import github_tool
 
 
@@ -34,7 +35,6 @@ def tool(monkeypatch, isolated_settings):
     harness.result = True
     isolated_settings.set_value("UserData.GitHub", "github_username", CONFIGURED_USER)
     isolated_settings.set_value("UserData.GitHub", "github_access_token", CONFIGURED_TOKEN)
-    network = github_tool.githubrepos.network
 
     def list_repositories(**kwargs):
         harness.listed.append(kwargs)
@@ -59,8 +59,8 @@ def test_archive_zips_every_repository_under_the_user(tool, tmp_path):
 
     assert [call["output_dir"] for call in tool.archived] == [
         str(tmp_path / CONFIGURED_USER / "own"), str(tmp_path / CONFIGURED_USER / "forked")]
-    assert all(call["recursive"] and call["clean"] for call in tool.archived)
-    assert {call["github_token"] for call in tool.archived} == {CONFIGURED_TOKEN}
+    assert all(call["clone"] == network.CloneOptions(recursive = True, clean = True) for call in tool.archived)
+    assert {call["repository"].github_token for call in tool.archived} == {CONFIGURED_TOKEN}
     assert tool.archived[0]["locker_type"] == config.LockerType.HETZNER
     assert tool.updated == []
 
@@ -76,14 +76,14 @@ def test_explicit_credentials_and_filters_are_passed_through(tool):
 
     [call] = tool.listed
     assert (call["github_user"], call["github_token"]) == ("someone", "explicit")
-    assert (call["include_repos"], call["exclude_repos"]) == (["a", "b"], ["c"])
+    assert call["repository_filter"] == network.RepositoryFilter(["a", "b"], ["c"])
 
 
 def test_update_merges_upstream_into_forks_only(tool):
     tool.run("--no-preview", "-a", "Update")
 
-    assert [(call["github_repo"], call["github_branch"]) for call in tool.updated] == [("forked", "master")]
-    assert tool.listed[0]["include_repos"] == tool.listed[0]["exclude_repos"] == []
+    assert [(call["repository"].github_repo, call["repository"].github_branch) for call in tool.updated] == [("forked", "master")]
+    assert tool.listed[0]["repository_filter"] == network.RepositoryFilter([], [])
     assert tool.archived == []
 
 

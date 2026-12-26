@@ -67,6 +67,7 @@ def run(state, steps, family = programcatalog.FAMILY_TOOLS, name = "Tool", offli
 
 
 FLAGS = {"flags": runoptions.CallFlags(verbose = True)}
+REPOSITORY = {"github_user": "Someone", "github_repo": "Tool"}
 
 
 @pytest.mark.parametrize("kind, function_name", [
@@ -100,29 +101,29 @@ def test_a_library_clones_and_archives_once_its_dir_needs_filling(setup_world):
     # The gate is asked once for the group: the clone fills the dir the archive step would see.
     setup_world["needs_install"] = {("Tool", "library")}
     steps = [
-        {"kind": "github_repository", "platform": "lib", "for": "library", "github_branch": "{program_config:github_branch}"},
-        {"kind": "github_archive", "platform": "lib", "for": "library"},
+        {"kind": "github_repository", "platform": "lib", "for": "library", "github_branch": "{program_config:github_branch}", **REPOSITORY},
+        {"kind": "github_archive", "platform": "lib", "for": "library", **REPOSITORY},
     ]
 
     assert run(setup_world, steps) is True
     assert setup_world["gates"] == [("library", "Tool", "lib")]
     assert setup_world["calls"] == [
-        ("download_github_repository", {"github_branch": "tool:Tool:github_branch", "output_dir": "/libs/Tool/lib", **FLAGS}),
-        ("archive_github_repository", {"output_dir": "/libbackups/Tool/lib", "locker_type": "LOCKER", **FLAGS}),
+        ("download_github_repository", {"github_branch": "tool:Tool:github_branch", "output_dir": "/libs/Tool/lib", **REPOSITORY, **FLAGS}),
+        ("archive_github_repository", {"output_dir": "/libbackups/Tool/lib", "locker_type": "LOCKER", **REPOSITORY, **FLAGS}),
     ]
 
 
-def test_an_unset_config_value_is_passed_on_as_none(setup_world, monkeypatch):
+def test_an_unset_branch_leaves_the_clone_on_its_default(setup_world, monkeypatch):
     # A clone with no branch takes the repository's default one
     monkeypatch.setattr(programsetup.programs, "get_tool_config_value", lambda *args: None)
     setup_world["needs_install"] = {("Tool", "library")}
 
     run(setup_world, [{
         "kind": "github_repository", "platform": "lib", "for": "library",
-        "github_repo": "Tool", "github_branch": "{program_config:github_branch}"}])
+        "github_branch": "{program_config:github_branch}", **REPOSITORY}])
 
     assert setup_world["calls"][0][1]["github_repo"] == "Tool"
-    assert setup_world["calls"][0][1]["github_branch"] is None
+    assert "github_branch" not in setup_world["calls"][0][1]
 
 
 @pytest.mark.parametrize("kind, function_name", [
@@ -163,7 +164,7 @@ def test_a_path_config_value_is_the_programs_path_for_the_steps_platform(setup_w
 def test_a_path_config_value_may_name_a_sub_path(setup_world):
     setup_world["needs_install"] = {("Tool", "linux")}
 
-    run(setup_world, [{"kind": "github_repository", "platform": "linux", "output_dir": "{program_path_config:themes_dir}/Grid"}])
+    run(setup_world, [{"kind": "github_repository", "platform": "linux", "output_dir": "{program_path_config:themes_dir}/Grid", **REPOSITORY}])
 
     assert setup_world["calls"][0][1]["output_dir"] == "/tools/Tool/themes_dir/linux/Grid"
 
@@ -184,7 +185,7 @@ def test_a_failed_step_is_named_by_its_label(setup_world):
     setup_world["needs_install"] = {("Tool", "linux")}
     setup_world["results"]["download_github_repository"] = False
 
-    assert run(setup_world, [{"kind": "github_repository", "platform": "linux", "label": "Tool theme"}]) is False
+    assert run(setup_world, [{"kind": "github_repository", "platform": "linux", "label": "Tool theme", **REPOSITORY}]) is False
     assert setup_world["errors"] == ["Could not setup Tool theme"]
     assert "label" not in setup_world["calls"][0][1]
 
