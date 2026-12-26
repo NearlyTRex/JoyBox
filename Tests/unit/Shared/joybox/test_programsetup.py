@@ -1,4 +1,5 @@
 # Imports
+import inspect
 import types
 
 # Third-party imports
@@ -9,6 +10,7 @@ from joybox import config
 from joybox import programcatalog
 from joybox import programsetup
 from joybox import runoptions
+from fakes import flat_options
 
 
 ###########################################################
@@ -53,7 +55,7 @@ def setup_world(monkeypatch):
 
     for module, function_name in programsetup.STEP_KINDS.values():
         def record(function_name = function_name, **kwargs):
-            state["calls"].append((function_name, kwargs))
+            state["calls"].append((function_name, flat_options(kwargs)))
             return state["results"].get(function_name, True)
         monkeypatch.setattr(module, function_name, record)
     return state
@@ -260,3 +262,20 @@ def test_every_program_files_steps_of_known_kinds(family, name):
     steps = programcatalog.get_setup_steps(family, name) + programcatalog.get_setup_steps(family, name, offline = True)
 
     assert [step["kind"] for step in steps if step["kind"] not in programsetup.STEP_KINDS] == []
+
+
+@pytest.mark.parametrize("family, name", [
+    (family, name) for family in (programcatalog.FAMILY_TOOLS, programcatalog.FAMILY_EMULATORS)
+    for name in programcatalog.load_family(family)])
+def test_every_program_step_gives_arguments_its_function_takes(family, name):
+    steps = programcatalog.get_setup_steps(family, name) + programcatalog.get_setup_steps(family, name, offline = True)
+
+    bound = []
+    for step in steps:
+        arguments = programsetup.get_added_arguments(name, step, PARAMS)
+        arguments.update({key: value for key, value in step.items() if key not in programsetup.STEP_KEYS})
+        module, function_name = programsetup.STEP_KINDS[step["kind"]]
+        taken = inspect.signature(getattr(module, function_name))
+        bound.append(taken.bind(**programsetup.group_arguments(step["kind"], arguments)).arguments["flags"])
+
+    assert bound == [PARAMS.flags] * len(steps)

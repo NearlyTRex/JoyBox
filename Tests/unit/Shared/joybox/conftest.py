@@ -17,6 +17,7 @@ from joybox import sandbox
 from joybox import webfetch
 from joybox import network
 from joybox import commandkinds
+from fakes import flat_options
 
 
 @pytest.fixture
@@ -54,7 +55,7 @@ def webpage_url(monkeypatch):
     holder = {"url": None, "asked": []}
 
     def get_matching_url(**kwargs):
-        holder["asked"].append(kwargs)
+        holder["asked"].append(flat_options(kwargs))
         return holder["url"]
 
     monkeypatch.setattr(webfetch, "get_matching_url", get_matching_url)

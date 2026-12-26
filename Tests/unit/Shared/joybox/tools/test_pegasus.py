@@ -10,6 +10,7 @@ from joybox import sourcebuild
 from joybox.tools import pegasus
 from joybox import desktopentry
 from joybox import fileops
+from fakes import flat_options
 
 
 ###########################################################
@@ -22,7 +23,7 @@ class Recorder:
         self.results = list(results or [])
 
     def __call__(self, **kwargs):
-        self.calls.append(kwargs)
+        self.calls.append(flat_options(kwargs))
         return self.results.pop(0) if self.results else True
 
 

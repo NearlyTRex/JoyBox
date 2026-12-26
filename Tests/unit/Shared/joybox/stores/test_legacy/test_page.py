@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import runoptions
+from joybox import webfetch
 from joybox import config, storebase
 from joybox.stores import legacy
 from legacy_helpers import GAME_URL, SEARCH_URL, result_cell
@@ -211,8 +212,7 @@ def test_the_video_is_the_embedded_youtube_player_on_the_store_page(legacy_store
     assert asset_lookups == [("page", {
         "url": GAME_URL,
         "base_url": "https://www.bigfishgames.com",
-        "starts_with": "https://www.youtube.com/embed",
-        "ends_with": "enablejsapi=1",
+        "match": webfetch.UrlMatch("https://www.youtube.com/embed", "enablejsapi=1"),
         "flags": runoptions.CallFlags(verbose = True)})]
 
 

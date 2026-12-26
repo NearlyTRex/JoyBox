@@ -175,8 +175,8 @@ def finders(monkeypatch):
         calls.append(("asset", game_platform, game_name, asset_type))
         return "cover-%s.jpg" % game_name
 
-    def get_matching_url(url, base_url, starts_with = "", ends_with = "", **kwargs):
-        calls.append(("video", url, base_url, starts_with, ends_with))
+    def get_matching_url(url, base_url, match, **kwargs):
+        calls.append(("video", url, base_url, match.starts_with, match.ends_with))
         return "https://www.youtube.com/embed/abc?enablejsapi=1"
 
     monkeypatch.setattr(storebase.store.metadataassetcollector, "find_metadata_asset", find_metadata_asset)

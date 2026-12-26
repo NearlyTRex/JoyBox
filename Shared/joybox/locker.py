@@ -409,7 +409,6 @@ def backup(
     src,
     dest_rel_path,
     locker_type = None,
-    delete_afterwards = False,
     transfer_options = fileops.TransferOptions(),
     upload_encrypted = False,
     flags = runoptions.CallFlags()):
@@ -430,9 +429,6 @@ def backup(
     if not all_success:
         return False
 
-    # Delete source afterwards if requested
-    if delete_afterwards:
-        fileops.remove_file_or_directory(src, flags = flags.having(exit_on_failure = False))
     logger.log_info("Backup completed successfully")
     return True
 

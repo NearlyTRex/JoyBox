@@ -2,6 +2,7 @@
 # running the build and installing what it produced.
 
 # Imports
+import dataclasses
 import os
 
 # Local imports
@@ -23,6 +24,34 @@ from joybox import serialization
 from joybox import webfetch
 from joybox import symlinks
 
+# Where source comes from and how it is built: a git or archive release_url, or the latest
+# link on webpage_url with these ends, then the patches and the command run in build_dir
+@dataclasses.dataclass(frozen = True)
+class SourceRecipe:
+    release_url: str = ""
+    release_branch: str = ""
+    webpage_url: str = ""
+    webpage_base_url: str = ""
+    starts_with: str = ""
+    ends_with: str = ""
+    build_cmd: str | list = ""
+    build_dir: str = ""
+    source_patches: list | None = None
+
+# The file a build makes, the source folder it is under, and the file whose folder is
+# installed when what was built is an archive
+@dataclasses.dataclass(frozen = True)
+class BuiltOutput:
+    output_file: str = ""
+    output_dir: str = ""
+    search_file: str = ""
+
+# What is copied and linked into an AppImage before it is packed
+@dataclasses.dataclass(frozen = True)
+class AppImageLayout:
+    internal_copies: list | tuple = ()
+    internal_symlinks: list | tuple = ()
+
 # Resolve a source patch entry to its filename and contents
 def resolve_patch_entry(patch_entry, flags = runoptions.CallFlags()):
     patch_file = patch_entry.get("file") or ""
@@ -38,7 +67,6 @@ def resolve_patch_entry(patch_entry, flags = runoptions.CallFlags()):
             patch_file = os.path.basename(patch_path)
     return patch_file, patch_content
 
-# Apply source patches with git apply
 # Apply source patches with git apply
 def apply_source_patches(
     source_patches,
@@ -105,35 +133,20 @@ def _write_and_apply_patch(patch_file, patch_content, source_dir, patch_dir, fla
         return False
     return True
 
-# Fetch source by git or archive into a temp dir, apply patches and run build_cmd there
+# Fetch source by git or archive into a temp dir, apply patches and run the build command there
 # Returns the tmp, source and build dirs, or None on failure with the temp dir removed
-def build_from_source(
-    release_url = "",
-    release_branch = "",
-    webpage_url = "",
-    webpage_base_url = "",
-    starts_with = "",
-    ends_with = "",
-    build_cmd = "",
-    build_dir = "",
-    source_patches = None,
-    flags = runoptions.CallFlags()):
-
-    # Get source patches
-    source_patches = [] if source_patches is None else source_patches
+def build_from_source(recipe, flags = runoptions.CallFlags()):
 
     # Find release url if necessary
-    found, release_url = _resolve_release_url(
-        release_url, webpage_url, webpage_base_url, starts_with, ends_with, flags)
+    found, release_url = _resolve_release_url(recipe, flags)
     if not found:
         return None
 
     # Build in a temporary directory
-    return _build_in_temporary_directory(
-        release_url, release_branch, build_cmd, build_dir, source_patches, flags)
+    return _build_in_temporary_directory(dataclasses.replace(recipe, release_url = release_url), flags)
 
 # Fetch and build the source in a new temp dir, kept only when the build succeeds
-def _build_in_temporary_directory(release_url, release_branch, build_cmd, build_dir, source_patches, flags):
+def _build_in_temporary_directory(recipe, flags):
     tmp_dir_success, tmp_dir_result = fileops.create_temporary_directory(
         flags = flags)
     if not tmp_dir_success:
@@ -141,27 +154,23 @@ def _build_in_temporary_directory(release_url, release_branch, build_cmd, build_
         return None
     build_info = None
     try:
-        build_info = _fetch_and_build_source(
-            tmp_dir_result, release_url, release_branch, build_cmd, build_dir, source_patches,
-            flags)
+        build_info = _fetch_and_build_source(tmp_dir_result, recipe, flags)
         return build_info
     finally:
         if not build_info:
             release.remove_temporary_directory(tmp_dir_result, flags = flags)
 
-# Whether a release url was found, and the url: the latest match on webpage_url when one is given
-def _resolve_release_url(release_url, webpage_url, webpage_base_url, starts_with, ends_with, flags):
-    if not webpage_url:
-        return True, release_url
+# Whether a release url was found, and the url: the latest match on the recipe's web page when it has one
+def _resolve_release_url(recipe, flags):
+    if not recipe.webpage_url:
+        return True, recipe.release_url
     release_url = webfetch.get_matching_url(
-        url = webpage_url,
-        base_url = webpage_base_url,
-        starts_with = starts_with,
-        ends_with = ends_with,
-        get_latest = True,
+        url = recipe.webpage_url,
+        base_url = recipe.webpage_base_url,
+        match = webfetch.UrlMatch(recipe.starts_with, recipe.ends_with, get_latest = True),
         flags = flags)
     if not release_url:
-        logger.log_error("No release url could be found from webpage %s" % webpage_url)
+        logger.log_error("No release url could be found from webpage %s" % recipe.webpage_url)
         return False, None
     return True, release_url
 
@@ -176,9 +185,9 @@ def _make_folders(folders, flags):
             return False
     return True
 
-# Download the release into tmp_dir, patch it and run build_cmd in its build dir
+# Download the recipe's source into tmp_dir, patch it and run its build command in its build dir
 # Returns the tmp, source and build dirs, or None at the first failing step
-def _fetch_and_build_source(tmp_dir, release_url, release_branch, build_cmd, build_dir, source_patches, flags):
+def _fetch_and_build_source(tmp_dir, recipe, flags):
 
     # Get directories
     source_base_dir = paths.join_paths(tmp_dir, "Source")
@@ -189,23 +198,23 @@ def _fetch_and_build_source(tmp_dir, release_url, release_branch, build_cmd, bui
         return None
 
     # Download sources
-    if not release_url:
+    if not recipe.release_url:
         logger.log_error("No release url was given")
         return None
-    if release_url.rstrip("/").endswith(".git"):
-        source_dir = _download_git_source(release_url, release_branch, source_base_dir, flags)
+    if recipe.release_url.rstrip("/").endswith(".git"):
+        source_dir = _download_git_source(recipe.release_url, recipe.release_branch, source_base_dir, flags)
     else:
-        source_dir = _download_archive_source(release_url, source_base_dir, download_dir, flags)
+        source_dir = _download_archive_source(recipe.release_url, source_base_dir, download_dir, flags)
     if not source_dir:
         return None
 
     # Get build directory
     source_build_dir = source_dir
-    if build_dir:
-        source_build_dir = os.path.abspath(paths.join_paths(source_dir, build_dir))
+    if recipe.build_dir:
+        source_build_dir = os.path.abspath(paths.join_paths(source_dir, recipe.build_dir))
 
     # Patch and build
-    success = _patch_and_build(tmp_dir, source_dir, source_build_dir, build_cmd, source_patches, flags)
+    success = _patch_and_build(tmp_dir, source_dir, source_build_dir, recipe, flags)
     if not success:
         return None
 
@@ -263,12 +272,12 @@ def _download_archive_source(release_url, source_base_dir, download_dir, flags):
         return None
     return source_dir
 
-# Apply the source patches, make the build folder and run build_cmd in it as a shell command
-def _patch_and_build(tmp_dir, source_dir, source_build_dir, build_cmd, source_patches, flags):
+# Apply the recipe's patches, make the build folder and run its build command in it as a shell command
+def _patch_and_build(tmp_dir, source_dir, source_build_dir, recipe, flags):
 
     # Apply source patches
     success = apply_source_patches(
-        source_patches = source_patches,
+        source_patches = recipe.source_patches,
         source_dir = source_dir,
         patch_dir = tmp_dir,
         flags = flags)
@@ -285,7 +294,7 @@ def _patch_and_build(tmp_dir, source_dir, source_build_dir, build_cmd, source_pa
 
     # Build release
     code = command.run_returncode_command(
-        cmd = build_cmd,
+        cmd = recipe.build_cmd,
         options = commandbase.create_command_options(
             cwd = source_build_dir,
             is_shell = True),
@@ -323,68 +332,59 @@ def _copy_external_objects(tmp_dir, install_dir, external_copies, flags):
             return False
     return True
 
-# Back the built file up to the locker as final_file under backups_dir, unless skipped or no backups dir
+# Back the built file up to the locker as final_file under the target's backups dir, unless it wants none
 # A failed backup is noted rather than failing the install
-def _backup_built_file(built_file, backups_dir, final_file, locker_type, skip_autobackup, flags):
-    if not skip_autobackup and paths.is_path_valid(backups_dir):
-        backup_dest = paths.join_paths(backups_dir, final_file)
+def _backup_built_file(built_file, final_file, target, flags):
+    if target.wants_backup():
+        backup_dest = paths.join_paths(target.backups_dir, final_file)
         dest_rel_path = locker.convert_to_relative_path(backup_dest)
         success = locker.backup_if_absent(
-            built_file, dest_rel_path, locker_type, flags = flags)
+            built_file, dest_rel_path, target.locker_type, flags = flags)
         if not success:
             release.note_failed_backup(backup_dest)
 
-# Build from source, then install the built file (extracting it if an archive) and extra copies into install_dir
-# Backs up to the locker unless skipped; False on failure; build_options are build_from_source's
+# Build from source, then install the built file (extracting it if an archive) and extra copies in the target
+# Backs up to the locker unless skipped; False on failure
 def build_binary_from_source(
-    output_file = "",
-    output_dir = "",
-    search_file = "",
-    install_name = "",
-    install_dir = "",
-    backups_dir = "",
+    recipe,
+    output,
+    target,
     external_copies = (),
-    locker_type = None,
-    skip_autobackup = False,
-    flags = runoptions.CallFlags(),
-    **build_options):
+    flags = runoptions.CallFlags()):
 
     # Build from source
-    build_info = build_from_source(
-        flags = flags, **build_options)
+    build_info = build_from_source(recipe, flags = flags)
     if not build_info:
         return False
 
     # Install build result
     try:
-        return _install_built_binary(
-            build_info, output_file, output_dir, search_file, install_name, install_dir, backups_dir,
-            external_copies, locker_type, skip_autobackup, flags)
+        return _install_built_binary(build_info, output, target, external_copies, flags)
     finally:
         release.remove_temporary_directory(build_info["tmp_dir"], flags = flags)
 
-# Install the built binary, extra copies and backup from a finished build; whether install_dir has files
-def _install_built_binary(build_info, output_file, output_dir, search_file, install_name, install_dir, backups_dir, external_copies, locker_type, skip_autobackup, flags):
+# Install the built binary, extra copies and backup from a finished build; whether the install dir has files
+def _install_built_binary(build_info, output, target, external_copies, flags):
 
     # Find built release file
-    built_file = _find_built_binary(build_info, output_file, output_dir, install_dir, flags)
+    built_file = _find_built_binary(build_info, output.output_file, output.output_dir, target.install_dir, flags)
     if not built_file:
         return False
 
     # Install release and other objects
-    final_file = _get_final_binary_name(install_name, output_file)
-    if not _install_binary_file(built_file, build_info["tmp_dir"], install_dir, final_file, search_file, flags):
+    final_file = _get_final_binary_name(target.install_name, output.output_file)
+    if not _install_binary_file(built_file, build_info["tmp_dir"], target.install_dir, final_file, output.search_file, flags):
         return False
-    if not _copy_external_objects(build_info["tmp_dir"], install_dir, external_copies, flags):
+    if not _copy_external_objects(build_info["tmp_dir"], target.install_dir, external_copies, flags):
         return False
 
     # Backup files
-    _backup_built_file(built_file, backups_dir, final_file, locker_type, skip_autobackup, flags)
+    _backup_built_file(built_file, final_file, target, flags)
 
     # Check result
     if flags.pretend_run:
         return True
-    return paths.does_directory_contain_files(install_dir)
+    return paths.does_directory_contain_files(target.install_dir)
 
 # Make install_dir, then find the built binary under output_dir of the source, or the temp dir when none; None on failure
 def _find_built_binary(build_info, output_file, output_dir, install_dir, flags):
@@ -456,76 +456,68 @@ def _install_archive_contents(built_file, tmp_dir, install_dir, search_file, fla
         return False
     return True
 
-# Build from source, assemble and package an AppImage, then install it and extra copies into install_dir
-# Backs up to the locker unless skipped; False on failure; build_options are build_from_source's
+# Build from source, assemble and package an AppImage, then install it and extra copies in the target
+# Backs up to the locker unless skipped; False on failure
 def build_appimage_from_source(
-    output_file = "",
-    install_name = "",
-    install_dir = "",
-    backups_dir = "",
-    internal_copies = (),
-    internal_symlinks = (),
+    recipe,
+    output_file,
+    target,
+    layout = AppImageLayout(),
     external_copies = (),
-    locker_type = None,
-    skip_autobackup = False,
-    flags = runoptions.CallFlags(),
-    **build_options):
+    flags = runoptions.CallFlags()):
 
     # Build from source
-    build_info = build_from_source(
-        flags = flags, **build_options)
+    build_info = build_from_source(recipe, flags = flags)
     if not build_info:
         return False
 
     # Install build result
     try:
-        return _install_built_appimage(
-            build_info["tmp_dir"], output_file, install_name, install_dir, backups_dir, internal_copies, internal_symlinks,
-            external_copies, locker_type, skip_autobackup, flags)
+        return _install_built_appimage(build_info["tmp_dir"], output_file, target, layout, external_copies, flags)
     finally:
         release.remove_temporary_directory(build_info["tmp_dir"], flags = flags)
 
 # Package the build in tmp_dir as an AppImage and install it, extra copies and backup; whether it was installed
-def _install_built_appimage(tmp_dir, output_file, install_name, install_dir, backups_dir, internal_copies, internal_symlinks, external_copies, locker_type, skip_autobackup, flags):
+def _install_built_appimage(tmp_dir, output_file, target, layout, external_copies, flags):
 
     # Assemble, build and find the AppImage
-    built_file = _build_appimage_file(tmp_dir, output_file, install_dir, internal_copies, internal_symlinks, flags)
+    built_file = _build_appimage_file(tmp_dir, output_file, target.install_dir, layout, flags)
     if not built_file:
         return False
 
     # Get final file
-    final_file = install_name + ".AppImage"
+    final_file = target.install_name + ".AppImage"
 
     # Copy release file
-    if not _copy_release_file(built_file, install_dir, final_file, flags):
+    if not _copy_release_file(built_file, target.install_dir, final_file, flags):
         return False
 
     # Copy other objects
-    if not _copy_external_objects(tmp_dir, install_dir, external_copies, flags):
+    if not _copy_external_objects(tmp_dir, target.install_dir, external_copies, flags):
         return False
 
     # Backup files
-    _backup_built_file(built_file, backups_dir, final_file, locker_type, skip_autobackup, flags)
+    _backup_built_file(built_file, final_file, target, flags)
 
     # Check result
     if flags.pretend_run:
         return True
-    return os.path.exists(paths.join_paths(install_dir, final_file))
+    return os.path.exists(paths.join_paths(target.install_dir, final_file))
 
 # Make install_dir and the AppImage dir, package the build in tmp_dir and find the AppImage; None on failure
-def _build_appimage_file(tmp_dir, output_file, install_dir, internal_copies, internal_symlinks, flags):
+def _build_appimage_file(tmp_dir, output_file, install_dir, layout, flags):
     appimage_dir = paths.join_paths(tmp_dir, "AppImage")
     if not _make_folders([install_dir, appimage_dir], flags):
         return None
-    if not _package_appimage(tmp_dir, appimage_dir, internal_copies, internal_symlinks, flags):
+    if not _package_appimage(tmp_dir, appimage_dir, layout, flags):
         return None
     return _find_built_file(tmp_dir, output_file, flags)
 
 # Copy and symlink the AppImage objects into place, then run AppImageTool on appimage_dir
-def _package_appimage(tmp_dir, appimage_dir, internal_copies, internal_symlinks, flags):
-    if not _copy_appimage_objects(tmp_dir, internal_copies, flags):
+def _package_appimage(tmp_dir, appimage_dir, layout, flags):
+    if not _copy_appimage_objects(tmp_dir, layout.internal_copies, flags):
         return False
-    if not _symlink_appimage_objects(appimage_dir, internal_symlinks, flags):
+    if not _symlink_appimage_objects(appimage_dir, layout.internal_symlinks, flags):
         return False
 
     # Build AppImage

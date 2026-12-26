@@ -14,6 +14,7 @@ from joybox import environment
 from joybox import fileops
 from joybox import gui
 from joybox import hashutil
+from fakes import flat_options
 
 ###########################################################
 # Emulator seams
@@ -59,7 +60,7 @@ class Recorder:
 
     def tagged(self, tag):
         def record(**kwargs):
-            return self(release = tag, **kwargs)
+            return self(release = tag, **flat_options(kwargs))
         return record
 
     def values(self, *keys):
@@ -75,7 +76,7 @@ class Release:
         self.failures = set()
 
     def __call__(self, **kwargs):
-        self.calls.append(kwargs)
+        self.calls.append(flat_options(kwargs))
         return len(self.calls) not in self.failures
 
 

@@ -4,6 +4,7 @@ from joybox import logger
 from joybox import release
 from joybox import programs
 from joybox import emulatorbase
+from joybox import webfetch
 
 # Config files
 config_files = {}
@@ -25,13 +26,13 @@ def download_platform_release(platform, setup_params):
     success = release.download_github_release(
         github_user = "Ryujinx",
         github_repo = "release-channel-master",
-        starts_with = "ryujinx",
-        ends_with = ends_with,
-        search_file = search_file,
-        install_name = "Ryujinx",
-        install_dir = programs.get_program_install_dir("Ryujinx", platform),
-        backups_dir = programs.get_program_backup_dir("Ryujinx", platform),
-        locker_type = setup_params.locker_type,
+        match = webfetch.UrlMatch("ryujinx", ends_with),
+        target = release.InstallTarget(
+            install_name = "Ryujinx",
+            install_dir = programs.get_program_install_dir("Ryujinx", platform),
+            backups_dir = programs.get_program_backup_dir("Ryujinx", platform),
+            locker_type = setup_params.locker_type),
+        contents = release.ReleaseContents(search_file = search_file),
         flags = setup_params.flags)
     if not success:
         logger.log_error("Could not setup Ryujinx")
@@ -87,9 +88,8 @@ class Ryujinx(emulatorbase.EmulatorBase):
         if programs.should_program_be_installed("Ryujinx", "windows"):
             success = release.setup_stored_release(
                 archive_dir = programs.get_program_backup_dir("Ryujinx", "windows"),
-                install_name = "Ryujinx",
-                install_dir = programs.get_program_install_dir("Ryujinx", "windows"),
-                search_file = "Ryujinx.exe",
+                target = release.InstallTarget("Ryujinx", programs.get_program_install_dir("Ryujinx", "windows")),
+                contents = release.ReleaseContents(search_file = "Ryujinx.exe"),
                 flags = setup_params.flags)
             if not success:
                 logger.log_error("Could not setup Ryujinx")
@@ -99,9 +99,8 @@ class Ryujinx(emulatorbase.EmulatorBase):
         if programs.should_program_be_installed("Ryujinx", "linux"):
             success = release.setup_stored_release(
                 archive_dir = programs.get_program_backup_dir("Ryujinx", "linux"),
-                install_name = "Ryujinx",
-                install_dir = programs.get_program_install_dir("Ryujinx", "linux"),
-                search_file = "Ryujinx.sh",
+                target = release.InstallTarget("Ryujinx", programs.get_program_install_dir("Ryujinx", "linux")),
+                contents = release.ReleaseContents(search_file = "Ryujinx.sh"),
                 flags = setup_params.flags)
             if not success:
                 logger.log_error("Could not setup Ryujinx")

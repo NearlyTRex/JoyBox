@@ -192,8 +192,8 @@ def test_run_flags_reach_the_pack_and_the_backup(builder, backups, flag):
 
 def test_appimage_build_options_reach_the_source_build(builder, monkeypatch):
     seen = []
-    monkeypatch.setattr(sourcebuild, "build_from_source", lambda **kwargs: seen.append(kwargs) or None)
+    monkeypatch.setattr(sourcebuild, "build_from_source", lambda recipe, **kwargs: seen.append(recipe) or None)
 
     assert build_appimage(builder, release_branch = "stable", build_dir = "Build") is False
-    assert seen[0]["release_branch"] == "stable"
-    assert seen[0]["build_dir"] == "Build"
+    assert seen[0].release_branch == "stable"
+    assert seen[0].build_dir == "Build"

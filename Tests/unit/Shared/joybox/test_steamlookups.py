@@ -73,8 +73,8 @@ def test_a_trailer_is_looked_for_as_a_video_file(reachable, monkeypatch):
     monkeypatch.setattr(steamlookups.webfetch, "get_matching_url", get_matching_url)
     steamlookups.get_steam_trailer(STEAM_APPID)
 
-    assert seen["ends_with"] == ".mp4"
-    assert seen["starts_with"].startswith("https://video.")
+    assert seen["match"].ends_with == ".mp4"
+    assert seen["match"].starts_with.startswith("https://video.")
 
 
 def test_no_trailer_anywhere_is_nothing(reachable, monkeypatch):

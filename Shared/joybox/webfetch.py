@@ -1,6 +1,7 @@
 # Fetching a page's text, and finding the links on a page that match a pattern.
 
 # Imports
+import dataclasses
 import importlib
 import re
 import urllib.parse
@@ -11,6 +12,14 @@ from joybox import runoptions
 from joybox import runtime
 from joybox import strings
 from joybox import webpage
+
+# Which links or file names to pick: what they start and end with, and whether the latest
+# is wanted rather than the first
+@dataclasses.dataclass(frozen = True)
+class UrlMatch:
+    starts_with: str = ""
+    ends_with: str = ""
+    get_latest: bool = False
 
 # Get requests, imported on first use
 def _get_requests():
@@ -211,28 +220,26 @@ def find_potential_page_urls(parser, base_url):
 def get_natural_sort_key(value):
     return [int(token) if token.isdigit() else token.lower() for token in re.split(r"(\d+)", value)]
 
-# First url on the page matching starts_with and ends_with, or with get_latest the one whose
-# last path segment sorts highest naturally; None when nothing matches
+# First url on the page the match fits, or with its get_latest the one whose last path
+# segment sorts highest naturally; None when nothing matches
 def get_matching_url(
     url,
     base_url,
+    match = UrlMatch(),
     params = None,
-    starts_with = "",
-    ends_with = "",
-    get_latest = False,
     flags = runoptions.CallFlags()):
 
     # Log attempt
     if flags.verbose:
-        _log_url_search(url, base_url, params, starts_with, ends_with, get_latest)
+        _log_url_search(url, base_url, params, match)
 
     # Find potential matching archive urls
     potential_urls = get_matching_urls(
         url = url,
         base_url = base_url,
         params = params,
-        starts_with = starts_with,
-        ends_with = ends_with,
+        starts_with = match.starts_with,
+        ends_with = match.ends_with,
         flags = flags)
 
     # Did not find any matching release
@@ -244,7 +251,7 @@ def get_matching_url(
         logger.log_info("GetMatchingUrl: Found %d potential URL(s)" % len(potential_urls))
 
     # Select final url
-    return _select_matching_url(potential_urls, get_latest, flags)
+    return _select_matching_url(potential_urls, match.get_latest, flags)
 
 # The latest of the urls when get_latest, else the first
 def _select_matching_url(potential_urls, get_latest, flags):
@@ -259,13 +266,13 @@ def _select_matching_url(potential_urls, get_latest, flags):
     return matching_url
 
 # Log the page, base, pattern and selection a single url search runs with
-def _log_url_search(url, base_url, params, starts_with, ends_with, get_latest):
+def _log_url_search(url, base_url, params, match):
     logger.log_info("GetMatchingUrl: Searching for matching URL")
     logger.log_info("  URL: %s" % url)
     logger.log_info("  Base URL: %s" % base_url)
-    logger.log_info("  Starts with: '%s'" % starts_with)
-    logger.log_info("  Ends with: '%s'" % ends_with)
-    logger.log_info("  Get latest: %s" % get_latest)
+    logger.log_info("  Starts with: '%s'" % match.starts_with)
+    logger.log_info("  Ends with: '%s'" % match.ends_with)
+    logger.log_info("  Get latest: %s" % match.get_latest)
     if params:
         logger.log_info("  Params: %s" % params)
 

@@ -214,13 +214,12 @@ def test_verbose_matching_returns_the_same_urls(page):
 # Picking one url
 ###########################################################
 
-def pick(page, html, **kwargs):
+def pick(page, html, get_latest = False, **kwargs):
     page["html"] = html
     return webfetch.get_matching_url(
         url = "https://releases.example/list",
         base_url = "https://releases.example",
-        starts_with = "https://cdn",
-        ends_with = r"\.zip",
+        match = webfetch.UrlMatch("https://cdn", r"\.zip", get_latest = get_latest),
         **kwargs)
 
 
@@ -418,8 +417,7 @@ def test_the_first_match_is_taken_by_default(page):
     found = webfetch.get_matching_url(
         url = "https://releases.example/list",
         base_url = "https://releases.example",
-        starts_with = "https://cdn",
-        ends_with = r"\.zip")
+        match = webfetch.UrlMatch("https://cdn", r"\.zip"))
 
     assert found == "https://cdn.example/app-1.0.zip"
 
@@ -436,9 +434,7 @@ def test_the_latest_release_can_be_asked_for(page):
     found = webfetch.get_matching_url(
         url = "https://releases.example/list",
         base_url = "https://releases.example",
-        starts_with = "https://cdn",
-        ends_with = r"\.zip",
-        get_latest = True)
+        match = webfetch.UrlMatch("https://cdn", r"\.zip", get_latest = True))
 
     assert found == "https://cdn.example/app-3.0.zip"
 
@@ -449,5 +445,4 @@ def test_nothing_matching_yields_nothing(page):
     assert webfetch.get_matching_url(
         url = "https://releases.example/list",
         base_url = "https://releases.example",
-        starts_with = "https://cdn",
-        ends_with = r"\.zip") is None
+        match = webfetch.UrlMatch("https://cdn", r"\.zip")) is None

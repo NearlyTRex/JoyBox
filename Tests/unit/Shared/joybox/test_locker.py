@@ -500,33 +500,18 @@ def test_one_failed_locker_does_not_stop_the_others(backends, monkeypatch, tmp_p
     assert len(local_backend(backends).copied) == 1
 
 
-def test_a_backup_can_remove_the_source_afterwards(backends, monkeypatch, tmp_path):
-    # The source is usually a staged copy that costs disk space, and this is
-    # the only thing that cleans it up.
-    source = tmp_path / "Game.zip"
-    source.write_text("data")
-    removed = []
-    monkeypatch.setattr(
-        locker.fileops, "remove_file_or_directory",
-        lambda src, **kwargs: removed.append(src))
-
-    assert locker.backup(
-        str(source), "Games/Game.zip", locker_type = REMOTE, delete_afterwards = True) is True
-    assert removed == [str(source)]
-
-
-def test_a_failed_backup_keeps_the_source(backends, monkeypatch, tmp_path):
+@pytest.mark.parametrize("result", [True, False])
+def test_a_backup_keeps_the_source(backends, monkeypatch, tmp_path, result):
     source = tmp_path / "Game.zip"
     source.write_text("data")
 
     def fail(*args, **kwargs):
-        raise AssertionError("the source must survive a failed backup")
+        raise AssertionError("the source must survive a backup")
 
     monkeypatch.setattr(locker.fileops, "remove_file_or_directory", fail)
-    remote_backend(backends).result = False
+    remote_backend(backends).result = result
 
-    assert locker.backup(
-        str(source), "Games/Game.zip", locker_type = REMOTE, delete_afterwards = True) is False
+    assert locker.backup(str(source), "Games/Game.zip", locker_type = REMOTE) is result
 
 
 def test_a_backup_can_be_encrypted(backends, encryption, tmp_path):

@@ -42,7 +42,8 @@ def test_tools_and_emulators_download_releases():
 
 @pytest.mark.parametrize("call", find_download_calls())
 def test_every_setup_download_passes_its_locker(call):
-    keywords = {keyword.arg: keyword.value for keyword in call.keywords}
+    target = next(keyword.value for keyword in call.keywords if keyword.arg == "target")
+    keywords = {keyword.arg: keyword.value for keyword in target.keywords}
 
     assert "locker_type" in keywords
     assert ast.unparse(keywords["locker_type"]) == "setup_params.locker_type"

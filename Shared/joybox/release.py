@@ -1,5 +1,6 @@
 # Imports
 import contextlib
+import dataclasses
 import os
 import os.path
 
@@ -17,6 +18,36 @@ from joybox import network
 from joybox import paths
 from joybox import locker
 
+# Where a release is installed and under what name, and where its archive is backed up
+@dataclasses.dataclass(frozen = True)
+class InstallTarget:
+    install_name: str
+    install_dir: str | None
+    backups_dir: str | None = None
+    locker_type: str | None = None
+    skip_autobackup: bool = False
+
+    # Whether the archive or build is to be backed up
+    def wants_backup(self):
+        return not self.skip_autobackup and paths.is_path_valid(self.backups_dir)
+
+# What is installed from a release: the folder holding search_file or only install_files,
+# the chmod and rename entries applied, and the release type when its name does not tell
+@dataclasses.dataclass(frozen = True)
+class ReleaseContents:
+    search_file: str | None = None
+    install_files: list | None = None
+    chmod_files: list | None = None
+    rename_files: list | None = None
+    release_type: str | None = None
+
+# Which stored archive to install: the one named like preferred_archive, else the first or last
+@dataclasses.dataclass(frozen = True)
+class StoredChoice:
+    preferred_archive: str | None = None
+    use_first_found: bool = False
+    use_last_found: bool = True
+
 # Backups that failed this run. A copy in a locker is there to reinstall from
 # offline, so its failure is reported but never undoes an install that worked.
 failed_backups = []
@@ -32,41 +63,34 @@ def remove_temporary_directory(tmp_dir, flags = runoptions.CallFlags()):
         src = tmp_dir,
         flags = flags.having(exit_on_failure = False))
 
-# Archive picked from those found in archive_dir: the first whose name contains preferred_archive, else the first or last
+# Archive picked from those found in archive_dir: the first whose name contains the choice's preferred_archive, else the first or last
 # None with an error when there are none or the pick does not exist
-def select_stored_archive(archive_dir, preferred_archive, use_first_found, use_last_found):
+def select_stored_archive(archive_dir, choice):
     potential_archives = paths.build_file_list(archive_dir)
     if len(potential_archives) == 0:
         logger.log_error("No available archives found in '%s'" % archive_dir)
         return None
     selected_archive = ""
-    if isinstance(preferred_archive, str) and len(preferred_archive) > 0:
+    if isinstance(choice.preferred_archive, str) and len(choice.preferred_archive) > 0:
         for archive_path in potential_archives:
-            if preferred_archive in paths.get_filename_file(archive_path):
+            if choice.preferred_archive in paths.get_filename_file(archive_path):
                 selected_archive = archive_path
                 break
-    elif use_first_found:
+    elif choice.use_first_found:
         selected_archive = potential_archives[0]
-    elif use_last_found:
+    elif choice.use_last_found:
         selected_archive = potential_archives[-1]
     if not os.path.exists(selected_archive):
         logger.log_error("No archive could be selected")
         return None
     return selected_archive
 
-# Install a release archive already in archive_dir, picked by name or as the first or last found; True when skipping a missing locker copy
+# Install a release archive already in archive_dir, picked by the choice; True when skipping a missing locker copy
 def setup_stored_release(
     archive_dir,
-    install_name,
-    install_dir,
-    preferred_archive = None,
-    use_first_found = False,
-    use_last_found = True,
-    search_file = None,
-    install_files = None,
-    chmod_files = None,
-    rename_files = None,
-    release_type = None,
+    target,
+    contents = ReleaseContents(),
+    choice = StoredChoice(),
     skip_if_missing = False,
     flags = runoptions.CallFlags()):
 
@@ -74,39 +98,20 @@ def setup_stored_release(
     # This treats a missing directory, an empty directory, or a directory holding
     # only non-archive files all as "nothing to install" so setup can continue.
     if skip_if_missing and not has_stored_archive(archive_dir):
-        logger.log_warning("Skipping %s: no stored archives available in '%s' (locker not downloaded?)" % (install_name, archive_dir))
+        logger.log_warning("Skipping %s: no stored archives available in '%s' (locker not downloaded?)" % (target.install_name, archive_dir))
         return True
 
     # Select archive file and set it up
-    return setup_selected_release(
-        select_stored_archive(archive_dir, preferred_archive, use_first_found, use_last_found),
-        install_name, install_dir,
-        search_file = search_file, install_files = install_files, chmod_files = chmod_files,
-        rename_files = rename_files, release_type = release_type,
+    archive_file = select_stored_archive(archive_dir, choice)
+    if archive_file is None:
+        return False
+    return setup_general_release(
+        archive_file = archive_file, target = target, contents = contents,
         flags = flags)
 
 # Whether archive_dir holds any archive; False for a missing directory
 def has_stored_archive(archive_dir):
     return any(archiveinfo.is_archive(potential_archive) for potential_archive in paths.build_file_list(archive_dir))
-
-# Install archive_file as setup_general_release does, without a backup; False when no archive was selected
-def setup_selected_release(
-    archive_file,
-    install_name,
-    install_dir,
-    search_file = None,
-    install_files = None,
-    chmod_files = None,
-    rename_files = None,
-    release_type = None,
-    flags = runoptions.CallFlags()):
-    if archive_file is None:
-        return False
-    return setup_general_release(
-        archive_file = archive_file, install_name = install_name, install_dir = install_dir,
-        search_file = search_file, install_files = install_files, chmod_files = chmod_files,
-        rename_files = rename_files, release_type = release_type,
-        flags = flags)
 
 # Release type an archive's name implies: archive for zip, 7z, rar and tarballs, program for exe and AppImage; None otherwise
 def guess_release_type(archive_file):
@@ -269,25 +274,23 @@ def rename_release_file(
 def install_release_files(
     search_dir,
     install_dir,
-    install_files,
-    chmod_files,
-    rename_files,
+    contents,
     flags = runoptions.CallFlags()):
 
     # Copy release files
-    if not copy_release_files(search_dir, install_dir, install_files or [], flags = flags):
+    if not copy_release_files(search_dir, install_dir, contents.install_files or [], flags = flags):
         return False
 
     # Chmod files
-    if isinstance(chmod_files, list) and chmod_files:
+    if isinstance(contents.chmod_files, list) and contents.chmod_files:
         for filename in paths.build_file_list(install_dir):
-            if not chmod_release_file(filename, chmod_files, flags = flags):
+            if not chmod_release_file(filename, contents.chmod_files, flags = flags):
                 return False
 
     # Rename files
-    if isinstance(rename_files, list) and rename_files:
+    if isinstance(contents.rename_files, list) and contents.rename_files:
         for filename in paths.build_file_list(install_dir):
-            if not rename_release_file(filename, rename_files, flags = flags):
+            if not rename_release_file(filename, contents.rename_files, flags = flags):
                 return False
     return True
 
@@ -304,90 +307,67 @@ def backup_release_archive(
     if not success:
         note_failed_backup(backup_dest)
 
-# Create install_dir, stage the release in tmp_dir_result and install its files there with the chmod and rename entries; False on failure
+# Create the install dir, stage the release in tmp_dir_result and install its contents there; False on failure
 def unpack_release(
     archive_file,
-    install_name,
-    install_dir,
+    target,
+    contents,
     tmp_dir_result,
-    search_file = None,
-    install_files = None,
-    chmod_files = None,
-    rename_files = None,
-    release_type = None,
     flags = runoptions.CallFlags()):
 
     # Create install dir if necessary
     if not fileops.make_directory(
-        src = install_dir,
+        src = target.install_dir,
         flags = flags):
-        logger.log_error("Unable to create install directory %s" % install_dir)
+        logger.log_error("Unable to create install directory %s" % target.install_dir)
         return False
 
     # Stage the release, then refine search dir if we are looking for a particular file
     staged = stage_release(
-        archive_file, install_name, tmp_dir_result, release_type,
+        archive_file, target.install_name, tmp_dir_result, contents.release_type,
         flags = flags)
     if not staged:
         return False
     search_dir, staged_install_files = staged
     if staged_install_files is not None:
-        install_files = staged_install_files
-    search_dir = find_release_search_dir(search_dir, search_file)
+        contents = dataclasses.replace(contents, install_files = staged_install_files)
+    search_dir = find_release_search_dir(search_dir, contents.search_file)
 
     # Copy, chmod and rename release files
     return install_release_files(
-        search_dir, install_dir, install_files, chmod_files, rename_files,
+        search_dir, target.install_dir, contents,
         flags = flags)
 
 # Install a release using an existing temporary directory
 def install_general_release(
     archive_file,
-    install_name,
-    install_dir,
+    target,
+    contents,
     tmp_dir_result,
-    search_file = None,
-    backups_dir = None,
-    install_files = None,
-    chmod_files = None,
-    rename_files = None,
-    release_type = None,
-    locker_type = None,
-    skip_autobackup = False,
     flags = runoptions.CallFlags()):
 
     # Unpack and install release files
     if not unpack_release(
-        archive_file, install_name, install_dir, tmp_dir_result,
-        search_file = search_file, install_files = install_files, chmod_files = chmod_files,
-        rename_files = rename_files, release_type = release_type,
+        archive_file, target, contents, tmp_dir_result,
         flags = flags):
         return False
 
     # Backup files
-    if not skip_autobackup and paths.is_path_valid(backups_dir):
+    if target.wants_backup():
         backup_release_archive(
-            archive_file, backups_dir, locker_type,
+            archive_file, target.backups_dir, target.locker_type,
             flags = flags)
 
     # Check result
     if flags.pretend_run:
         return True
-    return paths.does_directory_contain_files(install_dir)
+    return paths.does_directory_contain_files(target.install_dir)
 
-# Install a local release archive into install_dir by way of a temporary directory; True when install_dir ends up with files
+# Install a local release archive by way of a temporary directory; True when its install dir ends up with files
 def setup_general_release(
     archive_file,
-    install_name,
-    install_dir,
-    search_file = None,
-    backups_dir = None,
-    install_files = None,
-    chmod_files = None,
-    rename_files = None,
-    release_type = None,
-    locker_type = None,
-    skip_autobackup = False,
+    target,
+    contents = ReleaseContents(),
     flags = runoptions.CallFlags()):
 
     # Install release from a temporary directory
@@ -397,17 +377,9 @@ def setup_general_release(
             return False
         return install_general_release(
             archive_file = archive_file,
-            install_name = install_name,
-            install_dir = install_dir,
+            target = target,
+            contents = contents,
             tmp_dir_result = tmp_dir_result,
-            search_file = search_file,
-            backups_dir = backups_dir,
-            install_files = install_files,
-            chmod_files = chmod_files,
-            rename_files = rename_files,
-            release_type = release_type,
-            locker_type = locker_type,
-            skip_autobackup = skip_autobackup,
             flags = flags)
 
 # Download archive_url into a temporary directory kept for the block; yields its path, or None with an error on failure
@@ -437,16 +409,8 @@ def download_release_archive(archive_url, tmp_dir_result, flags = runoptions.Cal
 # Download a release archive by URL into a temporary directory and install it from there
 def download_general_release(
     archive_url,
-    install_name,
-    install_dir,
-    search_file = None,
-    backups_dir = None,
-    install_files = None,
-    chmod_files = None,
-    rename_files = None,
-    release_type = None,
-    locker_type = None,
-    skip_autobackup = False,
+    target,
+    contents = ReleaseContents(),
     flags = runoptions.CallFlags()):
 
     # Download release into a temporary directory and set it up from there
@@ -457,10 +421,7 @@ def download_general_release(
 
         # Setup release
         return setup_general_release(
-            archive_file = archive_file, install_name = install_name, install_dir = install_dir,
-            search_file = search_file, backups_dir = backups_dir, install_files = install_files,
-            chmod_files = chmod_files, rename_files = rename_files, release_type = release_type,
-            locker_type = locker_type, skip_autobackup = skip_autobackup,
+            archive_file = archive_file, target = target, contents = contents,
             flags = flags)
 
 # Every asset of the releases that has a name and a download URL, as (name, url) pairs
@@ -487,18 +448,16 @@ def find_github_asset_url(release_json_list, starts_with, ends_with):
             return url
     return ""
 
-# Download URL of the first asset matching the prefix and suffix in the repo's releases, or only its latest; "" with an error when none
+# Download URL of the first asset the match fits in the repo's releases, or only its latest; "" with an error when none
 def find_github_release_url(
     github_user,
     github_repo,
-    starts_with,
-    ends_with,
-    get_latest = False,
+    match,
     flags = runoptions.CallFlags()):
 
     # Get github url
     github_url = "https://api.github.com/repos/%s/%s/releases" % (github_user, github_repo)
-    if get_latest:
+    if match.get_latest:
         github_url = "https://api.github.com/repos/%s/%s/releases/latest" % (github_user, github_repo)
 
     # Get release json list
@@ -512,55 +471,50 @@ def find_github_release_url(
         release_json_list = [release_json_list]
 
     # Find matching archive url
-    archive_url = find_github_asset_url(release_json_list, starts_with, ends_with)
+    archive_url = find_github_asset_url(release_json_list, match.starts_with, match.ends_with)
     if not archive_url:
-        logger.log_error("Unable to find any release from '%s' matching start='%s' and end='%s'" % (github_url, starts_with, ends_with))
+        logger.log_error("Unable to find any release from '%s' matching start='%s' and end='%s'" % (github_url, match.starts_with, match.ends_with))
     return archive_url
 
-# Install the first GitHub release asset whose name has the given prefix and suffix, from all releases or only the latest
-# release_options are download_general_release's install options
+# Install the first GitHub release asset whose name the match fits, from all releases or only the latest
 def download_github_release(
     github_user,
     github_repo,
-    starts_with,
-    ends_with,
-    get_latest = False,
-    flags = runoptions.CallFlags(),
-    **release_options):
+    match,
+    target,
+    contents = ReleaseContents(),
+    flags = runoptions.CallFlags()):
 
     # Find matching archive url
     archive_url = find_github_release_url(
-        github_user, github_repo, starts_with, ends_with,
-        get_latest = get_latest, flags = flags)
+        github_user, github_repo, match,
+        flags = flags)
     if not archive_url:
         return False
 
     # Download release
     return download_general_release(
-        archive_url = archive_url,
-        flags = flags, **release_options)
+        archive_url = archive_url, target = target, contents = contents,
+        flags = flags)
 
-# Install the release a web page links to, the link chosen by its prefix and suffix
-# release_options are download_general_release's install options
+# Install the release a web page links to, the link chosen by the match
 def download_webpage_release(
     webpage_url,
     webpage_base_url,
-    starts_with,
-    ends_with,
-    get_latest = False,
-    flags = runoptions.CallFlags(),
-    **release_options):
+    match,
+    target,
+    contents = ReleaseContents(),
+    flags = runoptions.CallFlags()):
 
     # Get archive url
     archive_url = webfetch.get_matching_url(
-        url = webpage_url, base_url = webpage_base_url,
-        starts_with = starts_with, ends_with = ends_with, get_latest = get_latest,
+        url = webpage_url, base_url = webpage_base_url, match = match,
         flags = flags)
     if not archive_url:
-        logger.log_error("Unable to find any release from '%s' matching start='%s' and end='%s'" % (webpage_url, starts_with, ends_with))
+        logger.log_error("Unable to find any release from '%s' matching start='%s' and end='%s'" % (webpage_url, match.starts_with, match.ends_with))
         return False
 
     # Download release
     return download_general_release(
-        archive_url = archive_url,
-        flags = flags, **release_options)
+        archive_url = archive_url, target = target, contents = contents,
+        flags = flags)

@@ -20,6 +20,7 @@
 # download filled the install dir.
 
 # Imports
+import dataclasses
 import re
 
 # Local imports
@@ -33,6 +34,7 @@ from joybox import programs
 from joybox import release
 from joybox import requirements
 from joybox import sourcebuild
+from joybox import webfetch
 
 # A step argument that names a key of the program's own config
 PROGRAM_CONFIG_VALUE = re.compile(r"^\{program_config:([A-Za-z0-9_]+)\}$")
@@ -53,6 +55,19 @@ STEP_KINDS = {
     "github_archive": (network, "archive_github_repository"),
     "tool_requirements": (requirements, "setup_tool_requirements"),
     "tool_requirements_offline": (requirements, "setup_tool_requirements_offline"),
+}
+
+# The options objects each kind's function takes, by parameter name; a step gives their fields flat
+STEP_OPTIONS = {
+    "webpage_release": {"match": webfetch.UrlMatch, "target": release.InstallTarget, "contents": release.ReleaseContents},
+    "github_release": {"match": webfetch.UrlMatch, "target": release.InstallTarget, "contents": release.ReleaseContents},
+    "general_release": {"target": release.InstallTarget, "contents": release.ReleaseContents},
+    "appimage_build": {
+        "recipe": sourcebuild.SourceRecipe, "target": release.InstallTarget, "layout": sourcebuild.AppImageLayout},
+    "binary_build": {
+        "recipe": sourcebuild.SourceRecipe, "output": sourcebuild.BuiltOutput, "target": release.InstallTarget},
+    "stored_release": {
+        "target": release.InstallTarget, "contents": release.ReleaseContents, "choice": release.StoredChoice},
 }
 
 # Kinds that download a release or build one, filed under the backups dir
@@ -126,6 +141,16 @@ def fill_argument(family, name, key, value, platform = None):
         return value
     return get_program_config_argument(family, name, value, platform)
 
+# The arguments with those that belong to one of the kind's options objects gathered into it
+def group_arguments(kind, arguments):
+    grouped = {}
+    gathered = set()
+    for name, options_class in STEP_OPTIONS.get(kind, {}).items():
+        fields = {field.name for field in dataclasses.fields(options_class)} & arguments.keys()
+        grouped[name] = options_class(**{field: arguments[field] for field in fields})
+        gathered |= fields
+    return {**{key: value for key, value in arguments.items() if key not in gathered}, **grouped}
+
 # Run one step; False when its kind's function reports a failure
 def run_step(family, name, step, setup_params):
     if step.get("kind") not in STEP_KINDS:
@@ -136,7 +161,7 @@ def run_step(family, name, step, setup_params):
         for key, value in step.items() if key not in STEP_KEYS}
     arguments.update({key: value for key, value in get_added_arguments(program, step, setup_params).items() if key not in arguments})
     module, function_name = STEP_KINDS[step["kind"]]
-    return getattr(module, function_name)(**arguments)
+    return getattr(module, function_name)(**group_arguments(step["kind"], arguments))
 
 # Steps split into runs of the same program, target and platform, in order
 def group_steps(steps):

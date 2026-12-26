@@ -100,7 +100,7 @@ def test_the_video_is_the_embedded_youtube_link(itchio_store, browser, monkeypat
 
     assert url == "https://www.youtube.com/embed/abc"
     assert seen["url"] == GAME_URL
-    assert seen["starts_with"] == "https://www.youtube.com/embed"
+    assert seen["match"].starts_with == "https://www.youtube.com/embed"
     assert browser.connects == []
 
 

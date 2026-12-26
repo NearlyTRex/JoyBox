@@ -40,8 +40,9 @@ def get_steam_trailer(
         asset_url = webfetch.get_matching_url(
             url = get_steam_page(appid),
             base_url = "https://video.%s.steamstatic.com/store_trailers" % cdn_type.lower(),
-            starts_with = "https://video.%s.steamstatic.com/store_trailers" % cdn_type.lower(),
-            ends_with = ".mp4",
+            match = webfetch.UrlMatch(
+                starts_with = "https://video.%s.steamstatic.com/store_trailers" % cdn_type.lower(),
+                ends_with = ".mp4"),
             flags = flags)
         if asset_url:
             return asset_url

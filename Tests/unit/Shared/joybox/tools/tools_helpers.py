@@ -12,6 +12,7 @@ from joybox import requirements
 from joybox import runoptions
 from joybox import sourcebuild
 from joybox import toolbase
+from fakes import flat_options
 
 # Every helper a tool's setup, offline setup or configure hands work to
 SEAMS = {
@@ -68,7 +69,7 @@ class Steps:
 
     def seam(self, name):
         def step(*args, **kwargs):
-            self.calls.append((name, kwargs))
+            self.calls.append((name, flat_options(kwargs)))
             return len(self.calls) - 1 != self.fail_at
         return step
 

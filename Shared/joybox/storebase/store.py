@@ -367,8 +367,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         return webfetch.get_matching_url(
             url = page_url,
             base_url = self.PAGE_VIDEO_BASE_URL,
-            starts_with = YOUTUBE_EMBED_URL,
-            ends_with = self.PAGE_VIDEO_ENDS_WITH,
+            match = webfetch.UrlMatch(YOUTUBE_EMBED_URL, self.PAGE_VIDEO_ENDS_WITH),
             flags = flags)
 
     ############################################################

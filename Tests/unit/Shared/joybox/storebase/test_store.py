@@ -8,6 +8,7 @@ import pytest
 
 # Local imports
 from joybox import runoptions
+from joybox import webfetch
 from joybox import config, paths, storebase
 from storebase_helpers import IDENTIFIER_ACCESSORS, SampleStore
 
@@ -672,8 +673,7 @@ def test_a_page_video_store_takes_videos_from_the_game_page(asset_finders):
     assert asset_finders[0][0] == "page"
     assert asset_finders[0][1]["url"] == "page_url"
     assert asset_finders[0][1]["base_url"] == "https://store.example.com"
-    assert asset_finders[0][1]["starts_with"] == storebase.YOUTUBE_EMBED_URL
-    assert asset_finders[0][1]["ends_with"] == "api=1"
+    assert asset_finders[0][1]["match"] == webfetch.UrlMatch(storebase.YOUTUBE_EMBED_URL, "api=1")
 
 
 def test_a_page_video_store_looks_up_no_other_asset_types(asset_finders):
