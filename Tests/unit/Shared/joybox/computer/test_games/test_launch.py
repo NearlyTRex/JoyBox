@@ -124,14 +124,14 @@ def test_a_game_prefix_links_the_cache_and_saves(launch):
     computer.launch_computer_game(game)
     created = options.prefix_calls[0]
 
-    assert created["prefix_name"] == config.PrefixType.GAME
-    assert created["prefix_dir"] == "/saves/Game"
-    assert created["general_prefix_dir"] == "/saves/General"
-    assert created["linked_prefix"] is True
-    assert created["clean_existing"] is False
-    assert created["other_links"] == [
+    assert created["identity"].prefix_name == config.PrefixType.GAME
+    assert created["identity"].prefix_dir == "/saves/Game"
+    assert created["identity"].general_prefix_dir == "/saves/General"
+    assert created["contents"].linked_prefix is True
+    assert created["contents"].clean_existing is False
+    assert created["contents"].other_links == [
         {"from": computer.games.paths.join_paths(game.cache_dir, "Data"), "to": "Data"}]
-    assert (created["is_wine_prefix"], created["is_sandboxie_prefix"]) == (True, False)
+    assert (created["identity"].is_wine_prefix, created["identity"].is_sandboxie_prefix) == (True, False)
 
 
 def test_the_prefix_is_made_behind_a_loading_window(launch):

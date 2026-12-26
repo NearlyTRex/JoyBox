@@ -10,8 +10,9 @@ from joybox import prefixlayout
 # that is absent leaves a literal token string in a path.
 ###########################################################
 
-def build(**kwargs):
-    return prefixlayout.build_token_map(**kwargs)
+def build(disc_files = (), disc_base_dir = None, use_drive_letters = False, **kwargs):
+    return prefixlayout.build_token_map(
+        discs = prefixlayout.DiscSources(disc_files, disc_base_dir, use_drive_letters), **kwargs)
 
 
 def test_an_empty_token_map_is_built():

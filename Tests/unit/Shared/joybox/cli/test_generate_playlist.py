@@ -29,9 +29,8 @@ def test_tree_is_the_default_and_writes_to_the_output(tool, tmp_path):
     assert tool.tree.calls == [{
         "source_dir": str(tmp_path),
         "output_file": output,
-        "extensions": [".mp3", ".flac"],
-        "allow_empty_lists": False,
-        "allow_single_lists": True,
+        "options": generate_playlist.playlist.PlaylistOptions(
+            extensions = [".mp3", ".flac"], allow_empty_lists = False, allow_single_lists = True),
         "flags": runoptions.CallFlags()}]
     assert tool.local.calls == []
 
@@ -41,9 +40,8 @@ def test_local_writes_a_playlist_per_directory(tool, tmp_path):
 
     assert tool.local.calls == [{
         "source_dir": str(tmp_path),
-        "extensions": [".mp3"],
-        "allow_empty_lists": True,
-        "allow_single_lists": False,
+        "options": generate_playlist.playlist.PlaylistOptions(
+            extensions = [".mp3"], allow_empty_lists = True, allow_single_lists = False),
         "flags": runoptions.CallFlags(pretend_run = True)}]
     assert tool.tree.calls == []
 

@@ -4,6 +4,7 @@
 
 # Imports
 import copy
+import dataclasses
 import getpass
 
 # Local imports
@@ -95,10 +96,17 @@ def get_disc_token(disc_file):
             return disc_token
     return config.TOKEN_DISC_MAIN_ROOT
 
-# Map each disc's token to its drive letter in order, its path under disc_base_dir, or its bare name;
+# A game's disc files, the folder they are found under, and whether they get drive letters
+@dataclasses.dataclass(frozen = True)
+class DiscSources:
+    files: object = ()
+    base_dir: object = None
+    use_drive_letters: bool = False
+
+# Map each disc's token to its drive letter in order, its path under the discs' folder, or its bare name;
 # discs past the last free drive letter fall back to the path
-def add_disc_tokens(token_map, disc_files, disc_base_dir, use_drive_letters):
-    for disc_letter_index, disc_file in enumerate(disc_files):
+def add_disc_tokens(token_map, discs):
+    for disc_letter_index, disc_file in enumerate(discs.files):
 
         # Get file basename
         disc_file_basename = paths.get_filename_basename(disc_file)
@@ -107,22 +115,20 @@ def add_disc_tokens(token_map, disc_files, disc_base_dir, use_drive_letters):
         disc_token_to_use = get_disc_token(disc_file)
 
         # Add entry
-        if use_drive_letters and disc_letter_index < len(config.drives_regular):
+        if discs.use_drive_letters and disc_letter_index < len(config.drives_regular):
             token_map[disc_token_to_use] = "%s:/" % config.drives_regular[disc_letter_index]
-        elif disc_base_dir:
-            token_map[disc_token_to_use] = paths.join_paths(disc_base_dir, disc_file_basename)
+        elif discs.base_dir:
+            token_map[disc_token_to_use] = paths.join_paths(discs.base_dir, disc_file_basename)
         else:
             token_map[disc_token_to_use] = disc_file_basename
 
-# Map path tokens to install, setup, hdd and per-disc roots; discs get drive letters in order when use_drive_letters is set
+# Map path tokens to install, setup, hdd and per-disc roots; discs get drive letters in order when they use them
 def build_token_map(
     store_install_dir = None,
     game_install_dir = None,
     setup_base_dir = None,
     hdd_base_dir = None,
-    disc_base_dir = None,
-    disc_files = (),
-    use_drive_letters = False):
+    discs = DiscSources()):
 
     # Create token map
     token_map = {}
@@ -140,7 +146,7 @@ def build_token_map(
         token_map[config.TOKEN_SCUMM_MAIN_ROOT] = paths.join_paths(hdd_base_dir, config.COMPUTER_FOLDER_SCUMM)
 
     # Add discs
-    add_disc_tokens(token_map, disc_files, disc_base_dir, use_drive_letters)
+    add_disc_tokens(token_map, discs)
 
     # Return token map
     return token_map

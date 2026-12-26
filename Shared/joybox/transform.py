@@ -1,4 +1,5 @@
 # Imports
+import dataclasses
 import os
 import os.path
 
@@ -19,6 +20,14 @@ from joybox import runoptions
 from joybox import xbox
 
 ###########################################################
+
+# Where a computer game is unpacked: the install image being made, its cached copy, and the
+# folder the game's files end up in
+@dataclasses.dataclass(frozen = True)
+class UnpackPaths:
+    install_file: str
+    cached_install_file: str
+    extract_dir: str
 
 # Find the archive packed by hand next to a game's files, for stores like Steam
 # that only send raw files: a 7z, the first part of a split 7z, or a self-extracting exe
@@ -71,74 +80,69 @@ def transform_computer_programs(
     game_subcategory = game_info.get_subcategory()
 
     # Get paths
-    output_extract_dir = paths.join_paths(output_dir, gamenaming.derive_regular_name_from_game_name(game_name))
-    output_install_file = paths.join_paths(output_dir, game_name + ".install")
     cached_install_dir = environment.get_cache_gaming_install_dir(game_category, game_subcategory, game_name)
-    cached_install_file = paths.join_paths(cached_install_dir, game_name + ".install")
+    unpack_paths = UnpackPaths(
+        install_file = paths.join_paths(output_dir, game_name + ".install"),
+        cached_install_file = paths.join_paths(cached_install_dir, game_name + ".install"),
+        extract_dir = paths.join_paths(output_dir, gamenaming.derive_regular_name_from_game_name(game_name)))
 
     # Make directories
     _make_output_dir(output_dir, flags)
     _make_output_dir(cached_install_dir, flags)
 
     # Unpack game files
-    error = _unpack_computer_game(
-        game_info, game_name, source_file, output_install_file, cached_install_file, output_extract_dir,
-        keep_setup_files, flags)
+    error = _unpack_computer_game(game_info, source_file, unpack_paths, keep_setup_files, flags)
     if error:
         return (False, error)
 
     # Touch index file
-    return _touch_raw_index(output_extract_dir, flags)
+    return _touch_raw_index(unpack_paths.extract_dir, flags)
 
 # Unpack a computer game from its pre-packaged archive when there is one, otherwise from its install image
 # Returns the error, or None on success
-def _unpack_computer_game(game_info, game_name, source_file, output_install_file, cached_install_file, output_extract_dir, keep_setup_files, flags):
+def _unpack_computer_game(game_info, source_file, unpack_paths, keep_setup_files, flags):
 
     # Get pre-packaged archive
-    prepackaged_archive = find_prepackaged_archive(source_file, game_name)
+    prepackaged_archive = find_prepackaged_archive(source_file, game_info.get_name())
 
     # Pre-packaged archive
     if paths.is_path_file(prepackaged_archive):
         success = archive.extract_archive(
             archive_file = prepackaged_archive,
-            extract_dir = output_extract_dir,
+            extract_dir = unpack_paths.extract_dir,
             flags = flags)
         return None if success else "Unable to extract game"
 
     # Normal installer files
-    return _unpack_installed_game(
-        game_info, source_file, output_install_file, cached_install_file, output_extract_dir,
-        keep_setup_files, flags)
+    return _unpack_installed_game(game_info, source_file, unpack_paths, keep_setup_files, flags)
 
-# Unpack the cached install image into output_extract_dir, first installing and caching it when missing
+# Unpack the cached install image into its extract folder, first installing and caching it when missing
 # Returns the error, or None on success
-def _unpack_installed_game(game_info, source_file, output_install_file, cached_install_file, output_extract_dir, keep_setup_files, flags):
+def _unpack_installed_game(game_info, source_file, unpack_paths, keep_setup_files, flags):
 
     # Check for existing install image
-    if not paths.does_path_exist(cached_install_file):
-        error = _create_cached_install_image(
-            game_info, source_file, output_install_file, cached_install_file,
-            keep_setup_files, flags)
+    if not paths.does_path_exist(unpack_paths.cached_install_file):
+        error = _create_cached_install_image(game_info, source_file, unpack_paths, keep_setup_files, flags)
         if error:
             return error
 
     # Unpack install image
     success = install.unpack_install_image(
-        input_image = cached_install_file,
-        output_dir = output_extract_dir,
+        input_image = unpack_paths.cached_install_file,
+        output_dir = unpack_paths.extract_dir,
         flags = flags)
     if not success:
         return "Unable to unpack install image"
     return None
 
 # Run the game's installers into an install image and move it to the install cache; the error, or None
-def _create_cached_install_image(game_info, source_file, output_install_file, cached_install_file, keep_setup_files, flags):
+def _create_cached_install_image(game_info, source_file, unpack_paths, keep_setup_files, flags):
 
     # Create install image
     success = computer.setup_computer_game(
         game_info = game_info,
         source_file = source_file,
-        output_image = output_install_file,
+        output_image = unpack_paths.install_file,
         keep_setup_files = keep_setup_files,
         flags = flags)
     if not success:
@@ -146,8 +150,8 @@ def _create_cached_install_image(game_info, source_file, output_install_file, ca
 
     # Backup install image
     success = filebulk.smart_transfer(
-        src = output_install_file,
-        dest = cached_install_file,
+        src = unpack_paths.install_file,
+        dest = unpack_paths.cached_install_file,
         delete_afterwards = True,
         transfer_options = fileops.TransferOptions(show_progress = True),
         flags = flags)

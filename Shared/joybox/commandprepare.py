@@ -70,9 +70,10 @@ def setup_prefix_command(
     if not new_options.has_ready_prefix():
         sandboxprefix.create_prefix(
             options = new_options,
-            is_wine_prefix = sandbox.should_be_run_via_wine(cmd),
-            is_sandboxie_prefix = sandbox.should_be_run_via_sandboxie(cmd),
-            prefix_name = config.PrefixType.DEFAULT,
+            identity = sandboxprefix.PrefixIdentity(
+                is_wine_prefix = sandbox.should_be_run_via_wine(cmd),
+                is_sandboxie_prefix = sandbox.should_be_run_via_sandboxie(cmd),
+                prefix_name = config.PrefixType.DEFAULT),
             flags = flags)
 
     # Setup prefix command

@@ -36,6 +36,12 @@ def main():
     # Get input path
     input_path = parser.get_input_path()
 
+    # Get playlist options
+    options = playlist.PlaylistOptions(
+        extensions = args.file_types.split(","),
+        allow_empty_lists = args.allow_empty_lists,
+        allow_single_lists = args.allow_single_lists)
+
     # Generate tree playlists
     if args.playlist_type == config.PlaylistType.TREE:
         if not args.output_path:
@@ -43,18 +49,14 @@ def main():
         playlist.generate_tree_playlist(
             source_dir = input_path,
             output_file = args.output_path,
-            extensions = args.file_types.split(","),
-            allow_empty_lists = args.allow_empty_lists,
-            allow_single_lists = args.allow_single_lists,
+            options = options,
             flags = runoptions.CallFlags.of(args))
 
     # Generate local playlists
     else:
         playlist.generate_local_playlists(
             source_dir = input_path,
-            extensions = args.file_types.split(","),
-            allow_empty_lists = args.allow_empty_lists,
-            allow_single_lists = args.allow_single_lists,
+            options = options,
             flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
