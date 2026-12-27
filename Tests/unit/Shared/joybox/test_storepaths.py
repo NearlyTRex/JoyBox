@@ -158,6 +158,24 @@ def test_a_path_with_one_root_is_unchanged():
     assert storepaths.drop_repeated_root(path) == path
 
 
+@pytest.mark.parametrize("token", storepaths.ROOT_TOKENS)
+def test_a_path_under_a_root_token_is_rooted(token):
+    assert storepaths.is_rooted_path(token)
+    assert storepaths.is_rooted_path(os.path.join(token, "Saves"))
+
+
+# Each is listed as a Windows save path somewhere in the Ludusavi manifest
+@pytest.mark.parametrize("path", [
+    "Windows",
+    "C:/hegames.ini",
+    "HKEY_CURRENT_USER/Software/PigeonDevGames/AwesomePea",
+    "No save function available",
+    "AppData/Local/Gaijin Games/BIT.TRIP FLUX",
+])
+def test_a_manifest_path_without_a_placeholder_is_not_rooted(path):
+    assert not storepaths.is_rooted_path(storepaths.create_tokenized_path(path))
+
+
 @pytest.mark.parametrize("parts", [
     [config.TOKEN_GAME_INSTALL_DIR, "*"],
     [config.TOKEN_GAME_INSTALL_DIR, "********"],

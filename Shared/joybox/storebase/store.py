@@ -218,8 +218,8 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         manifest_entry = manifest.get_manifest_instance().find_entry_by_name(name = identifier)
         return [(manifest_entry, config.TOKEN_GAME_INSTALL_DIR)]
 
-    # Merge the manifest matches' save paths and keys into the json and drop C:, store install
-    # dir and store user id paths; returns the json sorted
+    # Merge the manifest matches' save paths and keys into the json and drop unrooted, store
+    # install dir and store user id paths; returns the json sorted
     def augment_jsondata(
         self,
         json_data,
@@ -238,7 +238,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
                 game_keys = list(set(game_keys).union(manifest_entry.get_keys()))
 
         # Remove invalid paths
-        game_paths = [item for item in game_paths if not item.startswith("C:")]
+        game_paths = [item for item in game_paths if storepaths.is_rooted_path(item)]
         game_paths = [item for item in game_paths if config.TOKEN_STORE_INSTALL_DIR not in item]
         game_paths = [item for item in game_paths if config.TOKEN_STORE_USER_ID not in item]
         game_paths = [item for item in game_paths if not storepaths.is_catch_all_path(item)]

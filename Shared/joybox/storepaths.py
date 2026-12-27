@@ -23,6 +23,11 @@ def drop_repeated_root(path):
         return path
     return os.sep.join(parts[root_indexes[-1]:])
 
+# True when the path starts at a root token; manifest entries also hold drive paths, registry
+# keys, stray folder names and notes, none of which can be backed up
+def is_rooted_path(path):
+    return path.split(os.sep)[0] in ROOT_TOKENS
+
 # True when the path is only wildcards under a root token, which would back up the whole root
 def is_catch_all_path(path):
     parts = path.split(os.sep)
