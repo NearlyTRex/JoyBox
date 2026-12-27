@@ -2,8 +2,8 @@
 import pytest
 
 # Local imports
-from joybox import ollama
-from joybox import ollamacatalog
+from joybox.ollama import server
+from joybox.ollama import catalog
 
 
 ###########################################################
@@ -23,47 +23,47 @@ def search(monkeypatch):
     def get_remote_html(url, headers = None):
         state["requests"].append((url, headers))
         return state["html"]
-    monkeypatch.setattr(ollama.network, "get_remote_html", get_remote_html)
-    monkeypatch.setattr(ollamacatalog, "remote_catalog_cache", {})
+    monkeypatch.setattr(server.webrequests, "get_remote_html", get_remote_html)
+    monkeypatch.setattr(catalog, "remote_catalog_cache", {})
     return state
 
 
 def test_an_unfiltered_search_infers_purposes(search):
-    models = ollamacatalog.fetch_remote_models()
+    models = catalog.fetch_remote_models()
 
     assert search["requests"] == [("https://ollama.com/search", {"HX-Request": "true"})]
     assert models[0]["name"] == "qwen3:8b"
-    assert models[0]["purpose"] == ollamacatalog.PURPOSE_CHAT
+    assert models[0]["purpose"] == catalog.PURPOSE_CHAT
 
 
 def test_a_purpose_filters_the_search_server_side(search):
-    models = ollamacatalog.fetch_remote_models(ollamacatalog.PURPOSE_CLOUD)
+    models = catalog.fetch_remote_models(catalog.PURPOSE_CLOUD)
 
     assert search["requests"][0][0] == \
-        "https://ollama.com/search?c=%s" % ollamacatalog.PURPOSE_TO_SEARCH[ollamacatalog.PURPOSE_CLOUD]
-    assert models[0]["purpose"] == ollamacatalog.PURPOSE_CLOUD
+        "https://ollama.com/search?c=%s" % catalog.PURPOSE_TO_SEARCH[catalog.PURPOSE_CLOUD]
+    assert models[0]["purpose"] == catalog.PURPOSE_CLOUD
 
 
 def test_a_purpose_without_a_search_filter_searches_everything(search):
-    models = ollamacatalog.fetch_remote_models(ollamacatalog.PURPOSE_CHAT)
+    models = catalog.fetch_remote_models(catalog.PURPOSE_CHAT)
 
     assert search["requests"][0][0] == "https://ollama.com/search"
-    assert models[0]["purpose"] == ollamacatalog.PURPOSE_CHAT
+    assert models[0]["purpose"] == catalog.PURPOSE_CHAT
 
 
 def test_an_unreachable_search_finds_nothing(search):
     search["html"] = None
 
-    assert ollamacatalog.fetch_remote_models() == []
+    assert catalog.fetch_remote_models() == []
 
 
 def test_a_link_without_a_name_is_skipped():
-    assert ollamacatalog.parse_search_html('<a href="/library/"x">') == []
+    assert catalog.parse_search_html('<a href="/library/"x">') == []
 
 
 def test_the_remote_catalog_is_cached_per_purpose(search):
-    first = ollamacatalog.get_model_catalog(ollamacatalog.PURPOSE_CHAT)
-    second = ollamacatalog.get_model_catalog(ollamacatalog.PURPOSE_CHAT)
+    first = catalog.get_model_catalog(catalog.PURPOSE_CHAT)
+    second = catalog.get_model_catalog(catalog.PURPOSE_CHAT)
 
     assert first is second
     assert len(search["requests"]) == 1
@@ -72,17 +72,17 @@ def test_the_remote_catalog_is_cached_per_purpose(search):
 def test_the_built_in_catalog_is_used_offline(search):
     search["html"] = None
 
-    assert ollamacatalog.get_model_catalog() is ollamacatalog.FALLBACK_CATALOG
-    assert ollamacatalog.remote_catalog_cache == {}
+    assert catalog.get_model_catalog() is catalog.FALLBACK_CATALOG
+    assert catalog.remote_catalog_cache == {}
 
 
 def test_the_built_in_catalog_is_filtered_by_purpose(search):
     search["html"] = None
 
-    models = ollamacatalog.get_model_catalog(ollamacatalog.PURPOSE_TOOLS)
+    models = catalog.get_model_catalog(catalog.PURPOSE_TOOLS)
 
     assert models
-    assert all(m["purpose"] == ollamacatalog.PURPOSE_TOOLS for m in models)
+    assert all(m["purpose"] == catalog.PURPOSE_TOOLS for m in models)
 
 
 ###########################################################
@@ -102,7 +102,7 @@ def tags_page(monkeypatch):
     def get_remote_html(url, headers = None):
         state["requests"].append(url)
         return state["html"]
-    monkeypatch.setattr(ollama.network, "get_remote_html", get_remote_html)
+    monkeypatch.setattr(server.webrequests, "get_remote_html", get_remote_html)
     return state
 
 
@@ -110,7 +110,7 @@ def test_tags_are_read_for_the_model_family(tags_page):
     tags_page["html"] = tag_link("qwen3", "8b", "5.2GB", "40K") + \
         tag_link("qwen3", "8b-q8_0", "8.9GB", "40K")
 
-    tags = ollamacatalog.get_model_tags("qwen3:8b")
+    tags = catalog.get_model_tags("qwen3:8b")
 
     assert tags_page["requests"] == ["https://ollama.com/library/qwen3/tags"]
     assert tags[0] == {
@@ -126,13 +126,13 @@ def test_tags_are_read_for_the_model_family(tags_page):
 def test_a_repeated_tag_is_listed_once(tags_page):
     tags_page["html"] = tag_link("qwen3", "8b", "5.2GB", "40K") * 2
 
-    assert len(ollamacatalog.get_model_tags("qwen3")) == 1
+    assert len(catalog.get_model_tags("qwen3")) == 1
 
 
 def test_an_unreachable_tags_page_has_no_tags(tags_page):
     tags_page["html"] = None
 
-    assert ollamacatalog.get_model_tags("qwen3") == []
+    assert catalog.get_model_tags("qwen3") == []
 
 
 ###########################################################
@@ -140,7 +140,7 @@ def test_an_unreachable_tags_page_has_no_tags(tags_page):
 ###########################################################
 
 def tags_of(monkeypatch, tags):
-    monkeypatch.setattr(ollamacatalog, "get_model_tags", lambda base_name: tags)
+    monkeypatch.setattr(catalog, "get_model_tags", lambda base_name: tags)
 
 
 def tag(name, size_mb = 4700):
@@ -157,7 +157,7 @@ def test_only_the_asked_for_size_is_offered(monkeypatch):
     # Offering a 14b build for an 8b request downloads twice what was chosen.
     tags_of(monkeypatch, [tag("8b"), tag("8b-q8_0"), tag("14b"), tag("14b-q8_0")])
 
-    options = ollamacatalog.get_quantization_options("qwen3:8b")
+    options = catalog.get_quantization_options("qwen3:8b")
 
     assert [option["tag"] for option in options] == ["8b", "8b-q8_0"]
 
@@ -165,23 +165,23 @@ def test_only_the_asked_for_size_is_offered(monkeypatch):
 def test_an_unsuffixed_tag_is_the_default_quantization(monkeypatch):
     tags_of(monkeypatch, [tag("8b")])
 
-    assert ollamacatalog.get_quantization_options("qwen3:8b")[0]["quantization"] == "default"
+    assert catalog.get_quantization_options("qwen3:8b")[0]["quantization"] == "default"
 
 
 def test_a_suffixed_tag_keeps_its_quantization_name(monkeypatch):
     tags_of(monkeypatch, [tag("8b-q4_K_M")])
 
-    assert ollamacatalog.get_quantization_options("qwen3:8b")[0]["quantization"] == "q4_K_M"
+    assert catalog.get_quantization_options("qwen3:8b")[0]["quantization"] == "q4_K_M"
 
 
 def test_a_model_named_without_a_size_has_no_options(monkeypatch):
     tags_of(monkeypatch, [tag("8b")])
 
-    assert ollamacatalog.get_quantization_options("qwen3") == []
+    assert catalog.get_quantization_options("qwen3") == []
 
 
 def test_a_size_that_only_prefixes_another_is_not_matched(monkeypatch):
     # "8b" must not pull in "8b-instruct"'s neighbour "80b".
     tags_of(monkeypatch, [tag("8b"), tag("80b")])
 
-    assert [option["tag"] for option in ollamacatalog.get_quantization_options("qwen3:8b")] == ["8b"]
+    assert [option["tag"] for option in catalog.get_quantization_options("qwen3:8b")] == ["8b"]

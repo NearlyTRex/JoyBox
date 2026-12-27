@@ -57,6 +57,13 @@ def get_locker_development_archives_root_dir(locker_type = None):
         get_locker_development_root_dir(locker_type),
         "Archive")
 
+# The folder under the locker's Development folder for models archived from Hugging Face
+def get_locker_development_models_root_dir(locker_type = None):
+    return paths.join_paths(
+        get_locker_development_root_dir(locker_type),
+        "Models",
+        "HuggingFace")
+
 ###########################################################
 # Locker - Gaming
 ###########################################################
@@ -425,6 +432,12 @@ def get_cache_purchases_dir():
     return paths.join_paths(
         get_cache_root_dir(),
         "Purchases")
+
+# The Models folder under the cache root, where model downloads are staged
+def get_cache_models_dir():
+    return paths.join_paths(
+        get_cache_root_dir(),
+        "Models")
 
 # The Gaming folder under the cache root
 def get_cache_gaming_root_dir():

@@ -7,7 +7,6 @@ import os
 import os.path
 import tempfile
 from ctypes import wintypes
-from xml.parsers.expat import ExpatError
 
 # Local imports
 from joybox import config
@@ -21,155 +20,39 @@ from joybox import programs
 from joybox import locker
 from joybox import runoptions
 from joybox import platform_info, runtime
-
-# Get requests, imported on first use
-def _get_requests():
-    return importlib.import_module("requests")
-
-# Get xmltodict, imported on first use
-def _get_xmltodict():
-    return importlib.import_module("xmltodict")
+from joybox import webrequests
 
 # Get github, imported on first use
 def _get_github():
     return importlib.import_module("github")
-
-# Seconds a plain HTTP request may take before it is abandoned
-REQUEST_TIMEOUT_SECONDS = 10
 
 # How often curl retries a transient download failure, and how long it waits to connect
 DOWNLOAD_RETRIES = 3
 DOWNLOAD_CONNECT_TIMEOUT_SECONDS = 30
 
 ###########################################################
-# Info
-###########################################################
-
-# Check if url is reachable
-# Query parameters go in params rather than the url, so a key among them never
-# reaches a log line that names the url
-def is_url_reachable(url, params = None, timeout = REQUEST_TIMEOUT_SECONDS):
-    requests = _get_requests()
-    try:
-        get = requests.get(url, params=params, timeout=timeout)
-        return get.status_code == 200
-    except requests.RequestException:
-        return False
-
-# GET a URL and decode its JSON body; None on any non-200 answer or request error
-def get_remote_json(
-    url,
-    headers = None,
-    params = None,
-    timeout = REQUEST_TIMEOUT_SECONDS,
-    flags = runoptions.CallFlags()):
-    requests = _get_requests()
-    try:
-        if flags.verbose:
-            logger.log_info("Processing GET request to '%s'" % url)
-        if not headers:
-            headers = {"Accept": "application/json"}
-        get = requests.get(url, headers=headers, params=params, timeout=timeout)
-        if flags.verbose:
-            logger.log_info("Got response: %s" % str(get.status_code))
-        if get.status_code == 200:
-            return get.json()
-        return None
-    except requests.RequestException as e:
-        if flags.exit_on_failure:
-            logger.log_error("Unable to process GET request to '%s'" % url)
-            logger.log_error(e, quit_program = True)
-        return None
-
-# GET a URL and return its body text; None on any non-200 answer or request error
-def get_remote_html(
-    url,
-    headers = None,
-    timeout = REQUEST_TIMEOUT_SECONDS,
-    flags = runoptions.CallFlags()):
-    requests = _get_requests()
-    try:
-        if flags.verbose:
-            logger.log_info("Processing GET request to '%s'" % url)
-        if not headers:
-            headers = {}
-        get = requests.get(url, headers=headers, timeout=timeout)
-        if flags.verbose:
-            logger.log_info("Got response: %s" % str(get.status_code))
-        if get.status_code == 200:
-            return get.text
-        return None
-    except requests.RequestException as e:
-        if flags.exit_on_failure:
-            logger.log_error("Unable to process GET request to '%s'" % url)
-            logger.log_error(e, quit_program = True)
-        return None
-
-# POST data as JSON and decode the JSON reply; None on a non-200 answer, request error or pretend run
-def post_remote_json(
-    url,
-    headers = None,
-    data = None,
-    timeout = REQUEST_TIMEOUT_SECONDS,
-    flags = runoptions.CallFlags()):
-    if flags.pretend_run:
-        logger.log_info("Would POST to '%s'" % url)
-        return None
-    requests = _get_requests()
-    try:
-        if flags.verbose:
-            logger.log_info("Processing POST request to '%s'" % url)
-        if not headers:
-            headers = {"Accept": "application/json"}
-        post = requests.post(url, headers=headers, json=data, timeout=timeout)
-        if flags.verbose:
-            logger.log_info("Got response: %s" % str(post.status_code))
-        if post.status_code == 200:
-            return post.json()
-        return None
-    except requests.RequestException as e:
-        if flags.exit_on_failure:
-            logger.log_error("Unable to process POST request to '%s'" % url)
-            logger.log_error(e, quit_program = True)
-        return None
-
-# GET a URL and parse its XML body into a dict; None on a non-200 answer, request or parse error
-def get_remote_xml(
-    url,
-    headers = None,
-    timeout = REQUEST_TIMEOUT_SECONDS,
-    flags = runoptions.CallFlags()):
-    requests = _get_requests()
-    xmltodict = _get_xmltodict()
-    try:
-        if flags.verbose:
-            logger.log_info("Processing GET request to '%s'" % url)
-        if not headers:
-            headers = {"Accept": "text/xml"}
-        get = requests.get(url, headers=headers, timeout=timeout)
-        if flags.verbose:
-            logger.log_info("Got response: %s" % str(get.status_code))
-        if get.status_code == 200:
-            return xmltodict.parse(get.text)
-        return None
-    except (requests.RequestException, ExpatError) as e:
-        if flags.exit_on_failure:
-            logger.log_error("Unable to process GET request to '%s'" % url)
-            logger.log_error(e, quit_program = True)
-        return None
-
-###########################################################
 # Downloading
 ###########################################################
 
-# Curl command that follows redirects into output_dir under the remote name, or to output_file
-def build_curl_download_cmd(download_tool, url, output_dir, output_file, retries, connect_timeout):
+# How a download copes with trouble: its retries, the seconds to wait to connect, and whether
+# to carry on from a partial output_file
+@dataclasses.dataclass(frozen = True)
+class DownloadOptions:
+    retries: int = DOWNLOAD_RETRIES
+    connect_timeout: int = DOWNLOAD_CONNECT_TIMEOUT_SECONDS
+    resume: bool = False
+
+# Curl command that follows redirects into output_dir under the remote name, or to output_file.
+# A resumed download fails on an error page rather than adding it to the partial file.
+def build_curl_download_cmd(download_tool, url, output_dir, output_file, options):
     download_cmd = [
         download_tool,
         "-L",
-        "--retry", str(retries),
-        "--connect-timeout", str(connect_timeout)
+        "--retry", str(options.retries),
+        "--connect-timeout", str(options.connect_timeout)
     ]
+    if options.resume:
+        download_cmd += ["--fail", "--continue-at", "-"]
     if output_dir:
         download_cmd += [
             "--output-dir", output_dir,
@@ -209,8 +92,7 @@ def download_url(
     url,
     output_dir = None,
     output_file = None,
-    retries = DOWNLOAD_RETRIES,
-    connect_timeout = DOWNLOAD_CONNECT_TIMEOUT_SECONDS,
+    options = DownloadOptions(),
     flags = runoptions.CallFlags()):
 
     # Get tool
@@ -219,7 +101,7 @@ def download_url(
         return False
 
     # Get download command
-    download_cmd = build_curl_download_cmd(download_tool, url, output_dir, output_file, retries, connect_timeout)
+    download_cmd = build_curl_download_cmd(download_tool, url, output_dir, output_file, options)
 
     # Create output directory
     if output_dir:
@@ -228,9 +110,9 @@ def download_url(
             flags = flags)
 
     # Run download command
-    options = commandbase.create_command_options(
+    command_options = commandbase.create_command_options(
         blocking_processes = [download_tool])
-    if not run_download_command(download_cmd, options, "Download of %s failed" % url, flags = flags):
+    if not run_download_command(download_cmd, command_options, "Download of %s failed" % url, flags = flags):
         return False
 
     # A pretend run downloads nothing, so there is nothing to check
@@ -628,7 +510,7 @@ def update_github_repository(
     update_url = "https://api.github.com/repos/%s/%s/merge-upstream" % (repository.github_user, repository.github_repo)
 
     # Post update json
-    update_response = post_remote_json(
+    update_response = webrequests.post_remote_json(
         url = update_url,
         headers = get_github_api_headers(repository.github_token),
         data = {

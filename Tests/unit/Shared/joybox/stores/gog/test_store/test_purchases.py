@@ -175,7 +175,7 @@ def product(monkeypatch, reachable, no_manifest):
     def get_remote_json(url, **kwargs):
         state["fetched"].append(url)
         return state["json"]
-    monkeypatch.setattr(gog.store.network, "get_remote_json", get_remote_json)
+    monkeypatch.setattr(gog.store.webrequests, "get_remote_json", get_remote_json)
     return state
 
 

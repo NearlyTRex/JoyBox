@@ -65,6 +65,33 @@ locker_rename_tool -s "Documents/Taxes/2024 Draft" -d Documents/Taxes/2024 -p -v
 
 Reference: [`locker_rename_tool`](../reference/man/locker_rename_tool.md).
 
+## Open-weight models
+
+`model_archive_tool` archives open-weight models from Hugging Face, so a copy survives if they are
+ever taken down. Its presets pick what is popular now, at the best quality that fits two or three
+32 GB cards:
+
+```bash
+model_archive_tool                                  # show what would be archived, and the total size
+model_archive_tool -a Archive                       # archive it to the Local locker
+model_archive_tool -a Archive -s Large -l External  # models needing several cards, to the external drive
+```
+
+They go under `Development/Models/HuggingFace`. `master_backup` copies the Local locker to the
+cloud, models included, so add `Development/Models/**` to a cloud locker's
+[`excluded_dirs`](cloud-lockers.md) unless it has the room. New configurations already leave them
+out of Google Drive.
+
+The publishers the presets draw on are listed in `~/JoyBox.ini`, preferred first. A model has to
+be offered by two of them to be picked:
+
+```ini
+[UserData.HuggingFace]
+huggingface_publishers = unsloth,ggml-org,lmstudio-community,bartowski
+```
+
+Reference: [`model_archive_tool`](../reference/man/model_archive_tool.md).
+
 ## Remote-to-remote and lower-level sync
 
 - [`locker_sync_tool`](../reference/man/locker_sync_tool.md) — interactively sync a primary
@@ -78,6 +105,7 @@ Reference: [`locker_rename_tool`](../reference/man/locker_rename_tool.md).
 ## Reference
 
 - [`master_backup`](../reference/man/master_backup.md)
+- [`model_archive_tool`](../reference/man/model_archive_tool.md)
 - [`locker_sync_tool`](../reference/man/locker_sync_tool.md)
 - [`locker_rename_tool`](../reference/man/locker_rename_tool.md)
 - [`rebuild_hash_sidecars`](../reference/man/rebuild_hash_sidecars.md)

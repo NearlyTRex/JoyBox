@@ -12,7 +12,7 @@ from joybox import serialization
 from joybox import logger
 from joybox import fileops
 from joybox import filebulk
-from joybox import network
+from joybox import webrequests
 from joybox import paths
 from joybox import settings
 from joybox import jsondata
@@ -281,11 +281,11 @@ class GOG(login.GogLogin):
         # Get gog url
         del branch
         gog_url = "https://api.gog.com/products/%s?expand=downloads" % identifier
-        if not network.is_url_reachable(gog_url):
+        if not webrequests.is_url_reachable(gog_url):
             return None
 
         # Get gog json
-        gog_json = network.get_remote_json(
+        gog_json = webrequests.get_remote_json(
             url = gog_url,
             flags = flags)
         if not gog_json:
@@ -315,9 +315,9 @@ class GOG(login.GogLogin):
     # Set the store page url: the product card when reachable, else the slug's page when that is
     def _set_product_url(self, json_data, gog_json):
         appurl = gog_json.get("links", {}).get("product_card", "")
-        if not network.is_url_reachable(appurl):
+        if not webrequests.is_url_reachable(appurl):
             appurl = self.get_latest_url(str(gog_json.get("slug", "")))
-        if network.is_url_reachable(appurl):
+        if webrequests.is_url_reachable(appurl):
             json_data.set_value(config.JSON_KEY_STORE_APPURL, appurl)
 
     ############################################################

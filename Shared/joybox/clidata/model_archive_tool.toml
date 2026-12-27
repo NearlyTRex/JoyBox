@@ -1,0 +1,53 @@
+# Help text for the model_archive_tool command, read by joybox/arguments
+
+description = "Archive open-weight models from Hugging Face into the locker, sized to your GPUs."
+details = """
+Picks models by preset, chooses for each the best quantized GGUF weights that fit your
+cards, and archives them into the locker as
+`Development/Models/HuggingFace/<owner>/<name>/`. `List`, the default, only shows what
+would be archived.
+
+Presets describe a kind of model and never name one, so what they pick keeps up with new
+releases. A model counts when at least two of the publishers in
+`[UserData.HuggingFace] huggingface_publishers` offer it, and the most downloaded of the
+last month come first:
+
+- `General`: chat and reasoning models of 8 GiB and up.
+- `Coding`: models made for programming, 8 GiB and up.
+- `Vision`: models that also read images, 8 GiB and up.
+- `Large`: chat and reasoning models of 40 GiB and up, for several cards.
+- `Small`: models of at most 8 GiB, for a small card or none.
+- `Embedding`: text embedding models for search.
+
+For each model it takes the largest weights of four bits or more that fit `--gpus` cards,
+then up to `--max_gpus`. Weights may fill 85% of the cards' memory, which leaves the rest
+for the context. The defaults suit two or three 32 GB Tesla V100s.
+
+With `--models` the repositories named are used instead. One with GGUF weights is sized
+the same way; one without, such as a model's original release, is archived whole.
+
+Besides the weights it keeps the image encoder of a vision model, the README, licence,
+config and chat template, and an `archive-<quantization>.json` recording the source,
+revision, licence and checksums. Every download is checked against the size and SHA-256
+Hugging Face lists."""
+section = "Backups & Lockers"
+see_also = [
+    "ollama_tool",
+    "github_tool",
+    "master_backup",
+]
+notes = [
+    "Models are large: run `List` first and look at the total.",
+    "`master_backup` copies the whole Local locker to the cloud lockers. To keep models out of one, add `Development/Models/**` to its `excluded_dirs`, or archive to `External` instead.",
+    "Downloads are staged under the cache directory, then copied to the locker, so a model briefly takes its size in both. An interrupted download is carried on by the next run.",
+    "A model already in the locker at the same quantization is skipped, even when its publisher has since updated it.",
+    "Models whose terms have to be accepted on Hugging Face first cannot be downloaded.",
+]
+examples = [
+    ["Show what the default presets pick for two or three V100s", "model_archive_tool"],
+    ["Archive those models to the local locker", "model_archive_tool -a Archive"],
+    ["Archive the five best coding models to an external drive", "model_archive_tool -a Archive -s Coding -n 5 -l External"],
+    ["Show the larger models that need several cards", "model_archive_tool -s Large"],
+    ["Show what fits a single card", "model_archive_tool -g 1 -G 1"],
+    ["Archive one repository", "model_archive_tool -a Archive -m unsloth/gpt-oss-120b-GGUF"],
+]

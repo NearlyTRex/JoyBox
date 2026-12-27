@@ -2,7 +2,7 @@
 from joybox import system
 from joybox import arguments
 from joybox import setup
-from joybox import ollamaactions
+from joybox.ollama import actions
 
 # Build the argument parser
 def build_parser():
@@ -33,7 +33,7 @@ def main():
     args = setup.start_command(parser)
 
     # Run action
-    return ollamaactions.run_action(
+    return actions.run_action(
         action = args.action,
         model_name = args.model,
         purpose = args.purpose,

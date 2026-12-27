@@ -11,7 +11,7 @@ from joybox import command
 from joybox import commandbase
 from joybox import programs
 from joybox import strings
-from joybox import network
+from joybox import webrequests
 from joybox import rumble
 from joybox import paths
 from joybox import containers
@@ -151,7 +151,7 @@ def find_images(
     search_url = _build_image_search_url(search_name, image_type, image_size, num_results)
 
     # Get search results
-    image_json = network.get_remote_json(
+    image_json = webrequests.get_remote_json(
         url = search_url,
         params = {"cx": google_search_engine_id, "key": google_search_engine_api_key},
         flags = flags)

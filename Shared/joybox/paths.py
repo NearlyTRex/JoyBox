@@ -655,6 +655,13 @@ def change_filename_extension(path, new_extension):
 def get_file_size(path):
     return os.path.getsize(path)
 
+# Bytes free on the disk holding a path, which need not exist yet
+def get_free_space(path):
+    existing = os.path.abspath(path)
+    while not os.path.exists(existing):
+        existing = os.path.dirname(existing)
+    return shutil.disk_usage(existing).free
+
 # MIME type libmagic detects; empty when python-magic is missing or the file cannot be read
 def get_file_mime_type(path):
     try:

@@ -374,7 +374,7 @@ def test_an_empty_file_without_a_default_asks_again(answers, tmp_path):
 
 def test_an_unreachable_url_asks_again(answers, monkeypatch):
     reachable = "https://example.invalid/ok"
-    monkeypatch.setattr(prompts.network, "is_url_reachable", lambda url: url == reachable)
+    monkeypatch.setattr(prompts.webrequests, "is_url_reachable", lambda url: url == reachable)
     warnings = []
     monkeypatch.setattr(prompts.logger, "log_warning", warnings.append)
     answers.queue.extend(["https://example.invalid/down", reachable])

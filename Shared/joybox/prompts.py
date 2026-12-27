@@ -4,7 +4,7 @@
 import os
 
 # Local imports
-from joybox import network
+from joybox import webrequests
 from joybox import logger
 from joybox import reports
 
@@ -76,7 +76,7 @@ def prompt_for_confirmation(description, default_yes = False):
 def prompt_for_url(description, default_value = None):
     while True:
         value = prompt_for_value(description, default_value)
-        if network.is_url_reachable(value):
+        if webrequests.is_url_reachable(value):
             return value
         logger.log_warning("That was not a valid url, please try again")
 

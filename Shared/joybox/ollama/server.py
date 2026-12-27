@@ -6,7 +6,7 @@ from joybox import command
 from joybox import commandbase
 from joybox import hardware
 from joybox import logger
-from joybox import network
+from joybox import webrequests
 from joybox import settings
 from joybox import runtime
 
@@ -23,7 +23,7 @@ def get_api_base() -> str:
 
 # Check if Ollama is running
 def is_running():
-    return network.is_url_reachable(get_api_base())
+    return webrequests.is_url_reachable(get_api_base())
 
 # Get the SSH destination of the server, when it is reached through a tunnel
 # The server's API then listens on its own localhost, and the base URL is the
@@ -72,7 +72,7 @@ def read_helper_report():
         return None
     if ":" in host:
         host = "[%s]" % host
-    report = network.get_remote_json("http://%s:%d/hardware" % (host, HELPER_PORT))
+    report = webrequests.get_remote_json("http://%s:%d/hardware" % (host, HELPER_PORT))
     if not isinstance(report, dict) or "compute_vram_total_mb" not in report:
         return None
     return report
@@ -135,7 +135,7 @@ def ensure_running():
 
 # Models the Ollama server reports through /api/tags, with size and details, sorted by name; empty when unreachable
 def list_installed_models():
-    result = network.get_remote_json(get_api_base() + "/api/tags")
+    result = webrequests.get_remote_json(get_api_base() + "/api/tags")
     if not result or "models" not in result:
         return []
     models = []

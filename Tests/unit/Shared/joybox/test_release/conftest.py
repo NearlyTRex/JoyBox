@@ -24,7 +24,7 @@ def github(monkeypatch):
         holder["urls"].append(url)
         return holder["json"]
 
-    monkeypatch.setattr(release.network, "get_remote_json", get_remote_json)
+    monkeypatch.setattr(release.webrequests, "get_remote_json", get_remote_json)
     return holder
 
 

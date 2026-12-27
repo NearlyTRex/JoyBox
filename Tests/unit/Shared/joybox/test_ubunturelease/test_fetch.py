@@ -52,7 +52,7 @@ def checksum_page(monkeypatch):
         state["urls"].append(url)
         return state["html"]
 
-    monkeypatch.setattr(ubunturelease.network, "get_remote_html", get_remote_html)
+    monkeypatch.setattr(ubunturelease.webrequests, "get_remote_html", get_remote_html)
     return state
 
 

@@ -14,6 +14,10 @@ def test_the_gaming_cache_sits_under_the_cache(roots):
     assert environment.get_cache_gaming_root_dir().startswith(CACHE)
 
 
+def test_staged_models_sit_under_the_cache(roots):
+    assert environment.get_cache_models_dir().startswith(CACHE)
+
+
 @pytest.mark.parametrize("accessor,supercategory", [
     ("get_cache_gaming_roms_root_dir", config.Supercategory.ROMS),
     ("get_cache_gaming_installs_root_dir", config.Supercategory.INSTALLS),

@@ -5,7 +5,7 @@ from joybox import fileops
 from joybox import gameinfo
 from joybox import gamecollection
 from joybox import asset
-from joybox import network
+from joybox import webrequests
 from joybox import paths
 from joybox import locker
 from joybox import runoptions
@@ -46,7 +46,7 @@ def find_reachable_asset_url(
             game_name = game_info.get_name(),
             asset_type = asset_type,
             flags = flags)
-    if not network.is_url_reachable(latest_asset_url):
+    if not webrequests.is_url_reachable(latest_asset_url):
         gamecollection.log_game_error(game_info, "No reachable url for asset %s " % (asset_type))
         return None
     return latest_asset_url

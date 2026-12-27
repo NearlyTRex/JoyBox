@@ -185,7 +185,7 @@ def test_an_empty_release_list_installs_nothing(github, downloads):
 def test_run_flags_reach_the_api_call_and_the_download(github, downloads, monkeypatch, flag):
     asked = []
     monkeypatch.setattr(
-        release.network, "get_remote_json",
+        release.webrequests, "get_remote_json",
         lambda url, **kwargs: asked.append(kwargs) or [release_with("tool.AppImage")])
     fetch(ends_with = ".AppImage", flags = runoptions.CallFlags(**{flag: True}))
 
@@ -196,7 +196,7 @@ def test_run_flags_reach_the_api_call_and_the_download(github, downloads, monkey
 def test_a_pretend_run_still_looks_up_the_release_and_reaches_the_download(github, downloads, monkeypatch):
     asked = []
     monkeypatch.setattr(
-        release.network, "get_remote_json",
+        release.webrequests, "get_remote_json",
         lambda url, **kwargs: asked.append(kwargs) or [release_with("tool.AppImage")])
     fetch(ends_with = ".AppImage", flags = runoptions.CallFlags(pretend_run = True))
 

@@ -102,7 +102,7 @@ def assets(monkeypatch, tmp_path):
         return run
 
     monkeypatch.setattr(asset.metadataassetcollector, "find_metadata_asset", find_metadata_asset)
-    monkeypatch.setattr(asset.network, "is_url_reachable", lambda url: bool(url) and state["reachable"])
+    monkeypatch.setattr(asset.webrequests, "is_url_reachable", lambda url: bool(url) and state["reachable"])
     monkeypatch.setattr(
         asset.fileops, "make_directory",
         lambda src, **kwargs: state["made_dirs"].append(src) or True)

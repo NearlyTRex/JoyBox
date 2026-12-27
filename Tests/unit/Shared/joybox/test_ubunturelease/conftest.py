@@ -19,7 +19,7 @@ if _here not in sys.path:
 def release_page(monkeypatch):
     state = {"html": ""}
     monkeypatch.setattr(
-        ubunturelease.network, "get_remote_html", lambda **kwargs: state["html"])
+        ubunturelease.webrequests, "get_remote_html", lambda **kwargs: state["html"])
     return state
 
 

@@ -46,7 +46,7 @@ class FakeRemoteJson:
     def __init__(self, monkeypatch, response):
         self.response = response
         self.calls = []
-        monkeypatch.setattr(google.network, "get_remote_json", self)
+        monkeypatch.setattr(google.webrequests, "get_remote_json", self)
 
     def __call__(self, url, **kwargs):
         self.calls.append({"url": url, "kwargs": kwargs})

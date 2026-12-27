@@ -46,6 +46,11 @@ def test_the_development_archive_root_sits_under_development(roots):
         environment.get_locker_development_root_dir())
 
 
+def test_archived_models_sit_under_development(roots):
+    assert environment.get_locker_development_models_root_dir().startswith(
+        environment.get_locker_development_root_dir())
+
+
 @pytest.mark.parametrize("accessor", [
     "get_locker_gaming_root_dir",
     "get_locker_development_root_dir",

@@ -33,7 +33,7 @@ def test_a_download_takes_its_own_retry_and_connect_limits(installed, recording_
     target = tmp_path / "file.bin"
     target.write_text("payload")
 
-    network.download_url("https://example.test/file.bin", output_file = str(target), retries = 0, connect_timeout = 5)
+    network.download_url("https://example.test/file.bin", output_file = str(target), options = network.DownloadOptions(retries = 0, connect_timeout = 5))
 
     assert recording_command.value_after("--retry") == "0"
     assert recording_command.value_after("--connect-timeout") == "5"
@@ -248,3 +248,13 @@ def test_a_clone_runs_from_the_home_directory(installed, recording_command, tmp_
     network.download_git_url("https://example.test/repo.git", str(tmp_path / "repo"))
 
     assert recording_command.options().get_cwd() == network.os.path.expanduser("~")
+
+
+def test_a_resumed_download_carries_on_and_keeps_error_pages_out(installed, recording_command, tmp_path):
+    target = tmp_path / "file.bin"
+    target.write_text("payload")
+
+    network.download_url("https://example.test/file.bin", output_file = str(target), options = network.DownloadOptions(resume = True))
+
+    assert recording_command.value_after("--continue-at") == "-"
+    assert "--fail" in recording_command.only()

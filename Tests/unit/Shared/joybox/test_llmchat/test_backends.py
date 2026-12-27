@@ -139,7 +139,7 @@ def stream(backend, on_text = None, model = "m", num_ctx = 0):
 
 
 def test_ollama_defaults_to_the_configured_endpoint(monkeypatch):
-    monkeypatch.setattr(llmchat.ollama, "get_api_base", lambda: "http://ollama:11434")
+    monkeypatch.setattr(llmchat.server, "get_api_base", lambda: "http://ollama:11434")
 
     assert llmchat.OllamaBackend().endpoint == "http://ollama:11434"
 

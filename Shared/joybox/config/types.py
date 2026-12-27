@@ -298,6 +298,20 @@ class GithubActionType(EnumType):
     ARCHIVE                 = "Archive"
     UPDATE                  = "Update"
 
+# Model archive action type
+class ModelActionType(EnumType):
+    LIST                    = "List"
+    ARCHIVE                 = "Archive"
+
+# Kinds of open-weight model to archive
+class ModelPresetType(EnumType):
+    GENERAL                 = "General"
+    CODING                  = "Coding"
+    VISION                  = "Vision"
+    LARGE                   = "Large"
+    SMALL                   = "Small"
+    EMBEDDING               = "Embedding"
+
 # Backend types
 class BackendType(EnumType):
     LOCAL                   = "Local"
