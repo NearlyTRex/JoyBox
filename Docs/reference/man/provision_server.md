@@ -23,28 +23,26 @@ Stages, in order:
 
 - `vm`: only when the entry names a test guest (`server_<n>_vm`). Builds it with
   `testvm`'s defaults at the entry's address, or starts it; waits for first boot and
-  snapshots it as `provision-fresh`; points the domain and its subdomains at it in
-  `/etc/hosts`.
+  snapshots it as `provision-fresh`.
 - `login`: if the account cannot log in with the entry's key, logs in as root with
   that key, creates the account with root's authorised keys, and sets its password
   from `server_<n>_pass` when there is one.
 - `day0`: copies `Bootstrap/scripts` and `Bootstrap/managers` from this checkout and
-  runs, as root, the sudoers, docker, nginx and htpasswd setup, then the Storage Box
+  runs, as root, the sudoers, docker and firewall setup, then the Storage Box
   mount when `server_<n>_storage_user` and `_host` are set, or local storage when
   not. Then mounts the FileBrowser sub-account at `/mnt/public` when
   `server_<n>_files_user` and `_host` are set, and joins the tailnet with
   `server_<n>_tailscale_auth_key`. Skipped once root login is closed.
 - `deploy`: the same as `bootstrap.py -a setup -t remote_ubuntu -s <n>`, for
-  `--components` or every component. Trusts mkcert's local authority first when the
-  entry uses `tls_mode = mkcert`.
+  `--components` or every component.
 - `sshd`: proves the account's key login, snapshots a test guest as `pre-sshd`, runs
   the sshd hardening that closes root and password login, then proves the key login
   again. A test guest that loses it is reverted.
 - `verify`: the `verify_server` checks, as the account.
 
-Secrets come from the entry, so they can be `op://` references: `_htpasswd_pass` for
-the admin pages, `_storage_pass` and `_files_pass` for the Storage Box and its
-sub-account, `_tailscale_auth_key` for the tailnet, and `_pass` for the account.
+Secrets come from the entry, so they can be `op://` references: `_storage_pass` and
+`_files_pass` for the Storage Box and its sub-account, `_tailscale_auth_key` for the
+tailnet, and `_pass` for the account.
 They reach the server as files only root can read, and are removed after use.
 
 ## Options
@@ -77,7 +75,7 @@ provision_server --server 1
 ### Provision a real server with only some components
 
 ```bash
-provision_server -s 0 --components nginx certbot wordpress fitlog
+provision_server -s 0 --components cockpit filebrowser fitlog
 ```
 
 ### Redeploy and re-verify without the earlier stages

@@ -1,6 +1,5 @@
 # Local imports
 from joybox import settings
-from joybox import serverinfo
 from joybox import runoptions
 from joybox import logger
 from . import installer_dockerapp
@@ -38,23 +37,19 @@ class Audiobookshelf(installer_dockerapp.DockerAppInstaller):
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
         self.app_name = "audiobookshelf"
-        self.nginx_config_values = {
-            "domain": serverinfo.get_domain_name(),
-            "subdomain": settings.get_value("UserData.Audiobookshelf", "audiobookshelf_subdomain"),
-            "port_http": settings.get_value("UserData.Audiobookshelf", "audiobookshelf_port_http")
-        }
+        self.port_tailnet = settings.get_value("UserData.Audiobookshelf", "audiobookshelf_port_tailnet")
+        self.port_local = settings.get_value("UserData.Audiobookshelf", "audiobookshelf_port_http")
         self.env_values = {
-            "port_http": settings.get_value("UserData.Audiobookshelf", "audiobookshelf_port_http"),
+            "port_http": self.port_local,
             "audio_dir": settings.get_value("UserData.Audiobookshelf", "audiobookshelf_audio_dir")
         }
 
         # Templates
         self.docker_compose_template = DOCKER_COMPOSE_TEMPLATE
         self.env_template = ENV_TEMPLATE
-        self.nginx_config_template = installer_dockerapp.NGINX_HTTP_WEBSOCKET_CONFIG_TEMPLATE
 
         # Behavior
-        self.required_settings = ["domain", "subdomain", "port_http", "audio_dir"]
+        self.required_settings = ["audio_dir"]
 
         # Admin created on first install
         self.admin_user = settings.get_value("UserData.Audiobookshelf", "audiobookshelf_admin_user",
@@ -72,9 +67,9 @@ class Audiobookshelf(installer_dockerapp.DockerAppInstaller):
     # initialised; skipped with a warning when no admin password is set
     def post_install(self):
 
-        # Without a password the first visitor to the site creates the root user
+        # Without a password the first of your devices to open it creates the root user
         if not self.admin_pass:
-            logger.log_warning("audiobookshelf_admin_pass is not set; the first visitor to the site creates the root user")
+            logger.log_warning("audiobookshelf_admin_pass is not set; the first of your devices to open it creates the root user")
             return True
         if self.flags.pretend_run:
             return True

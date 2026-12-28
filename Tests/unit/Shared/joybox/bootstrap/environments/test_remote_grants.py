@@ -6,7 +6,7 @@ import os
 import pytest
 
 # Local imports
-from fakes import RecordingConnection
+from fakes import RecordingConnection, TAILNET_STATUS
 
 
 ###########################################################
@@ -47,7 +47,7 @@ def granted_programs(installer):
 
 
 def test_the_component_list_was_found():
-    assert "nginx" in COMPONENTS and "wordpress" in COMPONENTS
+    assert "cockpit" in COMPONENTS and "filebrowser" in COMPONENTS
 
 
 @pytest.mark.parametrize("component", COMPONENTS)
@@ -56,7 +56,7 @@ def test_a_remote_component_needs_only_granted_sudo(isolated_settings, component
     from joybox.connection import SshLogin
     environment = env_remote_ubuntu.RemoteUbuntu(SshLogin(host = "server.test"))
     installer = environment.available_components[component]
-    connection = RecordingConnection()
+    connection = RecordingConnection(command_output = {"tailscale status": TAILNET_STATUS})
     installer.connection = connection
     installer.install()
 
@@ -66,15 +66,3 @@ def test_a_remote_component_needs_only_granted_sudo(isolated_settings, component
                             if not call[0].startswith("run_") and call[2].get("sudo")})
     assert privileged <= granted_programs(installer), sorted(privileged - granted_programs(installer))
     assert privileged_io == [], "sudo file operations are not granted: %s" % privileged_io
-
-
-###########################################################
-# Deliberately public ports
-###########################################################
-
-def test_public_ports_are_what_components_open(isolated_settings):
-    from joybox.bootstrap.environments import env_remote_ubuntu
-    from joybox.connection import SshLogin
-    environment = env_remote_ubuntu.RemoteUbuntu(SshLogin(host = "server.test"))
-
-    assert environment.get_public_ports() == ["5190"]

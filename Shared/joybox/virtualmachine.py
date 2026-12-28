@@ -17,7 +17,6 @@ from joybox import command
 from joybox import commandbase
 from joybox import runoptions
 from joybox import fileops
-from joybox import hostsfile
 from joybox import logger
 from joybox import paths
 from joybox import serialization
@@ -70,16 +69,14 @@ class GuestNetwork:
     address: str | None = DEFAULT_ADDRESS
     network: str = DEFAULT_NETWORK
 
-# What the testvm actions work with: the guest create makes, the snapshot to take or
-# revert to, and the domain hosts points at the guest or removes
+# What the testvm actions work with: the guest create makes, and the snapshot to take
+# or revert to
 @dataclasses.dataclass(frozen = True)
 class VmActionOptions:
     shape: GuestShape = GuestShape()
     access: GuestAccess = GuestAccess()
     network: GuestNetwork = GuestNetwork()
     snapshot_name: str | None = None
-    domain: str | None = None
-    remove_hosts: bool = False
 
 ###########################################################
 # Prerequisites
@@ -698,20 +695,6 @@ def _get_test_vm_address(vm_name, flags):
         logger.log_error("No address yet for '%s'" % vm_name, quit_program = True)
     return address
 
-# Point a domain and its configured subdomains at a guest in /etc/hosts, or drop the
-# managed block when remove is set; quits when the guest has no address yet
-def _update_test_hosts(vm_name, domain, remove, flags):
-    if remove:
-        hostsfile.remove_entries(
-            sudo = True,
-            flags = flags.having(verbose = True))
-        return
-    hostsfile.set_entries(
-        address = _get_test_vm_address(vm_name, flags),
-        domain = domain,
-        sudo = True,
-        flags = flags.having(verbose = True))
-
 # Call the handler for action from handlers; quits when there is none
 def _dispatch_vm_action(action, handlers):
     handler = handlers.get(action)
@@ -721,7 +704,7 @@ def _dispatch_vm_action(action, handlers):
         logger.log_error("Unknown action '%s'" % action, quit_program = True)
 
 # Run a testvm action on a guest: create, destroy, snapshot, revert, snapshots (logged one
-# per line), ip (written to stdout), console or hosts; quits on any other action
+# per line), ip (written to stdout) or console; quits on any other action
 def run_vm_action(
     action,
     vm_name = DEFAULT_NAME,
@@ -735,5 +718,4 @@ def run_vm_action(
         "snapshots": lambda: _log_test_vm_snapshots(vm_name, flags),
         "ip": lambda: logger.log_output("%s\n" % _get_test_vm_address(vm_name, flags)),
         "console": lambda: command.run_interactive_command(cmd = get_console_command(vm_name), flags = flags),
-        "hosts": lambda: _update_test_hosts(vm_name, options.domain, options.remove_hosts, flags),
     })

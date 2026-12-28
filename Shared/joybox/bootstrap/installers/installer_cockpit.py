@@ -1,33 +1,11 @@
 # Local imports
 from joybox.bootstrap import constants
 from joybox import settings
-from joybox import serverinfo
 from joybox import runoptions
 from joybox import logger
 from . import installer
-from . import installer_nginx
 
-# Nginx config template
-NGINX_CONFIG_TEMPLATE = installer_nginx.build_https_site_template(
-    cert_comment = "",
-    params_comment = (
-        "Shared TLS policy, security headers and rate limiting. Cockpit is the\n"
-        "server management UI, so it wants these at least as much as the apps do."),
-    locations = """
-    location / {{
-        proxy_pass https://127.0.0.1:{port_http};
-        proxy_ssl_verify off;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }}
-}}
-""")
-
-# Installs the Cockpit web console through its manager script, served behind nginx on its subdomain
+# Installs the Cockpit web console through its manager script, published to the tailnet
 class Cockpit(installer.Installer):
     def __init__(
         self,
@@ -35,12 +13,8 @@ class Cockpit(installer.Installer):
         flags = runoptions.RunFlags(),
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
-        self.app_name = "cockpit"
-        self.nginx_config_values = {
-            "domain": serverinfo.get_domain_name(),
-            "subdomain": settings.get_value("UserData.Cockpit", "cockpit_subdomain"),
-            "port_http": settings.get_value("UserData.Cockpit", "cockpit_port_http")
-        }
+        self.port_tailnet = settings.get_value("UserData.Cockpit", "cockpit_port_tailnet")
+        self.port_local = settings.get_value("UserData.Cockpit", "cockpit_port_http")
 
     # Remote Ubuntu only
     def get_supported_environments(self):
@@ -48,43 +22,30 @@ class Cockpit(installer.Installer):
             constants.EnvironmentType.REMOTE_UBUNTU,
         ]
 
-    # Whether cockpit.socket is enabled with the JoyBox listen drop-in and its nginx site is enabled
+    # Whether cockpit.socket is enabled with the JoyBox listen drop-in and published
     def is_installed(self):
         output = self.connection.run_output("systemctl is-enabled cockpit.socket")
         return ("enabled" in output
             and self.connection.does_file_or_directory_exist("/etc/systemd/system/cockpit.socket.d/joybox-listen.conf")
-            and self.connection.does_file_or_directory_exist(f"/etc/nginx/sites-enabled/{self.app_name}.conf"))
+            and f":{self.port_tailnet}" in self.connection.run_output(["tailscale", "serve", "status"]))
 
-    # Install Cockpit with the cockpit manager, then add and enable its nginx site and
-    # restart nginx; False when the site config cannot be staged
+    # Install Cockpit with the cockpit manager, then publish it; False when the
+    # server is on no tailnet
     def install(self):
-
-        # Install Cockpit
+        tailnet_name = self.get_tailnet_name()
+        if not tailnet_name:
+            return False
         logger.log_info("Installing Cockpit")
         self.connection.run_checked([self.cockpit_manager_tool, "install"], sudo = True)
 
-        # Create Nginx config
-        logger.log_info("Creating Nginx config")
-        if not self.install_nginx_conf(f"{self.app_name}.conf", NGINX_CONFIG_TEMPLATE.format(**self.nginx_config_values)):
-            return False
-
-        # Restart Nginx
-        logger.log_info("Restarting Nginx")
-        self.connection.run_checked([self.nginx_manager_tool, "systemctl", "restart"], sudo = True)
+        # Cockpit has a certificate of its own, and only trusts a page it served over https
+        self.serve_to_tailnet(self.port_tailnet, self.port_local, "https-backend")
+        logger.log_info(f"Cockpit is at https://{tailnet_name}:{self.port_tailnet} on your tailnet")
         return True
 
-    # Remove the nginx site, restart nginx, then uninstall Cockpit with the cockpit manager
+    # Stop publishing Cockpit, then uninstall it with the cockpit manager
     def uninstall(self):
-
-        # Remove Nginx config
-        logger.log_info("Removing Nginx config")
-        self.connection.run_checked([self.nginx_manager_tool, "remove_conf", f"{self.app_name}.conf"], sudo = True)
-
-        # Restart Nginx
-        logger.log_info("Restarting Nginx")
-        self.connection.run_checked([self.nginx_manager_tool, "systemctl", "restart"], sudo = True)
-
-        # Uninstall Cockpit
+        self.unserve_from_tailnet(self.port_tailnet)
         logger.log_info("Uninstalling Cockpit")
         self.connection.run_checked([self.cockpit_manager_tool, "uninstall"], sudo = True)
         return True

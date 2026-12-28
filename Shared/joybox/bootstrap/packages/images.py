@@ -47,11 +47,6 @@ docker_images["fitlog"] = {
     "FITLOG_VERSION": "v0.2.1"
 }
 
-# Jenkins
-docker_images["jenkins"] = {
-    "JENKINS_IMAGE": "jenkins/jenkins:lts-jdk21"
-}
-
 # Kanboard
 docker_images["kanboard"] = {
     "KANBOARD_IMAGE": "kanboard/kanboard:v1.2.54"
@@ -69,13 +64,4 @@ docker_images["oscar"] = {
 # Navidrome
 docker_images["navidrome"] = {
     "NAVIDROME_IMAGE": "deluan/navidrome:0.64.0"
-}
-
-# Wordpress
-# The db pin replaces mysql:5.7, which has been end-of-life since October 2023.
-# The cli image is the official wp-cli sidecar used to seed site content.
-docker_images["wordpress"] = {
-    "WORDPRESS_IMAGE": "wordpress:7.1-php8.5-apache",
-    "WORDPRESS_CLI_IMAGE": "wordpress:cli-php8.5",
-    "WORDPRESS_DB_IMAGE": "mariadb:11.8"
 }

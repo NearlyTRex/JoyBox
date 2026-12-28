@@ -60,11 +60,6 @@ class HostOperations(session.ConnectionSession):
             return home
         return home.rstrip("/\\") + separator + remainder.replace("/", separator)
 
-    # Create a scratch directory on the target and return its path; None on failure or pretend run
-    @abstractmethod
-    def make_temporary_directory(self) -> str | None:
-        ...
-
     # Create a directory and its parents on the target; True on success
     @abstractmethod
     def make_directory(self, src, sudo = False) -> bool:

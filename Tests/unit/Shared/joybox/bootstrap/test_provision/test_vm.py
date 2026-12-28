@@ -30,20 +30,17 @@ def test_a_new_guest_is_built_at_the_entrys_address(entry, monkeypatch):
     entry.set_value(SECTION, "server_1_vm", "joybox-test")
     created = []
     snapshots = []
-    hosts = []
     monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
     monkeypatch.setattr(provision.virtualmachine, "create_vm",
                         lambda **kwargs: created.append(kwargs) or True)
     monkeypatch.setattr(provision.virtualmachine, "snapshot_vm",
                         lambda name, snapshot, **k: snapshots.append(snapshot) or True)
-    monkeypatch.setattr(provision.hostsfile, "set_entries", lambda **kwargs: hosts.append(kwargs) or True)
     world = World({"root": True})
 
     assert build(world).run_vm() is True
     assert created[0]["network"].address == "192.168.122.10"
     assert ["cloud-init", "status", "--wait"] in world.commands_as("root")
     assert snapshots == [provision.SNAPSHOT_FRESH]
-    assert hosts[0]["domain"] == "example.com" and hosts[0]["sudo"] is True
 
 
 def test_a_new_guest_is_waited_on_until_root_can_log_in(entry, monkeypatch):
@@ -52,7 +49,6 @@ def test_a_new_guest_is_waited_on_until_root_can_log_in(entry, monkeypatch):
     monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
     monkeypatch.setattr(provision.virtualmachine, "create_vm", lambda **kwargs: True)
     monkeypatch.setattr(provision.virtualmachine, "snapshot_vm", lambda *a, **k: True)
-    monkeypatch.setattr(provision.hostsfile, "set_entries", lambda **kwargs: True)
     monkeypatch.setattr(provision.time, "sleep", lambda seconds: None)
     world = World({"root": False})
     provisioner = build(world)
@@ -113,7 +109,6 @@ def test_a_guest_that_never_answers_fails(guest, monkeypatch):
     provisioner.wait_for_port = lambda host, port: False
 
     assert provisioner.run_vm() is False
-    assert not any(event[0] == "hosts" for event in guest)
 
 
 def test_a_booting_guest_is_polled_until_it_answers(guest):
@@ -122,7 +117,6 @@ def test_a_booting_guest_is_polled_until_it_answers(guest):
     provisioner.wait_for_port = lambda host, port: next(answers)
 
     assert provisioner.run_vm() is True
-    assert any(event[0] == "hosts" for event in guest)
 
 
 def test_a_new_guest_root_never_accepts_fails(guest, monkeypatch):
@@ -141,13 +135,6 @@ def test_a_new_guest_refusing_root_after_accepting_fails(guest, monkeypatch):
 
     assert provisioner.run_vm() is False
     assert not any(event[0] == "snapshot" for event in guest)
-
-
-def test_a_guest_without_a_domain_leaves_the_hosts_file_alone(guest, entry):
-    entry.set_value(SECTION, "server_1_domain_name", "")
-
-    assert build(World({})).run_vm() is True
-    assert not any(event[0] == "hosts" for event in guest)
 
 
 def test_ssh_is_polled_until_the_port_answers(monkeypatch):

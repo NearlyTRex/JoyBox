@@ -52,14 +52,6 @@ def test_pretending_assumes_remote_paths_exist():
     assert connection.does_file_or_directory_exist("/opt/absent") is True
 
 
-def test_a_temporary_directory_is_made_on_the_server():
-    client = FakeSSHClient(output = b"/tmp/tmp.XYZ\n")
-    connection = build(client)
-
-    assert connection.make_temporary_directory() == "/tmp/tmp.XYZ"
-    assert client.only() == "mktemp -d"
-
-
 ###########################################################
 # Reading and writing remote files
 ###########################################################
@@ -283,25 +275,6 @@ def test_a_removal_path_is_never_parsed_by_a_shell():
     build(client).remove_file_or_directory("/opt/my app; reboot")
 
     assert client.only() == "rm -rf -- '/opt/my app; reboot'"
-
-
-def test_pretending_makes_no_temporary_directory():
-    client = FakeSSHClient(output = b"/tmp/tmp.XYZ")
-
-    assert build(client, pretend_run = True).make_temporary_directory() is None
-    assert client.commands == []
-
-
-def test_a_failed_temporary_directory_is_none():
-    assert build(FakeSSHClient(output = b"")).make_temporary_directory() is None
-
-
-def test_a_verbose_temporary_directory_is_logged(monkeypatch):
-    lines = logged(monkeypatch)
-
-    build(FakeSSHClient(output = b"/tmp/tmp.XYZ"), verbose = True).make_temporary_directory()
-
-    assert lines[-1] == "Created temporary directory: /tmp/tmp.XYZ"
 
 
 def test_a_verbose_existence_check_is_logged(monkeypatch):

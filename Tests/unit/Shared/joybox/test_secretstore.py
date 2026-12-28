@@ -528,3 +528,18 @@ def test_a_tool_that_cannot_run_stores_nothing(monkeypatch, recorded_logs, faili
 
     assert secretstore.store_secret_reference(STORED_REFERENCE, STORED_VALUE) is False
     assert len(calls) == failing_call + 1
+
+
+###########################################################
+# Unattended runs
+###########################################################
+
+def test_an_unattended_run_goes_without_and_says_so_once(store, recorded_logs, monkeypatch):
+    # Asking would leave an unlock prompt waiting on an empty chair
+    monkeypatch.setenv(secretstore.UNATTENDED_VARIABLE, "1")
+
+    assert secretstore.resolve_value(REFERENCE) is None
+    assert secretstore.resolve_value(REFERENCE) is None
+    assert secretstore.resolve_value("plain") == "plain"
+    assert store == []
+    assert len([line for line in recorded_logs if REFERENCE in line]) == 1

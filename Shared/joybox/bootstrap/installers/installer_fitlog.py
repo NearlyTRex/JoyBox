@@ -1,6 +1,5 @@
 # Local imports
 from joybox import settings
-from joybox import serverinfo
 from joybox import runoptions
 from joybox import logger
 from . import installer_dockerapp
@@ -31,8 +30,9 @@ services:
       FITLOG_TIMEZONE: ${FITLOG_TIMEZONE}
       FITLOG_PULL_MINUTES: ${FITLOG_PULL_MINUTES}
 
-      # nginx sets X-Real-IP, which the login rate limit keys on.
-      FITLOG_TRUST_PROXY: "1"
+      # The image trusts X-Real-IP unless told otherwise, and Tailscale passes on
+      # whatever a client puts in it.
+      FITLOG_TRUST_PROXY: "0"
 
 volumes:
   fitlog_state:
@@ -57,11 +57,8 @@ class FitLog(installer_dockerapp.DockerAppInstaller):
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
         self.app_name = "fitlog"
-        self.nginx_config_values = {
-            "domain": serverinfo.get_domain_name(),
-            "subdomain": settings.get_value("UserData.FitLog", "fitlog_subdomain"),
-            "port_http": settings.get_value("UserData.FitLog", "fitlog_port_http")
-        }
+        self.port_tailnet = settings.get_value("UserData.FitLog", "fitlog_port_tailnet")
+        self.port_local = settings.get_value("UserData.FitLog", "fitlog_port_http")
         self.env_values = self._get_env_values()
 
         # Templates
@@ -69,7 +66,7 @@ class FitLog(installer_dockerapp.DockerAppInstaller):
         self.env_template = ENV_TEMPLATE
 
         # Behavior
-        self.required_settings = ["domain", "subdomain", "port_http", "timezone"]
+        self.required_settings = ["timezone"]
 
         # Login
         self.login_user = settings.get_value("UserData.FitLog", "fitlog_user",
@@ -89,7 +86,7 @@ class FitLog(installer_dockerapp.DockerAppInstaller):
             "repository": "https://github.com/NearlyTRex/FitLog.git",
             "catalog_branch": settings.get_value("UserData.FitLog", "fitlog_catalog_branch",
                 default_value = "main", throw_exception = False),
-            "port_http": settings.get_value("UserData.FitLog", "fitlog_port_http"),
+            "port_http": self.port_local,
             "timezone": settings.get_value("UserData.FitLog", "fitlog_timezone",
                 default_value = "Etc/UTC", throw_exception = False),
             "pull_minutes": settings.get_value("UserData.FitLog", "fitlog_pull_minutes",

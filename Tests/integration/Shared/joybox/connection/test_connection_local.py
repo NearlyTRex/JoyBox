@@ -68,17 +68,6 @@ def test_make_directory_creates_it(local_connection, tmp_path):
     assert local_connection.does_file_or_directory_exist(target)
 
 
-def test_temporary_directory_is_real_and_writable(local_connection):
-    temp_dir = local_connection.make_temporary_directory()
-
-    assert temp_dir and os.path.isdir(temp_dir)
-    probe = os.path.join(temp_dir, "probe")
-    assert local_connection.write_file(probe, "ok")
-    assert local_connection.read_file(probe) == "ok"
-
-    local_connection.remove_file_or_directory(temp_dir)
-
-
 ###########################################################
 # Moving, copying, removing
 ###########################################################

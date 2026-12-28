@@ -108,38 +108,6 @@ def test_the_unattended_config_satisfies_the_upgrade_check(common_sh):
 
 
 ###########################################################
-# Rate limiting
-#
-# The zone and the directive consuming it are written by two different
-# functions into two different snippets. nginx -T sees them together, so the
-# check does too.
-###########################################################
-
-def test_the_nginx_snippets_satisfy_the_rate_limit_check(common_sh):
-    zone = read_heredoc(common_sh, "/etc/nginx/snippets/rate-limit.conf")
-    params = read_heredoc(common_sh, "/etc/nginx/snippets/ssl-params.conf")
-
-    state = hardening.parse_nginx_rate_limiting(zone + "\n" + params)
-
-    assert state["zone_defined"]
-    assert state["zone_used"]
-    assert state["tokens_off"]
-
-
-def test_the_directive_names_the_zone_that_is_defined(common_sh):
-    # limit_req naming a zone that limit_req_zone never declared fails at
-    # nginx -t, which the parsers cannot see
-    zone = read_heredoc(common_sh, "/etc/nginx/snippets/rate-limit.conf")
-    params = read_heredoc(common_sh, "/etc/nginx/snippets/ssl-params.conf")
-
-    defined = set(re.findall(r"zone=(\w+):", zone))
-    used = set(re.findall(r"limit_req\s+zone=(\w+)", params))
-
-    assert used
-    assert used <= defined
-
-
-###########################################################
 # fail2ban
 ###########################################################
 
@@ -147,7 +115,7 @@ def test_every_checked_jail_is_configured(common_sh):
     # The names check_fail2ban asks fail2ban-client about by default
     configured = set(re.findall(r"^\[([\w-]+)\]$", common_sh, re.MULTILINE))
 
-    missing = [jail for jail in ["sshd", "nginx-http-auth"] if jail not in configured]
+    missing = [jail for jail in ["sshd"] if jail not in configured]
 
     assert not missing, "common.sh configures no jail for %s" % missing
 

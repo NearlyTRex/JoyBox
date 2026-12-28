@@ -62,7 +62,6 @@ def test_install_installs_network_manager_before_cockpit(server):
 
 
 def test_cockpit_listens_on_loopback_only(server):
-    # nginx's admin subdomain carries the TLS and rate limiting; a public 9090 would not
     install(server)
 
     override = server.read(SOCKET_OVERRIDE)

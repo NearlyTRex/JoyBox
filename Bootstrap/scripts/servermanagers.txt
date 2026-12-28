@@ -1,4 +1,2 @@
-manager_certbot.sh
 manager_cockpit.sh
-manager_nginx.sh
 manager_tailscale.sh

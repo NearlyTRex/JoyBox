@@ -6,7 +6,7 @@ A Google Drive-style web page for your files, kept on the Hetzner Storage Box an
 from your own devices. The `filebrowser` component runs
 [FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser), and
 [Tailscale](https://tailscale.com) serves it to your private network (your *tailnet*). It has no
-public address: nginx, public DNS and the public certificate know nothing about it.
+public address.
 
 ## What it can reach
 
@@ -40,38 +40,8 @@ locker_hetzner_encrypted = True
 with **SSH support** on and read-only off. Turn on **external reachability** only if the server
 is not at Hetzner.
 
-**3. Prepare Tailscale** in its [admin console](https://login.tailscale.com/admin):
-
-- **DNS**: turn on MagicDNS and HTTPS certificates.
-
-- **Access controls**: replace the whole policy in the JSON editor with the one below. It creates
-  the server's tag, and lets your devices reach the server but not the other way round, so a
-  break-in on the server does not lead to your computers. Put your own login in `tests`:
-
-  ```json
-  {
-    "tagOwners": {"tag:server": ["autogroup:admin"]},
-    "grants": [
-      {"src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"]},
-      {"src": ["autogroup:member"], "dst": ["tag:server"], "ip": ["tcp:8443"]}
-    ],
-    "tests": [
-      {
-        "src": "you@github",
-        "accept": ["tag:server:8443"],
-        "deny": ["tag:server:22"]
-      }
-    ]
-  }
-  ```
-
-  Tailscale refuses to save a policy that fails its `tests`, so trust those over the
-  **Preview rules** tab, which can say no rules match before the server has joined. Do not keep
-  the default allow-everything rule: rules only ever add access.
-
-- **Settings → Keys**: generate an auth key with the tag `tag:server`. Make it reusable if the
-  test guest will use it too, and leave Ephemeral off, or Tailscale drops the server whenever it is
-  offline for long. Keep it in 1Password.
+**3. Prepare Tailscale** as in
+[Remote Server Setup](../setup/remote-server.md#prepare-tailscale).
 
 **4. Describe it** in `~/JoyBox.ini`:
 
@@ -80,7 +50,6 @@ is not at Hetzner.
 server_0_files_user = u123456-sub1
 server_0_files_host = u123456-sub1.your-storagebox.de
 server_0_files_pass = op://Personal/JoyBox/UserData.Servers/server_0_files_pass
-server_0_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/tailscale_auth_key
 
 [UserData.FileBrowser]
 filebrowser_user_root = /mnt/public
@@ -89,36 +58,25 @@ filebrowser_port_tailnet = 8443
 ```
 
 **5. Provision** as in [Remote Server Setup](../setup/remote-server.md). The deploy prints the
-address, `https://joybox.<your-tailnet>.ts.net:8443`. Install Tailscale on your phone and
-computers, sign in, and open it. On an Ubuntu computer:
-
-```bash
-python3 bootstrap.py -a setup -t local_ubuntu --components tailscale
-sudo tailscale up
-```
+address, `https://joybox.<your-tailnet>.ts.net:8443`. Open it on a device signed in to your tailnet.
 
 Enroll the authenticator code at the first login.
 
 ## By hand
 
-Once a server is hardened, `provision_server` skips the one-time scripts. Run these on it with
-`sudo`, from a checkout's `Bootstrap/scripts`:
+Once a server is hardened, `provision_server` skips the one-time scripts. Mount the sub-account on
+it with `sudo`, from a checkout's `Bootstrap/scripts`:
 
 ```bash
-./init_sudoers.sh --action setup --user you
 ./init_storagebox.sh --user you --storage-user u123456-sub1 \
     --storage-host u123456-sub1.your-storagebox.de --mount-path /mnt/public
-./init_tailscale.sh --hostname joybox --auth-key-file /root/tailscale.key
 ```
 
-Then, from your computer, reinstall FileBrowser, which removes the public site older versions
-installed, and reissue the certificate without its name:
+Then, from your computer:
 
 ```bash
-python3 bootstrap.py -a setup -t remote_ubuntu -s 0 --components filebrowser certbot -f
+python3 bootstrap.py -a setup -t remote_ubuntu -s 0 --components filebrowser -f
 ```
-
-Delete the `cloud` DNS record afterwards.
 
 ## Keeping the files safe
 

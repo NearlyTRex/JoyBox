@@ -110,19 +110,18 @@ def main(argv = None):
         return
 
     # Act on the environment's components
-    _run_environment_action(args, is_server_index, is_info_only)
+    _run_environment_action(args, is_server_index)
 
 # Create the environment runner, then list, pick or set its components and run the action;
 # a failed action quits with code 1
-def _run_environment_action(args, is_server_index, is_info_only):
+def _run_environment_action(args, is_server_index):
 
     # Create environment runner
     environment_runner = runner.create_environment(
         environment_type = args.type,
         server_index = args.server_index if is_server_index else None,
         flags = _build_run_flags(args),
-        ssh_key_filepath = args.ssh_key_filepath,
-        require_domain = not is_info_only)
+        ssh_key_filepath = args.ssh_key_filepath)
     if not environment_runner:
         logger.log_error_and_quit("No environment runner could be created")
 

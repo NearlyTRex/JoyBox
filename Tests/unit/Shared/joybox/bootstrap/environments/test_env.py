@@ -48,7 +48,7 @@ def build_ordered_components(installed = False):
 
 
 def test_components_install_in_declaration_order():
-    # nginx and certbot must finish before any app formats a vhost.
+    # Packages must finish before any app that needs them.
     components, call_log = build_ordered_components()
     environment = build_environment(components)
 
@@ -145,7 +145,7 @@ def test_an_empty_selection_processes_nothing(three_components):
 ###########################################################
 
 def test_a_failure_stops_the_run_by_default(three_components):
-    # Continuing past a failed nginx would install apps with unloadable vhosts.
+    # Continuing past a failure would install apps without what they need.
     three_components["first"].results = {"install": False}
     environment = build_environment(three_components)
 

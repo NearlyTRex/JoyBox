@@ -12,7 +12,7 @@ Backups of the server's stateful services go to the Hetzner Storage Box, which
 python3 bootstrap.py -a backup -t remote_ubuntu -s 0
 
 # One service
-python3 bootstrap.py -a backup -t remote_ubuntu -s 0 --components wordpress
+python3 bootstrap.py -a backup -t remote_ubuntu -s 0 --components kanboard
 ```
 
 A backup sweep does **not** stop at the first failure — every component is attempted and the run
@@ -22,14 +22,12 @@ reports at the end, so one broken service cannot silently skip the rest.
 
 | Component | Contents |
 |-----------|----------|
-| `wordpress` | Database dump plus the `wp_data` volume (the whole webroot: uploads, themes, plugins) |
 | `kanboard` | `kanboard_data` and `kanboard_plugins` volumes |
 | `navidrome` | Config volume. The music library is mounted read-only from storage and is not copied |
 | `audiobookshelf` | Config volume. Cached metadata artwork is deliberately excluded — it is regenerable and large |
 | `filebrowser` | `data` volume — the database with accounts and shares. The files it serves are storage and are not copied |
 | `fitlog` | `fitlog_state` volume — the SQLite database with the food log, workout plans and login. The catalog volume is a clone of the repo and is not copied |
 | `oscar` | `oscar_data` volume — the SQLite database holding accounts, buddy lists and offline messages |
-| `jenkins` | `jenkins_home` volume, without job workspaces and caches. `/mnt/repositories` is mounted read-only and is not copied |
 
 Archiving runs inside a container. `configure_docker_security()` enables `userns-remap`, so files
 written by containers are owned by an offset uid the SSH user cannot read directly.
@@ -37,11 +35,11 @@ written by containers are owned by an offset uid the SSH user cannot read direct
 ## Layout
 
 ```text
-/mnt/storage/Backups/Wordpress/
+/mnt/storage/Backups/Kanboard/
 ├── 20260913_031500/
 │   ├── backup_manifest.txt
-│   ├── db.sql.gz
-│   ├── wp_data.tar.gz
+│   ├── kanboard_data.tar.gz
+│   ├── kanboard_plugins.tar.gz
 │   └── SHA256SUMS
 ├── 20260912_031500/
 └── latest -> 20260913_031500
@@ -58,9 +56,9 @@ third-party. They are regenerated from `JoyBox.ini` on the next setup.
 
 ## Encryption
 
-Excluding `.env` keeps raw `JoyBox.ini` passwords out of the archives, but the dumps
-themselves still carry secrets: WordPress's `wp_options` and user password hashes,
-FileBrowser's account password hashes, OSCAR's account database. Those leave the server
+Excluding `.env` keeps raw `JoyBox.ini` passwords out of the archives, but the archives
+themselves still carry secrets: FileBrowser's and Kanboard's account password hashes, OSCAR's
+account database. Those leave the server
 and land on storage you do not control.
 
 A recipient encrypts them. The defaults already name one, with the private key kept in
@@ -106,7 +104,7 @@ Restore overwrites live data, so it is deliberately awkward:
 
 ```bash
 python3 bootstrap.py -a restore -t remote_ubuntu -s 0 \
-    --components wordpress --backup-id latest --confirm restore
+    --components kanboard --backup-id latest --confirm restore
 ```
 
 All three are required:

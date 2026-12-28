@@ -63,28 +63,6 @@ def _ensure_loaded():
 def is_present():
     return os.path.exists(_state.settings_file)
 
-# Section names in the ini; raises RuntimeError on a read failure unless told not to, then empty
-def get_sections(throw_exception = True):
-    try:
-        _ensure_loaded()
-        return _state.parser.sections()
-    except (OSError, ValueError, configparser.Error) as e:
-        if throw_exception:
-            raise RuntimeError("Unable to read settings sections [file=%s]" % _state.settings_file) from e
-        return []
-
-# Field names in a section; empty when the section is missing or, not throwing, unreadable
-def get_fields(section, throw_exception = True):
-    try:
-        _ensure_loaded()
-        if section not in _state.parser:
-            return []
-        return list(_state.parser[section].keys())
-    except (OSError, ValueError, configparser.Error) as e:
-        if throw_exception:
-            raise RuntimeError("Unable to read settings fields [file=%s][section=%s]" % (_state.settings_file, section)) from e
-        return []
-
 # Whether the ini has the section; False on a read failure when not throwing
 def has_section(section, throw_exception = True):
     try:

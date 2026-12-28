@@ -45,12 +45,6 @@ def test_a_complete_entry_is_missing_nothing(entry):
     assert provision.get_missing_settings(server(), provision.STAGES) == []
 
 
-def test_day0_needs_the_admin_password(entry):
-    entry.set_value(SECTION, "server_1_htpasswd_pass", "")
-
-    assert "server_1_htpasswd_pass" in provision.get_missing_settings(server(), ["day0"])
-
-
 def test_a_storage_box_needs_its_password(entry):
     entry.set_value(SECTION, "server_1_storage_user", "u123")
     entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
@@ -58,12 +52,11 @@ def test_a_storage_box_needs_its_password(entry):
     assert "server_1_storage_pass" in provision.get_missing_settings(server(), ["day0"])
 
 
-def test_the_file_ui_needs_a_tailnet_key(entry):
+def test_day0_needs_a_tailnet_key(entry):
     entry.set_value(SECTION, "server_1_tailscale_auth_key", "")
 
     assert provision.get_missing_settings(server(), ["day0"]) == ["server_1_tailscale_auth_key"]
-    assert provision.get_missing_settings(server(), ["day0"], ["filebrowser"]) == ["server_1_tailscale_auth_key"]
-    assert provision.get_missing_settings(server(), ["day0"], ["nginx"]) == []
+    assert provision.get_missing_settings(server(), ["day0"], ["fitlog"]) == ["server_1_tailscale_auth_key"]
 
 
 def test_the_file_ui_needs_its_own_account_beside_a_storage_box(entry):
@@ -73,8 +66,10 @@ def test_the_file_ui_needs_its_own_account_beside_a_storage_box(entry):
 
     assert provision.get_missing_settings(server(), ["day0"]) == ["server_1_files_user", "server_1_files_host"]
 
+    assert provision.get_missing_settings(server(), ["day0"], ["fitlog"]) == []
+
     entry.set_value(SECTION, "server_1_files_user", "u123-sub1")
-    assert provision.get_missing_settings(server(), ["day0"]) == ["server_1_files_host"]
+    assert provision.get_missing_settings(server(), ["day0"], ["filebrowser"]) == ["server_1_files_host"]
 
 
 def test_a_files_account_needs_its_password(entry):
@@ -85,7 +80,7 @@ def test_a_files_account_needs_its_password(entry):
 
 
 def test_secrets_are_not_needed_for_stages_that_do_not_use_them(entry):
-    entry.set_value(SECTION, "server_1_htpasswd_pass", "")
+    entry.set_value(SECTION, "server_1_tailscale_auth_key", "")
 
     assert provision.get_missing_settings(server(), ["verify"]) == []
 
@@ -94,12 +89,6 @@ def test_the_key_is_always_needed(entry):
     entry.set_value(SECTION, "server_1_key_filepath", "")
 
     assert "server_1_key_filepath" in provision.get_missing_settings(server(), ["verify"])
-
-
-def test_deploy_and_verify_need_the_domain(entry):
-    entry.set_value(SECTION, "server_1_domain_name", "")
-
-    assert provision.get_missing_settings(server(), ["deploy"]) == ["server_1_domain_name"]
 
 
 ###########################################################
@@ -132,9 +121,9 @@ def test_the_password_file_is_removed_even_when_setting_fails():
 
 
 def test_day0_runs_in_order_with_local_storage(entry):
-    commands = provision.build_day0_commands(server(), "/d/scripts", {"htpasswd": "/d/h"})
+    commands = provision.build_day0_commands(server(), "/d/scripts", {"tailscale": "/d/t"})
 
-    assert [label for label, _ in commands] == ["sudoers", "docker", "nginx", "htpasswd", "storage", "tailscale"]
+    assert [label for label, _ in commands] == ["sudoers", "docker", "firewall", "storage", "tailscale"]
     assert commands[-2][1][0] == "/d/scripts/init_localstorage.sh"
 
 
@@ -142,7 +131,7 @@ def test_day0_mounts_a_storage_box_when_there_is_one(entry):
     entry.set_value(SECTION, "server_1_storage_user", "u123")
     entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
     storage = dict(provision.build_day0_commands(
-        server(), "/d/scripts", {"htpasswd": "/d/h", "storage": "/d/s"}))["storage"]
+        server(), "/d/scripts", {"tailscale": "/d/t", "storage": "/d/s"}))["storage"]
 
     assert storage[0] == "/d/scripts/init_storagebox.sh"
     assert storage[storage.index("--password-file") + 1] == "/d/s"
@@ -170,21 +159,14 @@ def test_a_real_host_and_a_guest_take_different_tailnet_names(entry):
     assert hostname() == "joybox-test"
 
 
-def test_the_admin_login_defaults_to_the_account(entry):
-    htpasswd = dict(provision.build_day0_commands(server(), "/d", {"htpasswd": "/d/h"}))["htpasswd"]
-
-    assert htpasswd[htpasswd.index("--user") + 1] == "deploy"
-    assert htpasswd[htpasswd.index("--password-file") + 1] == "/d/h"
-
-
 def test_no_secret_is_on_a_command_line(entry):
     entry.set_value(SECTION, "server_1_storage_user", "u123")
     entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
     entry.set_value(SECTION, "server_1_storage_pass", "box-secret")
-    commands = provision.build_day0_commands(server(), "/d", {"htpasswd": "/d/h", "storage": "/d/s"})
+    commands = provision.build_day0_commands(server(), "/d", {"tailscale": "/d/t", "storage": "/d/s"})
 
     assert not any("secret" in flat(cmd) and "/d/" not in flat(cmd) for _, cmd in commands)
-    assert not any("admin-secret" in flat(cmd) or "box-secret" in flat(cmd) for _, cmd in commands)
+    assert not any("tailnet-secret" in flat(cmd) or "box-secret" in flat(cmd) for _, cmd in commands)
 
 
 ###########################################################
@@ -207,10 +189,10 @@ def test_describe_names_a_guest_its_components_and_storage_box(entry):
     entry.set_value(SECTION, "server_1_storage_user", "u123")
     entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
     provisioner = build(World({}))
-    provisioner.components = ["nginx", "gitea"]
+    provisioner.components = ["cockpit", "fitlog"]
 
     lines = provisioner.describe()
 
     assert "  test guest: joybox-test" in lines
-    assert "  components: nginx, gitea" in lines
+    assert "  components: cockpit, fitlog" in lines
     assert "  storage: Storage Box u123.your-storagebox.de" in lines

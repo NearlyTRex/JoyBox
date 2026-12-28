@@ -236,18 +236,13 @@ def cli_commands():
 
 @pytest.fixture
 def isolated_settings(tmp_path, session_settings_file):
-    from joybox import settings, default_settings, serverinfo
+    from joybox import settings, default_settings
 
     config_path = os.path.join(str(tmp_path), "JoyBox.ini")
     default_settings.create_default_config_file(config_path, include_secret_references = False)
 
     settings.reset()
     settings.set_settings_file(config_path)
-
-    # Values every server component expects to be non-empty
-    settings.set_value("UserData.Servers", "server_0_domain_name", "joybox.test")
-    settings.set_value("UserData.Servers", "server_0_domain_contact", "nobody@joybox.test")
-    serverinfo.select_server(0)
 
     yield settings
 

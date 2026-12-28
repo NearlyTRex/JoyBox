@@ -15,15 +15,8 @@ SECTION = "UserData.Servers"
 # Port assumed when an entry does not name one
 DEFAULT_PORT = 22
 
-# Certificate mode assumed when an entry does not name one
-DEFAULT_TLS_MODE = "letsencrypt"
-
 # Tailnet name of a real host
 DEFAULT_TAILNET_HOSTNAME = "joybox"
-
-# Where the server chosen for this run is recorded
-SELECTION_SECTION = "UserData.General"
-SELECTION_FIELD = "server_index"
 
 # Server info
 class ServerInfo:
@@ -43,17 +36,8 @@ class ServerInfo:
         self.key_filepath = settings.get_path_value(
             SECTION, "%s_key_filepath" % prefix, default_value = "", throw_exception = False) or None
 
-        # What the server serves, and how its certificate is obtained
-        self.domain_name = self.read("%s_domain_name" % prefix)
-        self.domain_contact = self.read("%s_domain_contact" % prefix)
-        self.tls_mode = (self.read("%s_tls_mode" % prefix) or DEFAULT_TLS_MODE).strip().lower()
-
         # The local test guest this entry points at, when it is one
         self.vm_name = self.read("%s_vm" % prefix)
-
-        # The login guarding the admin pages
-        self.htpasswd_user = self.read("%s_htpasswd_user" % prefix)
-        self.htpasswd_password = self.read("%s_htpasswd_pass" % prefix)
 
         # The Storage Box mounted at /mnt/storage; without one, local storage stands in
         self.storage_user = self.read("%s_storage_user" % prefix)
@@ -97,29 +81,9 @@ class ServerInfo:
     def get_key_filepath(self):
         return self.key_filepath
 
-    # Domain the server serves; None when unset
-    def get_domain_name(self):
-        return self.domain_name
-
-    # Contact email registered with the certificate authority; None when unset
-    def get_domain_contact(self):
-        return self.domain_contact
-
-    # How the certificate is obtained, lowercased; letsencrypt when unset
-    def get_tls_mode(self):
-        return self.tls_mode
-
     # Local test guest this entry points at; None for a real server
     def get_vm_name(self):
         return self.vm_name
-
-    # Login user guarding the admin pages; None when unset
-    def get_htpasswd_user(self):
-        return self.htpasswd_user
-
-    # Password guarding the admin pages; None when unset
-    def get_htpasswd_password(self):
-        return self.htpasswd_password
 
     # Storage Box login mounted at /mnt/storage; None when local storage stands in
     def get_storage_user(self):
@@ -177,33 +141,6 @@ class ServerInfo:
             user = self.user,
             password = self.password,
             key_filepath = self.key_filepath)
-
-# Record the server this run targets, for the installers that configure it
-def select_server(server_index):
-    settings.set_value(SELECTION_SECTION, SELECTION_FIELD, server_index)
-
-# Get the server this run targets, or None when none was chosen
-def get_selected_server():
-    server_index = settings.get_value(
-        SELECTION_SECTION, SELECTION_FIELD, default_value = None, throw_exception = False)
-    if server_index is None:
-        return None
-    return ServerInfo(server_index)
-
-# Get the domain of the server this run targets
-def get_domain_name():
-    server = get_selected_server()
-    return server.get_domain_name() if server else None
-
-# Get the certificate contact of the server this run targets
-def get_domain_contact():
-    server = get_selected_server()
-    return server.get_domain_contact() if server else None
-
-# Get the certificate mode of the server this run targets
-def get_tls_mode():
-    server = get_selected_server()
-    return server.get_tls_mode() if server else DEFAULT_TLS_MODE
 
 # Build a connection to a server entry, or to this machine when none is named
 def get_connection(server_index = None, flags = None, options = None):

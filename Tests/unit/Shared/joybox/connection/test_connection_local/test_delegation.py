@@ -1,5 +1,4 @@
 # Imports
-import os
 
 # Third-party imports
 import pytest
@@ -73,27 +72,6 @@ def test_the_connections_flags_reach_the_primitive(connection, delegated, method
 ###########################################################
 # Dry runs
 ###########################################################
-
-def test_pretending_makes_no_temporary_directory(pretending):
-    assert pretending.make_temporary_directory() is None
-
-
-def test_a_temporary_directory_is_real(connection):
-    from joybox import fileops
-
-    temp_dir = connection.make_temporary_directory()
-
-    assert os.path.isdir(temp_dir)
-    fileops.remove_directory(temp_dir)
-
-
-def test_a_failed_temporary_directory_is_reported(connection, monkeypatch):
-    monkeypatch.setattr(
-        connection_local.fileops, "create_temporary_directory",
-        lambda **kwargs: (False, "no space"))
-
-    assert connection.make_temporary_directory() is None
-
 
 def test_pretending_assumes_paths_exist(pretending, tmp_path):
     # A dry run reports what a real run would do next, and a real run would

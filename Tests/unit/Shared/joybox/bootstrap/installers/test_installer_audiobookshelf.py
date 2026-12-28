@@ -4,7 +4,6 @@ import json
 # Local imports
 import joybox.bootstrap.installers as installers
 from joybox.bootstrap.installers import installer_audiobookshelf
-from joybox.bootstrap.installers import installer_dockerapp
 
 
 ###########################################################
@@ -31,14 +30,6 @@ def test_the_library_is_mounted_read_only():
     assert "${AUDIOBOOKSHELF_AUDIO_DIR}:/audiobooks:ro" in installer_audiobookshelf.DOCKER_COMPOSE_TEMPLATE
 
 
-def test_the_site_is_proxied_with_websockets(docker_app):
-    app = docker_app(installers.Audiobookshelf)
-
-    assert app.installer.nginx_config_template == installer_dockerapp.NGINX_HTTP_WEBSOCKET_CONFIG_TEMPLATE
-    assert "audio.joybox.test" in app.nginx()
-    assert "proxy_pass http://localhost:8084" in app.nginx()
-
-
 def test_a_missing_library_fails_the_settings_check(isolated_settings, docker_app):
     isolated_settings.set_value("UserData.Audiobookshelf", "audiobookshelf_audio_dir", "")
 
@@ -54,7 +45,7 @@ def test_without_a_password_the_root_user_is_left_to_the_site(docker_app, caplog
 
     assert app.installer.post_install()
     assert app.connection.commands == []
-    assert "first visitor" in caplog.text
+    assert "first of your devices" in caplog.text
 
 
 def test_the_root_user_is_sent_through_a_private_payload(isolated_settings, docker_app):

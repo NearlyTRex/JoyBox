@@ -31,7 +31,7 @@ def read_verify_grants(bootstrap_dir):
 
 def privileged_check_commands():
     connection = RecordingConnection()
-    hardening.verify_hardening(connection, domain = "joybox.test")
+    hardening.verify_hardening(connection)
     return {
         " ".join(call[1][0])
         for call in connection.calls

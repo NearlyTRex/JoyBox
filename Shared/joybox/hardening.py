@@ -71,7 +71,7 @@ def format_results(results):
 # Ports a listening socket accepts from anywhere, from ss -tlnH.
 # Docker publishes past ufw, so this is the check that catches a container
 # bound to every interface.
-DEFAULT_PUBLIC_PORTS = ["22", "80", "443"]
+DEFAULT_PUBLIC_PORTS = ["22"]
 
 # Listen addresses from ss -tlnH bound to every interface on a port outside the allowed list
 def parse_wildcard_listeners(output, allowed_ports = None):
@@ -118,6 +118,10 @@ def parse_ufw_active(output):
 def parse_ufw_allowed(output):
     return [line.strip() for line in (output or "").splitlines() if "ALLOW" in line]
 
+# Whether a rule from ufw status is for ssh, the only thing let in from the internet
+def is_ssh_rule(rule):
+    return rule.split()[0] in ["OpenSSH", "22", "22/tcp"]
+
 # The uid.gid suffix docker appends to its root directory when userns-remap is
 # active, from docker info. Configured is not the same as active.
 def parse_userns_remap_suffix(output):
@@ -130,15 +134,6 @@ def parse_daemon_keys(contents):
     if not isinstance(data, dict):
         return []
     return sorted(data.keys())
-
-# What an nginx configuration dump says about rate limiting, from nginx -T
-def parse_nginx_rate_limiting(output):
-    contents = output or ""
-    return {
-        "zone_defined": "limit_req_zone" in contents,
-        "zone_used": bool(re.search(r"^\s*limit_req\s+zone=", contents, re.MULTILINE)),
-        "tokens_off": bool(re.search(r"server_tokens\s+off", contents)),
-    }
 
 # Which of the jails asked about are running, from repeated fail2ban-client
 # status calls keyed by jail name
@@ -153,10 +148,6 @@ def parse_unattended_upgrades(contents):
         "automatic_reboot": bool(
             re.search(r'Automatic-Reboot\s+"true"', contents, re.IGNORECASE)),
     }
-
-# How many responses in a burst were refused
-def count_rate_limited(codes, limited_code = "503"):
-    return len([code for code in (codes or []) if str(code).strip() == limited_code])
 
 ###########################################################
 # Checks
@@ -207,7 +198,7 @@ def check_container_ports(connection, allowed_ports = None):
                 section, PASS, "no unexpected wildcard listeners"))
     return results
 
-# The firewall has to be running, not merely installed
+# The firewall has to be running, not merely installed, and let in nothing but ssh
 def check_firewall(connection):
     section = "Firewall"
     if not has_command(connection, "ufw"):
@@ -215,8 +206,14 @@ def check_firewall(connection):
     output = read_output(connection, ["ufw", "status"], sudo = True)
     if not parse_ufw_active(output):
         return [CheckResult(section, FAIL, "ufw is installed but not active")]
-    return [CheckResult(
-        section, PASS, "ufw is active", parse_ufw_allowed(output))]
+    allowed = parse_ufw_allowed(output)
+    results = [CheckResult(section, PASS, "ufw is active", allowed)]
+    others = [rule for rule in allowed if not is_ssh_rule(rule)]
+    if others:
+        results.append(CheckResult(section, FAIL, "ufw lets in more than ssh", others))
+    else:
+        results.append(CheckResult(section, PASS, "ufw lets in nothing but ssh"))
+    return results
 
 # Password login has to be off and root login restricted
 def check_sshd(connection):
@@ -242,7 +239,7 @@ def check_sshd(connection):
 def check_fail2ban(connection, jails = None):
     section = "fail2ban"
     if jails is None:
-        jails = ["sshd", "nginx-http-auth"]
+        jails = ["sshd"]
     if not has_command(connection, "fail2ban-client"):
         return [CheckResult(section, SKIP, "fail2ban is not installed")]
     statuses = {}
@@ -283,46 +280,6 @@ def check_docker_hardening(connection, daemon_file = "/etc/docker/daemon.json"):
                 "userns-remap does not appear active - DockerRootDir has no uid suffix"))
     return results
 
-# A rate limit zone that nothing consumes limits nothing
-def check_rate_limiting(connection, domain = None, burst_size = 40):
-    section = "Rate limiting and headers"
-    if not has_command(connection, "nginx"):
-        return [CheckResult(section, SKIP, "nginx is not installed")]
-    state = parse_nginx_rate_limiting(read_output(connection, ["nginx", "-T"], sudo = True))
-    results = []
-    for key, good, bad in [
-        ("zone_defined", "limit_req_zone is defined", "limit_req_zone is missing"),
-        ("zone_used", "limit_req consumes the zone",
-         "limit_req is missing - the zone is defined but never applied"),
-        ("tokens_off", "server_tokens is off", "server_tokens is not off"),
-    ]:
-        results.append(CheckResult(section, PASS if state[key] else FAIL,
-                                   good if state[key] else bad))
-
-    # Configuration is not proof; burst past the rate and expect refusals.
-    # The name is pinned to the machine being checked: resolved normally, a
-    # test guest using the real domain would burst the production server.
-    if domain and has_command(connection, "curl"):
-        codes = read_output(connection, get_burst_command(domain, burst_size)).split()
-        refused = count_rate_limited(codes)
-        if refused:
-            results.append(CheckResult(
-                section, PASS,
-                "a %d-request burst was rate limited (%d refused)" % (burst_size, refused)))
-        else:
-            results.append(CheckResult(
-                section, FAIL, "a %d-request burst was never rate limited" % burst_size))
-    return results
-
-# Build the rate-limit burst at the machine it runs on, one status code per line, as
-# one command since a round trip per request is slower than the zone refills; it
-# skips certificate checks, which a locally signed certificate would fail
-def get_burst_command(domain, burst_size):
-    script = ('for _ in $(seq "$2"); do '
-              'curl -s -k -o /dev/null -w "%{http_code}\\n" --max-time 5 '
-              '--resolve "$1:443:127.0.0.1" "https://$1/"; done')
-    return ["bash", "-c", script, "burst", domain, str(burst_size)]
-
 # Patches that install but never activate leave the box reporting itself
 # patched while running the vulnerable kernel
 def check_unattended_upgrades(
@@ -351,20 +308,14 @@ CHECKS = [
     check_sshd,
     check_fail2ban,
     check_docker_hardening,
-    check_rate_limiting,
     check_unattended_upgrades,
 ]
 
 # Run every check against a connection
-def verify_hardening(connection, domain = None, public_ports = None, flags = runoptions.CallFlags()):
+def verify_hardening(connection, flags = runoptions.CallFlags()):
     results = []
     for check in CHECKS:
-        if check is check_rate_limiting:
-            results += check(connection, domain = domain)
-        elif check is check_container_ports:
-            results += check(connection, allowed_ports = DEFAULT_PUBLIC_PORTS + list(public_ports or []))
-        else:
-            results += check(connection)
+        results += check(connection)
     if flags.verbose:
         logger.log_info(format_results(results))
     return results

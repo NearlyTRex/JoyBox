@@ -78,27 +78,12 @@ for share_type in ["external"]:
 
 # UserData.Cockpit
 ini_defaults["UserData.Cockpit"] = {}
-ini_defaults["UserData.Cockpit"]["cockpit_subdomain"] = "admin"
+ini_defaults["UserData.Cockpit"]["cockpit_port_tailnet"] = "8444"
 ini_defaults["UserData.Cockpit"]["cockpit_port_http"] = "9090"
-
-# UserData.Wordpress
-ini_defaults["UserData.Wordpress"] = {}
-ini_defaults["UserData.Wordpress"]["wordpress_subdomain"] = "www"
-ini_defaults["UserData.Wordpress"]["wordpress_port_http"] = "8080"
-ini_defaults["UserData.Wordpress"]["wordpress_db_user"] = get_secret_reference("UserData.Wordpress", "wordpress_db_user")
-ini_defaults["UserData.Wordpress"]["wordpress_db_pass"] = get_secret_reference("UserData.Wordpress", "wordpress_db_pass")
-ini_defaults["UserData.Wordpress"]["wordpress_db_name"] = get_secret_reference("UserData.Wordpress", "wordpress_db_name")
-ini_defaults["UserData.Wordpress"]["wordpress_db_root_pass"] = get_secret_reference("UserData.Wordpress", "wordpress_db_root_pass")
-ini_defaults["UserData.Wordpress"]["wordpress_site_title"] = "JoyBox"
-ini_defaults["UserData.Wordpress"]["wordpress_site_tagline"] = ""
-ini_defaults["UserData.Wordpress"]["wordpress_admin_user"] = get_secret_reference("UserData.Wordpress", "wordpress_admin_user")
-ini_defaults["UserData.Wordpress"]["wordpress_admin_pass"] = get_secret_reference("UserData.Wordpress", "wordpress_admin_pass")
-ini_defaults["UserData.Wordpress"]["wordpress_admin_email"] = get_secret_reference("UserData.Wordpress", "wordpress_admin_email")
-ini_defaults["UserData.Wordpress"]["wordpress_seed_enabled"] = "True"
 
 # UserData.Audiobookshelf
 ini_defaults["UserData.Audiobookshelf"] = {}
-ini_defaults["UserData.Audiobookshelf"]["audiobookshelf_subdomain"] = "audio"
+ini_defaults["UserData.Audiobookshelf"]["audiobookshelf_port_tailnet"] = "8446"
 ini_defaults["UserData.Audiobookshelf"]["audiobookshelf_port_http"] = "8084"
 ini_defaults["UserData.Audiobookshelf"]["audiobookshelf_audio_dir"] = "/mnt/storage/Music/Audiobook"
 ini_defaults["UserData.Audiobookshelf"]["audiobookshelf_admin_user"] = get_secret_reference("UserData.Audiobookshelf", "audiobookshelf_admin_user")
@@ -106,7 +91,7 @@ ini_defaults["UserData.Audiobookshelf"]["audiobookshelf_admin_pass"] = get_secre
 
 # UserData.Navidrome
 ini_defaults["UserData.Navidrome"] = {}
-ini_defaults["UserData.Navidrome"]["navidrome_subdomain"] = "music"
+ini_defaults["UserData.Navidrome"]["navidrome_port_tailnet"] = "8445"
 ini_defaults["UserData.Navidrome"]["navidrome_port_http"] = "8085"
 ini_defaults["UserData.Navidrome"]["navidrome_music_dir"] = "/mnt/storage/Music"
 ini_defaults["UserData.Navidrome"]["navidrome_admin_user"] = get_secret_reference("UserData.Navidrome", "navidrome_admin_user")
@@ -122,15 +107,6 @@ ini_defaults["UserData.FileBrowser"]["filebrowser_admin_user"] = get_secret_refe
 ini_defaults["UserData.FileBrowser"]["filebrowser_admin_pass"] = get_secret_reference("UserData.FileBrowser", "filebrowser_admin_pass")
 ini_defaults["UserData.FileBrowser"]["filebrowser_totp_secret"] = get_secret_reference("UserData.FileBrowser", "filebrowser_totp_secret")
 
-# UserData.Jenkins
-ini_defaults["UserData.Jenkins"] = {}
-ini_defaults["UserData.Jenkins"]["jenkins_subdomain"] = "tools"
-ini_defaults["UserData.Jenkins"]["jenkins_port_http"] = "8083"
-ini_defaults["UserData.Jenkins"]["jenkins_port_agent"] = "50000"
-ini_defaults["UserData.Jenkins"]["jenkins_repositories_dir"] = "/mnt/repositories"
-ini_defaults["UserData.Jenkins"]["jenkins_admin_user"] = get_secret_reference("UserData.Jenkins", "jenkins_admin_user")
-ini_defaults["UserData.Jenkins"]["jenkins_admin_pass"] = get_secret_reference("UserData.Jenkins", "jenkins_admin_pass")
-
 # UserData.Streaming
 ini_defaults["UserData.Streaming"] = {}
 ini_defaults["UserData.Streaming"]["sunshine_user"] = get_secret_reference("UserData.Streaming", "sunshine_user")
@@ -138,20 +114,27 @@ ini_defaults["UserData.Streaming"]["sunshine_pass"] = get_secret_reference("User
 
 # UserData.Kanboard
 ini_defaults["UserData.Kanboard"] = {}
-ini_defaults["UserData.Kanboard"]["kanboard_subdomain"] = "tasks"
+ini_defaults["UserData.Kanboard"]["kanboard_port_tailnet"] = "8447"
 ini_defaults["UserData.Kanboard"]["kanboard_port_http"] = "8086"
 ini_defaults["UserData.Kanboard"]["kanboard_admin_user"] = get_secret_reference("UserData.Kanboard", "kanboard_admin_user")
 ini_defaults["UserData.Kanboard"]["kanboard_admin_pass"] = get_secret_reference("UserData.Kanboard", "kanboard_admin_pass")
 
 # UserData.FitLog
 ini_defaults["UserData.FitLog"] = {}
-ini_defaults["UserData.FitLog"]["fitlog_subdomain"] = "fit"
+ini_defaults["UserData.FitLog"]["fitlog_port_tailnet"] = "8448"
 ini_defaults["UserData.FitLog"]["fitlog_port_http"] = "8087"
 ini_defaults["UserData.FitLog"]["fitlog_timezone"] = "America/Los_Angeles"
 ini_defaults["UserData.FitLog"]["fitlog_pull_minutes"] = "10"
 ini_defaults["UserData.FitLog"]["fitlog_catalog_branch"] = "main"
 ini_defaults["UserData.FitLog"]["fitlog_user"] = get_secret_reference("UserData.FitLog", "fitlog_user")
 ini_defaults["UserData.FitLog"]["fitlog_pass"] = get_secret_reference("UserData.FitLog", "fitlog_pass")
+
+# UserData.Nightly
+# The jobs bootstrap's nightly component runs on this computer; empty genres skip the downloads
+ini_defaults["UserData.Nightly"] = {}
+ini_defaults["UserData.Nightly"]["nightly_time"] = "03:00"
+ini_defaults["UserData.Nightly"]["nightly_scan_games"] = "True"
+ini_defaults["UserData.Nightly"]["nightly_audio_genres"] = "Story,ASMR"
 
 # UserData.Backup
 ini_defaults["UserData.Backup"] = {}
@@ -191,17 +174,12 @@ ini_defaults["UserData.Images"] = {}
 ini_defaults["UserData.Images"]["audiobookshelf_image"] = ""
 ini_defaults["UserData.Images"]["filebrowser_image"] = ""
 ini_defaults["UserData.Images"]["fitlog_version"] = ""
-ini_defaults["UserData.Images"]["jenkins_image"] = ""
 ini_defaults["UserData.Images"]["kanboard_image"] = ""
 ini_defaults["UserData.Images"]["navidrome_image"] = ""
-ini_defaults["UserData.Images"]["wordpress_image"] = ""
-ini_defaults["UserData.Images"]["wordpress_cli_image"] = ""
-ini_defaults["UserData.Images"]["wordpress_db_image"] = ""
 
 # UserData.Oscar
 ini_defaults["UserData.Oscar"] = {}
-ini_defaults["UserData.Oscar"]["oscar_subdomain"] = "aim"
-ini_defaults["UserData.Oscar"]["oscar_port_public"] = "5190"
+ini_defaults["UserData.Oscar"]["oscar_port_tailnet"] = "5190"
 ini_defaults["UserData.Oscar"]["oscar_port_bos"] = "15190"
 ini_defaults["UserData.Oscar"]["oscar_port_api"] = "18080"
 ini_defaults["UserData.Oscar"]["oscar_log_level"] = "info"
@@ -216,19 +194,8 @@ ini_defaults["UserData.Servers"]["server_0_port"] = get_secret_reference("UserDa
 ini_defaults["UserData.Servers"]["server_0_user"] = get_secret_reference("UserData.Servers", "server_0_user")
 ini_defaults["UserData.Servers"]["server_0_pass"] = get_secret_reference("UserData.Servers", "server_0_pass")
 ini_defaults["UserData.Servers"]["server_0_key_filepath"] = ""
-ini_defaults["UserData.Servers"]["server_0_domain_name"] = get_secret_reference("UserData.Servers", "domain_name")
-ini_defaults["UserData.Servers"]["server_0_domain_contact"] = get_secret_reference("UserData.Servers", "domain_contact")
-# How the TLS certificate is obtained:
-#   letsencrypt - real cert via certbot (the only option for a public server)
-#   mkcert      - locally trusted cert, signed on the workstation (local testing)
-#   selfsigned  - openssl cert generated on the target (local testing, browsers warn)
-# All three land the cert at /etc/letsencrypt/live/<domain>/, so nothing downstream changes.
-ini_defaults["UserData.Servers"]["server_0_tls_mode"] = "letsencrypt"
 # Local test guest this entry points at (testvm's name, e.g. joybox-test); empty for a real host
 ini_defaults["UserData.Servers"]["server_0_vm"] = ""
-# Login for the admin pages, set up by provision_server
-ini_defaults["UserData.Servers"]["server_0_htpasswd_user"] = get_secret_reference("UserData.Servers", "htpasswd_user")
-ini_defaults["UserData.Servers"]["server_0_htpasswd_pass"] = get_secret_reference("UserData.Servers", "htpasswd_pass")
 # Storage Box mounted at /mnt/storage; leave empty to use local storage instead
 ini_defaults["UserData.Servers"]["server_0_storage_user"] = ""
 ini_defaults["UserData.Servers"]["server_0_storage_host"] = ""
@@ -237,7 +204,7 @@ ini_defaults["UserData.Servers"]["server_0_storage_pass"] = ""
 ini_defaults["UserData.Servers"]["server_0_files_user"] = ""
 ini_defaults["UserData.Servers"]["server_0_files_host"] = ""
 ini_defaults["UserData.Servers"]["server_0_files_pass"] = ""
-# Auth key joining the server to the tailnet FileBrowser is served on
+# Auth key joining the server to the tailnet everything on it is served on
 ini_defaults["UserData.Servers"]["server_0_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "tailscale_auth_key")
 # Server 1: the local test guest, at the address reserved for its fixed MAC on libvirt's default network
 ini_defaults["UserData.Servers"]["server_1_host"] = "192.168.122.10"
@@ -248,11 +215,7 @@ if platform_info.is_windows_platform():
     ini_defaults["UserData.Servers"]["server_1_key_filepath"] = "%USERPROFILE%\\.ssh\\id_ed25519"
 else:
     ini_defaults["UserData.Servers"]["server_1_key_filepath"] = "$HOME/.ssh/id_ed25519"
-ini_defaults["UserData.Servers"]["server_1_domain_name"] = get_secret_reference("UserData.Servers", "domain_name")
-ini_defaults["UserData.Servers"]["server_1_tls_mode"] = "mkcert"
 ini_defaults["UserData.Servers"]["server_1_vm"] = "joybox-test"
-ini_defaults["UserData.Servers"]["server_1_htpasswd_user"] = get_secret_reference("UserData.Servers", "htpasswd_user")
-ini_defaults["UserData.Servers"]["server_1_htpasswd_pass"] = get_secret_reference("UserData.Servers", "htpasswd_pass")
 ini_defaults["UserData.Servers"]["server_1_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "tailscale_auth_key")
 
 # UserData.Scraping

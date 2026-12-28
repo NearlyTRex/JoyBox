@@ -115,9 +115,9 @@ def test_only_the_named_sections_are_written(tmp_path):
 
 
 def test_a_secret_is_written_as_a_reference_rather_than_left_unset():
-    content = default_settings.generate_default_config_content(["UserData.Wordpress"])
+    content = default_settings.generate_default_config_content(["UserData.Kanboard"])
 
-    assert "wordpress_admin_pass = op://Personal/JoyBox/UserData.Wordpress/wordpress_admin_pass\n" in content
+    assert "kanboard_admin_pass = op://Personal/JoyBox/UserData.Kanboard/kanboard_admin_pass\n" in content
 
 
 def test_an_empty_default_is_written_as_a_comment(tmp_path):

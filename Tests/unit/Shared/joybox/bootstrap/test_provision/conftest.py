@@ -26,12 +26,9 @@ def entry(isolated_settings):
         "server_1_host": "192.168.122.10",
         "server_1_user": "deploy",
         "server_1_key_filepath": "/home/deploy/.ssh/id_ed25519",
-        "server_1_domain_name": "example.com",
-        "server_1_htpasswd_pass": "admin-secret",
         "server_1_tailscale_auth_key": "tailnet-secret",
         # A real host, not the generated config's test guest
         "server_1_vm": "",
-        "server_1_tls_mode": "",
     }
     for field, value in values.items():
         isolated_settings.set_value(SECTION, field, value)
@@ -51,6 +48,5 @@ def guest(entry, monkeypatch):
     monkeypatch.setattr(vm, "snapshot_vm", lambda name, snapshot, **k: log.append(("snapshot", snapshot)) or True)
     monkeypatch.setattr(vm, "delete_snapshot", lambda name, snapshot, **k: log.append(("unsnapshot", snapshot)) or True)
     monkeypatch.setattr(vm, "revert_vm", lambda name, snapshot, **k: log.append(("revert", snapshot)) or True)
-    monkeypatch.setattr(provision.hostsfile, "set_entries", lambda **kwargs: log.append(("hosts", kwargs)) or True)
     monkeypatch.setattr(provision.time, "sleep", lambda seconds: None)
     return log

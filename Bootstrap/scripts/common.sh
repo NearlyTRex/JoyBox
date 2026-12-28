@@ -153,9 +153,7 @@ setup_sudoers() {
         echo "Cmnd_Alias JOYBOX_VERIFY = \\"
         echo "    /usr/sbin/ufw status, \\"
         echo "    /usr/sbin/sshd -T, \\"
-        echo "    /usr/bin/fail2ban-client status sshd, \\"
-        echo "    /usr/bin/fail2ban-client status nginx-http-auth, \\"
-        echo "    /usr/sbin/nginx -T"
+        echo "    /usr/bin/fail2ban-client status sshd"
         echo ""
 
         local aliases=()
@@ -193,43 +191,6 @@ cleanup_sudoers() {
     fi
 }
 
-add_htpasswd_user() {
-    local username="$1"
-    local password="$2"
-    local htpasswd_file="/etc/nginx/.htpasswd"
-    echo "Configuring htpasswd for user '$username'..."
-
-    if ! command -v htpasswd &>/dev/null; then
-        echo "Installing apache2-utils for htpasswd..."
-        apt-get update
-        apt-get install -y apache2-utils
-    fi
-
-    if [ ! -f "$htpasswd_file" ]; then
-        echo "Creating new htpasswd file at $htpasswd_file"
-        htpasswd -cbB "$htpasswd_file" "$username" "$password"
-    else
-        echo "Updating user '$username' in htpasswd file..."
-        htpasswd -bB "$htpasswd_file" "$username" "$password"
-    fi
-
-    # Asserted on both paths, not just creation: if anything upstream ever reset
-    # the file to default permissions, an update would otherwise leave it readable.
-    chmod 640 "$htpasswd_file"
-    chown root:www-data "$htpasswd_file"
-}
-
-remove_htpasswd() {
-    local htpasswd_file="/etc/nginx/.htpasswd"
-    echo "Removing htpasswd file..."
-    if [ -f "$htpasswd_file" ]; then
-        rm -f "$htpasswd_file"
-        echo "Removed htpasswd file."
-    else
-        echo "No htpasswd file found."
-    fi
-}
-
 configure_unattended_upgrades() {
     echo "Configuring unattended-upgrades..."
     apt-get update
@@ -257,7 +218,6 @@ configure_ufw_firewall() {
     apt-get update
     apt-get install -y ufw
     ufw allow OpenSSH
-    ufw allow 'Nginx Full'
     ufw --force enable
     echo "UFW firewall configuration complete."
 }
@@ -267,16 +227,8 @@ configure_fail2ban() {
     apt-get update
     apt-get install -y fail2ban
 
-    echo "Creating Fail2Ban jail configuration for NGINX..."
-    cat > /etc/fail2ban/jail.d/nginx-auth.conf <<EOF
-[nginx-http-auth]
-enabled  = true
-port     = http,https
-filter   = nginx-http-auth
-logpath  = /var/log/nginx/error.log
-maxretry = 3
-bantime  = 3600
-EOF
+    # Watched a log that is gone with nginx, which would keep Fail2Ban from starting
+    rm -f /etc/fail2ban/jail.d/nginx-auth.conf
 
     # SSH jail. The distro default watches /var/log/auth.log, which does not exist
     # on Ubuntu 24.04+ because sshd logs only to journald and rsyslog is no longer
@@ -297,209 +249,6 @@ EOF
     echo "Restarting Fail2Ban..."
     systemctl restart fail2ban
     echo "Fail2Ban configuration complete."
-}
-
-configure_security_headers() {
-    echo "Configuring NGINX security headers..."
-    cat > /etc/nginx/snippets/ssl-params.conf <<EOF
-# The version banner is free reconnaissance; turn it off everywhere.
-server_tokens off;
-
-# Apply the zone defined in rate-limit.conf. Defining limit_req_zone alone does
-# nothing - without a limit_req directive consuming it, no request is ever limited.
-# Included per-server, so it covers every vhost that includes this snippet.
-limit_req zone=mylimit burst=20 nodelay;
-
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers on;
-ssl_ciphers 'EECDH+AESGCM:EDH+AESGCM:AES256+EECDH:AES256+EDH';
-ssl_session_cache shared:SSL:10m;
-ssl_session_timeout 10m;
-add_header X-Content-Type-Options nosniff;
-add_header X-Frame-Options DENY;
-add_header X-XSS-Protection "1; mode=block";
-add_header Referrer-Policy "strict-origin-when-cross-origin";
-add_header Permissions-Policy "geolocation=(), microphone=()";
-add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
-EOF
-
-    # HTTP/2 is enabled here rather than on each "listen" line: the
-    # "listen ... http2" form is deprecated from nginx 1.25.1, and setting it on
-    # some 443 blocks but not others triggers "protocol options redefined". The
-    # directive form does not exist before 1.25.1, so only add it when supported.
-    local nginx_version
-    nginx_version=$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-    if [ -n "$nginx_version" ] && [ "$(printf '%s\n1.25.1\n' "$nginx_version" | sort -V | head -1)" = "1.25.1" ]; then
-        echo "http2 on;" >> /etc/nginx/snippets/ssl-params.conf
-        echo "Enabled HTTP/2 for nginx $nginx_version"
-    else
-        echo "nginx ${nginx_version:-unknown} predates the http2 directive, leaving HTTP/2 off"
-    fi
-
-    echo "NGINX security headers configuration complete."
-}
-
-configure_rate_limit() {
-    echo "Configuring NGINX rate limiting..."
-    cat > /etc/nginx/snippets/rate-limit.conf <<EOF
-limit_req_zone \$binary_remote_addr zone=mylimit:10m rate=5r/s;
-EOF
-
-    if ! grep -q "include /etc/nginx/snippets/rate-limit.conf" /etc/nginx/nginx.conf; then
-        sed -i '/#[[:space:]]*Basic Settings/,/##[[:space:]]*$/{
-            /##[[:space:]]*$/a\\n\t# Rate Limiting\n\tinclude /etc/nginx/snippets/rate-limit.conf;\n
-        }' /etc/nginx/nginx.conf
-
-        if ! grep -q "include /etc/nginx/snippets/rate-limit.conf" /etc/nginx/nginx.conf; then
-            sed -i '/default_type application\/octet-stream;/a\\n\t# Rate Limiting\n\tinclude /etc/nginx/snippets/rate-limit.conf;\n' /etc/nginx/nginx.conf
-        fi
-        echo "Rate limiting include added to nginx.conf"
-    else
-        echo "Rate limiting include already exists in nginx.conf"
-    fi
-    echo "NGINX rate limiting configuration complete."
-}
-
-configure_modsecurity() {
-    local modsec_dir="/etc/nginx/modsec"
-    echo "Configuring ModSecurity..."
-
-    apt-get update
-    apt-get install -y libnginx-mod-http-modsecurity curl git
-
-    echo "Creating ModSecurity directory..."
-    mkdir -p "$modsec_dir"
-
-    echo "Downloading modsecurity.conf-recommended..."
-    if [ ! -f "$modsec_dir/modsecurity.conf" ]; then
-        curl -fsSL -o "$modsec_dir/modsecurity.conf" https://raw.githubusercontent.com/SpiderLabs/ModSecurity/v3/master/modsecurity.conf-recommended
-        echo "Downloaded modsecurity.conf"
-    else
-        echo "modsecurity.conf already exists"
-    fi
-
-    echo "Enabling ModSecurity..."
-    sed -i 's/SecRuleEngine DetectionOnly/SecRuleEngine On/' "$modsec_dir/modsecurity.conf"
-
-    # Pinned rather than tracking a branch, matching the "never latest" policy the
-    # container image pins follow. A rule set that changes under you can start
-    # blocking legitimate traffic on an unrelated rerun. Bump deliberately.
-    local crs_version="v4.29.0"
-
-    echo "Setting up Core Rule Set (CRS) $crs_version..."
-    if [ -d "$modsec_dir/crs" ] && [ ! -d "$modsec_dir/crs/.git" ]; then
-        echo "CRS directory exists but is not a git repository. Removing..."
-        rm -rf "$modsec_dir/crs"
-    fi
-
-    if [ ! -d "$modsec_dir/crs" ]; then
-        echo "Cloning Core Rule Set at $crs_version..."
-        git clone --depth 1 --branch "$crs_version" \
-            https://github.com/coreruleset/coreruleset "$modsec_dir/crs"
-        echo "CRS cloned successfully"
-    else
-        echo "Checking out CRS $crs_version..."
-        git -C "$modsec_dir/crs" fetch --depth 1 origin "refs/tags/$crs_version:refs/tags/$crs_version" 2>/dev/null || true
-        if ! git -C "$modsec_dir/crs" checkout -q "$crs_version" 2>/dev/null; then
-            echo "Warning: could not check out $crs_version, using existing version"
-        fi
-    fi
-
-    echo "Setting up CRS configuration..."
-    if [ ! -f "$modsec_dir/crs/crs-setup.conf" ]; then
-        if [ -f "$modsec_dir/crs/crs-setup.conf.example" ]; then
-            cp "$modsec_dir/crs/crs-setup.conf.example" "$modsec_dir/crs/crs-setup.conf"
-            echo "Created crs-setup.conf from example"
-        else
-            echo "Warning: crs-setup.conf.example not found, creating basic configuration"
-            cat > "$modsec_dir/crs/crs-setup.conf" <<EOF
-# Basic CRS setup configuration
-# Generated automatically by bootstrap script
-SecDefaultAction "phase:1,log,auditlog,deny,status:403"
-SecDefaultAction "phase:2,log,auditlog,deny,status:403"
-EOF
-        fi
-    else
-        echo "crs-setup.conf already exists"
-    fi
-
-    echo "Creating main ModSecurity config include file..."
-    cat > "$modsec_dir/main.conf" <<EOF
-include $modsec_dir/modsecurity.conf;
-include $modsec_dir/crs/crs-setup.conf;
-include $modsec_dir/crs/rules/*.conf;
-EOF
-
-    echo "Verifying ModSecurity setup..."
-    if [ -f "$modsec_dir/main.conf" ] && [ -f "$modsec_dir/modsecurity.conf" ] && [ -d "$modsec_dir/crs/rules" ]; then
-        rule_count=$(find "$modsec_dir/crs/rules" -name "*.conf" | wc -l)
-        echo "ModSecurity configuration complete"
-        echo "Found $rule_count CRS rule files"
-    else
-        echo "Warning: ModSecurity setup may be incomplete"
-        echo "Please check the configuration manually"
-    fi
-    echo "ModSecurity configuration complete."
-}
-
-configure_nginx_stream_module() {
-    echo "Configuring NGINX stream module..."
-
-    if ! dpkg -l | grep -q libnginx-mod-stream; then
-        echo "Installing NGINX stream module..."
-        apt-get update
-        apt-get install -y libnginx-mod-stream
-    else
-        echo "NGINX stream module package already installed"
-    fi
-
-    echo "Creating stream configuration directories..."
-    mkdir -p /etc/nginx/streams-available
-    mkdir -p /etc/nginx/streams-enabled
-
-    # Backed up once, before the first change, and kept only for this run: a
-    # backup outliving its run would later "restore" over newer edits
-    local backup=""
-    backup_nginx_conf() {
-        if [ -z "$backup" ]; then
-            backup=$(mktemp)
-            cp /etc/nginx/nginx.conf "$backup"
-        fi
-    }
-
-    echo "Ensuring stream module is loaded..."
-    # Ubuntu's package loads it through modules-enabled
-    if ! grep -qs "load_module.*ngx_stream_module" /etc/nginx/nginx.conf /etc/nginx/modules-enabled/*.conf; then
-        backup_nginx_conf
-        sed -i '1i load_module modules/ngx_stream_module.so;' /etc/nginx/nginx.conf
-        echo "Added stream module load directive"
-    else
-        echo "Stream module load directive already exists"
-    fi
-
-    echo "Updating nginx.conf to include stream configuration..."
-    if ! grep -q "stream {" /etc/nginx/nginx.conf; then
-        backup_nginx_conf
-        sed -i '/^http {/i\\n# Stream module configuration\nstream {\n\tinclude /etc/nginx/streams-enabled/*;\n}' /etc/nginx/nginx.conf
-        echo "Stream block added to nginx.conf"
-    else
-        echo "Stream block already exists in nginx.conf"
-    fi
-
-    if [ -z "$backup" ]; then
-        echo "NGINX stream module already configured"
-        return 0
-    fi
-    if nginx -t; then
-        rm -f "$backup"
-        echo "NGINX stream module configuration complete"
-        systemctl reload-or-restart nginx
-    else
-        echo "Error: NGINX configuration test failed"
-        mv "$backup" /etc/nginx/nginx.conf
-        echo "Restored nginx.conf from before this run's changes"
-        exit 1
-    fi
 }
 
 configure_sshd_hardening() {
@@ -577,14 +326,6 @@ install_docker() {
     apt-get install -y docker.io
     systemctl enable --now docker
     echo "Docker installation complete."
-}
-
-install_nginx() {
-    echo "Installing NGINX..."
-    apt-get update
-    apt-get install -y nginx
-    systemctl enable --now nginx
-    echo "NGINX installation complete."
 }
 
 configure_docker_group() {
@@ -709,8 +450,8 @@ setup_storage_box() {
 ###########################################################
 # Tailscale
 #
-# Joins the server to the private network that the file UI is served on, so
-# nothing about that UI is reachable from the internet.
+# Joins the server to the private network its services are served on, so
+# nothing but ssh is reachable from the internet.
 ###########################################################
 
 install_tailscale() {

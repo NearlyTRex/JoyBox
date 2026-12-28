@@ -28,14 +28,10 @@ def test_the_env_carries_the_catalog_and_schedule(docker_app):
 
 def test_compose_builds_the_pinned_tag_from_the_repository():
     assert "context: ${FITLOG_REPOSITORY}#${FITLOG_VERSION}" in installer_fitlog.DOCKER_COMPOSE_TEMPLATE
-    assert 'FITLOG_TRUST_PROXY: "1"' in installer_fitlog.DOCKER_COMPOSE_TEMPLATE
 
 
-def test_the_site_is_served_on_its_subdomain(docker_app):
-    nginx = docker_app(installers.FitLog).nginx()
-
-    assert "fit.joybox.test" in nginx
-    assert "proxy_pass http://localhost:8087" in nginx
+def test_a_client_cannot_name_its_own_address():
+    assert 'FITLOG_TRUST_PROXY: "0"' in installer_fitlog.DOCKER_COMPOSE_TEMPLATE
 
 
 def test_a_blank_timezone_fails_the_settings_check(isolated_settings, docker_app):

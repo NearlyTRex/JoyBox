@@ -145,16 +145,6 @@ class ConnectionLocal(connection.Connection):
     def run_interactive(self, cmd, sudo = False):
         return self.run_blocking(cmd, sudo = sudo)
 
-    # Create a local temp directory via fileops; None in a pretend run or on failure
-    def make_temporary_directory(self):
-        if self.flags.pretend_run:
-            return None
-        ok, temp_dir = fileops.create_temporary_directory(flags = runoptions.CallFlags(verbose = self.flags.verbose))
-        if not ok:
-            self.handle_error("Unable to make temporary directory", temp_dir)
-            return None
-        return temp_dir
-
     # Whether the local path exists, by os.path.exists
     def does_file_or_directory_exist(self, src):
         try:

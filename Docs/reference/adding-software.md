@@ -54,12 +54,11 @@ change.
 
 Server apps that run as containers subclass `DockerAppInstaller`
 (`installers/installer_dockerapp/`), which owns the whole lifecycle: directories, staging the
-compose and env files, nginx wiring, the compose lifecycle, backup and restore. A subclass
+compose and env files, publishing to the tailnet, the compose lifecycle, backup and restore. A subclass
 declares data, not steps.
 
 ```python
 from joybox import settings
-from joybox import serverinfo
 from joybox import runoptions
 from . import installer_dockerapp
 
@@ -71,7 +70,7 @@ services:
     container_name: myapp
     restart: always
     ports:
-      - "${MYAPP_PORT_HTTP}:80"
+      - "127.0.0.1:${MYAPP_PORT_HTTP}:80"
     volumes:
       - config_data:/config
 
@@ -93,21 +92,15 @@ class MyApp(installer_dockerapp.DockerAppInstaller):
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
         self.app_name = "myapp"
-        self.nginx_config_values = {
-            "domain": serverinfo.get_domain_name(),
-            "subdomain": settings.get_value("UserData.MyApp", "myapp_subdomain"),
-            "port_http": settings.get_value("UserData.MyApp", "myapp_port_http")
-        }
+        self.port_tailnet = settings.get_value("UserData.MyApp", "myapp_port_tailnet")
+        self.port_local = settings.get_value("UserData.MyApp", "myapp_port_http")
         self.env_values = {
-            "port_http": settings.get_value("UserData.MyApp", "myapp_port_http")
+            "port_http": self.port_local
         }
 
         # Templates
         self.docker_compose_template = docker_compose_template
         self.env_template = env_template
-
-        # Behavior
-        self.required_settings = ["domain", "subdomain", "port_http"]
 
         # Backup
         self.backup_label = "MyApp"
@@ -120,22 +113,23 @@ Things worth knowing:
   `packages/images.py` under the app name and reference it as `${MYAPP_IMAGE}`; the base class
   appends it to the app's `.env`. The compose template is written verbatim, so the only
   substitution mechanism is the env file.
-- **`required_settings`** names the keys that must be present. A key missing from `JoyBox.ini`
-  resolves to `None` and would otherwise be formatted into your config as the string `"None"`.
+- **Ports**: publish on `127.0.0.1` only. `port_local` is that port, and `port_tailnet` the one
+  Tailscale serves it on; both are required. `tailnet_protocol = "tcp"` serves something that is not
+  HTTP. Pick a tailnet port no other service uses, and allow it in the
+  [access policy](../setup/remote-server.md#prepare-tailscale).
+- **`required_settings`** names the `env_values` keys that must be present as well. A key missing
+  from `JoyBox.ini` resolves to `None` and would otherwise be formatted into your config as the
+  string `"None"`.
 - **Paths**: use `self.get_app_dir()`, never a literal `"$HOME/..."` string — command arguments
   are shell-quoted, so `$HOME` in a list argument is not expanded.
 - **Backup**: declare `backup_database` (a compose service name), `backup_volumes` (compose-local
   volume names) and/or `backup_dirs` (subdirectories of the app dir). Declaring nothing means the
   app is skipped by `-a backup`.
-- **Override points**: `post_install()` runs after the containers are up;
-  `install_nginx_config()` / `uninstall_nginx_config()` replace the default vhost wiring
-  (WordPress uses these to own the apex domain).
-- For a websocket app set
-  `self.nginx_config_template = installer_dockerapp.nginx_http_websocket_config_template`.
+- **`post_install()`** runs after the containers are up and before the app is published, so set its
+  login there. `{tailnet_name}` in the `.env` template is the server's full name on the tailnet.
 
 Then register it in `installers/__init__.py` and in the environment's component dict
-(`environments/env_remote_ubuntu.py`), and add its subdomain to the certbot SAN list in
-`installers/installer_certbot.py`.
+(`environments/env_remote_ubuntu.py`).
 
 ## Custom Installers (for non-trivial installs)
 
@@ -242,7 +236,7 @@ See existing installers for more examples:
 - `installer_brave.py` - APT repo with GPG key
 - `installer_gitkraken.py` - Direct .deb download
 - `installer_onepassword.py` - APT repo with debsig policy
-- `installer_wordpress.py` - Docker Compose service
+- `installer_navidrome.py` - Docker Compose service
 
 ## File Structure
 
@@ -258,7 +252,7 @@ Shared/joybox/
 │   │   └── python.py       # Pip packages
 │   ├── installers/         # How to install special apps
 │   │   ├── installer_brave.py
-│   │   ├── installer_wordpress.py
+│   │   ├── installer_navidrome.py
 │   │   └── ...
 │   └── environments/       # Local vs remote setup
 │       ├── env_local_ubuntu.py
@@ -268,8 +262,7 @@ Shared/joybox/
 Bootstrap/                  # Data the installers ship, not code
 ├── scripts/                # Day-0 shell run on a fresh server
 ├── managers/               # Scripts named in the sudoers grants
-├── dotfiles/
-└── wordpress/              # Seed content
+└── dotfiles/
 ```
 
 ## Notes

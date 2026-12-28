@@ -143,7 +143,8 @@ def read_game_json_obj(
         json_data = json_file_data,
         json_platform = gamenaming.derive_game_platform_from_categories(game_subcategory))
 
-# Files under the game root relative to it, naming encrypted ones by their embedded name when readable
+# Files under the game root relative to it, naming encrypted ones by their embedded name when
+# readable; none, logged, when files are encrypted and there is no passphrase to name them with
 def list_game_root_files(
     game_root,
     locker_type = None,
@@ -159,6 +160,9 @@ def list_game_root_files(
             src = all_files,
             passphrase = passphrase,
             flags = flags)
+    elif any(cryption.is_file_encrypted(file) for file in all_files):
+        logger.log_warning("Leaving the file list of %s alone; it needs the locker passphrase" % game_root)
+        return []
 
     # Get rebased files
     return paths.convert_file_list_to_relative_paths(all_files, game_root) if game_root else []

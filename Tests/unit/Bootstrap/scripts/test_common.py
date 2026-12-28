@@ -205,7 +205,7 @@ def test_a_failed_download_stops_the_install(managers):
 @pytest.fixture
 def grants(shell_sandbox):
     shell_sandbox.write("/root/packages.txt", "nginx\ncurl\n")
-    shell_sandbox.write("/root/managers.txt", "manager_nginx.sh\nmanager_certbot.sh\n")
+    shell_sandbox.write("/root/managers.txt", "manager_cockpit.sh\nmanager_tailscale.sh\n")
     os.makedirs(shell_sandbox.host_path("/etc/sudoers.d"))
     return shell_sandbox
 
@@ -222,9 +222,9 @@ def test_the_grant_names_every_package_action_and_manager(grants):
     sudoers = grants.read("/etc/sudoers.d/joybox")
     assert "    /usr/bin/apt-get install -y nginx, \\\n" in sudoers
     assert "    /usr/bin/apt-get remove -y curl\n" in sudoers
-    assert "Cmnd_Alias MANAGER_NGINX = /usr/local/bin/manager_nginx.sh\n" in sudoers
+    assert "Cmnd_Alias MANAGER_COCKPIT = /usr/local/bin/manager_cockpit.sh\n" in sudoers
     assert sudoers.rstrip().endswith(
-        "deploy ALL=(ALL) NOPASSWD: APT_MANAGE, JOYBOX_VERIFY, MANAGER_NGINX,MANAGER_CERTBOT")
+        "deploy ALL=(ALL) NOPASSWD: APT_MANAGE, JOYBOX_VERIFY, MANAGER_COCKPIT,MANAGER_TAILSCALE")
     assert mode(grants, "/etc/sudoers.d/joybox") == 0o440
 
 
@@ -264,53 +264,6 @@ def test_cleanup_without_a_grant_says_so(shell_sandbox):
 
 
 ###########################################################
-# htpasswd
-###########################################################
-
-HTPASSWD = "/etc/nginx/.htpasswd"
-
-
-def test_the_first_user_creates_the_file(shell_sandbox):
-    result = run(shell_sandbox, "add_htpasswd_user admin secret")
-
-    assert result.returncode == 0
-    assert shell_sandbox.ran("htpasswd", "-cbB", HTPASSWD, "admin", "secret")
-    assert shell_sandbox.ran("chown", "root:www-data", HTPASSWD)
-
-
-def test_a_later_user_updates_the_file_and_tightens_its_mode(shell_sandbox):
-    shell_sandbox.write(HTPASSWD, "admin:hash\n", mode = 0o644)
-
-    run(shell_sandbox, "add_htpasswd_user admin secret")
-
-    assert shell_sandbox.ran("htpasswd", "-bB", HTPASSWD, "admin", "secret")
-    assert mode(shell_sandbox, HTPASSWD) == 0o640
-
-
-def test_htpasswd_is_installed_when_missing(shell_sandbox):
-    os.remove(os.path.join(shell_sandbox.stub_dir, "htpasswd"))
-    # Stands in for the package bringing the command with it
-    shell_sandbox.write(HTPASSWD, "")
-
-    run(shell_sandbox, "add_htpasswd_user admin secret")
-
-    assert shell_sandbox.ran("apt-get", "install", "-y", "apache2-utils")
-
-
-def test_removing_htpasswd_deletes_the_file(shell_sandbox):
-    shell_sandbox.write(HTPASSWD, "admin:hash\n")
-
-    result = run(shell_sandbox, "remove_htpasswd")
-
-    assert "Removed htpasswd file" in result.stdout
-    assert not shell_sandbox.exists(HTPASSWD)
-
-
-def test_removing_a_missing_htpasswd_says_so(shell_sandbox):
-    assert "No htpasswd file found" in run(shell_sandbox, "remove_htpasswd").stdout
-
-
-###########################################################
 # Host services
 ###########################################################
 
@@ -335,19 +288,19 @@ def test_unattended_upgrades_that_will_not_start_still_finish_configuring(shell_
     assert "Unattended-upgrades configuration complete." in result.stdout
 
 
-def test_the_firewall_admits_ssh_and_web_before_it_is_enabled(shell_sandbox):
+def test_the_firewall_admits_only_ssh_before_it_is_enabled(shell_sandbox):
     run(shell_sandbox, "configure_ufw_firewall")
 
-    assert shell_sandbox.calls("ufw") == [["allow", "OpenSSH"], ["allow", "Nginx Full"], ["--force", "enable"]]
+    assert shell_sandbox.calls("ufw") == [["allow", "OpenSSH"], ["--force", "enable"]]
 
 
-def test_fail2ban_jails_are_written_and_loaded(shell_sandbox):
-    shell_sandbox.write("/etc/fail2ban/jail.d/.keep", "")
+def test_the_fail2ban_jail_is_written_and_loaded(shell_sandbox):
+    shell_sandbox.write("/etc/fail2ban/jail.d/nginx-auth.conf", "[nginx-http-auth]\n")
 
     result = run(shell_sandbox, "configure_fail2ban")
 
     assert result.returncode == 0
-    assert shell_sandbox.exists("/etc/fail2ban/jail.d/nginx-auth.conf")
+    assert not shell_sandbox.exists("/etc/fail2ban/jail.d/nginx-auth.conf")
     assert shell_sandbox.exists("/etc/fail2ban/jail.d/sshd.conf")
     assert shell_sandbox.ran("systemctl", "restart", "fail2ban")
 
@@ -359,246 +312,18 @@ def test_docker_is_installed_and_started(shell_sandbox):
     assert shell_sandbox.ran("systemctl", "enable", "--now", "docker")
 
 
-def test_nginx_is_installed_and_started(shell_sandbox):
-    run(shell_sandbox, "install_nginx")
-
-    assert shell_sandbox.ran("apt-get", "install", "-y", "nginx")
-    assert shell_sandbox.ran("systemctl", "enable", "--now", "nginx")
-
-
-###########################################################
-# NGINX hardening
-###########################################################
-
-SNIPPET = "/etc/nginx/snippets/ssl-params.conf"
-
-
-@pytest.fixture
-def nginx(shell_sandbox):
-    shell_sandbox.write("/etc/nginx/snippets/.keep", "")
-    return shell_sandbox
-
-
-@pytest.mark.parametrize("version", ["1.25.1", "1.26.3"])
-def test_http2_is_enabled_by_directive_on_a_new_enough_nginx(nginx, version):
-    nginx.stub("nginx", script = 'echo "nginx version: nginx/%s (Ubuntu)" >&2\n' % version)
-
-    result = run(nginx, "configure_security_headers")
-
-    assert nginx.read(SNIPPET).endswith("http2 on;\n")
-    assert "Enabled HTTP/2 for nginx %s" % version in result.stdout
-
-
-@pytest.mark.parametrize("version_output, shown", [("nginx version: nginx/1.24.0", "1.24.0"), ("", "unknown")])
-def test_http2_is_left_off_where_the_directive_does_not_exist(nginx, version_output, shown):
-    nginx.stub("nginx", script = 'echo "%s" >&2\n' % version_output)
-
-    result = run(nginx, "configure_security_headers")
-
-    assert "http2 on;" not in nginx.read(SNIPPET)
-    assert "nginx %s predates the http2 directive" % shown in result.stdout
-
-
-UBUNTU_NGINX_CONF = """user www-data;
-http {
-
-\t##
-\t# Basic Settings
-\t##
-
-\tsendfile on;
-\tinclude /etc/nginx/mime.types;
-\tdefault_type application/octet-stream;
-}
-"""
-
-INCLUDE = "include /etc/nginx/snippets/rate-limit.conf;"
-
-
-def test_the_rate_limit_zone_is_included_after_the_basic_settings(nginx):
-    nginx.write("/etc/nginx/nginx.conf", UBUNTU_NGINX_CONF)
-
-    result = run(nginx, "configure_rate_limit")
-
-    conf = nginx.read("/etc/nginx/nginx.conf")
-    assert conf.count(INCLUDE) == 1
-    assert conf.index("# Basic Settings") < conf.index(INCLUDE) < conf.index("sendfile on;")
-    assert "Rate limiting include added" in result.stdout
-    assert "rate=5r/s" in nginx.read("/etc/nginx/snippets/rate-limit.conf")
-
-
-def test_without_a_basic_settings_banner_the_include_follows_the_default_type(nginx):
-    nginx.write("/etc/nginx/nginx.conf", "http {\n\tdefault_type application/octet-stream;\n}\n")
-
-    run(nginx, "configure_rate_limit")
-
-    conf = nginx.read("/etc/nginx/nginx.conf")
-    assert conf.count(INCLUDE) == 1
-    assert conf.index("default_type") < conf.index(INCLUDE)
-
-
-def test_the_rate_limit_include_is_added_once(nginx):
-    nginx.write("/etc/nginx/nginx.conf", UBUNTU_NGINX_CONF)
-
-    run(nginx, "configure_rate_limit")
-    result = run(nginx, "configure_rate_limit")
-
-    assert nginx.read("/etc/nginx/nginx.conf").count(INCLUDE) == 1
-    assert "Rate limiting include already exists" in result.stdout
-
-
 ###########################################################
 # ModSecurity
 ###########################################################
 
-MODSEC = "/etc/nginx/modsec"
-
 
 # curl writes the recommended config; git clone makes a rule set with rules
-def stub_downloads(sandbox, with_example = True):
-    sandbox.stub("curl", script = (
-        'while [ $# -gt 1 ]; do [ "$1" = -o ] && echo "SecRuleEngine DetectionOnly" > "$2"; shift; done\n'))
-    example = 'touch "$dest/crs-setup.conf.example"\n' if with_example else ""
-    sandbox.stub("git", script = (
-        'if [ "$1" = clone ]; then dest="${@: -1}"; mkdir -p "$dest/.git" "$dest/rules"\n'
-        '    touch "$dest/rules/REQUEST-901.conf"\n' + example + 'fi\n'))
-
-
-def test_modsecurity_is_set_up_from_scratch(shell_sandbox):
-    stub_downloads(shell_sandbox)
-
-    result = run(shell_sandbox, "configure_modsecurity")
-
-    assert result.returncode == 0
-    assert shell_sandbox.read(MODSEC + "/modsecurity.conf") == "SecRuleEngine On\n"
-    assert shell_sandbox.ran("git", "clone", "--depth", "1", "--branch", "v4.29.0")
-    assert shell_sandbox.exists(MODSEC + "/crs/crs-setup.conf")
-    assert "include %s/crs/rules/*.conf;" % MODSEC in shell_sandbox.read(MODSEC + "/main.conf")
-    assert "Found 1 CRS rule files" in result.stdout
-
-
-def test_a_rule_set_without_an_example_gets_a_basic_setup(shell_sandbox):
-    stub_downloads(shell_sandbox, with_example = False)
-
-    result = run(shell_sandbox, "configure_modsecurity")
-
-    assert "creating basic configuration" in result.stdout
-    assert "SecDefaultAction" in shell_sandbox.read(MODSEC + "/crs/crs-setup.conf")
-
-
-def test_an_existing_setup_is_kept_and_the_rule_set_moved_to_the_pin(shell_sandbox):
-    stub_downloads(shell_sandbox)
-    shell_sandbox.write(MODSEC + "/modsecurity.conf", "SecRuleEngine On\n")
-    shell_sandbox.write(MODSEC + "/crs/.git/HEAD", "")
-    shell_sandbox.write(MODSEC + "/crs/crs-setup.conf", "mine\n")
-    shell_sandbox.write(MODSEC + "/crs/rules/a.conf", "")
-
-    result = run(shell_sandbox, "configure_modsecurity")
-
-    assert not shell_sandbox.ran("curl")
-    assert shell_sandbox.ran("git", "-C", MODSEC + "/crs", "checkout", "-q", "v4.29.0")
-    assert shell_sandbox.read(MODSEC + "/crs/crs-setup.conf") == "mine\n"
-    assert "crs-setup.conf already exists" in result.stdout
-
-
-def test_a_rule_set_that_cannot_fetch_is_still_moved_to_the_pin(shell_sandbox):
-    shell_sandbox.stub("git", script = '[ "$3" = fetch ] && exit 1; exit 0\n')
-    shell_sandbox.write(MODSEC + "/modsecurity.conf", "SecRuleEngine On\n")
-    shell_sandbox.write(MODSEC + "/crs/.git/HEAD", "")
-    shell_sandbox.write(MODSEC + "/crs/crs-setup.conf", "mine\n")
-    shell_sandbox.write(MODSEC + "/crs/rules/a.conf", "")
-
-    result = run(shell_sandbox, "configure_modsecurity")
-
-    assert result.returncode == 0, output(result)
-    assert shell_sandbox.ran("git", "-C", MODSEC + "/crs", "checkout", "-q", "v4.29.0")
-
-
-def test_a_pin_that_cannot_be_checked_out_keeps_the_existing_rules(shell_sandbox):
-    shell_sandbox.stub("git", script = '[ "$3" = checkout ] && exit 1; exit 0\n')
-    shell_sandbox.write(MODSEC + "/modsecurity.conf", "SecRuleEngine On\n")
-    shell_sandbox.write(MODSEC + "/crs/.git/HEAD", "")
-    shell_sandbox.write(MODSEC + "/crs/crs-setup.conf", "mine\n")
-
-    result = run(shell_sandbox, "configure_modsecurity")
-
-    assert "could not check out v4.29.0" in result.stdout
-    assert "ModSecurity setup may be incomplete" in result.stdout
-
-
-def test_a_rule_set_directory_that_is_not_a_clone_is_replaced(shell_sandbox):
-    stub_downloads(shell_sandbox)
-    shell_sandbox.write(MODSEC + "/crs/stray.txt", "")
-
-    result = run(shell_sandbox, "configure_modsecurity")
-
-    assert "not a git repository. Removing" in result.stdout
-    assert not shell_sandbox.exists(MODSEC + "/crs/stray.txt")
-    assert shell_sandbox.ran("git", "clone")
-
-
-###########################################################
-# NGINX stream module
-###########################################################
-
-STREAM_NGINX_CONF = "user www-data;\nhttp {\n\tsendfile on;\n}\n"
-
-
-@pytest.fixture
-def stream(shell_sandbox):
-    shell_sandbox.write("/etc/nginx/nginx.conf", STREAM_NGINX_CONF)
-    return shell_sandbox
-
-
-def test_the_stream_module_is_installed_loaded_and_included(stream):
-    result = run(stream, "configure_nginx_stream_module")
-
-    assert result.returncode == 0, output(result)
-    conf = stream.read("/etc/nginx/nginx.conf")
-    assert conf.startswith("load_module modules/ngx_stream_module.so;\n")
-    assert conf.index("stream {") < conf.index("http {")
-    assert "include /etc/nginx/streams-enabled/*;" in conf
-    assert stream.ran("apt-get", "install", "-y", "libnginx-mod-stream")
-    assert stream.exists("/etc/nginx/streams-available")
-    assert stream.ran("systemctl", "reload-or-restart", "nginx")
-
-
-def test_a_module_loaded_by_the_package_is_not_loaded_twice(stream):
-    stream.stub("dpkg", stdout = "ii  libnginx-mod-stream  1.24.0\n")
-    stream.write("/etc/nginx/modules-enabled/50-mod-stream.conf",
-                 'load_module modules/ngx_stream_module.so;\n')
-
-    result = run(stream, "configure_nginx_stream_module")
-
-    assert "package already installed" in result.stdout
-    assert "load_module" not in stream.read("/etc/nginx/nginx.conf")
-    assert "Stream block added" in result.stdout
-
-
-def test_a_configured_stream_module_changes_nothing(stream):
-    stream.write("/etc/nginx/nginx.conf", "load_module modules/ngx_stream_module.so;\nstream {\n}\n" + STREAM_NGINX_CONF)
-
-    result = run(stream, "configure_nginx_stream_module")
-
-    assert "already configured" in result.stdout
-    assert not stream.ran("nginx", "-t")
-    assert not stream.ran("systemctl", "reload-or-restart")
-
-
-def test_a_failed_config_test_restores_nginx_conf(stream):
-    stream.stub("nginx", code = 1)
-
-    result = run(stream, "configure_nginx_stream_module")
-
-    assert result.returncode == 1
-    assert "Restored nginx.conf" in result.stdout
-    assert stream.read("/etc/nginx/nginx.conf") == STREAM_NGINX_CONF
-    assert not stream.ran("systemctl", "reload-or-restart")
 
 
 ###########################################################
 # sshd hardening
 ###########################################################
+
 
 DROPIN = "/etc/ssh/sshd_config.d/00-joybox.conf"
 ENFORCED = "permitrootlogin no\npasswordauthentication no\nkbdinteractiveauthentication no\n"

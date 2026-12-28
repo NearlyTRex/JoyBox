@@ -131,18 +131,6 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
             else:
                 time.sleep(0.1)
 
-    # Create a remote temp directory by mktemp -d; None in a pretend run or on failure
-    def make_temporary_directory(self):
-        if self.flags.pretend_run:
-            return None
-        temp_dir = self.run_output("mktemp -d").strip()
-        if not temp_dir:
-            self.handle_error("Failed to create temporary directory", "mktemp failed")
-            return None
-        if self.flags.verbose:
-            logger.log_info(f"Created temporary directory: {temp_dir}")
-        return temp_dir
-
     def _run_operation(self, cmd, sudo, message):
         try:
             self.run_checked(cmd, sudo = sudo, throw_exception = True)

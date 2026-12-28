@@ -1,57 +1,11 @@
 # Local imports
 from joybox import settings
-from joybox import serverinfo
 from joybox import runoptions
 from joybox import logger
 from . import installer_dockerapp
-from . import installer_nginx
 
 # Lengths the server accepts for a password
 PASSWORD_LENGTHS = range(4, 17)
-
-# Nginx stream config template
-#
-# The container binds to loopback only and nginx publishes the port. Docker's
-# published ports bypass ufw entirely, so binding the container publicly would
-# put port 5190 on the internet regardless of the firewall. Going through nginx
-# is what makes ufw actually govern this port.
-NGINX_STREAM_CONFIG_TEMPLATE = """
-upstream oscar_bos {{
-    server 127.0.0.1:{port_bos};
-}}
-
-server {{
-    listen {port_public};
-    proxy_pass oscar_bos;
-
-    # OSCAR sessions stay open for as long as the user is signed in, so the
-    # short timeouts used for request/response protocols would drop clients.
-    proxy_timeout 1h;
-    proxy_connect_timeout 10s;
-
-    error_log /var/log/nginx/oscar_bos.log;
-}}
-"""
-
-# Nginx config template
-#
-# The management API is how screen names get created, so it is proxied over
-# https behind the shared htpasswd file rather than exposed directly.
-NGINX_CONFIG_TEMPLATE = installer_nginx.build_https_site_template("""
-    location / {{
-
-        # HTTP Basic Authentication
-        auth_basic "Secure Access Required";
-        auth_basic_user_file /etc/nginx/.htpasswd;
-
-        # Proxy configuration
-        proxy_pass http://localhost:{port_api};
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-    }}
-}}
-""")
 
 # Dockerfile template
 #
@@ -79,6 +33,10 @@ CMD ["/app/open_oscar_server"]
 """
 
 # Docker compose template
+#
+# The server speaks a decades-old binary protocol, so the container is kept to what
+# that needs: nothing writable but its data, no privileges, and no way out, since
+# without masquerading its own connections never get an answer.
 DOCKER_COMPOSE_TEMPLATE = """
 services:
   oscar:
@@ -91,23 +49,30 @@ services:
         OSCAR_VERSION: ${OSCAR_VERSION}
     container_name: oscar
     restart: always
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
     ports:
       - "127.0.0.1:${OSCAR_PORT_BOS}:5190"
       - "127.0.0.1:${OSCAR_PORT_API}:8080"
     volumes:
       - oscar_data:/data
     environment:
-      # Bind inside the container; nginx owns the public port.
+      # Bind inside the container; Tailscale publishes the port.
       OSCAR_LISTENERS: WAN://0.0.0.0:5190
 
       # The hostname clients are redirected to after auth. This must be
-      # reachable from the internet or sign-in succeeds and then hangs.
-      OSCAR_ADVERTISED_LISTENERS_PLAIN: WAN://${OSCAR_PUBLIC_HOST}:${OSCAR_PORT_PUBLIC}
+      # reachable by the client or sign-in succeeds and then hangs.
+      OSCAR_ADVERTISED_LISTENERS_PLAIN: WAN://${OSCAR_TAILNET_NAME}:${OSCAR_PORT_TAILNET}
 
       # Required by the server, but bound to loopback so it is not reachable.
       TOC_LISTENERS: 127.0.0.1:9898
 
-      # Container-internal; published to host loopback and proxied by nginx.
+      # Published to host loopback only: it has no login of its own.
       API_LISTENER: 0.0.0.0:8080
 
       # Unused protocols
@@ -130,19 +95,24 @@ services:
 
 volumes:
   oscar_data:
+
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
 """
 
 # Env template
 ENV_TEMPLATE = """
-OSCAR_PUBLIC_HOST={public_host}
-OSCAR_PORT_PUBLIC={port_public}
+OSCAR_TAILNET_NAME={tailnet_name}
+OSCAR_PORT_TAILNET={port_tailnet}
 OSCAR_PORT_BOS={port_bos}
 OSCAR_PORT_API={port_api}
 OSCAR_LOG_LEVEL={log_level}
 """
 
-# Runs the Open OSCAR AIM server in docker, its port published through an nginx
-# stream and its management API behind https
+# Runs the Open OSCAR AIM server in docker, its port published to the tailnet and its
+# management API left on the server's loopback
 class Oscar(installer_dockerapp.DockerAppInstaller):
     def __init__(
         self,
@@ -151,18 +121,16 @@ class Oscar(installer_dockerapp.DockerAppInstaller):
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
         self.app_name = "oscar"
-        self.domain_name = serverinfo.get_domain_name()
-        self.subdomain = settings.get_value("UserData.Oscar", "oscar_subdomain",
-            default_value = "aim", throw_exception = False)
-        self.port_public = settings.get_value("UserData.Oscar", "oscar_port_public",
+        self.port_tailnet = settings.get_value("UserData.Oscar", "oscar_port_tailnet",
             default_value = "5190", throw_exception = False)
-        self.nginx_config_values = self._get_nginx_config_values()
+        self.port_local = settings.get_value("UserData.Oscar", "oscar_port_bos",
+            default_value = "15190", throw_exception = False)
+        self.tailnet_protocol = "tcp"
         self.env_values = self._get_env_values()
 
         # Templates
         self.docker_compose_template = DOCKER_COMPOSE_TEMPLATE
         self.env_template = ENV_TEMPLATE
-        self.nginx_config_template = NGINX_CONFIG_TEMPLATE
 
         # Screen name created on install
         self.screen_name = settings.get_value("UserData.Oscar", "oscar_user",
@@ -171,33 +139,20 @@ class Oscar(installer_dockerapp.DockerAppInstaller):
             default_value = "", throw_exception = False)
 
         # Behavior
-        self.nginx_ports = [str(self.port_public)]
-        self.required_settings = ["domain", "subdomain", "port_public", "port_bos", "port_api"]
+        self.required_settings = ["port_bos", "port_api"]
 
         # Backup
         # A single SQLite file holding accounts, buddy lists and offline messages.
         self.backup_label = "Oscar"
         self.backup_volumes = ["oscar_data"]
 
-    # The nginx stream template values: the public port plus the BOS and API ports
-    def _get_nginx_config_values(self):
-        return {
-            "domain": self.domain_name,
-            "subdomain": self.subdomain,
-            "port_public": self.port_public,
-            "port_bos": settings.get_value("UserData.Oscar", "oscar_port_bos",
-                default_value = "15190", throw_exception = False),
-            "port_api": settings.get_value("UserData.Oscar", "oscar_port_api",
-                default_value = "18080", throw_exception = False)
-        }
-
-    # The .env template values, reusing the ports the nginx values settled on
+    # The .env template values
     def _get_env_values(self):
         return {
-            "public_host": f"{self.subdomain}.{self.domain_name}",
-            "port_public": self.port_public,
-            "port_bos": self.nginx_config_values["port_bos"],
-            "port_api": self.nginx_config_values["port_api"],
+            "port_tailnet": self.port_tailnet,
+            "port_bos": self.port_local,
+            "port_api": settings.get_value("UserData.Oscar", "oscar_port_api",
+                default_value = "18080", throw_exception = False),
             "log_level": settings.get_value("UserData.Oscar", "oscar_log_level",
                 default_value = "info", throw_exception = False)
         }
@@ -235,7 +190,7 @@ class Oscar(installer_dockerapp.DockerAppInstaller):
             return True
         if self.flags.pretend_run:
             return True
-        api_url = "http://127.0.0.1:%s" % self.nginx_config_values["port_api"]
+        api_url = "http://127.0.0.1:%s" % self.env_values["port_api"]
         if not self.wait_for_http(f"{api_url}/user"):
             logger.log_error("The Oscar management API did not answer, so the screen name was not created")
             return False
@@ -251,32 +206,3 @@ class Oscar(installer_dockerapp.DockerAppInstaller):
             logger.log_error(f"Unable to create the Oscar screen name {self.screen_name} (HTTP {status})")
             return False
         return True
-
-    # Install the stream config for the public OSCAR port, then the API vhost
-    def install_nginx_config(self):
-
-        # Public OSCAR port, proxied to the loopback-bound container
-        logger.log_info("Installing Oscar stream entry")
-        stream_tmp_path = f"/tmp/{self.app_name}.stream.conf"
-        if not self.connection.write_file(stream_tmp_path,
-                NGINX_STREAM_CONFIG_TEMPLATE.format(**self.nginx_config_values)):
-            logger.log_error(f"Unable to write nginx stream config for {self.app_name}")
-            return False
-        self.connection.run_checked([self.nginx_manager_tool, "install_stream_conf", stream_tmp_path], sudo = True)
-        self.connection.run_checked([self.nginx_manager_tool, "link_stream_conf", f"{self.app_name}.stream.conf"], sudo = True)
-        self.connection.remove_file_or_directory(stream_tmp_path)
-
-        # Management API vhost
-        logger.log_info("Installing Oscar API entry")
-        return super().install_nginx_config()
-
-    # Remove the stream config, then the API vhost
-    def uninstall_nginx_config(self):
-
-        # Remove the stream entry
-        logger.log_info("Removing Oscar stream entry")
-        self.connection.run_checked([self.nginx_manager_tool, "remove_stream_conf", f"{self.app_name}.stream.conf"], sudo = True)
-
-        # Remove the API vhost
-        logger.log_info("Removing Oscar API entry")
-        return super().uninstall_nginx_config()

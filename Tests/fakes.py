@@ -6,6 +6,12 @@ from joybox import runoptions
 from joybox.connection import connection
 from joybox import cmdline
 
+
+# What a server on a tailnet answers "tailscale status --json" with
+TAILNET_NAME = "joybox.tail1234.ts.net"
+TAILNET_STATUS = '{"BackendState": "Running", "Self": {"DNSName": "%s."}}' % TAILNET_NAME
+
+
 ###########################################################
 # Recording connection
 #
@@ -52,8 +58,6 @@ class RecordingConnection(connection.Connection):
         self.moved = []
         self.copied = []
         self.downloads = []
-        self.crontab_added = []
-        self.crontab_removed = []
 
     def copy(self):
 
@@ -147,10 +151,6 @@ class RecordingConnection(connection.Connection):
     # Filesystem
     ###########################################################
 
-    def make_temporary_directory(self):
-        self._record("make_temporary_directory")
-        return "/tmp/joybox-test"
-
     def get_home_directory(self):
         return None
 
@@ -232,16 +232,6 @@ class RecordingConnection(connection.Connection):
 
     def set_current_working_directory(self, cwd):
         self._record("set_current_working_directory", cwd)
-        return True
-
-    def add_to_crontab(self, pattern):
-        self._record("add_to_crontab", pattern)
-        self.crontab_added.append(pattern)
-        return True
-
-    def remove_from_crontab(self, pattern):
-        self._record("remove_from_crontab", pattern)
-        self.crontab_removed.append(pattern)
         return True
 
 
@@ -586,9 +576,6 @@ def write_param_sfo(path, values):
 
 class StubConnection(connection.Connection):
     def get_home_directory(self):
-        return None
-
-    def make_temporary_directory(self):
         return None
 
     def run_output(self, cmd, sudo = False):

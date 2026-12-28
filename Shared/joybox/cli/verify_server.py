@@ -13,7 +13,6 @@ def build_parser():
     parser.add_string_argument(
         args = ("-s", "--server"),
         description = "Index of the `server_<n>_*` entry to check over SSH, e.g. `0`; this machine when omitted")
-    parser.add_string_argument(args = ("-d", "--domain"), description = "Domain to send a burst of HTTPS requests to, to prove rate limiting refuses them; no burst when omitted")
     parser.add_common_arguments()
     return parser
 
@@ -27,7 +26,6 @@ def main():
     # Run the checks against whatever is being checked
     results = provision.verify_server(
         server_index = args.server,
-        domain = args.domain,
         flags = runoptions.CallFlags.of(args))
 
     # Report

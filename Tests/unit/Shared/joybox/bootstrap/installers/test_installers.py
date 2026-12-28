@@ -11,8 +11,7 @@ import joybox.bootstrap.installers as installers
 # Compose templates
 #
 # Docker inserts DNAT rules ahead of ufw's chains, so a port published on
-# 0.0.0.0 is reachable without nginx - and so without TLS, .htpasswd,
-# ModSecurity or rate limiting.
+# 0.0.0.0 is reachable from the internet rather than from the tailnet alone.
 ###########################################################
 
 PUBLISHED_PORT_RE = re.compile(r'^\s*-\s*"(?P<spec>[^"]+)"\s*$')
@@ -54,11 +53,9 @@ def installer_classes():
     "audiobookshelf",
     "filebrowser",
     "fitlog",
-    "jenkins",
     "kanboard",
     "navidrome",
     "oscar",
-    "wordpress",
 ])
 def test_published_ports_bind_loopback(app_name, installers_dir):
     # Read the module text rather than instantiating: construction needs a
@@ -73,15 +70,15 @@ def test_published_ports_bind_loopback(app_name, installers_dir):
     offenders = [spec for spec in specs if not spec.startswith("127.0.0.1:")]
     assert not offenders, (
         f"{app_name} publishes on all interfaces: {offenders}. "
-        "Docker's published ports bypass ufw, so this is reachable without nginx."
+        "Docker's published ports bypass ufw, so this is reachable from the internet."
     )
 
 
 def test_every_compose_template_is_covered_by_the_port_test(installers_dir):
     # A new Docker app must be added to the list above, not silently skipped.
     covered = {
-        "audiobookshelf", "filebrowser", "fitlog", "jenkins",
-        "kanboard", "navidrome", "oscar", "wordpress",
+        "audiobookshelf", "filebrowser", "fitlog",
+        "kanboard", "navidrome", "oscar",
     }
     with_ports = set()
     for filename in os.listdir(installers_dir):
@@ -96,35 +93,9 @@ def test_every_compose_template_is_covered_by_the_port_test(installers_dir):
     assert not uncovered, f"compose templates with published ports and no test: {uncovered}"
 
 
-###########################################################
-# Nginx templates
-###########################################################
+def test_every_tailnet_port_is_its_own(isolated_settings, recording_connection):
+    ports = [
+        getattr(installers, name)(recording_connection).port_tailnet
+        for name in ["Audiobookshelf", "Cockpit", "FileBrowser", "FitLog", "Kanboard", "Navidrome", "Oscar"]]
 
-def nginx_template_sources(installers_dir):
-    for filename in sorted(os.listdir(installers_dir)):
-        if filename.startswith("installer_") and filename.endswith(".py"):
-            with open(os.path.join(installers_dir, filename), "r", encoding = "utf-8") as installer_file:
-                yield filename, installer_file.read()
-
-
-def test_tls_vhosts_include_shared_params(installers_dir):
-    # ssl-params.conf carries the TLS policy, HSTS, security headers and
-    # limit_req. A 443 block that skips it opts out of all of them.
-    offenders = []
-    for filename, source in nginx_template_sources(installers_dir):
-        if "listen 443" in source and "ssl-params.conf" not in source:
-            offenders.append(filename)
-    assert not offenders, f"443 blocks without ssl-params.conf: {offenders}"
-
-
-def test_tls_vhosts_reference_the_apex_cert_path(installers_dir):
-    # Every mode of the certbot installer writes to
-    # /etc/letsencrypt/live/<apex>/, so templates must interpolate the apex
-    # domain, never the subdomain.
-    offenders = []
-    for filename, source in nginx_template_sources(installers_dir):
-        for match in re.finditer(r"ssl_certificate(?:_key)?\s+(\S+);", source):
-            path = match.group(1)
-            if "letsencrypt/live/" in path and "{subdomain}" in path:
-                offenders.append(f"{filename}: {path}")
-    assert not offenders, f"cert paths built from a subdomain: {offenders}"
+    assert len(set(ports)) == len(ports)

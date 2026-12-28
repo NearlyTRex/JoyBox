@@ -5,9 +5,9 @@
 | I want to… | Guide |
 |------------|-------|
 | Set up my own computer | [Local Computer Setup](setup/local-computer.md) |
-| Set up the website server | [Remote Server Setup](setup/remote-server.md) |
+| Set up the server | [Remote Server Setup](setup/remote-server.md) |
 | Set up a machine on my home network | [Homelab Server Setup](setup/homelab-server.md) |
-| Rehearse the website server on a VM | [Testing the Remote Server](testing/remote-server.md) |
+| Rehearse the server on a VM | [Testing the Remote Server](testing/remote-server.md) |
 | Try a homelab image on a VM | [Testing the Homelab Server](testing/homelab-server.md) |
 
 Which VM tool is for which server: [Testing](testing/README.md).
@@ -16,7 +16,7 @@ Which VM tool is for which server: [Testing](testing/README.md).
 
 | Page | What it covers |
 |------|----------------|
-| [Services](remote-server/services.md) | Every component, the website, and the AIM/OSCAR server |
+| [Services](remote-server/services.md) | Every component, where it is served, and the AIM/OSCAR server |
 | [Private Files](remote-server/private-files.md) | A Google Drive-style web page for your files, on your own devices only |
 | [Hardening](remote-server/hardening.md) | Loopback-only containers, key-only SSH, encrypted backups |
 | [Backup and Restore](remote-server/backup-restore.md) | Backing up and restoring app data to the Storage Box |

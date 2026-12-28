@@ -1,6 +1,5 @@
 # Local imports
 from joybox import settings
-from joybox import serverinfo
 from joybox import runoptions
 from joybox import logger
 from . import installer_dockerapp
@@ -63,13 +62,10 @@ class Kanboard(installer_dockerapp.DockerAppInstaller):
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
         self.app_name = "kanboard"
-        self.nginx_config_values = {
-            "domain": serverinfo.get_domain_name(),
-            "subdomain": settings.get_value("UserData.Kanboard", "kanboard_subdomain"),
-            "port_http": settings.get_value("UserData.Kanboard", "kanboard_port_http")
-        }
+        self.port_tailnet = settings.get_value("UserData.Kanboard", "kanboard_port_tailnet")
+        self.port_local = settings.get_value("UserData.Kanboard", "kanboard_port_http")
         self.env_values = {
-            "port_http": settings.get_value("UserData.Kanboard", "kanboard_port_http"),
+            "port_http": self.port_local,
             "admin_user": settings.get_value("UserData.Kanboard", "kanboard_admin_user",
                 default_value = "admin", throw_exception = False),
             "admin_pass": settings.get_value("UserData.Kanboard", "kanboard_admin_pass",
@@ -82,7 +78,7 @@ class Kanboard(installer_dockerapp.DockerAppInstaller):
 
         # Behavior
         # The password is required: a new Kanboard otherwise answers to admin/admin.
-        self.required_settings = ["domain", "subdomain", "port_http", "admin_user", "admin_pass"]
+        self.required_settings = ["admin_user", "admin_pass"]
         self.quoted_settings = ["admin_user", "admin_pass"]
 
         # Backup

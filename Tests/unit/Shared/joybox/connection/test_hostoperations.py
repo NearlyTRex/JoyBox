@@ -104,7 +104,6 @@ def test_expanding_twice_changes_nothing():
     ("run_blocking", (["ls"],), 0),
     ("run_interactive", (["ls"],), 0),
     ("run_checked", (["ls"],), None),
-    ("make_temporary_directory", (), None),
     ("make_directory", ("/a",), False),
     ("remove_file_or_directory", ("/a",), False),
     ("copy_file_or_directory", ("/a", "/b"), False),

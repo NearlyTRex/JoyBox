@@ -15,12 +15,7 @@ class ScriptedConnection(Connection):
         self.commands = []
         self.removed = []
         self.existing = set()
-        self.staging = "/tmp/stage"
         self.writable = True
-        self.crontab_code = 0
-
-    def make_temporary_directory(self):
-        return self.staging
 
     def get_home_directory(self):
         return None
@@ -35,8 +30,6 @@ class ScriptedConnection(Connection):
 
     def run_checked(self, cmd, sudo = False, throw_exception = False):
         self.commands.append(("checked", list(cmd), throw_exception))
-        if self.crontab_code != 0:
-            raise ValueError("Unable to run command: %s" % cmd)
 
     def write_file(self, src, contents, sudo = False):
         if not self.writable:

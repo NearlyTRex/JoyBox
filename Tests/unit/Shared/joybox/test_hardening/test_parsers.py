@@ -15,8 +15,7 @@ from joybox import hardening
 
 SS_OUTPUT = """LISTEN 0      4096       127.0.0.1:8080       0.0.0.0:*
 LISTEN 0      4096         0.0.0.0:22          0.0.0.0:*
-LISTEN 0      4096         0.0.0.0:80          0.0.0.0:*
-LISTEN 0      511             [::]:443            [::]:*
+LISTEN 0      4096            [::]:22             [::]:*
 LISTEN 0      4096       127.0.0.1:9000       0.0.0.0:*
 """
 
@@ -36,11 +35,11 @@ def test_a_wildcard_listener_on_an_unexpected_port_is_found():
     assert hardening.parse_wildcard_listeners(output) == ["0.0.0.0:9090"]
 
 
-@pytest.mark.parametrize("port", ["22", "80", "443"])
-def test_the_expected_wildcard_ports_are_allowed(port):
+@pytest.mark.parametrize("port", ["80", "443"])
+def test_a_web_server_is_not_expected(port):
     output = "LISTEN 0 4096 0.0.0.0:%s 0.0.0.0:*\n" % port
 
-    assert hardening.parse_wildcard_listeners(output) == []
+    assert hardening.parse_wildcard_listeners(output) == ["0.0.0.0:%s" % port]
 
 
 def test_an_ipv6_wildcard_is_found():
@@ -84,14 +83,14 @@ def test_a_container_on_every_interface_is_exposed():
 
 
 def test_an_ipv6_publication_is_exposed():
-    output = "jenkins [::]:8080->8080/tcp\n"
+    output = "kanboard [::]:8080->8080/tcp\n"
 
     assert hardening.parse_exposed_containers(output) != []
 
 
 def test_one_exposed_container_among_many_is_found():
     output = ("filebrowser 127.0.0.1:8080->80/tcp\n"
-              "jenkins 0.0.0.0:8081->8080/tcp\n"
+              "kanboard 0.0.0.0:8081->8080/tcp\n"
               "navidrome 127.0.0.1:4533->4533/tcp\n")
 
     assert len(hardening.parse_exposed_containers(output)) == 1
@@ -201,52 +200,12 @@ def test_an_unusable_daemon_config_declares_nothing(contents):
 
 
 ###########################################################
-# nginx
-###########################################################
-
-def test_a_zone_that_is_defined_and_used_is_recognised():
-    contents = ("limit_req_zone $binary_remote_addr zone=mylimit:10m rate=5r/s;\n"
-                "    limit_req zone=mylimit burst=20 nodelay;\n"
-                "server_tokens off;\n")
-    state = hardening.parse_nginx_rate_limiting(contents)
-
-    assert state == {"zone_defined": True, "zone_used": True, "tokens_off": True}
-
-
-def test_a_zone_defined_but_never_used_is_caught():
-    # This exact shape limited nothing while looking configured.
-    contents = "limit_req_zone $binary_remote_addr zone=mylimit:10m rate=5r/s;\n"
-    state = hardening.parse_nginx_rate_limiting(contents)
-
-    assert state["zone_defined"] is True
-    assert state["zone_used"] is False
-
-
-def test_a_commented_out_limit_does_not_count():
-    contents = ("limit_req_zone $binary_remote_addr zone=mylimit:10m;\n"
-                "#    limit_req zone=mylimit burst=20;\n")
-
-    assert hardening.parse_nginx_rate_limiting(contents)["zone_used"] is False
-
-
-def test_server_tokens_being_on_is_caught():
-    assert hardening.parse_nginx_rate_limiting("server_tokens on;")["tokens_off"] is False
-
-
-@pytest.mark.parametrize("contents", ["", None])
-def test_an_empty_configuration_has_nothing_set(contents):
-    state = hardening.parse_nginx_rate_limiting(contents)
-
-    assert not any(state.values())
-
-
-###########################################################
 # fail2ban
 ###########################################################
 
 def test_the_running_jails_are_listed():
     assert hardening.parse_running_jails(
-        {"sshd": True, "nginx-http-auth": False}) == ["sshd"]
+        {"sshd": True, "recidive": False}) == ["sshd"]
 
 
 def test_no_running_jails_lists_nothing():
@@ -289,24 +248,3 @@ def test_automatic_reboot_set_to_false_is_caught():
 @pytest.mark.parametrize("contents", ["", None, "   \n"])
 def test_an_empty_config_is_not_present(contents):
     assert hardening.parse_unattended_upgrades(contents)["present"] is False
-
-
-###########################################################
-# Rate limit bursts
-###########################################################
-
-def test_refused_responses_are_counted():
-    assert hardening.count_rate_limited(["200", "200", "503", "503"]) == 2
-
-
-def test_no_refusals_count_as_none():
-    assert hardening.count_rate_limited(["200"] * 40) == 0
-
-
-def test_response_codes_are_stripped():
-    assert hardening.count_rate_limited([" 503 ", "503\n"]) == 2
-
-
-@pytest.mark.parametrize("codes", [[], None])
-def test_no_responses_count_as_none(codes):
-    assert hardening.count_rate_limited(codes) == 0
