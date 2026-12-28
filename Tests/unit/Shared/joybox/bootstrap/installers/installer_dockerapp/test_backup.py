@@ -339,3 +339,53 @@ def test_a_recipient_that_cannot_be_read_stops_the_backup(full_app, isolated_set
     assert not full_app.backup()
     assert "could not be read" in caplog.text
     assert not full_app.connection.ran("bash -c")
+
+
+###########################################################
+# The nightly script
+###########################################################
+
+def test_a_deployed_app_joins_the_nightly_backup():
+    app = build_demo(backup_volumes = ["web"])
+
+    assert app.install()
+    path = app.get_nightly_script_path()
+    assert path.endswith("/.local/share/joybox/backup.d/demo.sh")
+    assert app.connection.written_files[path] == app.build_backup_script()
+
+
+def test_redeploying_an_installed_app_refreshes_its_script(isolated_settings):
+    app = build_demo(installed = True, backup_volumes = ["web"])
+    isolated_settings.set_value("UserData.Backup", "backup_keep", "3")
+
+    assert app.update()
+    assert "head -n -3" in app.connection.written_files[app.get_nightly_script_path()]
+
+
+def test_an_app_with_nothing_to_back_up_leaves_no_script():
+    app = build_demo()
+
+    assert app.install()
+    assert app.get_nightly_script_path() not in app.connection.written_files
+
+
+def test_an_unread_recipient_leaves_the_encrypted_script_in_place(monkeypatch):
+    app = build_demo(backup_volumes = ["web"])
+    monkeypatch.setattr(app, "is_backup_age_recipient_unreadable", lambda: True)
+
+    assert not app.install()
+    assert app.get_nightly_script_path() not in app.connection.written_files
+
+
+def test_a_script_that_cannot_be_written_fails_the_update():
+    app = build_demo(FailingWrites("backup.d"), backup_volumes = ["web"])
+
+    assert not app.update()
+
+
+def test_an_uninstalled_app_leaves_the_nightly_backup():
+    app = build_demo(backup_volumes = ["web"])
+    app.connection.existing_paths.add(app.get_nightly_script_path())
+
+    assert app.uninstall()
+    assert app.get_nightly_script_path() in app.connection.removed_paths

@@ -46,7 +46,8 @@ class RemoteUbuntu(env.Environment):
             "filebrowser": installers.FileBrowser(**self.installer_options),
             "fitlog": installers.FitLog(**self.installer_options),
             "kanboard": installers.Kanboard(**self.installer_options),
-            "oscar": installers.Oscar(**self.installer_options)
+            "oscar": installers.Oscar(**self.installer_options),
+            "backups": installers.ServerBackups(**self.installer_options)
         }
 
     # Refresh apt lists, install the selected server components stopping at the

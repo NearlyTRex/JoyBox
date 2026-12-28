@@ -28,13 +28,33 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
             return None
         return self.remote_home_directory
 
-    # Prefix sudo -n, so a password prompt fails instead of hanging the remote command
+    # Run every command and file write from here on as root, giving sudo the account's password;
+    # False, changing nothing, when sudo refuses it. Not for run_interactive
+    def become_root(self, password):
+        self.sudo_password = password
+        if self.run_return_code(["true"]) == 0:
+            return True
+        self.sudo_password = None
+        return False
+
+    # Prefix sudo -n, so a password prompt fails instead of hanging the remote command; with a
+    # password to give, sudo -S, ignoring any earlier login so it always reads the password
     def mark_command_as_sudo(self, cmd):
+        prefix = "sudo -n" if self.sudo_password is None else "sudo -k -S -p ''"
         if isinstance(cmd, str):
-            return f"sudo -n {cmd}"
+            return f"{prefix} {cmd}"
         if isinstance(cmd, list):
-            return ["sudo", "-n"] + cmd
+            return shlex.split(prefix) + cmd
         return cmd
+
+    # Start a prepared command, answering sudo on its input; its stdout and stderr
+    def _start_command(self, ssh_client, cmd):
+        stdin, stdout, stderr = ssh_client.exec_command(command = cmd, get_pty = self.options.shell)
+        if self.sudo_password is not None:
+            stdin.write(self.sudo_password + "\n")
+            stdin.flush()
+            stdin.channel.shutdown_write()
+        return stdout, stderr
 
     # Add a directory to PATH by the Unix route, as SSH targets are Unix hosts whatever this machine runs
     def add_to_path(self, src):
@@ -64,7 +84,7 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
             if not self.shared_client.client:
                 raise ConnectionError("SSH client not initialized")
             cmd = cmdline.create_command_string(cmd, style = "posix")
-            if sudo:
+            if sudo or self.sudo_password is not None:
                 cmd = self.mark_command_as_sudo(cmd)
             if self.flags.verbose:
                 self.print_command(cmd)
@@ -80,7 +100,7 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
     # Run over exec_command and return stripped stdout, plus stderr when the options ask; empty on error
     def run_output(self, cmd, sudo = False):
         def run(ssh_client, cmd):
-            _, stdout, stderr = ssh_client.exec_command(command = cmd, get_pty = self.options.shell)
+            stdout, stderr = self._start_command(ssh_client, cmd)
             output = stdout.read()
             error = stderr.read()
             output = cmdline.clean_command_output(output.strip())
@@ -93,14 +113,14 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
     # Run over exec_command and return the remote exit status; 1 on error
     def run_return_code(self, cmd, sudo = False):
         def run(ssh_client, cmd):
-            _, stdout, _ = ssh_client.exec_command(command = cmd, get_pty = self.options.shell)
+            stdout, _ = self._start_command(ssh_client, cmd)
             return stdout.channel.recv_exit_status()
         return self._run_prepared_command(cmd, sudo, run, pretend_result = 0, error_result = 1)
 
     # Run over exec_command, streaming the channel output to the log; returns the exit status, 1 on error
     def run_blocking(self, cmd, sudo = False):
         def run(ssh_client, cmd):
-            _, stdout, _ = ssh_client.exec_command(command = cmd, get_pty = self.options.shell)
+            stdout, _ = self._start_command(ssh_client, cmd)
             channel = stdout.channel
             self.stream_command_output(iter(lambda: channel.recv(4096), b""))
             return channel.recv_exit_status()

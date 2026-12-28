@@ -398,6 +398,7 @@ class FakeSFTP:
         self.made_directories = []
         self.uploaded = []
         self.removed = []
+        self.modes = {}
         self.closed = False
 
     def normalize(self, path):
@@ -453,6 +454,10 @@ class FakeRemoteFile:
     def flush(self):
         pass
 
+    def chmod(self, mode):
+        assert not self.buffer, "locked down only after it was written"
+        self.sftp.modes[self.path] = mode
+
 
 class FakeChannel:
 
@@ -505,6 +510,24 @@ class FakeTransport:
         return self.active
 
 
+# A started command's input, which has to be closed for the command to see its end
+class FakeInput:
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.buffer = ""
+        self.channel = self
+
+    def write(self, text):
+        self.buffer += text
+
+    def flush(self):
+        pass
+
+    def shutdown_write(self):
+        self.answers.append(self.buffer)
+
+
 class FakeSSHClient:
 
     def __init__(self, output = b"", error = b"", exit_code = 0, sftp = None):
@@ -514,13 +537,14 @@ class FakeSSHClient:
         self.sftp = sftp if sftp is not None else FakeSFTP()
         self.commands = []
         self.ptys = []
+        self.answers = []
         self.closed = False
 
     def exec_command(self, command, get_pty = False):
         self.commands.append(command)
         self.ptys.append(get_pty)
         channel = FakeChannel(exit_code = self.exit_code, output = self.output)
-        return (None, FakeStream(self.output, channel), FakeStream(self.error))
+        return (FakeInput(self.answers), FakeStream(self.output, channel), FakeStream(self.error))
 
     def invoke_shell(self):
         return FakeChannel(exit_code = self.exit_code, output = self.output)

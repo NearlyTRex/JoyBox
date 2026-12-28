@@ -329,3 +329,28 @@ def test_a_failed_write_closes_its_session():
 
     assert build(FakeSSHClient(sftp = sftp)).write_file("/opt/app/.env", "KEY=value") is False
     assert sftp.closed
+
+
+def test_a_login_that_became_root_writes_through_a_private_copy():
+    # The account cannot write to /root over sftp, and /tmp is open to everyone
+    client = FakeSSHClient()
+    connection = build(client)
+    connection.become_root("s3cret")
+
+    assert connection.write_file("/root/key", "tailnet-secret") is True
+    staged = next(iter(client.sftp.written))
+    assert staged.startswith("/tmp/")
+    assert client.sftp.modes == {staged: 0o600}
+    assert client.commands[-1].endswith("cp %s /root/key" % staged)
+
+
+def test_a_login_that_became_root_copies_uploads_into_place(tmp_path):
+    source = tmp_path / "script.sh"
+    source.write_text("x")
+    client = FakeSSHClient()
+    connection = build(client)
+    connection.become_root("s3cret")
+
+    assert connection.transfer_files(str(source), "/root/script.sh") is True
+    assert client.sftp.uploaded[0][1].startswith("/tmp/transfer_")
+    assert any(cmd.endswith(" /root/script.sh") for cmd in client.commands)

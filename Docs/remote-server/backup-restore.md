@@ -5,6 +5,24 @@
 Backups of the server's stateful services go to the Hetzner Storage Box, which
 `init_storagebox.sh` mounts at `/mnt/storage`.
 
+## Every night
+
+The `backups` component sets a timer on the server that backs up every deployed service at
+`backup_time`, whether or not your computer is on. A service joins it when it is deployed and leaves
+when it is uninstalled, and one that fails does not stop the rest. A night missed because the server
+was down is made up for when it is back.
+
+[`verify_server`](../reference/man/verify_server.md) fails when the last run did. On the server:
+
+```bash
+systemctl --user list-timers joybox-backup.timer   # when it next runs
+systemctl --user start joybox-backup.service       # run it now
+journalctl --user -u joybox-backup                 # what it did
+```
+
+The server only holds the public half of the encryption key, so it can write backups but not read
+them. Changing a `[UserData.Backup]` setting takes effect at the next deploy.
+
 ## Taking a backup
 
 ```bash

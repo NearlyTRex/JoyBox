@@ -32,7 +32,8 @@ Stages, in order:
   mount when `server_<n>_storage_user` and `_host` are set, or local storage when
   not. Then mounts the FileBrowser sub-account at `/mnt/public` when
   `server_<n>_files_user` and `_host` are set, and joins the tailnet with
-  `server_<n>_tailscale_auth_key`. Skipped once root login is closed.
+  `server_<n>_tailscale_auth_key`. Skipped once root login is closed, unless
+  `--rerun_setup` is given.
 - `deploy`: the same as `bootstrap.py -a setup -t remote_ubuntu -s <n>`, for
   `--components` or every component.
 - `sshd`: proves the account's key login, snapshots a test guest as `pre-sshd`, runs
@@ -45,6 +46,10 @@ Secrets come from the entry, so they can be `op://` references: `_storage_pass` 
 tailnet, and `_pass` for the account.
 They reach the server as files only root can read, and are removed after use.
 
+`--rerun_setup` runs the `day0` and `sshd` scripts again on a server that has closed
+root login, such as after they change. It logs in as the account and runs them through
+sudo, with `server_<n>_pass` as the password, or asking for it when that is unset.
+
 ## Options
 
 ### General
@@ -54,6 +59,7 @@ They reach the server as files only root can read, and are removed after use.
 | `-s, --server <server>` | Index of the server entry under `[UserData.Servers]`. |
 | `-c, --components <components>` | Components to deploy; every remote component when omitted. |
 | `--stages <stages>` | Stages to run, from `vm`, `login`, `day0`, `deploy`, `sshd` and `verify`; all of them when omitted. |
+| `--rerun_setup` | Run the `day0` and `sshd` scripts again on a server that has closed root login, as the account through sudo. |
 
 ### Common options
 
@@ -84,6 +90,12 @@ provision_server -s 0 --components cockpit filebrowser fitlog
 provision_server -s 1 --stages deploy verify
 ```
 
+### Rerun the setup scripts on a hardened server
+
+```bash
+provision_server -s 0 --rerun_setup --stages day0 sshd verify
+```
+
 ### Show what would run
 
 ```bash
@@ -97,7 +109,7 @@ provision_server -s 1 -p
 - A real host must accept root with the entry's key on first contact, as a freshly ordered server
   does when given that key.
 - Root login is closed by the `sshd` stage, so on a hardened server the `login` and `day0` stages
-  only confirm the account and move on.
+  only confirm the account and move on, unless `--rerun_setup` is given.
 - The exit code is 0 on success, the number of failed checks when only `verify` fails, and 1 when an
   earlier stage fails.
 

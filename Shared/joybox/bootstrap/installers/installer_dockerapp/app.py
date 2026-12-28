@@ -149,7 +149,7 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         return True
 
     # Write the compose file and a 600 .env, bring the project up, run post_install,
-    # publish the app to the tailnet, then write the install marker
+    # add it to the nightly backup and the tailnet, then write the install marker
     def install(self):
 
         # Check required settings
@@ -180,14 +180,24 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         self.connection.run_checked(self.docker_compose_command + ["--env-file", f"{app_dir}/.env", "up", "-d", "--build"])
         self.connection.set_current_working_directory(None)
 
-        # Post install
-        if not self.post_install():
+        # Finish up
+        return self.post_install() and self._publish()
+
+    # Add the running app to the nightly backup and the tailnet, then write the install marker
+    def _publish(self):
+
+        # Include it in the nightly backup
+        if not self.write_nightly_script():
             return False
 
         # Publish last, so nobody meets an app before its login is set
         self.serve_to_tailnet(self.port_tailnet, self.port_local, self.tailnet_protocol)
         logger.log_info(f"{self.app_name} is at {self.get_tailnet_address()} on your tailnet")
         return self.connection.write_file(self.get_install_marker(), self.get_marker_contents())
+
+    # Refresh the nightly backup script, which holds the backup settings
+    def update(self):
+        return self.write_nightly_script()
 
     # Stage the compose file and the 600 .env in /tmp and move them into app_dir;
     # False when either cannot be written
@@ -278,6 +288,11 @@ exit 1
     def uninstall(self):
         logger.log_info("Removing it from the tailnet")
         self.unserve_from_tailnet(self.port_tailnet, self.tailnet_protocol)
+
+        # Take it out of the nightly backup
+        script = self.get_nightly_script_path()
+        if self.connection.does_file_or_directory_exist(script):
+            self.connection.remove_file_or_directory(script)
 
         # Stop docker
         logger.log_info("Stopping docker")

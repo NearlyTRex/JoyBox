@@ -381,3 +381,11 @@ def test_an_unreachable_url_asks_again(answers, monkeypatch):
 
     assert prompts.prompt_for_url("Url") == reachable
     assert len(warnings) == 1
+
+
+def test_a_password_is_asked_for_without_echo(monkeypatch):
+    asked = []
+    monkeypatch.setattr(prompts.getpass, "getpass", lambda prompt: asked.append(prompt) or "s3cret")
+
+    assert prompts.prompt_for_password("Password") == "s3cret"
+    assert asked == [">>> Password: "]

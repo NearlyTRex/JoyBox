@@ -117,10 +117,13 @@ somewhere off-server that you will not lose.
 [UserData.Backup]
 backup_root = /mnt/storage/Backups
 backup_keep = 7
+backup_time = 02:00
 ```
 
 `backup_root` defaults to the Hetzner Storage Box mount. `backup_keep` is how many timestamped
-backups to retain per app; older ones are pruned. See [Backup and Restore](../remote-server/backup-restore.md).
+backups to retain per app; older ones are pruned. `backup_time` is when the server backs itself up
+each day, in its own time zone. Deploy again after changing any of these. See
+[Backup and Restore](../remote-server/backup-restore.md).
 
 ## Container image pins
 

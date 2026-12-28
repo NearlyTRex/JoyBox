@@ -366,3 +366,37 @@ def test_quiet_interactive_output_is_not_logged(monkeypatch):
 
     assert build(FakeSSHClient(output = b"done\n")).run_interactive(["make"]) == 0
     assert lines == []
+
+
+###########################################################
+# Becoming root with a password
+###########################################################
+
+def test_a_login_that_became_root_answers_sudo_for_every_command():
+    client = FakeSSHClient()
+    connection = build(client)
+
+    assert connection.become_root("s3cret") is True
+    connection.run_blocking(["install", "-d", "/root/x"])
+    connection.run_output(["id"])
+
+    assert client.commands == ["sudo -k -S -p '' true", "sudo -k -S -p '' install -d /root/x", "sudo -k -S -p '' id"]
+    assert client.answers == ["s3cret\n"] * 3
+
+
+def test_a_refused_password_leaves_the_login_as_it_was():
+    client = FakeSSHClient(exit_code = 1)
+    connection = build(client)
+
+    assert connection.become_root("wrong") is False
+    connection.run_blocking(["id"])
+
+    assert client.commands[-1] == "id"
+    assert client.answers == ["wrong\n"]
+
+
+def test_a_list_command_is_marked_with_the_password_prompt_silenced():
+    connection = build(FakeSSHClient())
+    connection.become_root("s3cret")
+
+    assert connection.mark_command_as_sudo(["id"]) == ["sudo", "-k", "-S", "-p", "", "id"]

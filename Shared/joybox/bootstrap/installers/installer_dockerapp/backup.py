@@ -9,6 +9,9 @@ from joybox import runoptions
 from joybox import logger
 from joybox.bootstrap.installers import installer
 
+# Where each app's script for the nightly backup is kept, under the account's home
+BACKUP_SCRIPTS_DIR = ".local/share/joybox/backup.d"
+
 # Shell function restore scripts stream each archive through, decrypting .age siblings
 _ARCHIVE_STREAM_FUNCTION = """archive_stream() {
     # $1 is the plain archive name; prefer its encrypted sibling when present so
@@ -199,6 +202,31 @@ fi
         script += 'rm -rf "$BACKUP_BASE"/*.partial 2>/dev/null || true\n'
         return script
 
+    # Where the app's script for the nightly backup is kept on the server
+    def get_nightly_script_path(self):
+        return f"{self.get_remote_home()}/{BACKUP_SCRIPTS_DIR}/{self.app_name}.sh"
+
+    # Whether archives would be left plain because a recipient is set but unread, logging it
+    def is_backup_refused(self):
+        if self.is_backup_age_recipient_unreadable():
+            logger.log_error(f"Not backing up {self.app_name} unencrypted: backup_age_recipient is set but could not be read")
+            return True
+        return False
+
+    # Leave the app's backup script on the server for the nightly timer; True without
+    # doing anything when it has nothing to back up
+    def write_nightly_script(self):
+        if not self.has_backup_items():
+            return True
+        if self.is_backup_refused():
+            return False
+        path = self.get_nightly_script_path()
+        self.connection.make_directory(os.path.dirname(path))
+        if not self.connection.write_file(path, self.build_backup_script()):
+            logger.log_error(f"Unable to write {path}")
+            return False
+        return True
+
     # Run the backup script on the server; True without doing anything when the
     # app has nothing to back up or is not installed
     def backup(self, tag = ""):
@@ -211,8 +239,7 @@ fi
             return True
 
         # An unread recipient would otherwise leave the archives plain
-        if self.is_backup_age_recipient_unreadable():
-            logger.log_error(f"Not backing up {self.app_name} unencrypted: backup_age_recipient is set but could not be read")
+        if self.is_backup_refused():
             return False
 
         # Run backup

@@ -51,6 +51,7 @@ A public website does not belong on this server. A static one can live on
 | `filebrowser` | Web file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)). See [Private files](private-files.md) |
 | `kanboard` | Project management |
 | `fitlog` | FitLog — personal food and exercise tracker |
+| `backups` | The nightly backup of every service that keeps data; see [Backup and Restore](backup-restore.md) |
 | `oscar` | Open OSCAR Server — self-hosted AIM/ICQ |
 
 ## Logins

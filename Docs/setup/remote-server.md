@@ -58,8 +58,9 @@ Install Tailscale on your phone and computers and sign in. On an Ubuntu computer
 
 ```bash
 python3 bootstrap.py -a setup -t local_ubuntu --components tailscale
-sudo tailscale up
 ```
+
+It prints a link to approve the sign-in with. If you miss it, run `sudo tailscale up`.
 
 ## Quick steps
 
@@ -94,7 +95,10 @@ everything passed. If a stage fails, fix what it names and run it again; finishe
 confirm themselves and move on. The deploy prints each service's address, such as
 `https://joybox.<your-tailnet>.ts.net:8445`; [Services](../remote-server/services.md) lists them.
 
-**3. Take the first backup:**
+Your services are backed up every night from then on; see
+[Backup and Restore](../remote-server/backup-restore.md).
+
+**3. Take the first backup** without waiting for the night:
 
 ```bash
 python3 bootstrap.py -a backup -t remote_ubuntu -s 0
@@ -111,8 +115,16 @@ python3 bootstrap.py -a backup -t remote_ubuntu -s 0
 | `verify` | The [`verify_server`](../reference/man/verify_server.md) checks, as your account |
 
 `--stages` runs a subset, for example `--stages deploy verify` to redeploy and re-check. After
-the `sshd` stage root can no longer log in, so later runs skip `day0`; to re-run a one-time
-script, run it on the server with `sudo`.
+the `sshd` stage root can no longer log in, so later runs skip `day0`. When the one-time scripts
+change, run them again through your account with `--rerun_setup`:
+
+```bash
+provision_server --server 0 --rerun_setup
+```
+
+That needs your account's password on the server: `server_0_pass`, or it asks. An account that
+never had one is given one with `passwd`, as root from the provider's console. Docker restarts, so
+the services drop out for a moment.
 
 ## By hand
 
@@ -145,8 +157,12 @@ cd /root/JoyBox/Bootstrap/scripts
 mounts at `/mnt/storage` on its own. Skip it if you have no Storage Box. It also takes
 `--password-file`, which is how `provision_server` runs it unattended.
 
-FileBrowser needs one more, for its own mount; see
-[Private files](../remote-server/private-files.md#by-hand).
+FileBrowser needs the same script again, for its own mount:
+
+```bash
+./init_storagebox.sh --user you --storage-user u123456-sub1 \
+    --storage-host u123456-sub1.your-storagebox.de --mount-path /mnt/public
+```
 
 **Deploy**, from your computer:
 
@@ -192,7 +208,7 @@ It exits with the number of failed checks, so `0` is a pass.
 | `init_tailscale.sh` | Installs Tailscale and joins your tailnet as `tag:server` |
 | `init_sshd.sh` | Turns off password and root SSH login |
 
-They need root, so they run on the server directly rather than as `bootstrap.py` components.
+They need root, so `provision_server` runs them rather than `bootstrap.py`.
 
 ## Afterwards
 
@@ -204,9 +220,8 @@ They need root, so they run on the server directly rather than as `bootstrap.py`
 
 ## Moving a server that had public sites
 
-Older versions put nginx, certificates, WordPress and Jenkins on the public internet. On such a
-server, from a fresh checkout's `Bootstrap/scripts` with `sudo`, rerun `init_sudoers.sh`,
-`init_firewall.sh` and `init_tailscale.sh` as in [By hand](#by-hand), then take the old pieces off:
+Older versions put nginx, certificates, WordPress and Jenkins on the public internet. Take those off
+on the server first:
 
 ```bash
 sudo ufw delete allow 'Nginx Full'
@@ -218,11 +233,11 @@ sudo rm /usr/local/bin/manager_nginx.sh /usr/local/bin/manager_certbot.sh
 (cd ~/apps/jenkins && docker compose --env-file .env down)
 ```
 
-The last two keep the data; add `-v` to delete it. Then deploy, which republishes every service on
-your tailnet, and check:
+The last two keep the data; add `-v` to delete it. Then, from your
+computer, rerun the setup scripts and deploy, which publishes every service on your tailnet:
 
 ```bash
-provision_server --server 0 --stages deploy verify
+provision_server --server 0 --rerun_setup
 ```
 
 `verify_server` fails while anything but SSH is still open. Delete the services' DNS records

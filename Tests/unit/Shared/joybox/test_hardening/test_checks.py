@@ -302,7 +302,7 @@ def test_the_results_are_reported_in_check_order():
             seen.append(result.section)
 
     assert seen[0] == "Container port bindings"
-    assert seen[-1] == "Unattended upgrades"
+    assert seen[-1] == "Backups"
 
 
 def test_the_report_groups_by_section():
@@ -317,3 +317,19 @@ def test_the_report_shows_the_detail_lines():
     results = hardening.verify_hardening(hardened_server())
 
     assert "22/tcp ALLOW Anywhere" in hardening.format_results(results)
+
+
+###########################################################
+# Backups
+###########################################################
+
+@pytest.mark.parametrize("output, outcome", [
+    ("Result=success\nLoadState=not-found\n", hardening.SKIP),
+    ("", hardening.SKIP),
+    ("Result=success\nLoadState=loaded\n", hardening.PASS),
+    ("Result=exit-code\nLoadState=loaded\n", hardening.FAIL),
+])
+def test_a_failed_nightly_backup_is_reported(output, outcome):
+    server = hardened_server().install("systemctl", output)
+
+    assert [result.outcome for result in hardening.check_backups(server)] == [outcome]

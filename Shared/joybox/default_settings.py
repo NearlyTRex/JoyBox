@@ -140,6 +140,8 @@ ini_defaults["UserData.Nightly"]["nightly_audio_genres"] = "Story,ASMR"
 ini_defaults["UserData.Backup"] = {}
 ini_defaults["UserData.Backup"]["backup_root"] = "/mnt/storage/Backups"
 ini_defaults["UserData.Backup"]["backup_keep"] = "7"
+# When the server backs itself up each day, in its own time zone
+ini_defaults["UserData.Backup"]["backup_time"] = "02:00"
 # Public key (age1...) that backup archives are encrypted to. Leave empty to write
 # plain gzip. The server only ever holds the public half, so a compromised box
 # cannot read its own backup history. Kept in 1Password beside its private half.

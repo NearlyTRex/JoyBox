@@ -6,12 +6,17 @@ from joybox.bootstrap.installers.installer.target import InstallerTarget
 # Publishes a component to the tailnet, the only way in to anything the server runs
 class InstallerTailnet(InstallerTarget):
 
-    # The server's full name on the tailnet; empty, logged, when it has not joined one
-    def get_tailnet_name(self):
+    # What tailscale says of this machine, as a dict; empty when it does not answer
+    def get_tailnet_status(self):
         output = self.connection.run_output(["tailscale", "status", "--json", "--peers=false"])
         status = serialization.parse_json_or_none(output or "")
+        return status if isinstance(status, dict) else {}
+
+    # The server's full name on the tailnet; empty, logged, when it has not joined one
+    def get_tailnet_name(self):
+        status = self.get_tailnet_status()
         name = ""
-        if isinstance(status, dict) and status.get("BackendState") == "Running":
+        if status.get("BackendState") == "Running":
             name = ((status.get("Self") or {}).get("DNSName") or "").rstrip(".")
         if not name:
             logger.log_error("The server is not on a tailnet; run init_tailscale.sh on it first")

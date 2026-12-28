@@ -35,11 +35,12 @@ class FakeProvisioner:
     result = True
     verify_failures = 0
 
-    def __init__(self, server, components, stages, flags):
+    def __init__(self, server, components, stages, flags, rerun_setup):
         self.server = server
         self.components = components
         self.stages = stages
         self.flags = flags
+        self.rerun_setup = rerun_setup
         self.ran = False
         FakeProvisioner.created.append(self)
 
@@ -70,17 +71,24 @@ def tool(monkeypatch):
 
 
 def test_a_successful_run_runs_every_stage(tool):
-    tool.run("-s", "1", "-c", "nginx", "certbot")
+    tool.run("-s", "1", "-c", "cockpit", "oscar")
 
     assert len(FakeProvisioner.created) == 1
     provisioner = FakeProvisioner.created[0]
     assert provisioner.ran
     assert provisioner.server.index == 1
-    assert provisioner.components == ["nginx", "certbot"]
+    assert provisioner.components == ["cockpit", "oscar"]
+    assert provisioner.rerun_setup is False
     assert provisioner.stages == provision_server.provision.STAGES
     assert provisioner.flags.pretend_run is False
     assert "plan: vm,login,day0,deploy,sshd,verify" in tool.infos
     assert tool.infos[-1] == "Server 1 is provisioned"
+
+
+def test_the_setup_scripts_can_be_rerun(tool):
+    tool.run("-s", "1", "--rerun_setup")
+
+    assert FakeProvisioner.created[0].rerun_setup is True
 
 
 def test_a_pretend_run_only_describes_the_plan(tool):

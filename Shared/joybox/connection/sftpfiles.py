@@ -36,6 +36,7 @@ class SftpFilesMixin(sshsession.SSHSession, connection.Connection, ABC):
     # Upload a local file or tree over SFTP, eight files at a time; under sudo, upload to /tmp then cp into place as root
     def transfer_files(self, src, dest, excludes = None, sudo = False):
         excludes = [] if excludes is None else excludes
+        sudo = sudo or self.sudo_password is not None
         try:
             if self.flags.verbose:
                 logger.log_info(f"Transferring {src} to {dest}")
@@ -134,7 +135,7 @@ class SftpFilesMixin(sshsession.SSHSession, connection.Connection, ABC):
                 logger.log_info(f"Writing remote file {src}")
             if self.flags.pretend_run:
                 return True
-            if sudo:
+            if sudo or self.sudo_password is not None:
                 code = self._write_file_as_root(src, contents)
                 if code != 0:
                     return self.handle_error(f"Failed to write file {src}", "copy failed")
@@ -154,12 +155,14 @@ class SftpFilesMixin(sshsession.SSHSession, connection.Connection, ABC):
             remote_file.write(contents)
             remote_file.flush()
 
-    # Upload contents to a /tmp file, cp it to dest as root, then remove it; the cp exit code
+    # Upload contents to a /tmp file only the account can read, cp it to dest as root, then remove it; the cp exit code
     def _write_file_as_root(self, dest, contents):
         temp_path = "/tmp/tmp_write_file_" + uuid.uuid4().hex
         sftp = self._open_sftp()
         try:
-            self._write_sftp_file(sftp, temp_path, contents)
+            with sftp.file(temp_path, "w") as remote_file:
+                remote_file.chmod(0o600)
+                remote_file.write(contents)
             code = self.run_blocking(["cp", temp_path, dest], sudo = True)
         finally:
             sftp.remove(temp_path)

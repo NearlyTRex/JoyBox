@@ -135,6 +135,14 @@ def parse_daemon_keys(contents):
         return []
     return sorted(data.keys())
 
+# The properties of a unit by name, from systemctl show
+def parse_properties(output):
+    properties = {}
+    for line in (output or "").splitlines():
+        name, _, value = line.strip().partition("=")
+        properties[name] = value
+    return properties
+
 # Which of the jails asked about are running, from repeated fail2ban-client
 # status calls keyed by jail name
 def parse_running_jails(statuses):
@@ -297,6 +305,19 @@ def check_unattended_upgrades(
             "automatic reboot is not enabled - kernel updates install but never activate"))
     return results
 
+# A failed nightly backup says nothing until the day it is needed
+def check_backups(connection):
+    section = "Backups"
+    state = parse_properties(read_output(connection, [
+        "systemctl", "--user", "show", "joybox-backup.service", "--property=LoadState", "--property=Result"]))
+    if state.get("LoadState") != "loaded":
+        return [CheckResult(section, SKIP, "no nightly backups are set up")]
+    if state.get("Result") != "success":
+        return [CheckResult(
+            section, FAIL, "the last nightly backup failed",
+            detail = ["see: journalctl --user -u joybox-backup"])]
+    return [CheckResult(section, PASS, "the nightly backups are set up and the last run did not fail")]
+
 ###########################################################
 # Running them all
 ###########################################################
@@ -309,6 +330,7 @@ CHECKS = [
     check_fail2ban,
     check_docker_hardening,
     check_unattended_upgrades,
+    check_backups,
 ]
 
 # Run every check against a connection

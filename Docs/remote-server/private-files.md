@@ -62,21 +62,8 @@ address, `https://joybox.<your-tailnet>.ts.net:8443`. Open it on a device signed
 
 Enroll the authenticator code at the first login.
 
-## By hand
-
-Once a server is hardened, `provision_server` skips the one-time scripts. Mount the sub-account on
-it with `sudo`, from a checkout's `Bootstrap/scripts`:
-
-```bash
-./init_storagebox.sh --user you --storage-user u123456-sub1 \
-    --storage-host u123456-sub1.your-storagebox.de --mount-path /mnt/public
-```
-
-Then, from your computer:
-
-```bash
-python3 bootstrap.py -a setup -t remote_ubuntu -s 0 --components filebrowser -f
-```
+On a server that is already hardened, add the sub-account with
+`provision_server --server 0 --rerun_setup`.
 
 ## Keeping the files safe
 

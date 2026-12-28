@@ -7,6 +7,8 @@ from joybox.bootstrap.installers.installer_awscli import (
     AwsCli)
 from joybox.bootstrap.installers.installer_audiobookshelf import (
     Audiobookshelf)
+from joybox.bootstrap.installers.installer_backups import (
+    ServerBackups)
 from joybox.bootstrap.installers.installer_brave import (
     Brave)
 from joybox.bootstrap.installers.installer_cockpit import (
@@ -101,6 +103,8 @@ from joybox.bootstrap.installers.installer_udev import (
     Udev)
 from joybox.bootstrap.installers.installer_ufw import (
     Ufw)
+from joybox.bootstrap.installers.installer_usertimer import (
+    UserTimer)
 from joybox.bootstrap.installers.installer_vale import (
     Vale)
 from joybox.bootstrap.installers.installer_virtualbox import (
@@ -161,6 +165,7 @@ __all__ = [
     "NightlyJobs",
     "Node",
     "ManagedFiles",
+    "UserTimer",
     "Ollama",
     "OllamaTunnel",
     "Oscar",
@@ -179,6 +184,7 @@ __all__ = [
     "get_cargo_package_info",
     "Rust",
     "Sdl3",
+    "ServerBackups",
     "Steam",
     "Swapfile",
     "Sysctl",

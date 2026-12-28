@@ -23,6 +23,7 @@ from joybox.bootstrap import constants
 from joybox.bootstrap import runner
 from joybox import hardening
 from joybox import logger
+from joybox import prompts
 from joybox import runtime
 from joybox import serverinfo
 from joybox import terminal
@@ -150,11 +151,13 @@ class Provisioner:
         components = None,
         stages = None,
         flags = None,
+        rerun_setup = False,
         wait_for_port = is_port_open):
         self.server = server
         self.components = components
         self.stages = [stage for stage in STAGES if stage in (stages or STAGES)]
         self.flags = flags if flags is not None else runoptions.RunFlags()
+        self.rerun_setup = rerun_setup
         self.wait_for_port = wait_for_port
         self.verify_failures = 0
 
@@ -186,6 +189,23 @@ class Provisioner:
             yield connection
         finally:
             connection.teardown()
+
+    # Open a login as root for the length of a block. When the server refuses root and the
+    # setup is being rerun, the account's login raised through sudo instead; None for neither
+    @contextlib.contextmanager
+    def root_session(self):
+        with self.session("root") as connection:
+            if connection or not self.rerun_setup:
+                yield connection
+                return
+        user = self.server.get_user()
+        with self.session(user) as connection:
+            if connection:
+                password = self.server.get_password() or prompts.prompt_for_password("Password of %s on the server" % user)
+                if not connection.become_root(password):
+                    logger.log_error("sudo refused the password of %s" % user)
+                    connection = None
+            yield connection
 
     # Whether user can login
     def can_log_in(self, username):
@@ -352,11 +372,11 @@ class Provisioner:
         return self.run_step(connection, "account password", build_set_password_command(secret_path))
 
     # The day-0 scripts, run as root; once hardening has closed root login they
-    # are done and are skipped
+    # are done and are skipped, unless the setup is being rerun
     def run_day0(self):
-        with self.session("root") as connection:
+        with self.root_session() as connection:
             if not connection:
-                if self.can_log_in(self.server.get_user()):
+                if not self.rerun_setup and self.can_log_in(self.server.get_user()):
                     logger.log_info("root login is closed, so the server is hardened; skipping day-0")
                     return True
                 logger.log_error("root cannot log in to run the day-0 scripts")
@@ -420,7 +440,7 @@ class Provisioner:
         if not self.can_log_in(user):
             logger.log_error("%s cannot log in with its key; refusing to disable the other ways in" % user)
             return False
-        if not self.can_log_in("root"):
+        if not self.rerun_setup and not self.can_log_in("root"):
             logger.log_info("root login is already closed; skipping")
             return True
         name = self.server.get_vm_name()
@@ -433,7 +453,7 @@ class Provisioner:
 
     # Push the day-0 scripts as root and run the sshd hardening script
     def _run_sshd_hardening(self, user):
-        with self.session("root") as connection:
+        with self.root_session() as connection:
             if not connection:
                 return False
             remote_dir = self.push_day0_scripts(connection)
@@ -537,11 +557,13 @@ def provision_server(
     server,
     stages,
     components = None,
+    rerun_setup = False,
     flags = runoptions.CallFlags()):
     provisioner = Provisioner(
         server = server,
         components = components,
         stages = stages,
+        rerun_setup = rerun_setup,
         flags = runoptions.RunFlags(
             verbose = flags.verbose,
             pretend_run = False,

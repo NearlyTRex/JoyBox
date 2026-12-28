@@ -24,6 +24,8 @@ class World:
     def __init__(self, logins, tweak = None):
         self.logins = dict(logins)
         self.connections = []
+        self.passwords = []
+        self.sudo_password = "example"
         self.tweak = tweak
 
     def connect(self, username):
@@ -35,6 +37,10 @@ class World:
 
             def teardown(self):
                 pass
+
+            def become_root(self, password):
+                world.passwords.append(password)
+                return password == world.sudo_password
 
         connection = Login()
         connection.username = username
@@ -52,10 +58,11 @@ class World:
                 for call in connection.calls]
 
 
-def build(world, stages = None, entry_server = None):
+def build(world, stages = None, entry_server = None, rerun_setup = False):
     provisioner = provision.Provisioner(
         server = entry_server or server(),
         stages = stages,
+        rerun_setup = rerun_setup,
         wait_for_port = lambda host, port: True)
     provisioner.build_connection = world.connect
     return provisioner
