@@ -31,14 +31,17 @@ def has_process_name(proc, process_names):
     return any(process_name == name or ntpath.basename(process_name) == ntpath.basename(name)
                for process_name in process_names)
 
-# Running psutil processes whose name or basename matches one given; empty when they cannot be listed
-def find_active_named_processes(process_names = ()):
+# Every running psutil process; empty when they cannot be listed
+def list_processes():
     psutil = _get_psutil()
     try:
-        candidates = list(psutil.process_iter())
+        return list(psutil.process_iter())
     except get_process_errors():
         return []
-    return [proc for proc in candidates if has_process_name(proc, process_names)]
+
+# Running psutil processes whose name or basename matches one given; empty when they cannot be listed
+def find_active_named_processes(process_names = ()):
+    return [proc for proc in list_processes() if has_process_name(proc, process_names)]
 
 # Send a kill to every running process with a matching name, logging any that refuse
 def kill_active_named_processes(process_names = ()):
