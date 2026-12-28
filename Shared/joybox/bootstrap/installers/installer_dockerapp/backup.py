@@ -67,6 +67,12 @@ class DockerBackupInstaller(installer.Installer):
     def get_backup_age_recipient(self):
         return settings.get_optional_text("UserData.Backup", "backup_age_recipient")
 
+    # Whether a recipient is configured but cannot be read, as when 1Password is locked
+    def is_backup_age_recipient_unreadable(self):
+        configured = settings.get_raw_value("UserData.Backup", "backup_age_recipient",
+            default_value = "", throw_exception = False)
+        return bool(str(configured or "").strip()) and not self.get_backup_age_recipient()
+
     # Local path of the age private key restores decrypt with; empty when unset
     def get_backup_age_identity(self):
         return settings.get_optional_text("UserData.Backup", "backup_age_identity")
@@ -203,6 +209,11 @@ fi
         if not self.is_installed():
             logger.log_info(f"Skipping backup of {self.app_name} - not installed")
             return True
+
+        # An unread recipient would otherwise leave the archives plain
+        if self.is_backup_age_recipient_unreadable():
+            logger.log_error(f"Not backing up {self.app_name} unencrypted: backup_age_recipient is set but could not be read")
+            return False
 
         # Run backup
         logger.log_info(f"Backing up {self.app_name} to {self.get_backup_dir()}")

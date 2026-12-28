@@ -64,3 +64,4 @@ check_user_exists "$USERNAME"
 
 # Create the local storage layout
 setup_local_storage "$USERNAME" "$MOUNT_PATH"
+setup_local_files "$USERNAME"

@@ -36,7 +36,14 @@ def lockers(isolated_settings):
     # every remote code path including encryption.
     isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_type", "sftp")
     isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_name", "hetzner")
+    isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_encrypted", "False")
     return isolated_settings
+
+
+@pytest.fixture
+def encrypted_locker(lockers):
+    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_encrypted", "True")
+    return lockers
 
 
 ###########################################################
@@ -396,14 +403,40 @@ def test_a_failed_encryption_uploads_nothing(backends, encryption, tmp_path):
 
 
 def test_a_locker_without_a_passphrase_uploads_unencrypted(backends, encryption, tmp_path):
-    # Refusing to upload would silently skip the backup; the warning and a
-    # plain upload is the documented fallback.
+    # On a locker not marked encrypted, the warning and a plain upload is the
+    # documented fallback.
     source = tmp_path / "Game.zip"
     source.write_text("data")
     encryption["passphrase"] = None
 
     assert locker.copy_to_locker_encrypted(str(source), "Games/Game.zip", REMOTE) is True
     assert remote_backend(backends).copied[0]["dest"] == "Games/Game.zip"
+
+
+def test_an_encrypted_locker_without_a_passphrase_is_sent_nothing(backends, encryption, encrypted_locker, tmp_path):
+    source = tmp_path / "Game.zip"
+    source.write_text("data")
+    encryption["passphrase"] = None
+
+    assert locker.copy_to_locker_encrypted(str(source), "Games/Game.zip", REMOTE) is False
+    assert REMOTE.val() not in backends
+
+
+def test_a_backup_to_an_encrypted_locker_is_encrypted_unasked(backends, encryption, encrypted_locker, tmp_path):
+    source = tmp_path / "Game.zip"
+    source.write_text("data")
+
+    assert locker.backup(str(source), "Games/Game.zip", locker_type = REMOTE) is True
+    assert remote_backend(backends).copied[0]["dest"] == cryption.generate_encrypted_path("Games/Game.zip")
+
+
+def test_a_file_already_encrypted_is_not_encrypted_again(backends, encryption, encrypted_locker, tmp_path):
+    source = tmp_path / "abc.enc"
+    source.write_text("data")
+
+    assert locker.backup(str(source), "Games/abc.enc", locker_type = REMOTE) is True
+    assert encryption["encrypted"] == []
+    assert remote_backend(backends).copied[0]["dest"] == "Games/abc.enc"
 
 
 def test_an_unusable_scratch_directory_uploads_nothing(backends, encryption, monkeypatch, tmp_path):
@@ -424,6 +457,9 @@ class FakePassphraseLocker:
 
     def is_local_only(self):
         return self.local_only
+
+    def is_encrypted(self):
+        return False
 
     def get_passphrase(self):
         return self.passphrase
@@ -766,3 +802,25 @@ def test_a_diff_action_calls_its_handler_with_arguments_it_takes(monkeypatch, ac
     inspect.signature(real).bind(**seen[0])
     used = seen[0]["options"].diff_file_names if "options" in seen[0] else seen[0]["diff_paths"]
     assert used.combined == "combined"
+
+
+@pytest.mark.parametrize("action", locker.UNENCRYPTED_ACTIONS)
+def test_an_action_that_does_not_encrypt_is_refused_on_an_encrypted_locker(encrypted_locker, tmp_path, action):
+    encrypted_locker.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path))
+
+    with pytest.raises(SystemExit):
+        locker.get_remote_action_target(action, REMOTE)
+
+
+@pytest.mark.parametrize("action", locker.UNENCRYPTED_ACTIONS)
+def test_those_actions_still_run_on_a_plain_locker(lockers, tmp_path, action):
+    lockers.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path))
+
+    assert locker.get_remote_action_target(action, REMOTE)["local_path"] == str(tmp_path)
+
+
+@pytest.mark.parametrize("excludes, expected", [("", []), ("Testing/**, *.tmp", ["Testing/**", "*.tmp"])])
+def test_protected_folders_are_excluded_whatever_is_asked(encrypted_locker, excludes, expected):
+    target = locker.get_remote_action_target(config.RemoteActionType.LIST, REMOTE, excludes)
+
+    assert target["excludes"] == expected + ["/Public/**", "/Backups/**", "/.zfs/**"]

@@ -32,7 +32,7 @@ def test_a_refused_login_leaves_no_client_behind(monkeypatch):
     connection = build()
     connection.try_setup()
 
-    assert connection.ssh_client is None
+    assert connection.shared_client.client is None
 
 
 def test_an_accepted_login_is_reported(monkeypatch):
@@ -67,9 +67,24 @@ def test_each_connection_logs_in_on_its_own_session(monkeypatch):
     second.connect()
     first.teardown()
 
-    assert first.ssh_client is None
+    assert first.shared_client.client is None
     assert second.is_connected()
-    assert len(second.ssh_client.connects) == 1
+    assert len(second.shared_client.client.connects) == 1
+
+
+def test_a_copy_made_before_login_shares_it(monkeypatch):
+    # Installers copy the connection when built, and the environment logs in later
+    client = fake_paramiko(monkeypatch, AcceptingClient())
+    connection = build()
+    duplicate = connection.copy()
+    connection.connect()
+    duplicate.connect()
+
+    assert duplicate.is_connected()
+    assert len(client.connects) == 1
+
+    connection.teardown()
+    assert duplicate.shared_client.client is None
 
 
 def test_teardown_without_a_transport_does_not_fail(monkeypatch):
@@ -79,7 +94,7 @@ def test_teardown_without_a_transport_does_not_fail(monkeypatch):
     connection.teardown()
 
     assert errors == []
-    assert connection.ssh_client is None
+    assert connection.shared_client.client is None
 
 
 def test_a_login_without_any_credential_is_refused(monkeypatch):
@@ -197,7 +212,7 @@ def test_a_failed_close_is_logged_and_the_client_dropped(monkeypatch):
     connection.teardown()
 
     assert lines == ["Failed to close SSH connection", "broken pipe"]
-    assert connection.ssh_client is None
+    assert connection.shared_client.client is None
 
 
 def test_an_unresolvable_remote_home_is_none():
@@ -214,7 +229,7 @@ def test_teardown_without_a_client_does_nothing():
     connection = build()
     connection.teardown()
 
-    assert connection.ssh_client is None
+    assert connection.shared_client.client is None
 
 
 ###########################################################

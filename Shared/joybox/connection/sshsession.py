@@ -56,6 +56,32 @@ class SshLogin:
     key_filepath: object = None
     key_str: object = dataclasses.field(default = None, repr = False)
 
+# The live client, held apart from the connection so copies made before login get it too
+class SharedClient:
+    def __init__(self):
+        self.client = None
+
+    # The client, made to know the hosts in known_hosts when there is none yet
+    def get_or_create(self):
+        if not self.client:
+            client = sshlibrary.get_paramiko().SSHClient()
+            known_hosts_path = knownhosts.get_known_hosts_path()
+            if paths.does_path_exist(known_hosts_path):
+                client.load_host_keys(known_hosts_path)
+            client.set_missing_host_key_policy(RememberNewHostKeyPolicy(known_hosts_path))
+            self.client = client
+        return self.client
+
+    # Close the client and forget it, logging a close failure rather than raising
+    def close(self):
+        try:
+            if self.client:
+                self.client.close()
+        except sshlibrary.get_ssh_errors() as e:
+            logger.log_error("Failed to close SSH connection")
+            logger.log_error(e)
+        self.client = None
+
 # Logs in to an SSH host and keeps the session its commands and transfers run over
 class SSHSession(session.ConnectionSession):
 
@@ -67,24 +93,18 @@ class SSHSession(session.ConnectionSession):
         super().__init__(flags, options)
         self.login = login
         self.remote_home_directory = None
-        self.ssh_client = None
+        self.shared_client = SharedClient()
 
     # Log in with the key (string preferred over file) or else the password; no-op when a session is already live
     def connect(self, timeout = None):
-        paramiko = sshlibrary.get_paramiko()
-        if not self.ssh_client:
-            self.ssh_client = paramiko.SSHClient()
-            known_hosts_path = knownhosts.get_known_hosts_path()
-            if paths.does_path_exist(known_hosts_path):
-                self.ssh_client.load_host_keys(known_hosts_path)
-            self.ssh_client.set_missing_host_key_policy(RememberNewHostKeyPolicy(known_hosts_path))
+        ssh_client = self.shared_client.get_or_create()
         if self.is_connected():
             return
         if self.login.key_str or self.login.key_filepath:
             private_key = _load_private_key(
                 filepath = self.login.key_filepath if not self.login.key_str else None,
                 key_str = self.login.key_str)
-            self.ssh_client.connect(
+            ssh_client.connect(
                 self.login.host,
                 port = self.login.port,
                 username = self.login.user,
@@ -94,7 +114,7 @@ class SSHSession(session.ConnectionSession):
                 look_for_keys = False
             )
         elif self.login.password:
-            self.ssh_client.connect(
+            ssh_client.connect(
                 self.login.host,
                 port = self.login.port,
                 username = self.login.user,
@@ -124,23 +144,17 @@ class SSHSession(session.ConnectionSession):
 
     # Whether this connection's SSH client has an active transport
     def is_connected(self):
-        if not self.ssh_client:
+        if not self.shared_client.client:
             return False
-        transport = self.ssh_client.get_transport()
+        transport = self.shared_client.client.get_transport()
         return bool(transport and transport.is_active())
 
     # Open an SFTP session on the live connection
     def _open_sftp(self):
-        if not self.ssh_client:
+        if not self.shared_client.client:
             raise ConnectionError("SSH client not initialized")
-        return self.ssh_client.open_sftp()
+        return self.shared_client.client.open_sftp()
 
-    # Close this connection's SSH client and forget it, logging a close failure rather than raising
+    # Log out, for copies of this connection as well
     def teardown(self):
-        try:
-            if self.ssh_client:
-                self.ssh_client.close()
-        except sshlibrary.get_ssh_errors() as e:
-            logger.log_error("Failed to close SSH connection")
-            logger.log_error(e)
-        self.ssh_client = None
+        self.shared_client.close()

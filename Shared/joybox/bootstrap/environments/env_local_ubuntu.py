@@ -40,6 +40,7 @@ _COMPONENT_INSTALLERS = (
     ("sysctl", "Sysctl"),
     ("zram", "Zram"),
     ("swapfile", "Swapfile"),
+    ("tailscale", "Tailscale"),
     ("udev", "Udev"),
     ("ufw", "Ufw"),
     ("vale", "Vale"),

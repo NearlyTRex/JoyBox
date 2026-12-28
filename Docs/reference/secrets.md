@@ -128,6 +128,7 @@ screen or in the scrollback.
 | `UserData.Share` | `locker_*_passphrase`, `locker_*_config`, `locker_*_token` |
 | `UserData.GOG` | `gog_password` |
 | `UserData.Wordpress` | `wordpress_db_pass`, `wordpress_db_root_pass`, `wordpress_admin_pass` |
+| `UserData.Servers` | `server_*_pass`, `server_*_htpasswd_pass`, `server_*_storage_pass`, `server_*_files_pass`, `server_*_tailscale_auth_key` |
 | `UserData.FileBrowser` | `filebrowser_admin_pass`, `filebrowser_totp_secret` |
 | `UserData.Kanboard` | `kanboard_admin_pass` |
 | `UserData.Jenkins` | `jenkins_admin_pass` |

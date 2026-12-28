@@ -17,6 +17,7 @@ Which VM tool is for which server: [Testing](testing/README.md).
 | Page | What it covers |
 |------|----------------|
 | [Services](remote-server/services.md) | Every component, the website, and the AIM/OSCAR server |
+| [Private Files](remote-server/private-files.md) | A Google Drive-style web page for your files, on your own devices only |
 | [Hardening](remote-server/hardening.md) | Loopback-only containers, key-only SSH, encrypted backups |
 | [Backup and Restore](remote-server/backup-restore.md) | Backing up and restoring app data to the Storage Box |
 

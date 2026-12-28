@@ -23,7 +23,7 @@ register_cert() {
     DOMAINS=("$@")
 
     echo "Registering new SSL certificate for the following domains: ${DOMAINS[*]}..."
-    CMD=("certbot" "certonly" "--nginx" "--non-interactive" "--expand" "--agree-tos" "--email" "$EMAIL")
+    CMD=("certbot" "certonly" "--nginx" "--non-interactive" "--cert-name" "${DOMAINS[0]}" "--renew-with-new-domains" "--agree-tos" "--email" "$EMAIL")
     for DOMAIN in "${DOMAINS[@]}"; do
         CMD+=("-d" "$DOMAIN")
     done

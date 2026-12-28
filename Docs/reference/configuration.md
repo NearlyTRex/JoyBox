@@ -115,6 +115,8 @@ Read by [`provision_server`](man/provision_server.md):
 | `server_N_htpasswd_user` | The login for the admin pages; the account name when unset |
 | `server_N_htpasswd_pass` | Its password. Required for the `day0` stage |
 | `server_N_storage_user`, `_host`, `_pass` | The Storage Box mounted at `/mnt/storage`. Leave them unset and local storage stands in |
+| `server_N_files_user`, `_host`, `_pass` | The Storage Box sub-account mounted at `/mnt/public` for FileBrowser. Required beside a Storage Box when FileBrowser is deployed |
+| `server_N_tailscale_auth_key` | Joins the server to your tailnet, where FileBrowser is served. Required for the `day0` stage when FileBrowser is deployed. See [Private files](../remote-server/private-files.md) |
 | `server_N_vm` | The name of the local test guest this entry points at. Unset for a real host |
 
 The passwords can be `op://` references, resolved only when a stage needs them. See

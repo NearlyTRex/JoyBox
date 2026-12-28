@@ -29,8 +29,15 @@ def test_san_list_covers_apex_and_every_subdomain(isolated_settings, recording_c
     certbot = build_certbot(isolated_settings, recording_connection, "letsencrypt")
 
     assert certbot.fully_qualified_domains[0] == "joybox.test"
-    for subdomain in ["www", "admin", "cloud", "tools", "tasks", "audio", "music", "aim"]:
+    for subdomain in ["www", "admin", "tools", "tasks", "audio", "music", "aim"]:
         assert f"{subdomain}.joybox.test" in certbot.fully_qualified_domains
+
+
+def test_the_file_ui_is_left_off_the_public_certificate(isolated_settings, recording_connection):
+    # Certificates are logged publicly, and FileBrowser is only on the tailnet
+    certbot = build_certbot(isolated_settings, recording_connection, "letsencrypt")
+
+    assert not [name for name in certbot.fully_qualified_domains if name.startswith("cloud.")]
 
 
 def test_san_list_has_no_empty_entries(isolated_settings, recording_connection):
@@ -203,6 +210,15 @@ def test_an_issued_certificate_is_installed(isolated_settings):
 
     assert certbot.is_installed()
     assert [certbot.cert_manager_tool, "check", "joybox.test"] in connection.commands
+
+
+def test_a_certificate_no_site_serves_is_not_installed(isolated_settings):
+    # An install that stopped after issuing it has to finish on the next run
+    connection = RecordingConnection(
+        existing_paths = ["/usr/bin/certbot"],
+        return_codes = {"grep -q /etc/letsencrypt/live/joybox.test /etc/nginx/sites-available/default": 1})
+
+    assert not build_certbot(isolated_settings, connection, "mkcert").is_installed()
 
 
 def test_only_remote_ubuntu_is_supported(isolated_settings, recording_connection):

@@ -18,6 +18,9 @@ DEFAULT_PORT = 22
 # Certificate mode assumed when an entry does not name one
 DEFAULT_TLS_MODE = "letsencrypt"
 
+# Tailnet name of a real host
+DEFAULT_TAILNET_HOSTNAME = "joybox"
+
 # Where the server chosen for this run is recorded
 SELECTION_SECTION = "UserData.General"
 SELECTION_FIELD = "server_index"
@@ -37,7 +40,8 @@ class ServerInfo:
         self.password = self.read("%s_pass" % prefix)
 
         # Optional: entries written before key auth existed have no such key
-        self.key_filepath = self.read("%s_key_filepath" % prefix)
+        self.key_filepath = settings.get_path_value(
+            SECTION, "%s_key_filepath" % prefix, default_value = "", throw_exception = False) or None
 
         # What the server serves, and how its certificate is obtained
         self.domain_name = self.read("%s_domain_name" % prefix)
@@ -55,6 +59,14 @@ class ServerInfo:
         self.storage_user = self.read("%s_storage_user" % prefix)
         self.storage_host = self.read("%s_storage_host" % prefix)
         self.storage_password = self.read("%s_storage_pass" % prefix)
+
+        # The Storage Box sub-account mounted at /mnt/public, which sees only its own folder
+        self.files_user = self.read("%s_files_user" % prefix)
+        self.files_host = self.read("%s_files_host" % prefix)
+        self.files_password = self.read("%s_files_pass" % prefix)
+
+        # The key that joins the server to the tailnet
+        self.tailscale_auth_key = self.read("%s_tailscale_auth_key" % prefix)
 
     # Read one field of this entry
     def read(self, field):
@@ -121,6 +133,26 @@ class ServerInfo:
     def get_storage_password(self):
         return self.storage_password
 
+    # Storage Box sub-account mounted at /mnt/public; None when local storage stands in
+    def get_files_user(self):
+        return self.files_user
+
+    # Host of the sub-account mounted at /mnt/public; None when local storage stands in
+    def get_files_host(self):
+        return self.files_host
+
+    # Password of the sub-account mounted at /mnt/public; None when local storage stands in
+    def get_files_password(self):
+        return self.files_password
+
+    # Auth key that joins the server to the tailnet; None when unset
+    def get_tailscale_auth_key(self):
+        return self.tailscale_auth_key
+
+    # Name the server takes on the tailnet: a test guest's own name, joybox for a real host
+    def get_tailnet_hostname(self):
+        return self.vm_name or DEFAULT_TAILNET_HOSTNAME
+
     # Check if this entry is a local test guest rather than a real host
     def is_local_vm(self):
         return bool(self.vm_name)
@@ -128,6 +160,10 @@ class ServerInfo:
     # Check if this entry mounts a Storage Box
     def has_storage_box(self):
         return bool(self.storage_user and self.storage_host)
+
+    # Check if this entry mounts a Storage Box sub-account for the file UI
+    def has_files_account(self):
+        return bool(self.files_user and self.files_host)
 
     # Check if this entry names a server at all
     def is_configured(self):

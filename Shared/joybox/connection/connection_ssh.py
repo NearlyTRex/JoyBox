@@ -16,7 +16,7 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
         if self.remote_home_directory:
             return self.remote_home_directory
         try:
-            if not self.ssh_client:
+            if not self.shared_client.client:
                 return None
             sftp = self._open_sftp()
             try:
@@ -61,7 +61,7 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
     # Prepare the command and hand it to run; pretend_result on a pretend run, error_result on error
     def _run_prepared_command(self, cmd, sudo, run, pretend_result, error_result):
         try:
-            if not self.ssh_client:
+            if not self.shared_client.client:
                 raise ConnectionError("SSH client not initialized")
             cmd = cmdline.create_command_string(cmd, style = "posix")
             if sudo:
@@ -70,10 +70,10 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
                 self.print_command(cmd)
             if self.flags.pretend_run:
                 return pretend_result
-            return run(self.ssh_client, self.process_command(cmd))
+            return run(self.shared_client.client, self.process_command(cmd))
         except sshlibrary.get_ssh_errors() as e:
+            logger.log_error(e)
             if self.flags.exit_on_failure:
-                logger.log_error(e)
                 runtime.quit_program()
             return error_result
 

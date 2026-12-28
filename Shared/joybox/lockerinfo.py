@@ -2,6 +2,19 @@
 from joybox import config
 from joybox import settings
 
+# The one folder of an encrypted locker that is not encrypted. It is edited in place through
+# the file UI, so syncs leave it alone: a push would delete it, and a copy encrypt it.
+PUBLIC_FOLDER = "Public"
+
+# Where a server keeps its own backups, encrypted by age rather than as locker files
+SERVER_BACKUPS_FOLDER = "Backups"
+
+# Where a Storage Box shows its snapshots, each a read-only copy of the whole locker
+SNAPSHOTS_FOLDER = ".zfs"
+
+# The folders of an encrypted locker that hold no locker files
+PROTECTED_FOLDERS = (PUBLIC_FOLDER, SERVER_BACKUPS_FOLDER, SNAPSHOTS_FOLDER)
+
 # Locker info
 class LockerInfo:
     def __init__(self, locker_type = None):
@@ -69,9 +82,15 @@ class LockerInfo:
     def get_passphrase(self):
         return self.passphrase
 
-    # Folders left out of syncs, from the comma-separated locker_<name>_excluded_dirs setting
+    # Folders no sync may touch whatever the settings say: an encrypted locker's
+    # PROTECTED_FOLDERS, anchored to the root so one of that name further down still syncs
+    def get_protected_dirs(self):
+        return ["/%s/**" % folder for folder in PROTECTED_FOLDERS] if self.encrypted else []
+
+    # Folders left out of syncs, from the comma-separated locker_<name>_excluded_dirs
+    # setting, and the protected ones
     def get_excluded_dirs(self):
-        return self.excluded_dirs
+        return self.excluded_dirs + self.get_protected_dirs()
 
     # Whether files on the locker are stored encrypted; False unless the setting says so
     def is_encrypted(self):

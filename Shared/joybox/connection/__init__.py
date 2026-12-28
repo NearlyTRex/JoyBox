@@ -11,6 +11,7 @@ from joybox.connection.sshlibrary import (
     get_ssh_errors)
 from joybox.connection.sshsession import (
     RememberNewHostKeyPolicy,
+    SharedClient,
     SshLogin,
     SSHSession)
 from joybox.connection.sftpfiles import (
@@ -29,6 +30,7 @@ __all__ = [
     "HostOperations",
     "RememberNewHostKeyPolicy",
     "SftpFilesMixin",
+    "SharedClient",
     "SshLogin",
     "SSHSession",
 ]

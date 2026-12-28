@@ -64,7 +64,7 @@ def tool(monkeypatch):
     monkeypatch.setattr(serverinfo, "ServerInfo", FakeServer)
     monkeypatch.setattr(serverinfo, "select_server", harness.selected.append)
     monkeypatch.setattr(provision_server.provision, "Provisioner", FakeProvisioner)
-    monkeypatch.setattr(provision_server.provision, "get_missing_settings", lambda server, stages: harness.missing)
+    monkeypatch.setattr(provision_server.provision, "get_missing_settings", lambda server, stages, components: harness.missing)
     real_find_spec = importlib.util.find_spec
     monkeypatch.setattr(importlib.util, "find_spec",
         lambda name, *args: (object() if harness.paramiko else None) if name == "paramiko" else real_find_spec(name, *args))

@@ -235,8 +235,8 @@ def copy_to_locker(
         transfer_options = transfer_options,
         flags = flags)
 
-# The passphrase to encrypt an upload with; None for a local-only locker, and None with a
-# warning when the locker has none configured
+# The passphrase to encrypt an upload with; None for a local-only locker, and None, logged,
+# when the locker has none configured
 def get_upload_passphrase(locker_info, locker_type):
 
     # For local-only lockers, skip encryption (just do a plain copy)
@@ -245,6 +245,9 @@ def get_upload_passphrase(locker_info, locker_type):
 
     # Encrypt only with a passphrase
     passphrase = locker_info.get_passphrase()
+    if not passphrase and locker_info.is_encrypted():
+        logger.log_error("No passphrase configured for encrypted locker %s" % locker_type)
+        return None
     if not passphrase:
         logger.log_warning("No passphrase configured for locker %s, uploading unencrypted" % locker_type)
         return None
@@ -294,7 +297,9 @@ def copy_to_locker_encrypted(
     locker_info = lockerinfo.LockerInfo(locker_type)
     passphrase = get_upload_passphrase(locker_info, locker_type)
 
-    # Without one, just do a plain copy
+    # Without one, just do a plain copy, except onto a locker that is meant to be encrypted
+    if not passphrase and locker_info.is_encrypted():
+        return False
     if not passphrase:
         return copy_to_locker(
             src = src,
@@ -368,11 +373,18 @@ def _get_lockers_to_upload(locker_type):
         return lockers_to_upload
     return [locker_type]
 
-# Back up src to one locker, encrypted when asked, logging the start and the outcome
+# Whether a backup to a locker has to be encrypted first: when asked, or when the locker is
+# encrypted and the file is not already
+def _needs_encryption(src, locker, upload_encrypted):
+    if upload_encrypted:
+        return True
+    return lockerinfo.LockerInfo(locker).is_encrypted() and not cryption.is_file_encrypted(src)
+
+# Back up src to one locker, encrypted when asked or the locker is, logging the start and the outcome
 def _backup_to_locker(
     src, dest_rel_path, locker, upload_encrypted, transfer_options, flags):
     logger.log_info("Backing up to locker %s..." % locker)
-    if upload_encrypted:
+    if _needs_encryption(src, locker, upload_encrypted):
         success = copy_to_locker_encrypted(
             src = src,
             dest_rel_path = dest_rel_path,
@@ -456,6 +468,22 @@ LOCAL_PATH_ACTIONS = [
     config.RemoteActionType.DIFFSYNC,
 ]
 
+# Actions that mirror files as they are, which on an encrypted locker would upload plain
+# files or replace local ones with encrypted copies
+UNENCRYPTED_ACTIONS = [
+    config.RemoteActionType.UPLOAD,
+    config.RemoteActionType.PULL,
+    config.RemoteActionType.PUSH,
+    config.RemoteActionType.MERGE,
+    config.RemoteActionType.DIFFSYNC,
+]
+
+# Quit when an action would mix plain and encrypted files on an encrypted locker
+def _check_encryption_for_action(action, locker_type, locker_info):
+    if action in UNENCRYPTED_ACTIONS and locker_info.is_encrypted():
+        logger.log_error("Action '%s' does not encrypt, and locker '%s' is encrypted; use master_backup or locker_sync_tool" % (
+            action, locker_type), quit_program = True)
+
 # Quit when an action needs the local locker path and it is unset or missing
 def _check_local_path_for_action(action, local_path):
     if action not in LOCAL_PATH_ACTIONS:
@@ -467,18 +495,21 @@ def _check_local_path_for_action(action, local_path):
         logger.log_error("Action '%s' requires the local locker path to exist: %s" % (
             action, local_path), quit_program = True)
 
-# The excludes for a remote action: the comma-separated patterns given, else the locker's excluded dirs
+# The excludes for a remote action: the comma-separated patterns given, else the locker's
+# excluded dirs; the protected ones either way
 def get_remote_action_excludes(excludes, locker_info):
     if excludes:
-        return [e.strip() for e in excludes.split(",") if e.strip()]
+        return [e.strip() for e in excludes.split(",") if e.strip()] + locker_info.get_protected_dirs()
     return locker_info.get_excluded_dirs()
 
 # The remote, local and mount paths, mount flags and excludes a remote action on a locker
-# works with; quits when the locker has no remote or the action's local path is missing
+# works with; quits when the locker has no remote, the action would leave plain files on an
+# encrypted one, or the action's local path is missing
 def get_remote_action_target(action, locker_type, excludes = ""):
     locker_info = lockerinfo.LockerInfo(locker_type)
     if locker_info.is_local_only():
         logger.log_error("Locker '%s' is not a remote locker" % locker_type, quit_program = True)
+    _check_encryption_for_action(action, locker_type, locker_info)
     target = {
         "remote": sync.Remote(locker_info.get_name(), locker_info.get_type(), locker_info.get_remote_path()),
         "local_path": lockerinfo.LockerInfo(config.LockerType.LOCAL).get_mount_path(),

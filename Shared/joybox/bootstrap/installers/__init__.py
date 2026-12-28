@@ -101,6 +101,8 @@ from joybox.bootstrap.installers.installer_swapfile import (
     Swapfile)
 from joybox.bootstrap.installers.installer_sysctl import (
     Sysctl)
+from joybox.bootstrap.installers.installer_tailscale import (
+    Tailscale)
 from joybox.bootstrap.installers.installer_udev import (
     Udev)
 from joybox.bootstrap.installers.installer_ufw import (
@@ -192,6 +194,7 @@ __all__ = [
     "Steam",
     "Swapfile",
     "Sysctl",
+    "Tailscale",
     "Udev",
     "Ufw",
     "Vale",

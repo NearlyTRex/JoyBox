@@ -23,6 +23,17 @@ check_user_exists() {
     fi
 }
 
+# A new server's own daily update can start at any moment and holds apt's locks
+apt-get() {
+    local attempt
+    for attempt in {1..180}; do
+        [[ "$(systemctl show --property ActiveState --value apt-daily.service apt-daily-upgrade.service)" == *activating* ]] || break
+        [[ "$attempt" -gt 1 ]] || echo "Waiting for the system's own apt update to finish..."
+        sleep 5
+    done
+    command apt-get "$@"
+}
+
 load_packages() {
     local package_file="$1"
     echo "Loading APT packages from $package_file..."
@@ -668,9 +679,15 @@ setup_storage_box() {
         chown "$username":"$username" "$storage_local_mount"
     fi
 
+    # At boot systemd mounts this as root, whose own known_hosts has never seen
+    # the box, so it is pointed at the one ssh-copy-id recorded the key in
     echo "Adding mount entry to /etc/fstab..."
-    local fstab_entry="$storage_user@$storage_host:$storage_remote_path $storage_local_mount fuse.sshfs noauto,x-systemd.automount,_netdev,user,idmap=user,identityfile=\"$ssh_key\",port=23,allow_other,uid=$user_uid,gid=$user_gid 0 0"
-    grep -qxF "$fstab_entry" /etc/fstab || echo "$fstab_entry" >> /etc/fstab
+    local known_hosts="/home/$username/.ssh/known_hosts"
+    local fstab_entry="$storage_user@$storage_host:$storage_remote_path $storage_local_mount fuse.sshfs noauto,x-systemd.automount,_netdev,user,idmap=user,identityfile=\"$ssh_key\",UserKnownHostsFile=\"$known_hosts\",port=23,allow_other,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,uid=$user_uid,gid=$user_gid 0 0"
+    if ! grep -qxF "$fstab_entry" /etc/fstab; then
+        sed -i "\\|^[^#[:space:]]* $storage_local_mount fuse\.sshfs |d" /etc/fstab
+        echo "$fstab_entry" >> /etc/fstab
+    fi
 
     if ! mountpoint -q "$storage_local_mount"; then
         echo "Mounting storage directory..."
@@ -678,12 +695,63 @@ setup_storage_box() {
             -o IdentityFile="$ssh_key" \
             -o Port=23 \
             -o allow_other \
+            -o reconnect \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=3 \
             -o uid="$user_uid" \
             -o gid="$user_gid" \
             "$storage_user@$storage_host:$storage_remote_path" "$storage_local_mount"
     else
         echo "$storage_local_mount is already mounted."
     fi
+}
+
+###########################################################
+# Tailscale
+#
+# Joins the server to the private network that the file UI is served on, so
+# nothing about that UI is reachable from the internet.
+###########################################################
+
+install_tailscale() {
+    if command -v tailscale &>/dev/null; then
+        echo "Tailscale is already installed."
+        return
+    fi
+
+    echo "Installing Tailscale..."
+    local codename
+    codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+    local base_url="https://pkgs.tailscale.com/stable/ubuntu/$codename"
+    curl -fsSL --proto '=https' --tlsv1.2 \
+        -o /usr/share/keyrings/tailscale-archive-keyring.gpg "$base_url.noarmor.gpg"
+    curl -fsSL --proto '=https' --tlsv1.2 \
+        -o /etc/apt/sources.list.d/tailscale.list "$base_url.tailscale-keyring.list"
+    apt-get update
+    apt-get install -y tailscale
+}
+
+# The tag keeps the server's login from expiring and lets the access policy
+# stop it from reaching the owner's own devices
+join_tailnet() {
+    local hostname="$1"
+    local auth_key_file="$2"
+
+    if tailscale status &>/dev/null; then
+        echo "Already joined to the tailnet."
+        return
+    fi
+
+    echo "Joining the tailnet as $hostname..."
+    tailscale up \
+        --auth-key="file:$auth_key_file" \
+        --hostname="$hostname" \
+        --advertise-tags=tag:server \
+        --accept-routes=false \
+        --timeout=60s
+
+    # unattended-upgrades only covers Ubuntu's own archives
+    tailscale set --auto-update
 }
 
 setup_joybox_repo() {
@@ -747,4 +815,18 @@ setup_local_storage() {
     echo
     echo "Local storage ready:"
     find "$mount_path" -maxdepth 2 | sed 's/^/  /'
+}
+
+# Stands in for the sub-account's mount, which holds only the file UI's files
+setup_local_files() {
+    local username="$1"
+    local mount_path="${2:-/mnt/public}"
+
+    echo "Creating local files directory at $mount_path..."
+    mkdir -p "$mount_path"
+    chown "$username":"$username" "$mount_path"
+
+    # The sshfs mount this stands in for lets any local user write, and FileBrowser's
+    # container needs it to: userns-remap gives it a uid of its own
+    chmod 777 "$mount_path"
 }

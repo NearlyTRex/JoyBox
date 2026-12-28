@@ -17,9 +17,12 @@ class ConnectionSession(ABC):
         self.flags = flags.copy()
         self.options = options.copy()
 
-    # A deep copy, so flag or option changes on it leave this connection untouched
+    # A copy with flags and options of its own, over the same underlying session
     def copy(self):
-        return copy.deepcopy(self)
+        duplicate = copy.copy(self)
+        duplicate.flags = self.flags.copy()
+        duplicate.options = self.options.copy()
+        return duplicate
 
     # Open whatever the transport needs before use; nothing for the base
     def setup(self):

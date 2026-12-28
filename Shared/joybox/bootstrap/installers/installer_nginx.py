@@ -92,9 +92,10 @@ class Nginx(installer.Installer):
             constants.EnvironmentType.REMOTE_UBUNTU,
         ]
 
-    # Whether /usr/sbin/nginx exists
+    # Whether nginx and the apex-root snippet exist; day-0 setup installs the package alone
     def is_installed(self):
-        return self.connection.does_file_or_directory_exist("/usr/sbin/nginx")
+        return all(self.connection.does_file_or_directory_exist(path) for path in [
+            "/usr/sbin/nginx", "/etc/nginx/snippets/apex-root.conf"])
 
     # apt-get install nginx, then have the nginx manager install the default entry,
     # the apex-root snippet and fallback page, and restart it; False when one cannot be staged

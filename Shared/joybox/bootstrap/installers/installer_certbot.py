@@ -61,7 +61,6 @@ class Certbot(installer.Installer):
         self.subdomains = [
             settings.get_value("UserData.Cockpit", "cockpit_subdomain"),
             settings.get_value("UserData.Wordpress", "wordpress_subdomain"),
-            settings.get_value("UserData.FileBrowser", "filebrowser_subdomain"),
             settings.get_value("UserData.Jenkins", "jenkins_subdomain"),
             settings.get_value("UserData.Audiobookshelf", "audiobookshelf_subdomain"),
             settings.get_value("UserData.Navidrome", "navidrome_subdomain"),
@@ -80,12 +79,15 @@ class Certbot(installer.Installer):
             constants.EnvironmentType.REMOTE_UBUNTU,
         ]
 
-    # Whether /usr/bin/certbot exists and the certbot manager finds a cert for the domain
+    # Whether /usr/bin/certbot exists, the certbot manager finds a cert for the domain and
+    # the default entry is the one serving it rather than nginx's own
     def is_installed(self):
         if not self.connection.does_file_or_directory_exist("/usr/bin/certbot"):
             return False
+        if self.connection.run_return_code([self.cert_manager_tool, "check", self.domain_name], sudo = True) != 0:
+            return False
         return self.connection.run_return_code(
-            [self.cert_manager_tool, "check", self.domain_name], sudo = True) == 0
+            ["grep", "-q", self.get_cert_dir(), "/etc/nginx/sites-available/default"]) == 0
 
     # The letsencrypt live directory the domain's certificate goes in
     def get_cert_dir(self):

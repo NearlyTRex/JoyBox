@@ -31,7 +31,9 @@ Stages, in order:
 - `day0`: copies `Bootstrap/scripts` and `Bootstrap/managers` from this checkout and
   runs, as root, the sudoers, docker, nginx and htpasswd setup, then the Storage Box
   mount when `server_<n>_storage_user` and `_host` are set, or local storage when
-  not. Skipped once root login is closed.
+  not. Then mounts the FileBrowser sub-account at `/mnt/public` when
+  `server_<n>_files_user` and `_host` are set, and joins the tailnet with
+  `server_<n>_tailscale_auth_key`. Skipped once root login is closed.
 - `deploy`: the same as `bootstrap.py -a setup -t remote_ubuntu -s <n>`, for
   `--components` or every component. Trusts mkcert's local authority first when the
   entry uses `tls_mode = mkcert`.
@@ -41,7 +43,8 @@ Stages, in order:
 - `verify`: the `verify_server` checks, as the account.
 
 Secrets come from the entry, so they can be `op://` references: `_htpasswd_pass` for
-the admin pages, `_storage_pass` for the Storage Box, and `_pass` for the account.
+the admin pages, `_storage_pass` and `_files_pass` for the Storage Box and its
+sub-account, `_tailscale_auth_key` for the tailnet, and `_pass` for the account.
 They reach the server as files only root can read, and are removed after use.
 
 ## Options
