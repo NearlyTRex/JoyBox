@@ -56,32 +56,6 @@ def test_metadata_is_found_by_page_the_page_by_name_and_everything_else_by_appna
 
 
 ###########################################################
-# Logging in
-###########################################################
-
-def test_login_runs_legendary_auth_once(epic_store, tools, recording_command):
-    assert epic_store.login() is True
-    assert epic_store.login() is True
-
-    assert recording_command.only() == LEGENDARY + ["auth"]
-
-
-def test_a_failed_login_is_not_remembered(epic_store, tools, recording_command):
-    recording_command.returncode = 1
-
-    assert epic_store.login() is False
-    assert epic_store.is_logged_in() is False
-
-
-@pytest.mark.parametrize("tool", ["PythonVenvPython", "Legendary"])
-def test_login_needs_python_and_legendary(epic_store, tools, recording_command, tool):
-    del tools[tool]
-
-    assert epic_store.login() is False
-    assert recording_command.calls == []
-
-
-###########################################################
 # Purchases
 ###########################################################
 
@@ -182,30 +156,27 @@ def test_a_failed_cache_write_still_returns_purchases(epic_store, owned, monkeyp
 
 
 ###########################################################
-# Saved sign-in
-#
-# The purchase step checks these files before running the store's tool, so
-# they must be where the tool keeps its sign-in.
+# Heroic
 ###########################################################
 
-def test_the_sign_in_is_legendarys_user_file(epic_store, monkeypatch, tmp_path):
-    monkeypatch.delenv("LEGENDARY_CONFIG_PATH", raising = False)
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-
-    assert epic_store.get_login_files() == [str(tmp_path / "legendary" / "user.json")]
+def test_heroic_installs_and_launches_its_games(epic_store):
+    assert epic_store.HEROIC_RUNNER == "legendary"
 
 
-def test_legendarys_config_path_overrides_the_sign_in_dir(epic_store, monkeypatch, tmp_path):
-    monkeypatch.setenv("LEGENDARY_CONFIG_PATH", str(tmp_path / "custom"))
+def test_saves_are_looked_for_in_heroics_prefix(epic_store, monkeypatch):
+    monkeypatch.setattr(epic.heroic, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
 
-    assert epic_store.get_login_files() == [str(tmp_path / "custom" / "user.json")]
+    translation_map = epic_store.build_path_translation_map(appid = "1", appname = "Sugar")
+
+    assert "/prefix/Sugar/pfx/drive_c/users/steamuser" in translation_map[config.TOKEN_USER_PROFILE_DIR]
 
 
-def test_epic_is_signed_in_once_legendary_saved_a_user(epic_store, monkeypatch, tmp_path):
-    monkeypatch.delenv("LEGENDARY_CONFIG_PATH", raising = False)
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    assert epic_store.has_saved_login() is False
+def test_legendary_runs_with_heroics_sign_in(epic_store, tools, recording_command):
+    recording_command.output = "[]"
 
-    (tmp_path / "legendary").mkdir()
-    (tmp_path / "legendary" / "user.json").write_text("{}")
-    assert epic_store.has_saved_login() is True
+    epic_store.get_latest_purchases()
+    epic_store.get_latest_jsondata("Sugar")
+
+    folders = {call["options"].get_env_var("LEGENDARY_CONFIG_PATH") for call in recording_command.calls}
+    assert len(recording_command.calls) == 2
+    assert folders == {os.path.dirname(epic_store.get_login_files()[0])}

@@ -16,16 +16,6 @@ from steam_helpers import STEAM_SETTINGS, STEAMID64
 from steam_store_helpers import APP_INFO, app_info
 
 
-@pytest.fixture
-def no_manifest(monkeypatch):
-    class EmptyManifest:
-        def find_entry_by_steamid(self, **kwargs):
-            return None
-        def find_entry_by_name(self, **kwargs):
-            return None
-    monkeypatch.setattr(steam.appinfo.manifest, "get_manifest_instance", EmptyManifest)
-
-
 ###########################################################
 # Construction
 ###########################################################
@@ -439,3 +429,20 @@ def test_paths_without_a_user_id_get_no_id_variants(steam_store):
 def test_steam_purchases_need_the_web_api_settings_not_a_sign_in(steam_store):
     assert "steam_web_api_key" in steam_store.get_login_hint()
     assert steam_store.has_saved_login() is True
+
+
+@pytest.mark.parametrize("in_second_library", [False, True])
+def test_the_installed_game_dir_is_read_from_the_app_manifest(steam_store, tmp_path, in_second_library):
+    main_dir = steam_store.get_install_dir()
+    second_dir = str(tmp_path / "second")
+    library_dir = second_dir if in_second_library else main_dir
+    for folder in (main_dir, second_dir):
+        os.makedirs(os.path.join(folder, "steamapps"), exist_ok = True)
+    with open(os.path.join(main_dir, "steamapps", "libraryfolders.vdf"), "w", encoding = "utf-8") as handle:
+        handle.write('"0" { "path"\t\t"%s" } "1" { "path"\t\t"%s" }' % (main_dir, second_dir))
+    assert steam_store.get_installed_game_dir("220") == ""
+
+    with open(steam.get_steam_manifest_file(library_dir, "220"), "w", encoding = "utf-8") as handle:
+        handle.write('"AppState" { "appid"\t\t"220" "installdir"\t\t"Half-Life 2" }')
+
+    assert steam_store.get_installed_game_dir("220") == os.path.join(library_dir, "steamapps", "common", "Half-Life 2")

@@ -4,9 +4,10 @@ description = "Log in to the selected game stores so their purchases, metadata a
 details = """
 Picks stores by category and subcategory (for example `-c Computer -s Steam`); with no
 selection it goes through every subcategory. Subcategories without a store are skipped.
-For each store that is not already logged in, it runs the store's own command-line
-login, such as SteamCMD for Steam or Legendary for Epic Games, which may prompt for
-credentials. Humble Bundle and Itchio open a browser window to sign in with instead, and
+Epic Games, GOG and Amazon Games use the sign-in in the Heroic Games Launcher: when Heroic
+has none, it is opened to sign in with, and closing it carries on. For the others that are
+not already logged in, it runs the store's own command-line login, such as SteamCMD for
+Steam, which may prompt for credentials. Humble Bundle and Itchio open a browser window to sign in with instead, and
 their cookies are saved.
 
 The session it leaves behind is what `build_game_store_purchases`,

@@ -26,7 +26,7 @@ def test_every_home_token_maps_to_the_profile_directory(token):
         os.path.join(config.TOKEN_USER_PROFILE_DIR, "Docs")
 
 
-@pytest.mark.parametrize("token", ["{EpicID}", "{EpicId}", "<storeUserId>"])
+@pytest.mark.parametrize("token", ["{EpicID}", "{EpicId}", "{64BitSteamID}", "{64bitSteamID}", "{Steam3AccountID}", "<storeUserId>"])
 def test_every_store_user_token_maps_to_the_store_user(token):
     assert tokenize(f"{token}/save") == \
         os.path.join(config.TOKEN_STORE_USER_ID, "save")
@@ -180,15 +180,24 @@ def test_a_manifest_path_without_a_placeholder_is_not_rooted(path):
     [config.TOKEN_GAME_INSTALL_DIR, "*"],
     [config.TOKEN_GAME_INSTALL_DIR, "********"],
     [config.TOKEN_USER_PROFILE_DIR, "*", "**"],
+    [config.TOKEN_GAME_INSTALL_DIR, "*.*"],
+    [config.TOKEN_GAME_INSTALL_DIR],
+    [config.TOKEN_USER_PROFILE_DIR],
+    [config.TOKEN_USER_PROFILE_DIR, "Pictures"],
+    [config.TOKEN_USER_PROFILE_DIR, "AppData", "Roaming", "*"],
+    [config.TOKEN_USER_PUBLIC_DIR, "Documents"],
 ])
-def test_wildcards_alone_under_a_root_are_a_catch_all(parts):
+def test_a_whole_root_is_a_catch_all(parts):
     assert storepaths.is_catch_all_path(os.path.join(*parts))
 
 
 @pytest.mark.parametrize("parts", [
     [config.TOKEN_GAME_INSTALL_DIR, "*.SAV"],
     [config.TOKEN_GAME_INSTALL_DIR, "*", "SAVE*.dns"],
-    [config.TOKEN_GAME_INSTALL_DIR],
+    [config.TOKEN_GAME_INSTALL_DIR, "SAVE"],
+    [config.TOKEN_GAME_INSTALL_DIR, "Documents"],
+    [config.TOKEN_USER_PROFILE_DIR, "Documents", "*.sav"],
+    [config.TOKEN_USER_PROFILE_DIR, "Zomboid"],
     ["Saves", "*"],
 ])
 def test_a_narrower_path_is_not_a_catch_all(parts):
@@ -202,3 +211,78 @@ def test_a_narrower_path_is_not_a_catch_all(parts):
 ])
 def test_wildcard_runs_condense_but_a_folder_spanning_pair_stays(path, expected):
     assert tokenize(path) == os.path.join(config.TOKEN_GAME_INSTALL_DIR, expected)
+
+
+###########################################################
+# Finding save paths on disk
+###########################################################
+
+@pytest.mark.parametrize("pattern,expected", [
+    ("Saves", ["Saves"]),
+    ("saves", ["saves"]),
+    ("*.SAV", ["a[1].sav"]),
+    ("a[1].sav", ["a[1].sav"]),
+    ("Saves/**/*.dat", ["Saves/deep/two.dat", "Saves/one.dat"]),
+    ("*/one.dat", ["Saves/one.dat"]),
+    ("missing/*", []),
+])
+def test_save_paths_match_what_is_on_disk_in_any_case(tmp_path, pattern, expected):
+    (tmp_path / "Saves" / "deep").mkdir(parents = True)
+    for name in ["Saves/one.dat", "Saves/deep/two.dat", "a[1].sav"]:
+        (tmp_path / name).write_text("save")
+
+    matches = storepaths.find_save_path_matches(str(tmp_path / pattern), "General/GameData/" + pattern)
+
+    assert sorted(relative for _, relative in matches) == ["General/GameData/" + name for name in expected]
+    assert all(os.path.exists(path) for path, _ in matches)
+
+
+def test_a_path_that_is_not_absolute_matches_nothing():
+    assert storepaths.find_save_path_matches("*", "General/GameData/*") == []
+
+
+###########################################################
+# Repeated install paths
+###########################################################
+
+@pytest.mark.parametrize("known, path, kept", [
+    ("Save.ini", "save.ini", False),
+    ("Data", "Data/1.sav", False),
+    ("Version/Slot1.fxa", "Version", False),
+    ("Saves/Slot1", "Saves", True),
+    ("Save.ini", "Other.ini", True),
+])
+def test_an_install_path_the_stores_own_path_covers_is_dropped(known, path, kept):
+    installdir = config.TOKEN_STORE_INSTALL_DIR + "/steamapps/common/Game"
+    save_paths = [installdir + "/" + known, config.TOKEN_GAME_INSTALL_DIR + "/" + path]
+
+    assert storepaths.drop_repeated_install_paths(save_paths, installdir) == (save_paths if kept else save_paths[:1])
+    assert storepaths.drop_repeated_install_paths(save_paths, None) == save_paths
+
+
+###########################################################
+# Spellings
+###########################################################
+
+@pytest.mark.parametrize("path, expected", [
+    ("<winDocuments>/my games/borderlands", "USER_PROFILE_DIR/Documents/My Games/borderlands"),
+    ("<home>/appdata/Locallow/Studio", "USER_PROFILE_DIR/AppData/LocalLow/Studio"),
+    ("<winPublic>/documents/my games", "USER_PUBLIC_DIR/Documents/My Games"),
+    ("<home>/zomboid", "USER_PROFILE_DIR/zomboid"),
+    ("<base>/documents", "GAME_INSTALL_DIR/documents"),
+])
+def test_shared_folders_are_spelled_as_windows_does(path, expected):
+    assert storepaths.create_tokenized_path(path) == expected
+
+
+@pytest.mark.parametrize("save_paths, expected", [
+    (["USER_PROFILE_DIR/Documents/my games/borderlands", "USER_PROFILE_DIR/Documents/My Games/Borderlands"],
+     ["USER_PROFILE_DIR/Documents/My Games/Borderlands"]),
+    (["USER_PROFILE_DIR/Documents/4a games/Metro LL", "USER_PROFILE_DIR/Documents/4A Games/Metro LL"],
+     ["USER_PROFILE_DIR/Documents/4A Games/Metro LL"]),
+    (["GAME_INSTALL_DIR/SAVE/1.sav", "GAME_INSTALL_DIR/save"], ["GAME_INSTALL_DIR/save"]),
+    (["GAME_INSTALL_DIR/Save", "GAME_INSTALL_DIR/Saves"], ["GAME_INSTALL_DIR/Save", "GAME_INSTALL_DIR/Saves"]),
+])
+def test_a_path_in_two_spellings_is_kept_once(save_paths, expected):
+    assert storepaths.merge_path_spellings(save_paths) == expected
+    assert storepaths.merge_path_spellings(save_paths[::-1]) == expected

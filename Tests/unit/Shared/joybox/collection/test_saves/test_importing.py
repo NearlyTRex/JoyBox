@@ -26,6 +26,7 @@ def test_importing_a_save_reports_the_unpack_result(monkeypatch, unpacked):
 def test_a_game_without_a_packed_save_imports_nothing(monkeypatch):
     monkeypatch.setattr(saves, "can_save_be_unpacked", lambda game_info: False)
     monkeypatch.setattr(saves, "unpack_save", lambda **kwargs: pytest.fail("nothing to unpack"))
+    monkeypatch.setattr(saves, "restore_install_saves", lambda game_info, flags: True)
 
     assert saves.import_local_game_save(game_info = object()) is True
 
@@ -80,10 +81,11 @@ class PlatformOnly:
 @pytest.fixture
 def routed(monkeypatch):
     calls = []
-    monkeypatch.setattr(saves.stores, "is_store_platform", lambda platform: platform == "Steam")
+    monkeypatch.setattr(saves.stores, "is_store_platform", lambda platform: platform in ("Steam", "Disc"))
+    monkeypatch.setattr(saves.stores, "can_handle_launching", lambda platform: platform == "Steam")
     for name in [
         "import_store_game_save_paths",
-        "import_local_game_save",
+        "restore_store_game_save", "import_local_game_save",
         "export_store_game_save", "export_local_game_save"]:
         def handler(name = name, **kwargs):
             calls.append((name, kwargs))
@@ -94,7 +96,9 @@ def routed(monkeypatch):
 
 @pytest.mark.parametrize("function, platform, expected", [
     ("import_game_save_paths", "Steam", "import_store_game_save_paths"),
+    ("import_game_save", "Steam", "restore_store_game_save"),
     ("import_game_save", "Nintendo SNES", "import_local_game_save"),
+    ("import_game_save", "Disc", "import_local_game_save"),
     ("export_game_save", "Steam", "export_store_game_save"),
     ("export_game_save", "Nintendo SNES", "export_local_game_save"),
 ])
@@ -104,12 +108,6 @@ def test_store_games_take_the_store_route(routed, function, platform, expected):
     assert getattr(saves, function)(game_info = game_info, flags = runoptions.CallFlags(pretend_run = True)) == expected
     assert routed[0][1]["game_info"] is game_info
     assert routed[0][1]["flags"].pretend_run is True
-
-
-def test_importing_a_store_save_routes_nowhere(routed):
-    # The store restores its own saves.
-    assert saves.import_game_save(game_info = PlatformOnly("Steam")) is True
-    assert routed == []
 
 
 def test_an_export_carries_the_locker(routed):

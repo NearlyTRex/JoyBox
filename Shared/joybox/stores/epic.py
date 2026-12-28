@@ -1,6 +1,5 @@
 # Imports
 import types
-import os
 
 # Local imports
 from joybox import config
@@ -11,7 +10,7 @@ from joybox import logger
 from joybox import settings
 from joybox import jsondata
 from joybox import webpage
-from joybox import storebase
+from joybox import heroic
 from joybox import storepaths
 from joybox import strings
 from joybox import metadataentry
@@ -93,7 +92,7 @@ def _create_owned_game_data(entry):
     }
 
 # Epic store
-class Epic(storebase.StoreBase):
+class Epic(heroic.HeroicStoreBase):
 
     TYPE = config.StoreType.EPIC
     PLATFORM = config.Platform.COMPUTER_EPIC_GAMES
@@ -111,6 +110,7 @@ class Epic(storebase.StoreBase):
         config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_NAME,
     })
     MANIFEST_STORE = "epic"
+    HEROIC_RUNNER = heroic.RUNNER_LEGENDARY
 
     # Constructor
     def __init__(self):
@@ -132,14 +132,6 @@ class Epic(storebase.StoreBase):
     def get_user_name(self):
         return self.username
 
-    # Check if store can handle installing
-    def can_handle_installing(self):
-        return True
-
-    # Check if store can handle launching
-    def can_handle_launching(self):
-        return True
-
     # Check if purchases can be imported
     def can_import_purchases(self):
         return True
@@ -147,39 +139,6 @@ class Epic(storebase.StoreBase):
     # Check if purchases can be downloaded
     def can_download_purchases(self):
         return True
-
-    ############################################################
-    # Connection
-    ############################################################
-
-    # Get files the purchase listing's saved sign-in is kept in
-    def get_login_files(self):
-        config_dir = os.environ.get("LEGENDARY_CONFIG_PATH") or paths.join_paths(self.get_user_config_dir(), "legendary")
-        return [paths.join_paths(config_dir, "user.json")]
-
-    # Sign in through Legendary's interactive auth; True at once when already signed in
-    def login(
-        self,
-        flags = runoptions.CallFlags()):
-
-        # Check if already logged in
-        if self.is_logged_in():
-            return True
-
-        # Get script command
-        script_cmd = programs.get_python_script_command("Legendary")
-        if not script_cmd:
-            return False
-
-        # Get login command
-        login_cmd = script_cmd + [
-                        "auth"
-        ]
-
-        # Run login command
-        return self.run_login_command(
-            login_cmd = login_cmd,
-            flags = flags)
 
     ############################################################
     # Page
@@ -333,6 +292,7 @@ class Epic(storebase.StoreBase):
         # Run list command
         list_output = self.run_query_command(
             cmd = list_cmd,
+            options = heroic.create_tool_options(self.HEROIC_RUNNER),
             flags = flags.having(pretend_run = False))
         if not list_output:
             logger.log_error("Unable to find epic purchases")
@@ -392,6 +352,7 @@ class Epic(storebase.StoreBase):
         # Run info command
         info_output = self.run_query_command(
             cmd = info_cmd,
+            options = heroic.create_tool_options(self.HEROIC_RUNNER),
             flags = flags.having(pretend_run = False))
         if not info_output or "No game information available" in info_output:
             logger.log_error("Unable to find epic information for '%s'" % identifier)

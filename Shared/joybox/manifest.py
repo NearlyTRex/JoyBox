@@ -5,6 +5,7 @@ import functools
 from joybox import containers
 from joybox import programs
 from joybox import runoptions
+from joybox import savefolders
 from joybox import serialization
 from joybox import storepaths
 from joybox import strings
@@ -52,6 +53,13 @@ class ManifestEntry:
                     paths.append(storepaths.create_tokenized_path(path_location, base_path))
         return paths
 
+    # Tokenized save paths of the Windows and DOS file entries of every store
+    def get_all_paths(self):
+        return [
+            storepaths.create_tokenized_path(path_location)
+            for path_location, path_info in self.manifest_data.get("files", {}).items()
+            if any(is_windows_save_condition(when_info, when_info.get("store")) for when_info in path_info.get("when", []))]
+
     # Registry keys the entry lists; empty when it has none
     def get_keys(self):
         keys = []
@@ -73,6 +81,7 @@ class Manifest:
     # Constructor
     def __init__(self, manifest = None):
         self.manifest = {}
+        self.shared_folders = None
         if manifest:
             self.manifest = manifest
 
@@ -81,6 +90,15 @@ class Manifest:
         self.manifest = serialization.read_yaml_file(
             src = programs.get_tool_path_config_value("LudusaviManifest", "yaml"),
             flags = flags)
+        self.shared_folders = None
+
+    # Profile folders several games keep saves in, as savefolders finds them, worked out on first
+    # use; None when there are no games to tell from
+    def get_shared_folders(self):
+        if self.shared_folders is None and self.manifest:
+            self.shared_folders = savefolders.find_shared_folders(
+                ManifestEntry(manifest_entry).get_all_paths() for manifest_entry in self.manifest.values())
+        return self.shared_folders
 
     # Closest highly similar game name in the manifest; None when nothing matches
     def find_entry_by_name(self, name):

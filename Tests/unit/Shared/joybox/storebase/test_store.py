@@ -9,7 +9,7 @@ import pytest
 # Local imports
 from joybox import runoptions
 from joybox import webfetch
-from joybox import config, paths, storebase
+from joybox import config, manifest, paths, storebase
 from storebase_helpers import IDENTIFIER_ACCESSORS, SampleStore
 
 
@@ -597,17 +597,13 @@ def test_a_store_without_a_download_tool_runs_nothing(archiving, tool_runs):
 # Latest jsondata, metadata and assets
 ###########################################################
 
-class NoManifest:
-    def find_entry_by_name(self, **kwargs):
-        return None
-
 
 def test_an_invalid_info_identifier_has_no_jsondata():
     assert SampleStore().get_latest_jsondata("") is None
 
 
 def test_a_valid_info_identifier_gets_default_jsondata(monkeypatch):
-    monkeypatch.setattr(storebase.store.manifest, "get_manifest_instance", NoManifest)
+    monkeypatch.setattr(storebase.store.manifest, "get_manifest_instance", manifest.Manifest)
     json_data = SampleStore().get_latest_jsondata("Acme")
 
     assert json_data.get_value(config.JSON_KEY_STORE_PATHS) == []

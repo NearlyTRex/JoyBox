@@ -1,5 +1,6 @@
 # Imports
 import contextlib
+import json
 import os
 import time
 
@@ -8,19 +9,21 @@ from joybox import command
 from joybox import commandbase
 from joybox import programs
 from joybox import runoptions
-from joybox import serialization
+from joybox import heroic
 from joybox import logger
+from joybox import serialization
 from joybox import fileops
 from joybox import paths
 from joybox import settings
-from joybox import storebase
-from joybox.stores.gog import gogdl
+from joybox import webrequests
 
-# GOG Galaxy's client id, used by both LGOGDownloader and HeroicGogDL
-GOG_GALAXY_CLIENT_ID = "46899977096215655"
+# Page LGOGDownloader opens with a Galaxy token to start its gog.com session
+GOG_ACCOUNT_URL = "https://www.gog.com/account/settings/personal"
 
-# Signing LGOGDownloader and HeroicGogDL in to GOG
-class GogLogin(storebase.StoreBase):
+# Signing LGOGDownloader in to GOG, with Heroic's sign-in or its own
+class GogLogin(heroic.HeroicStoreBase):
+
+    HEROIC_RUNNER = heroic.RUNNER_GOG
 
     ############################################################
     # Connection
@@ -39,11 +42,35 @@ class GogLogin(storebase.StoreBase):
     def get_lgog_tokens_file(self):
         return paths.join_paths(self.get_lgog_config_dir(), "galaxy_tokens.json")
 
-    # Get files the purchase listing's saved sign-in is kept in
-    def get_login_files(self):
-        if not programs.is_tool_installed("LGOGDownloader"):
-            return []
-        return [self.get_lgog_tokens_file()]
+    # Give LGOGDownloader Heroic's sign-in: its Galaxy tokens and a gog.com session started with
+    # them, unless it has them already; False, leaving its own sign-in alone, when Heroic's can't be used
+    def hand_over_sign_in(self, flags = runoptions.CallFlags()):
+        if flags.pretend_run:
+            return True
+        credentials = heroic.get_gog_credentials() if self.has_saved_login() else None
+        if not credentials:
+            return False
+        tokens_file = self.get_lgog_tokens_file()
+        saved_tokens = serialization.read_json_file(tokens_file) if paths.is_path_file(tokens_file) else None
+        if isinstance(saved_tokens, dict) and saved_tokens.get("access_token") == credentials["access_token"]:
+            return True
+
+        # Start a gog.com session
+        cookies = webrequests.get_response_cookies(
+            url = GOG_ACCOUNT_URL,
+            headers = {"Authorization": "Bearer %s" % credentials["access_token"]})
+        if not cookies:
+            logger.log_warning("GOG gave no website session for Heroic's sign-in")
+            return False
+
+        # Save both where only the user can read them
+        obtained_at = credentials.pop("loginTime", time.time())
+        credentials["expires_at"] = int(obtained_at + credentials.get("expires_in", 0))
+        return all(
+            fileops.touch_file(src = src, contents = contents, private = True)
+            for src, contents in (
+                (paths.join_paths(self.get_lgog_config_dir(), "cookies.txt"), cookies),
+                (tokens_file, json.dumps(credentials))))
 
     # Sign LGOGDownloader in with the saved password, else through the browser, where the
     # user logs in and pastes back the page it lands on; GOG often refuses scripted logins
@@ -111,83 +138,14 @@ class GogLogin(storebase.StoreBase):
         finally:
             fileops.remove_file(login_file, flags = flags.having(exit_on_failure = False))
 
-    # HeroicGogDL's auth json entry built from LGOGDownloader's Galaxy tokens, which come
-    # from the same GOG client; None when there are no usable tokens
-    def get_heroic_gogdl_auth(self):
-        tokens = serialization.read_json_file(self.get_lgog_tokens_file())
-        if not isinstance(tokens, dict) or not tokens.get("refresh_token"):
-            return None
-        expires_in = tokens.get("expires_in", 0)
-        return {
-            tokens.get("client_id", GOG_GALAXY_CLIENT_ID): {
-                "access_token": tokens.get("access_token", ""),
-                "expires_in": expires_in,
-                "token_type": tokens.get("token_type", "bearer"),
-                "scope": tokens.get("scope", ""),
-                "session_id": tokens.get("session_id", ""),
-                "refresh_token": tokens["refresh_token"],
-                "user_id": tokens.get("user_id", ""),
-                "loginTime": tokens.get("expires_at", time.time() + expires_in) - expires_in
-            }
-        }
-
-    # Login HeroicGogDL
-    def login_heroic_gogdl(
-        self,
-        flags = runoptions.CallFlags()):
-
-        # Get tool
-        python_tool = programs.find_tool_program("PythonVenvPython")
-        if not python_tool:
-            return False
-
-        # Get script
-        login_script, auth_json = gogdl.find_gogdl_login_script()
-        if not login_script:
-            return False
-
-        # Reuse LGOGDownloader's sign-in when it has one, saving a second browser login
-        heroic_auth = self.get_heroic_gogdl_auth()
-        if heroic_auth:
-            return serialization.write_json_file(
-                src = auth_json,
-                json_data = heroic_auth,
-                flags = flags)
-
-        # Get login command
-        login_cmd = [
-            python_tool,
-            login_script,
-            auth_json
-        ]
-
-        # Run login command
-        code = command.run_interactive_command(
-            cmd = login_cmd,
-            flags = flags)
-        return code == 0
-
-    # Sign in to both LGOGDownloader and HeroicGogDL interactively; True only when both succeed
+    # Use Heroic's sign-in for LGOGDownloader, else sign LGOGDownloader in by itself
     def login(
         self,
         flags = runoptions.CallFlags()):
-
-        # Check if already logged in
         if self.is_logged_in():
             return True
-
-        # Login LGOGDownloader
-        success = self.login_lgog_downloader(
-            flags = flags)
-        if not success:
+        if not super().login(flags = flags):
             return False
-
-        # Login HeroicGogDL
-        success = self.login_heroic_gogdl(
-            flags = flags)
-        if not success:
-            return False
-
-        # Should be successful
-        self.set_logged_in(True)
-        return True
+        success = self.hand_over_sign_in(flags = flags) or self.login_lgog_downloader(flags = flags)
+        self.set_logged_in(success)
+        return success

@@ -6,6 +6,7 @@ import sys
 import pytest
 
 # Local imports
+from joybox import manifest
 from joybox.stores import humblebundle
 
 # Helpers beside this file are imported by name, so this directory has to be
@@ -57,7 +58,4 @@ def tools(monkeypatch):
 
 @pytest.fixture
 def no_manifest(monkeypatch):
-    class EmptyManifest:
-        def find_entry_by_name(self, **kwargs):
-            return None
-    monkeypatch.setattr(humblebundle.storebase.store.manifest, "get_manifest_instance", EmptyManifest)
+    monkeypatch.setattr(humblebundle.storebase.store.manifest, "get_manifest_instance", manifest.Manifest)

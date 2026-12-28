@@ -103,15 +103,6 @@ def test_a_refused_saved_password_falls_back_to_the_browser_without_the_password
     assert ran == [("--login", True), ("--browser-login", False)]
 
 
-def test_a_failed_heroic_login_leaves_the_store_signed_out(gog_store, monkeypatch):
-    monkeypatch.setattr(gog_store, "login_lgog_downloader", lambda **kwargs: True)
-    monkeypatch.setattr(gog_store, "login_heroic_gogdl", lambda **kwargs: False)
-
-    assert gog_store.login() is False
-
-    assert not gog_store.is_logged_in()
-
-
 def test_a_failed_browser_login_fails(gog_store, tools, recording_command):
     recording_command.returncode = 1
 
@@ -175,109 +166,96 @@ def test_a_pretend_login_does_not_check_the_status(gog_store, tools, logins, log
     assert login_status["calls"] == []
 
 
-def test_a_login_that_leaves_it_signed_out_does_not_sign_in_heroic_gogdl(gog_store, tools, logins, login_status, tmp_path):
-    login_status["code"] = 1
-    auth_json = tmp_path / "gogdl" / "auth.json"
-    tools["paths"][("HeroicGogDL", "auth_json")] = str(auth_json)
-
-    assert gog_store.login() is False
-
-    assert not gog_store.is_logged_in()
-    assert not auth_json.exists()
-
-
 ###########################################################
-# One sign-in for both tools
+# Heroic's sign-in
 #
-# LGOGDownloader and HeroicGogDL use the same GOG Galaxy client, so the
-# tokens from one sign-in serve both and the second browser login is skipped.
+# LGOGDownloader needs Galaxy tokens and a gog.com session. Heroic has the
+# tokens, and gog.com starts a session for them.
 ###########################################################
-
-TOKENS = {
-    "access_token": "access",
-    "expires_in": 3600,
-    "token_type": "bearer",
-    "scope": "",
-    "session_id": "session",
-    "refresh_token": "refresh",
-    "user_id": "42",
-    "client_id": "46899977096215655",
-    "client_secret": "secret",
-    "expires_at": 1700003600}
-
 
 @pytest.fixture
-def auth_json(tools, tmp_path):
-    path = tmp_path / "gogdl" / "auth.json"
-    tools["paths"][("HeroicGogDL", "auth_json")] = str(path)
-    return path
+def handover(gog_store, tools, monkeypatch, tmp_path):
+    auth_file = tmp_path / "config" / "heroic" / "gog_store" / "auth.json"
+    auth_file.parent.mkdir(parents = True)
+    auth_file.write_text("{}")
+    state = {
+        "credentials": {"access_token": "access", "refresh_token": "refresh", "expires_in": 3600, "loginTime": 1700000000.5},
+        "cookies": "cookies", "asked": [], "auth_file": auth_file,
+        "folder": tmp_path / "config" / "lgogdownloader"}
+
+    def get_response_cookies(url, headers):
+        state["asked"].append((url, headers))
+        return state["cookies"]
+    monkeypatch.setattr(
+        gog.login.heroic, "get_gog_credentials", lambda: state["credentials"] and dict(state["credentials"]))
+    monkeypatch.setattr(gog.login.webrequests, "get_response_cookies", get_response_cookies)
+    return state
 
 
-def write_tokens(gog_store, tokens):
-    tokens_file = gog_store.get_lgog_tokens_file()
-    os.makedirs(os.path.dirname(tokens_file), exist_ok = True)
-    with open(tokens_file, "w", encoding = "utf-8") as handle:
-        json.dump(tokens, handle)
+def test_lgogdownloader_gets_heroics_tokens_and_a_session(gog_store, handover):
+    assert gog_store.hand_over_sign_in() is True
+
+    tokens_file = handover["folder"] / "galaxy_tokens.json"
+    cookies_file = handover["folder"] / "cookies.txt"
+    assert json.loads(tokens_file.read_text()) == {
+        "access_token": "access", "refresh_token": "refresh", "expires_in": 3600, "expires_at": 1700003600}
+    assert cookies_file.read_text() == "cookies"
+    assert [os.stat(file).st_mode & 0o777 for file in (tokens_file, cookies_file)] == [0o600, 0o600]
+    assert handover["asked"] == [(gog.login.GOG_ACCOUNT_URL, {"Authorization": "Bearer access"})]
 
 
-def test_heroic_gogdl_gets_lgogdownloaders_tokens(gog_store, auth_json, recording_command):
-    write_tokens(gog_store, TOKENS)
+def test_a_sign_in_already_handed_over_is_not_repeated(gog_store, handover):
+    gog_store.hand_over_sign_in()
 
-    assert gog_store.login_heroic_gogdl() is True
-
-    assert recording_command.calls == []
-    assert json.loads(auth_json.read_text()) == {
-        "46899977096215655": {
-            "access_token": "access",
-            "expires_in": 3600,
-            "token_type": "bearer",
-            "scope": "",
-            "session_id": "session",
-            "refresh_token": "refresh",
-            "user_id": "42",
-            "loginTime": 1700000000}}
+    assert gog_store.hand_over_sign_in() is True
+    assert len(handover["asked"]) == 1
 
 
-def test_tokens_from_a_fresh_login_fall_back_to_the_galaxy_client_and_now(gog_store, auth_json, monkeypatch):
-    # A login LGOGDownloader has not refreshed yet stores neither the client nor the expiry.
-    monkeypatch.setattr(gog.login.time, "time", lambda: 1800000000)
-    write_tokens(gog_store, {"refresh_token": "refresh", "expires_in": 3600})
+@pytest.mark.parametrize("missing", ["credentials", "cookies"])
+def test_a_sign_in_that_cannot_be_used_leaves_lgogdownloaders_own(gog_store, handover, missing):
+    handover[missing] = None
 
-    gog_store.login_heroic_gogdl()
-
-    entry = json.loads(auth_json.read_text())[gog.GOG_GALAXY_CLIENT_ID]
-    assert entry["loginTime"] == 1800000000
-    assert entry["refresh_token"] == "refresh"
+    assert gog_store.hand_over_sign_in() is False
+    assert not handover["folder"].exists()
 
 
-@pytest.mark.parametrize("tokens", [None, {"access_token": "access"}, ["not", "a", "dict"]])
-def test_without_usable_tokens_heroic_gogdl_signs_in_through_its_browser(gog_store, auth_json, recording_command, tokens):
-    if tokens is not None:
-        write_tokens(gog_store, tokens)
-
-    assert gog_store.login_heroic_gogdl() is True
-
-    assert recording_command.only() == ["/tools/python", "/tools/gogdl/login.py", str(auth_json)]
-    assert not auth_json.exists()
+def test_a_pretend_handover_writes_nothing(gog_store, handover):
+    assert gog_store.hand_over_sign_in(flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert not handover["folder"].exists()
 
 
-def test_a_pretend_login_writes_no_auth_file(gog_store, auth_json):
-    write_tokens(gog_store, TOKENS)
-
-    assert gog_store.login_heroic_gogdl(flags = runoptions.CallFlags(pretend_run = True)) is True
-    assert not auth_json.exists()
-
-
-def test_a_full_login_signs_in_through_the_browser_once(gog_store, auth_json, monkeypatch):
-    ran = []
-
-    def run_interactive_command(cmd, **kwargs):
-        ran.append(cmd)
-        write_tokens(gog_store, TOKENS)
-        return 0
-    monkeypatch.setattr(gog.login.command, "run_interactive_command", run_interactive_command)
-
+def test_a_login_uses_heroics_sign_in(gog_store, handover, logins):
     assert gog_store.login() is True
 
-    assert ran == [["/tools/lgogdownloader", "--browser-login"]]
-    assert auth_json.exists()
+    assert gog_store.is_logged_in() is True
+    assert logins == []
+
+
+@pytest.mark.parametrize("status, signed_in", [(0, True), (1, False)])
+def test_a_failed_handover_signs_lgogdownloader_in_by_itself(gog_store, handover, logins, login_status, status, signed_in):
+    handover["cookies"] = ""
+    login_status["code"] = status
+
+    assert gog_store.login() is signed_in
+
+    assert gog_store.is_logged_in() is signed_in
+    assert logins == ["--browser-login"]
+
+
+def test_a_login_heroic_does_not_have_stops_there(gog_store, handover, logins, recording_command):
+    handover["auth_file"].unlink()
+
+    assert gog_store.login() is False
+    assert logins == []
+
+
+@pytest.mark.parametrize("home, expected", [
+    (True, "LGOGDownloader.AppImage.home/.config/lgogdownloader"),
+    (False, "config/lgogdownloader"),
+])
+def test_the_tokens_go_to_the_appimages_own_home_when_it_has_one(gog_store, tools, tmp_path, home, expected):
+    tools["programs"]["LGOGDownloader"] = str(tmp_path / "LGOGDownloader.AppImage")
+    if home:
+        (tmp_path / "LGOGDownloader.AppImage.home").mkdir()
+
+    assert gog_store.get_lgog_tokens_file() == str(tmp_path / expected / "galaxy_tokens.json")

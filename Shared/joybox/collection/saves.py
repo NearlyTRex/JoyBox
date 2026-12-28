@@ -3,16 +3,26 @@ from joybox import config
 from joybox import logger
 from joybox import paths
 from joybox import fileops
-from joybox import filebulk
 from joybox import archive
 from joybox import locker
 from joybox import gamecollection
 from joybox import runoptions
+from joybox import storepaths
 from joybox import stores
 from joybox import storebase
 from joybox import hashutil
 from joybox import strings
 from joybox import runtime
+from .savepaths import collect_install_saves
+from .savepaths import copy_store_save_files
+from .savepaths import get_cached_install_saves
+from .savepaths import get_save_excludes
+from .savepaths import get_save_root_dir
+from .savepaths import get_store_path_entries
+from .savepaths import is_computer_game
+from .savepaths import is_game_install
+from .savepaths import restore_archived_saves
+from .savepaths import restore_install_saves
 
 ############################################################
 
@@ -31,51 +41,65 @@ def is_save_dir_unpackable(input_save_dir, output_save_dir):
             return False
     return True
 
-# Whether the game's save dir holds any files to archive
+# Whether the game has any save files to archive, in its save dir or a computer game's General and install folders
 def can_save_be_packed(game_info):
-    input_save_dir = game_info.get_save_dir()
-    return is_save_dir_packable(input_save_dir)
+    if is_computer_game(game_info):
+        return is_save_dir_packable(game_info.get_general_save_dir()) or bool(get_cached_install_saves(game_info))
+    return is_save_dir_packable(game_info.get_save_dir())
 
-# Whether the game has packed save archives and its save dir is missing or empty to receive them
+# Whether a folder holds save archives the game can take: its save dir is missing or empty, or a
+# computer game's General folder holds no files
+def is_save_unpackable(game_info, archive_dir):
+    if is_computer_game(game_info):
+        return paths.does_directory_contain_files(archive_dir) and \
+            not paths.does_directory_contain_files(game_info.get_general_save_dir())
+    return is_save_dir_unpackable(archive_dir, game_info.get_save_dir())
+
+# Whether the game has packed save archives and no live save they would overwrite
 def can_save_be_unpacked(game_info):
-    input_save_dir = game_info.get_local_save_dir()
-    output_save_dir = game_info.get_save_dir()
-    return is_save_dir_unpackable(input_save_dir, output_save_dir)
+    return is_save_unpackable(game_info, game_info.get_local_save_dir())
 
 ############################################################
 
-# Zip the game's save dir, or the given dir, into a timestamped archive backed up to the local locker and the chosen one; False when it holds no saves
+# Zip the game's saves, or the given dir, into a timestamped archive backed up to the local locker and the chosen one;
+# False when there are none. A computer game's in-install saves are collected first
 def pack_save(
     game_info,
     save_dir = None,
     locker_type = None,
     flags = runoptions.CallFlags()):
 
-    # Get save dirs
-    input_save_dir = save_dir
-    if not input_save_dir:
-        input_save_dir = game_info.get_save_dir()
+    # Check for saves
     output_save_dir = game_info.get_local_save_dir()
-    if not is_save_dir_packable(input_save_dir):
+    has_saves = is_save_dir_packable(save_dir) if save_dir else can_save_be_packed(game_info)
+    if not has_saves:
         if flags.verbose:
             logger.log_info(f"No save data found for {game_info.get_name()}")
+        return False
+
+    # Collect in-install saves
+    if not save_dir and not collect_install_saves(game_info, flags):
         return False
 
     # Pack save directory
     return pack_save_dir(
         game_info = game_info,
-        input_save_dir = input_save_dir,
+        input_save_dir = save_dir or get_save_root_dir(game_info),
         output_save_dir = output_save_dir,
         locker_type = locker_type,
         flags = flags)
 
-# Pack a save directory already known to hold save data
+# Pack a save directory already known to hold files; one holding a game install is skipped, which is not a failure
 def pack_save_dir(
     game_info,
     input_save_dir,
     output_save_dir,
     locker_type = None,
     flags = runoptions.CallFlags()):
+
+    # Skip game installs
+    if is_game_install(game_info, input_save_dir, get_save_excludes(game_info)):
+        return True
 
     # Make output save dir
     logger.log_info(f"Packing save for {game_info.get_name()}")
@@ -99,13 +123,10 @@ def pack_save_dir(
 
 # Archive a save directory and test the archive, leaving out a computer game's wine and sandboxie prefixes
 def create_save_archive(game_info, archive_file, input_save_dir, flags = runoptions.CallFlags()):
-    input_excludes = []
-    if game_info.get_category() == config.Category.COMPUTER:
-        input_excludes = [config.SaveType.WINE.val(), config.SaveType.SANDBOXIE.val()]
     success = archive.create_archive_from_folder(
         archive_file = archive_file,
         source_dir = input_save_dir,
-        excludes = input_excludes,
+        excludes = get_save_excludes(game_info),
         flags = flags)
     if not success:
         gamecollection.log_game_error(game_info, "Unable to archive save")
@@ -177,7 +198,12 @@ def pack_all_saves(
 
 ############################################################
 
-# Extract the newest packed save archive into the game's empty save dir; False when there is nothing to unpack
+# The newest save archive in a folder, whose timestamped name sorts last
+def get_latest_save_archive(archive_dir):
+    return strings.sort_strings(paths.build_file_list(archive_dir))[-1]
+
+# Extract the newest packed save archive into the game's empty save dir, and a computer game's
+# in-install saves on into its install folder; False when there is nothing to unpack
 def unpack_save(
     game_info,
     save_dir = None,
@@ -187,16 +213,17 @@ def unpack_save(
     input_save_dir = save_dir
     if not input_save_dir:
         input_save_dir = game_info.get_local_save_dir()
-    output_save_dir = game_info.get_save_dir()
-    if not is_save_dir_unpackable(input_save_dir, output_save_dir):
+    output_save_dir = get_save_root_dir(game_info)
+    if not is_save_unpackable(game_info, input_save_dir):
         if flags.verbose:
             logger.log_info(f"No packed save found for {game_info.get_name()}")
         return False
 
-    # Unpack the latest save archive, whose timestamped name sorts last
+    # Unpack the latest save archive
     logger.log_info(f"Unpacking save for {game_info.get_name()}")
-    latest_save_archive = strings.sort_strings(paths.build_file_list(input_save_dir))[-1]
-    if not extract_save_archive(game_info, latest_save_archive, output_save_dir, flags):
+    if not extract_save_archive(game_info, get_latest_save_archive(input_save_dir), output_save_dir, flags):
+        return False
+    if not restore_install_saves(game_info, flags):
         return False
     logger.log_info("Save unpacked successfully")
     return True
@@ -232,35 +259,6 @@ def unpack_all_saves(
 
 ############################################################
 
-# Get a store path's entries, one per replacement of each translation key it holds
-def translate_store_path(path, relative_path, translation_map):
-    entries = []
-    for base_key, key_replacements in translation_map.items():
-        if base_key in path:
-            entries += [{"full": path.replace(base_key, key_replacement), "relative": relative_path} for key_replacement in key_replacements]
-    return entries
-
-# The game's store save paths with tokens expanded, each as a full path and its relative path; [] for non-store games
-def get_store_path_entries(
-    game_info):
-
-    # Get store
-    store_obj = stores.get_store_by_platform(game_info.get_platform())
-    if not store_obj:
-        return []
-
-    # Translate each path variant, without repeats
-    translation_map = store_obj.build_path_translation_map(
-        appid = game_info.get_store_appid(),
-        appname = game_info.get_store_name())
-    translated_paths = []
-    for path in store_obj.add_path_variants(game_info.get_store_paths()):
-        relative_path = storebase.convert_from_tokenized_path(path, store_type = store_obj.get_type())
-        for entry in translate_store_path(path, relative_path, translation_map):
-            if entry not in translated_paths:
-                translated_paths.append(entry)
-    return translated_paths
-
 # Add the paths inside the game's packed save archives, tokenized, to its store save paths and write its JSON file
 def import_store_game_save_paths(
     game_info,
@@ -283,35 +281,13 @@ def import_store_game_save_paths(
         save_paths += new_paths
 
     # Update current paths
-    save_paths = paths.prune_child_paths(set(save_paths))
+    save_paths = paths.prune_child_paths(storepaths.merge_path_spellings(save_paths))
     game_info.set_store_paths(save_paths)
 
     # Write back changes
     success = game_info.update_json_file(
         flags = flags)
     return success
-
-
-# Copy the store save paths holding files into a directory, under their relative paths.
-# Returns whether every copy succeeded, and whether there was anything to copy.
-def copy_store_save_files(store_path_entries, dest_dir, flags = runoptions.CallFlags()):
-    copied = False
-    for store_path_entry in store_path_entries:
-        path_full = store_path_entry.get("full")
-        if flags.verbose:
-            logger.log_info(f"Checking path: {path_full}")
-        if not paths.does_directory_contain_files(path_full):
-            continue
-        success = filebulk.smart_copy(
-            src = path_full,
-            dest = paths.join_paths(dest_dir, store_path_entry.get("relative")),
-            transfer_options = fileops.TransferOptions(show_progress = True, skip_existing = True),
-            ignore_symlinks = True,
-            flags = flags)
-        if not success:
-            return False, copied
-        copied = True
-    return True, copied
 
 # Copy the files under the game's store save paths into a temp dir and pack them as a save; True when none hold files
 def export_store_game_save(
@@ -325,7 +301,7 @@ def export_store_game_save(
         # Copy store files
         store_path_entries = get_store_path_entries(
             game_info = game_info)
-        success, copied = copy_store_save_files(store_path_entries, tmp_dir, flags)
+        success, copied = copy_store_save_files(game_info, store_path_entries, tmp_dir, flags)
         if not success or not copied:
             return success
 
@@ -339,14 +315,40 @@ def export_store_game_save(
 
 ############################################################
 
-# Unpack the game's newest save when it can be; True when there is nothing to unpack
+# Put files missing from an installed store game's save folders back from its newest archive; True
+# when there is no archive, or the store gives nowhere to restore to
+def restore_store_game_save(
+    game_info,
+    flags = runoptions.CallFlags()):
+
+    # Check for an archive and somewhere to put it
+    store_obj, store_identifier = stores.get_store_for_game(game_info)
+    archive_dir = game_info.get_local_save_dir()
+    if not store_obj or not paths.does_directory_contain_files(archive_dir):
+        return True
+    restore_dirs = store_obj.get_save_restore_dirs(
+        store_identifier, cloud_saves = game_info.get_store_cloud_saves())
+    if not restore_dirs:
+        return True
+
+    # Extract the archive and copy what is missing
+    logger.log_info(f"Restoring missing saves for {game_info.get_name()}")
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
+        if not tmp_dir:
+            return False
+        if not extract_save_archive(game_info, get_latest_save_archive(archive_dir), tmp_dir, flags):
+            return False
+        return restore_archived_saves(game_info, store_obj.get_type(), tmp_dir, restore_dirs, flags)
+
+# Unpack the game's newest save when it can be, else put saves missing from a computer game's
+# install folder back; True when there is nothing to restore
 def import_local_game_save(
     game_info,
     flags = runoptions.CallFlags()):
 
     # Check if save can be unpacked
     if not can_save_be_unpacked(game_info):
-        return True
+        return restore_install_saves(game_info, flags)
 
     # Unpack save
     success = unpack_save(
@@ -391,13 +393,14 @@ def import_all_game_save_paths(
         import_game_save_paths,
         flags = flags)
 
-# Unpack a local game's newest save; store games pass, as their store restores saves
+# Restore the newest save of a game: unpacked for one JoyBox runs itself, or the files missing for one its store runs
 def import_game_save(
     game_info,
     flags = runoptions.CallFlags()):
-    if stores.is_store_platform(game_info.get_platform()):
-        # The store restores its own saves
-        return True
+    if stores.can_handle_launching(game_info.get_platform()):
+        return restore_store_game_save(
+            game_info = game_info,
+            flags = flags)
     return import_local_game_save(
         game_info = game_info,
         flags = flags)

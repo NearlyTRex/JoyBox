@@ -4,7 +4,7 @@ import types
 # Local imports
 from joybox import config
 from joybox import runoptions
-from joybox.stores.steam import appinfo
+from joybox.stores.steam import installs
 from joybox import command
 from joybox import commandbase
 from joybox import programs
@@ -20,16 +20,8 @@ from joybox import metadataentry
 from joybox import backup
 from joybox import steamlookups
 
-# The Proton wine prefix for an app under a Steam install dir (steamapps/compatdata/<appid>/pfx)
-def get_steam_prefix_dir(install_dir, appid):
-    return paths.join_paths(install_dir, "steamapps", "compatdata", appid, "pfx")
-
-# The appmanifest_<appid>.acf path Steam writes under steamapps once an app is installed
-def get_steam_manifest_file(install_dir, appid):
-    return paths.join_paths(install_dir, "steamapps", f"appmanifest_{appid}.acf")
-
 # Steam store
-class Steam(appinfo.SteamAppInfo):
+class Steam(installs.SteamInstalls):
 
     TYPE = config.StoreType.STEAM
     PLATFORM = config.Platform.COMPUTER_STEAM
@@ -358,20 +350,6 @@ class Steam(appinfo.SteamAppInfo):
     # Install
     ############################################################
 
-    # Check if installed
-    def is_installed(
-        self,
-        identifier,
-        flags = runoptions.CallFlags()):
-
-        # Check identifier
-        if not self.is_valid_install_identifier(identifier):
-            logger.log_warning("Install identifier '%s' was not valid" % identifier)
-            return False
-
-        # Check for manifest
-        return paths.is_path_file(get_steam_manifest_file(self.get_install_dir(), identifier))
-
     # Install or validate the app with SteamCMD for the preferred OS; quits when SteamCMD is missing
     def install(
         self,
@@ -538,7 +516,7 @@ class Steam(appinfo.SteamAppInfo):
         # Build translation map
         translation_map = super().build_path_translation_map()
         if appid:
-            prefix_path = get_steam_prefix_dir(self.get_install_dir(), appid)
+            prefix_path = installs.get_steam_prefix_dir(installs.find_library_dir(self.get_install_dir(), appid), appid)
             translation_map[config.TOKEN_USER_REGISTRY_DIR].append(prefix_path)
             translation_map[config.TOKEN_USER_PUBLIC_DIR].append(paths.join_paths(prefix_path, "drive_c", "users", "Public"))
             translation_map[config.TOKEN_USER_PROFILE_DIR].append(paths.join_paths(prefix_path, "drive_c", "users", "steamuser"))

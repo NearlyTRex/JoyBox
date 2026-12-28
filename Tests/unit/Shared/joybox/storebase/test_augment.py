@@ -18,7 +18,7 @@ def test_a_save_path_with_a_folder_nested_in_its_namesake_is_kept(monkeypatch):
         def get_keys(self):
             return []
 
-    class OneEntryManifest:
+    class OneEntryManifest(manifest.Manifest):
         def find_entry_by_name(self, name):
             return Entry()
 
@@ -52,6 +52,23 @@ def test_manifest_paths_are_asked_for_by_the_stores_manifest_name(monkeypatch):
     # The catch-all would back up the whole install, so it goes.
     assert asked == ["gog"]
     assert augmented.get_value(config.JSON_KEY_STORE_PATHS) == [config.TOKEN_GAME_INSTALL_DIR + "/save"]
+
+
+def test_a_manifest_path_that_is_the_whole_install_is_dropped():
+    entry = manifest.ManifestEntry({"files": {
+        "<base>": {"when": [{"os": "windows"}]},
+        "<winDocuments>/A Game": {"when": [{"os": "windows"}]},
+    }})
+
+    class MatchingStore(storebase.StoreBase):
+        def get_manifest_matches(self, json_data, identifier):
+            return [(entry, config.TOKEN_GAME_INSTALL_DIR)]
+
+    data = jsondata.JsonData({config.JSON_KEY_STORE_PATHS: [], config.JSON_KEY_STORE_KEYS: []})
+
+    augmented = MatchingStore().augment_jsondata(data, "A Game")
+
+    assert augmented.get_value(config.JSON_KEY_STORE_PATHS) == [config.TOKEN_USER_PROFILE_DIR + "/Documents/A Game"]
 
 
 def test_a_manifest_path_with_no_root_is_dropped():
@@ -97,3 +114,33 @@ def test_each_manifest_match_adds_its_paths_from_its_own_base():
     assert augmented.get_value(config.JSON_KEY_STORE_PATHS) == [
         config.TOKEN_GAME_INSTALL_DIR + "/ById", config.TOKEN_USER_PROFILE_DIR + "/ByName"]
     assert augmented.get_value(config.JSON_KEY_STORE_KEYS) == ["HKEY_ById", "HKEY_ByName"]
+
+
+def test_paths_are_raised_to_the_games_own_folder(monkeypatch):
+    loaded = manifest.Manifest({
+        "A Game": {"files": {
+            "<winLocalAppData>/Studio/A Game/save1": {"when": [{"os": "windows"}]},
+            "<winLocalAppData>/Studio/A Game/<storeUserId>/config.ini": {"when": [{"os": "windows"}]},
+            "<winDocuments>/*": {"when": [{"os": "windows"}]},
+        }},
+    })
+    monkeypatch.setattr(storebase.store.manifest, "get_manifest_instance", lambda: loaded)
+    data = jsondata.JsonData({
+        config.JSON_KEY_STORE_PATHS: [config.TOKEN_GAME_INSTALL_DIR + "/Saves/1.sav"], config.JSON_KEY_STORE_KEYS: []})
+
+    augmented = storebase.StoreBase().augment_jsondata(data, "A Game")
+
+    assert augmented.get_value(config.JSON_KEY_STORE_PATHS) == [
+        config.TOKEN_GAME_INSTALL_DIR + "/Saves", config.TOKEN_USER_PROFILE_DIR + "/AppData/Local/Studio/A Game"]
+
+
+def test_a_folder_with_the_user_id_in_its_name_is_kept():
+    # Steam lists Vampire Survivors' saves in one per account.
+    profile = config.TOKEN_USER_PROFILE_DIR + "/AppData/Roaming/"
+    data = jsondata.JsonData({
+        config.JSON_KEY_STORE_PATHS: [profile + "A_Game_STORE_USER_ID", profile + "STORE_USER_ID"],
+        config.JSON_KEY_STORE_KEYS: []})
+
+    augmented = storebase.StoreBase().augment_jsondata(data, "A Game")
+
+    assert augmented.get_value(config.JSON_KEY_STORE_PATHS) == [profile + "A_Game_STORE_USER_ID"]

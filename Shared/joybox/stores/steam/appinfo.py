@@ -1,5 +1,6 @@
 # Imports
 import importlib
+import re
 
 # Local imports
 from joybox import config
@@ -10,6 +11,7 @@ from joybox import paths
 from joybox import runoptions
 from joybox import storebase
 from joybox import manifest
+from joybox.stores.steam import cloudsaves
 
 # Get vdf, imported on first use
 def _get_vdf():
@@ -28,13 +30,14 @@ def _find_vdf_block_end(info_output, vdf_start):
             return i + 1
     return len(info_output)
 
-# Set name, controller support, install dir and the branch's build id and date from app_info_print data
+# Set name, controller support, cloud saves, install dir and the branch's build id and date from app_info_print data
 def _set_app_info_values(json_data, appdata, branch):
     appcommon = appdata.get("common", {})
     appconfig = appdata.get("config", {})
     appdepots = appdata.get("depots", {}).get("branches", {}).get(branch, {})
     json_data.set_value(config.JSON_KEY_STORE_NAME, appcommon.get("name", "").strip())
     json_data.set_value(config.JSON_KEY_STORE_CONTROLLER_SUPPORT, appcommon.get("controller_support", "unknown"))
+    json_data.set_value(config.JSON_KEY_STORE_CLOUD_SAVES, cloudsaves.get_cloud_save_type(appdata).lower())
     if appconfig.get("installdir"):
         json_data.set_value(
             config.JSON_KEY_STORE_INSTALLDIR,
@@ -86,12 +89,12 @@ class SteamAppInfo(storebase.StoreBase):
         json_data.set_value(config.JSON_KEY_STORE_APPID, identifier)
         json_data.set_value(config.JSON_KEY_STORE_APPURL, self.get_latest_url(identifier))
         json_data.set_value(config.JSON_KEY_STORE_BRANCHID, branch)
-        json_data.set_value(config.JSON_KEY_STORE_PATHS, [
-            paths.join_paths(config.TOKEN_STORE_INSTALL_DIR, "userdata", config.TOKEN_STORE_USER_ID, identifier)
-        ])
+        save_paths = [paths.join_paths(config.TOKEN_STORE_INSTALL_DIR, "userdata", config.TOKEN_STORE_USER_ID, identifier)]
         appdata = steam_json.get(identifier)
         if isinstance(appdata, dict):
+            save_paths += cloudsaves.get_cloud_save_paths(appdata)
             _set_app_info_values(json_data, appdata, branch)
+        json_data.set_value(config.JSON_KEY_STORE_PATHS, save_paths)
         return json_data
 
     # SteamCMD's anonymous app_info_print output for the appid; None without SteamCMD or output
@@ -132,6 +135,9 @@ class SteamAppInfo(storebase.StoreBase):
             if vdf_end == -1:
                 vdf_end = _find_vdf_block_end(info_output, vdf_start)
             vdf_text = info_output[vdf_start:vdf_end].strip()
+
+            # SteamCMD leaves a value's last backslash unescaped, which would hide its closing quote
+            vdf_text = re.sub(r'(?<!\\)\\"(?=\s*\n)', r'\\\\"', vdf_text)
             return vdf.loads(vdf_text)
         except (SyntaxError, ValueError) as e:
             logger.log_error(e)

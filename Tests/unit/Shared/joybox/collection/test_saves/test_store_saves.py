@@ -9,8 +9,11 @@ import pytest
 from joybox import config
 from joybox import runoptions
 from joybox import storebase
+from joybox.collection import savepaths
 from joybox.collection import saves
 from joybox import filebulk
+from file_helpers import tree
+from file_helpers import write_files
 
 
 ###########################################################
@@ -34,6 +37,26 @@ class FakeStore:
             PROFILE: profile_dirs,
             INSTALL: install_dirs}
         self.asked = []
+        self.installed_game_dirs = {}
+        self.install_dir = install_dirs[0]
+        self.handles_launching = False
+        self.restore_dirs = {}
+
+    def get_install_identifier_key(self):
+        return "appid"
+
+    def get_installed_game_dir(self, identifier):
+        return self.installed_game_dirs.get(identifier)
+
+    def can_handle_launching(self):
+        return self.handles_launching
+
+    def get_save_restore_dirs(self, identifier, cloud_saves = None):
+        self.asked.append(cloud_saves)
+        return self.restore_dirs if identifier == "1145360" else {}
+
+    def get_install_dir(self):
+        return self.install_dir
 
     def get_type(self):
         return "Steam"
@@ -88,7 +111,7 @@ def test_each_token_resolves_to_its_location_on_this_machine(tmp_path, store_gam
             "relative": relative(PROFILE + "/AppData/Roaming/Hades")} in entries
     assert {"full": str(tmp_path / "steam") + "/userdata/save",
             "relative": relative(INSTALL + "/userdata/save")} in entries
-    assert store.asked == [("1145360", "Hades")]
+    assert store.asked == [("1145360", "hades")]
 
 
 def test_path_variants_are_resolved_too(tmp_path, store_game, store):
@@ -106,12 +129,13 @@ def test_no_entry_keeps_an_unresolved_token(store_game, store):
     assert not unresolved, unresolved
 
 
-def test_a_token_with_no_location_on_this_machine_yields_nothing(store_game, store):
+def test_a_token_with_no_location_on_this_machine_yields_nothing(tmp_path, store_game, store):
     store.translation_map[PROFILE] = []
 
     entries = saves.get_store_path_entries(store_game)
 
-    assert [entry["relative"] for entry in entries] == [relative(INSTALL + "/userdata/save")]
+    assert relative(INSTALL + "/userdata/save") in [entry["relative"] for entry in entries]
+    assert str(tmp_path / "profile") not in str(entries)
 
 
 def test_each_location_appears_once(store_game, store):
@@ -152,6 +176,14 @@ def test_archived_files_become_tokenized_save_paths(archived, fake_archive):
         PROFILE + "/AppData/Roaming/Hades",
         PROFILE + "/Documents/Hades/Profile2.sav"]
     assert len(archived.updates) == 1
+
+
+def test_an_archived_path_in_another_spelling_adds_nothing(archived, fake_archive):
+    fake_archive.listings = {name: ["General/AppData/Roaming/hades/Profile1.sav"] for name in fake_archive.listings}
+
+    assert saves.import_store_game_save_paths(archived) is True
+
+    assert archived.store_paths == [PROFILE + "/AppData/Roaming/Hades"]
 
 
 def test_save_paths_are_read_from_the_archives_not_the_live_saves(archived, fake_archive):
@@ -260,6 +292,26 @@ def test_nothing_installed_exports_nothing(store_game, store, copying, packing, 
     assert not os.path.exists(temp_dirs[0])
 
 
+def test_a_save_path_holding_the_game_is_left_out(tmp_path, store_game, store, installed, copying, packing):
+    packs, _ = packing
+    game_dir = tmp_path / "steam" / "userdata" / "save"
+    game_dir.mkdir(parents = True)
+    (game_dir / "Hades.exe").write_bytes(b"MZ")
+
+    assert saves.export_store_game_save(store_game) is True
+
+    assert [src for src, _, _ in copying] == [str(installed)]
+    assert packs[0]["files"] == [os.path.join(relative(PROFILE + "/AppData/Roaming/Hades"), "Profile1.sav")]
+
+
+def test_only_a_game_install_exports_nothing(store_game, store, installed, copying, packing):
+    (installed / "Hades.exe").write_bytes(b"MZ")
+
+    assert saves.export_store_game_save(store_game) is True
+    assert copying == []
+    assert packing[0] == []
+
+
 def test_a_failed_copy_fails_the_export(store_game, store, installed, packing, temp_dirs, monkeypatch):
     # Packing a partial save would record it as the newest one.
     packs, _ = packing
@@ -317,3 +369,301 @@ def test_a_pretend_export_with_saves_to_copy_reports_success(store_game, store, 
 def test_a_pretend_export_with_nothing_installed_packs_nothing(store_game, store, fake_archive, temp_dirs):
     assert saves.export_store_game_save(store_game, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert fake_archive.created == []
+
+
+###########################################################
+# Saves inside the game's install folder
+###########################################################
+
+GAME = config.TOKEN_GAME_INSTALL_DIR
+
+
+@pytest.fixture
+def dos_game(tmp_path, store_game):
+    # Laid out as Gateway II installs, with a save the game wrote in lowercase.
+    folder = tmp_path / "cache" / "MS-DOS" / "C" / "GW2"
+    folder.mkdir(parents = True)
+    for name in ["HOME_001.SAV", "home_002.sav", "GW2.EXE", "GW2.DAT"]:
+        (folder / name).write_bytes(b"data")
+    store_game.local_cache_dir = str(tmp_path / "cache")
+    store_game.installdir = "DOS_MAIN_ROOT/C/GW2"
+    store_game.store_paths = [GAME + "/*.SAV"]
+    return store_game
+
+
+def test_wildcard_saves_in_the_install_folder_are_packed_as_game_data(dos_game, store, packing):
+    assert saves.export_store_game_save(dos_game) is True
+
+    assert packing[0][0]["files"] == ["General/GameData/HOME_001.SAV", "General/GameData/home_002.sav"]
+
+
+def test_a_program_a_wildcard_matches_is_left_out(dos_game, store, packing):
+    dos_game.store_paths = [GAME + "/GW2.*"]
+
+    assert saves.export_store_game_save(dos_game) is True
+
+    assert packing[0][0]["files"] == ["General/GameData/GW2.DAT"]
+
+
+def test_the_whole_install_is_never_packed(dos_game, store, packing):
+    dos_game.store_paths = [GAME]
+
+    assert saves.export_store_game_save(dos_game) is True
+    assert packing[0] == []
+
+
+def test_the_stores_own_install_folder_comes_first(tmp_path, dos_game, store, packing):
+    folder = tmp_path / "gog" / "Nox"
+    (folder / "Save").mkdir(parents = True)
+    (folder / "Save" / "slot").write_bytes(b"save")
+    store.installed_game_dirs = {"1145360": str(folder)}
+    dos_game.store_paths = [GAME + "/SAVE"]
+
+    assert saves.export_store_game_save(dos_game) is True
+
+    assert packing[0][0]["files"] == ["General/GameData/SAVE/slot"]
+
+
+@pytest.mark.parametrize("installdir", [None, "DOS_MAIN_ROOT/C/MISSING", "gw2", "dos_main_root/c/gw2"])
+def test_a_missing_or_wrong_installdir_is_found_by_searching_the_cache(tmp_path, dos_game, installdir):
+    dos_game.installdir = installdir
+    write_files(tmp_path / "cache", "Program Files/Tool/tool.exe")
+
+    assert savepaths.find_cached_install_dir(dos_game) == str(tmp_path / "cache/MS-DOS/C/GW2")
+
+
+def test_the_outermost_of_nested_program_folders_is_the_install(tmp_path, dos_game):
+    dos_game.installdir = None
+    write_files(tmp_path / "cache", "MS-DOS/C/GW2/TOOLS/EDIT.EXE", "MS-DOS/C/GW2/TOOLS/OLD.SAV")
+
+    assert savepaths.find_cached_install_dir(dos_game) == str(tmp_path / "cache/MS-DOS/C/GW2")
+
+
+def test_an_install_folder_that_cannot_be_told_is_reported(tmp_path, dos_game, store, monkeypatch):
+    warnings = []
+    monkeypatch.setattr(savepaths.logger, "log_warning", warnings.append)
+    dos_game.installdir = None
+    write_files(tmp_path / "cache", "Other/GAME.EXE", "Other/A.SAV")
+
+    assert saves.get_store_path_entries(dos_game) == []
+    assert len(warnings) == 1
+
+
+def test_a_game_that_is_not_installed_is_not_reported(tmp_path, dos_game, store, monkeypatch):
+    monkeypatch.setattr(savepaths.logger, "log_warning", pytest.fail)
+    dos_game.local_cache_dir = str(tmp_path / "absent")
+
+    assert saves.get_store_path_entries(dos_game) == []
+
+
+def test_a_store_installdir_is_read_from_the_store_folder(tmp_path, dos_game, store, packing):
+    dos_game.local_cache_dir = str(tmp_path / "absent")
+    dos_game.installdir = INSTALL + "/Fallout"
+    write_files(tmp_path / "steam" / "Fallout", "one.sav")
+
+    assert saves.export_store_game_save(dos_game) is True
+    assert packing[0][0]["files"] == ["General/GameData/one.sav"]
+
+
+@pytest.mark.parametrize("folder", ["1145360", "hades", "Hades", "chrono trigger"])
+def test_a_folder_named_after_the_game_is_its_install(tmp_path, dos_game, store, packing, folder):
+    dos_game.local_cache_dir = str(tmp_path / "absent")
+    dos_game.installdir = None
+    write_files(tmp_path / "steam" / folder, "one.sav")
+    write_files(tmp_path / "steam" / "Other", "two.sav")
+
+    assert saves.export_store_game_save(dos_game) is True
+    assert packing[0][0]["files"] == ["General/GameData/one.sav"]
+
+
+###########################################################
+# Computer games JoyBox runs itself
+#
+# The prefix's user profile is the General folder, and saves the game keeps
+# beside its programs travel through General/GameData.
+###########################################################
+
+@pytest.fixture
+def local_game(tmp_path, dos_game):
+    root = tmp_path / "saves"
+    dos_game.save_dir = str(root / "Wine")
+    dos_game.general_save_dir = str(root / "General")
+    write_files(root / "Wine", "drive_c/windows/notepad.exe")
+    write_files(tmp_path / "packed", "Hades_1700000000.zip")
+    return dos_game
+
+
+def test_profile_saves_are_exported_from_the_general_folder(tmp_path, local_game, store, packing):
+    store.translation_map[PROFILE] = []
+    local_game.store_paths = [PROFILE + "/Documents/Hades"]
+    write_files(tmp_path / "saves/General", "Documents/Hades/one.sav")
+
+    assert saves.export_store_game_save(local_game) is True
+    assert packing[0][0]["files"] == ["General/Documents/Hades/one.sav"]
+
+
+def test_public_saves_are_exported_from_the_prefix(tmp_path, local_game, store, packing):
+    local_game.store_paths = [config.TOKEN_USER_PUBLIC_DIR + "/Documents/Hades"]
+    write_files(tmp_path / "saves/Wine/drive_c/users/Public", "Documents/Hades/one.sav")
+
+    assert saves.export_store_game_save(local_game) is True
+    assert packing[0][0]["files"] == ["General/Public/Documents/Hades/one.sav"]
+
+
+def test_packing_collects_in_install_saves_and_starts_at_the_general_folder(tmp_path, local_game, fake_archive):
+    write_files(tmp_path / "saves/General", "GameData/HOME_001.SAV")
+
+    assert saves.can_save_be_packed(local_game) is True
+    assert saves.pack_save(local_game) is True
+
+    assert fake_archive.created[0]["source_dir"] == str(tmp_path / "saves")
+    game_data = tmp_path / "saves/General/GameData"
+    assert sorted(os.listdir(game_data)) == ["HOME_001.SAV", "home_002.sav"]
+    assert (game_data / "HOME_001.SAV").read_bytes() == b"data"
+
+
+def test_a_failed_collection_fails_the_pack(local_game, fake_archive, monkeypatch):
+    monkeypatch.setattr(filebulk, "smart_copy", lambda **kwargs: False)
+
+    assert saves.pack_save(local_game) is False
+    assert fake_archive.created == []
+
+
+def test_a_prefix_without_saves_has_nothing_to_pack(tmp_path, local_game):
+    local_game.local_cache_dir = str(tmp_path / "absent")
+
+    assert saves.can_save_be_packed(local_game) is False
+
+
+def test_unpacking_puts_in_install_saves_back_without_overwriting(tmp_path, local_game, fake_archive):
+    def extract_archive(archive_file, extract_dir, **kwargs):
+        write_files(tmp_path / "saves/General/GameData", "home_001.sav", "HOME_003.SAV")
+        return extract_dir == str(tmp_path / "saves")
+    fake_archive.extract_archive = extract_archive
+
+    assert saves.can_save_be_unpacked(local_game) is True
+    assert saves.unpack_save(local_game) is True
+
+    folder = tmp_path / "cache/MS-DOS/C/GW2"
+    assert sorted(os.listdir(folder)) == ["GW2.DAT", "GW2.EXE", "HOME_001.SAV", "HOME_003.SAV", "home_002.sav"]
+    assert (folder / "HOME_001.SAV").read_bytes() == b"data"
+
+
+def test_a_general_folder_with_files_is_never_unpacked_over(tmp_path, local_game):
+    write_files(tmp_path / "saves/General", "Documents/one.sav")
+
+    assert saves.can_save_be_unpacked(local_game) is False
+
+
+def test_importing_refills_a_reinstalled_game_from_the_general_folder(tmp_path, local_game, fake_archive):
+    write_files(tmp_path / "saves/General", "GameData/HOME_009.SAV")
+
+    assert saves.import_local_game_save(local_game) is True
+
+    assert fake_archive.extracted == []
+    assert (tmp_path / "cache/MS-DOS/C/GW2/HOME_009.SAV").exists()
+
+
+def test_a_failed_restore_fails_the_import(tmp_path, local_game, monkeypatch):
+    write_files(tmp_path / "saves/General", "GameData/HOME_009.SAV")
+    monkeypatch.setattr(filebulk, "smart_copy", lambda **kwargs: False)
+
+    assert saves.import_local_game_save(local_game) is False
+
+
+@pytest.mark.parametrize("handles_launching, expected", [(True, b"played"), (False, b"data")])
+def test_the_copy_the_game_runs_from_wins_an_export(tmp_path, dos_game, store, monkeypatch, handles_launching, expected):
+    folder = tmp_path / "heroic" / "GW2"
+    folder.mkdir(parents = True)
+    (folder / "HOME_001.SAV").write_bytes(b"played")
+    store.installed_game_dirs = {"1145360": str(folder)}
+    store.handles_launching = handles_launching
+
+    success, copied = savepaths.copy_store_save_files(
+        dos_game, saves.get_store_path_entries(dos_game), str(tmp_path / "out"))
+
+    assert (success, copied) == (True, True)
+    assert (tmp_path / "out/General/GameData/HOME_001.SAV").read_bytes() == expected
+
+
+###########################################################
+# Restoring before a store launch
+###########################################################
+
+@pytest.fixture
+def restorable(tmp_path, store_game, store, monkeypatch):
+    # The newest of two archives, holding a file under every root
+    for name in ["Game_1.zip", "Game_2.zip"]:
+        write_files(tmp_path / "locker", name)
+    store_game.local_save_dir = str(tmp_path / "locker")
+    store.restore_dirs = {
+        GAME: str(tmp_path / "game"),
+        PROFILE: str(tmp_path / "user"),
+        config.TOKEN_USER_PUBLIC_DIR: str(tmp_path / "public")}
+    extracted = []
+
+    def extract_archive(archive_file, extract_dir, **kwargs):
+        extracted.append(os.path.basename(archive_file))
+        for name in ["GameData/Save/ONE.SAV", "Public/two", "Documents/General/three", "Store/Steam/four", "Registry/five"]:
+            write_files(tmp_path / "source", "General/" + name)
+        shutil.copytree(tmp_path / "source", extract_dir, dirs_exist_ok = True)
+        return True
+    monkeypatch.setattr(saves.archive, "extract_archive", extract_archive)
+    monkeypatch.setattr(saves.stores, "get_store_for_game", lambda game_info: (store, "1145360"))
+    return extracted
+
+
+def test_missing_saves_go_back_where_the_game_reads_them(tmp_path, store_game, restorable):
+    assert saves.restore_store_game_save(store_game) is True
+
+    assert restorable == ["Game_2.zip"]
+    assert tree(tmp_path / "game") == ["Save/ONE.SAV"]
+    assert tree(tmp_path / "public") == ["two"]
+    assert tree(tmp_path / "user") == ["Documents/General/three"]
+
+
+def test_a_save_already_there_is_never_replaced(tmp_path, store_game, restorable):
+    (tmp_path / "game" / "SAVE").mkdir(parents = True)
+    (tmp_path / "game" / "SAVE" / "one.sav").write_bytes(b"newer")
+
+    assert saves.restore_store_game_save(store_game) is True
+
+    assert tree(tmp_path / "game") == ["SAVE/one.sav"]
+    assert (tmp_path / "game" / "SAVE" / "one.sav").read_bytes() == b"newer"
+
+
+def test_a_store_that_restores_its_own_saves_is_left_to_it(store_game, store, restorable):
+    store.restore_dirs = {}
+
+    assert saves.restore_store_game_save(store_game) is True
+    assert restorable == []
+
+
+def test_a_game_without_an_archive_restores_nothing(tmp_path, store_game, restorable):
+    store_game.local_save_dir = str(tmp_path / "absent")
+
+    assert saves.restore_store_game_save(store_game) is True
+    assert restorable == []
+
+
+def test_a_failed_restore_is_reported(store_game, restorable, monkeypatch):
+    monkeypatch.setattr(filebulk, "smart_copy", lambda **kwargs: False)
+
+    assert saves.restore_store_game_save(store_game) is False
+
+
+def test_in_install_saves_archived_under_the_stores_folder_go_back_to_the_install(tmp_path, store_game, restorable):
+    store_game.installdir = config.TOKEN_STORE_INSTALL_DIR + "/steamapps/common/Hades"
+    write_files(tmp_path / "source", "General/Store/Steam/steamapps/common/Hades/save.dat")
+
+    assert saves.restore_store_game_save(store_game) is True
+
+    assert tree(tmp_path / "game") == ["Save/ONE.SAV", "save.dat"]
+
+
+def test_the_store_is_told_what_its_cloud_keeps(store_game, store, restorable):
+    store_game.cloud_saves = "none"
+
+    saves.restore_store_game_save(store_game)
+
+    assert store.asked == ["none"]

@@ -6,6 +6,7 @@ import sys
 import pytest
 
 # Local imports
+from joybox import manifest
 from joybox.stores import steam
 
 # Helpers beside this file are imported by name, so this directory has to be
@@ -31,3 +32,8 @@ def tools(monkeypatch):
     monkeypatch.setattr(steam.store.programs, "is_tool_installed", lambda name: name in installed)
     monkeypatch.setattr(steam.store.programs, "get_tool_program", installed.get)
     return installed
+
+
+@pytest.fixture
+def no_manifest(monkeypatch):
+    monkeypatch.setattr(steam.appinfo.manifest, "get_manifest_instance", manifest.Manifest)

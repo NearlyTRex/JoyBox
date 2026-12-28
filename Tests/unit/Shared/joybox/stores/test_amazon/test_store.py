@@ -6,9 +6,8 @@ import pytest
 
 # Local imports
 from joybox import config
-from joybox import runoptions
 from joybox.stores import amazon
-from amazon_helpers import NILE, PYTHON
+from amazon_helpers import NILE
 
 
 ###########################################################
@@ -56,66 +55,47 @@ def test_names_find_pages_and_appids_find_everything_else(amazon_store):
 
 
 ###########################################################
-# Logging in
+# Heroic
 ###########################################################
 
-def test_login_authenticates_then_refreshes_once(amazon_store, tools, recording_command):
-    assert amazon_store.login() is True
-    assert amazon_store.login() is True
-
-    assert [call["cmd"] for call in recording_command.calls] == [
-        [PYTHON, NILE, "--quiet", "auth", "--login"],
-        [PYTHON, NILE, "--quiet", "auth", "--refresh"]]
-    assert amazon_store.is_logged_in() is True
+def test_heroic_installs_and_launches_its_games(amazon_store):
+    assert amazon_store.can_handle_installing() and amazon_store.can_handle_launching()
+    assert amazon_store.HEROIC_RUNNER == "nile"
 
 
-def test_login_passes_its_flags_through(amazon_store, tools, recording_command):
-    amazon_store.login(flags = runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True))
+def test_saves_are_looked_for_in_heroics_prefix(amazon_store, monkeypatch):
+    monkeypatch.setattr(amazon.heroic, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
 
-    # The login, then the refresh
-    assert [call["kwargs"] for call in recording_command.calls] == [
-        {"flags": runoptions.CallFlags(verbose = True, pretend_run = True, exit_on_failure = True)}] * 2
+    translation_map = amazon_store.build_path_translation_map(appid = "amzn1.a", appname = "a")
 
-
-def test_a_failed_login_skips_the_refresh(amazon_store, tools, recording_command):
-    recording_command.returncode = 1
-
-    assert amazon_store.login() is False
-    assert len(recording_command.calls) == 1
-    assert amazon_store.is_logged_in() is False
+    assert "/prefix/amzn1.a/pfx/drive_c/users/steamuser" in translation_map[config.TOKEN_USER_PROFILE_DIR]
 
 
-def test_a_failed_refresh_is_not_remembered(amazon_store, tools, monkeypatch):
-    codes = [0, 1]
-    monkeypatch.setattr(amazon.command, "run_interactive_command", lambda **kwargs: codes.pop(0))
+def test_nile_lists_with_heroics_sign_in(amazon_store, tools, recording_command):
+    recording_command.output = "{}"
 
-    assert amazon_store.login() is False
-    assert amazon_store.is_logged_in() is False
+    amazon_store.get_latest_purchases()
+    amazon_store.get_latest_jsondata("amzn1.a")
+
+    folders = {call["options"].get_env_var("NILE_CONFIG_PATH") for call in recording_command.calls}
+    assert len(recording_command.calls) == 4
+    assert folders == {os.path.dirname(os.path.dirname(amazon_store.get_login_files()[0]))}
 
 
-@pytest.mark.parametrize("tool", ["PythonVenvPython", "Nile"])
-def test_login_needs_python_and_nile(amazon_store, tools, recording_command, tool):
-    del tools[tool]
+def test_nile_downloads_with_a_copy_of_the_sign_in(amazon_store, monkeypatch):
+    copied = []
+    ran = []
+    monkeypatch.setattr(amazon.heroic, "copy_nile_config", lambda dest_dir, flags: copied.append(dest_dir) or True)
+    monkeypatch.setattr(amazon.command, "run_returncode_command", lambda cmd, options, flags: ran.append(options) or 0)
 
-    assert amazon_store.login() is False
+    assert amazon_store.run_download_command([NILE], "amzn1.a", "/out") is True
+
+    assert ran[0].get_env_var("NILE_CONFIG_PATH") == copied[0]
+    assert not os.path.exists(copied[0])
+
+
+def test_a_sign_in_that_cannot_be_copied_downloads_nothing(amazon_store, monkeypatch, recording_command):
+    monkeypatch.setattr(amazon.heroic, "copy_nile_config", lambda dest_dir, flags: False)
+
+    assert amazon_store.run_download_command([NILE], "amzn1.a", "/out") is False
     assert recording_command.calls == []
-
-
-###########################################################
-# Saved sign-in
-#
-# The purchase step checks these files before running the store's tool, so
-# they must be where the tool keeps its sign-in.
-###########################################################
-
-def test_the_sign_in_is_niles_user_file(amazon_store, monkeypatch, tmp_path):
-    monkeypatch.delenv("NILE_CONFIG_PATH", raising = False)
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-
-    assert amazon_store.get_login_files() == [str(tmp_path / "nile" / "user.json")]
-
-
-def test_niles_config_path_overrides_the_sign_in_dir(amazon_store, monkeypatch, tmp_path):
-    monkeypatch.setenv("NILE_CONFIG_PATH", str(tmp_path / "custom"))
-
-    assert amazon_store.get_login_files() == [str(tmp_path / "custom" / "nile" / "user.json")]

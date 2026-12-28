@@ -15,8 +15,10 @@ def temp(amazon_store, tools, recording_command, monkeypatch, tmp_path):
     state = {"archived": [], "archive_ok": True, "temp": tmp_path / "nile-temp"}
 
     def create_temporary_directory(**kwargs):
-        state["temp"].mkdir()
-        return (True, str(state["temp"]))
+        # The download's folder first, then the one holding Nile's copied sign-in
+        folder = tmp_path / "nile-config" if state["temp"].exists() else state["temp"]
+        folder.mkdir()
+        return (True, str(folder))
     monkeypatch.setattr(storebase.store.fileops, "create_temporary_directory", create_temporary_directory)
 
     def archive_folder(tree, **kwargs):
@@ -43,7 +45,7 @@ def test_a_download_is_archived_and_its_temp_removed(amazon_store, temp, recordi
     input_path, output_path, kwargs = temp["archived"][0]
     assert (input_path, output_path) == (str(temp["temp"]), output)
     assert kwargs["output_name"] == "Game" and kwargs["transfer_options"].skip_existing is True
-    assert not temp["temp"].exists()
+    assert not temp["temp"].exists() and not (tmp_path / "nile-config").exists()
 
 
 def test_a_download_that_archives_nothing_fails(amazon_store, temp, monkeypatch, tmp_path):

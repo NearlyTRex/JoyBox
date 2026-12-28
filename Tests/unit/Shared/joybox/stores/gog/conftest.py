@@ -6,6 +6,7 @@ import sys
 import pytest
 
 # Local imports
+from joybox import manifest
 from joybox.stores import gog
 
 # Helpers beside this file are imported by name, so this directory has to be
@@ -28,24 +29,17 @@ def gog_store(isolated_settings, tmp_path, monkeypatch):
 
 @pytest.fixture
 def tools(monkeypatch):
-    # Programs by name, and their path config values by (tool, key)
-    from gog_helpers import TOOLS, TOOL_PATHS
-    state = {"programs": dict(TOOLS), "paths": dict(TOOL_PATHS)}
+    # Programs by name
+    from gog_helpers import TOOLS
+    state = {"programs": dict(TOOLS)}
     monkeypatch.setattr(gog.store.programs, "is_tool_installed", lambda name: name in state["programs"])
     monkeypatch.setattr(gog.store.programs, "get_tool_program", state["programs"].get)
-    monkeypatch.setattr(gog.store.programs, "get_tool_path_config_value",
-        lambda name, key: state["paths"].get((name, key)) if name in state["programs"] else None)
     return state
 
 
 @pytest.fixture
 def no_manifest(monkeypatch):
-    class EmptyManifest:
-        def find_entry_by_gogid(self, **kwargs):
-            return None
-        def find_entry_by_name(self, **kwargs):
-            return None
-    monkeypatch.setattr(gog.store.manifest, "get_manifest_instance", EmptyManifest)
+    monkeypatch.setattr(gog.store.manifest, "get_manifest_instance", manifest.Manifest)
 
 
 @pytest.fixture
