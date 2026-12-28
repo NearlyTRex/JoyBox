@@ -196,3 +196,14 @@ def test_describe_names_a_guest_its_components_and_storage_box(entry):
     assert "  test guest: joybox-test" in lines
     assert "  components: cockpit, fitlog" in lines
     assert "  storage: Storage Box u123.your-storagebox.de" in lines
+
+
+def test_a_storage_box_that_cannot_be_read_is_not_taken_for_none(entry, monkeypatch):
+    # Going on would keep the server's files on its own disk without a word
+    monkeypatch.setattr("joybox.secretstore.resolve_secret_reference", lambda reference, **kwargs: None)
+    for field in ["storage_user", "storage_host", "storage_pass"]:
+        entry.set_value(SECTION, "server_1_" + field, "op://Personal/JoyBox/UserData.Servers/server_1_" + field)
+
+    assert provision.get_missing_settings(server(), ["day0"], ["fitlog"]) == [
+        "server_1_storage_user", "server_1_storage_host", "server_1_storage_pass"]
+    assert provision.get_missing_settings(server(), ["deploy"]) == []

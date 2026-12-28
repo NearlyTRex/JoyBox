@@ -47,8 +47,8 @@ is not at Hetzner.
 
 ```ini
 [UserData.Servers]
-server_0_files_user = u123456-sub1
-server_0_files_host = u123456-sub1.your-storagebox.de
+server_0_files_user = op://Personal/JoyBox/UserData.Servers/server_0_files_user
+server_0_files_host = op://Personal/JoyBox/UserData.Servers/server_0_files_host
 server_0_files_pass = op://Personal/JoyBox/UserData.Servers/server_0_files_pass
 
 [UserData.FileBrowser]

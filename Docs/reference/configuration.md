@@ -74,8 +74,8 @@ Any key type works — ed25519, ECDSA or RSA. `-k` overrides it for a single run
 [UserData.Servers]
 server_0_pass = op://Personal/JoyBox/UserData.Servers/server_0_pass
 server_0_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/tailscale_auth_key
-server_0_storage_user = u123456
-server_0_storage_host = u123456.your-storagebox.de
+server_0_storage_user = op://Personal/JoyBox/UserData.Servers/server_0_storage_user
+server_0_storage_host = op://Personal/JoyBox/UserData.Servers/server_0_storage_host
 server_0_storage_pass = op://Personal/JoyBox/UserData.Servers/server_0_storage_pass
 server_1_vm = joybox-test
 ```
@@ -85,7 +85,7 @@ Read by [`provision_server`](man/provision_server.md):
 | Field | Used for |
 |-------|----------|
 | `server_N_pass` | The account's password, set when the account is created. Optional; key login never needs it |
-| `server_N_storage_user`, `_host`, `_pass` | The Storage Box mounted at `/mnt/storage`. Leave them unset and local storage stands in |
+| `server_N_storage_user`, `_host`, `_pass` | The Storage Box mounted at `/mnt/storage`. Make these and the `files` fields empty and local storage stands in; one that is set but missing from 1Password stops the setup |
 | `server_N_files_user`, `_host`, `_pass` | The Storage Box sub-account mounted at `/mnt/public` for FileBrowser. Required beside a Storage Box when FileBrowser is deployed |
 | `server_N_tailscale_auth_key` | Joins the server to your tailnet, where every service is served. Required for the `day0` stage. See [Prepare Tailscale](../setup/remote-server.md#prepare-tailscale) |
 | `server_N_vm` | The name of the local test guest this entry points at. Unset for a real host |

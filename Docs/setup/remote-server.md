@@ -73,13 +73,13 @@ server_0_port = 22
 server_0_user = you
 server_0_key_filepath = /home/you/.ssh/id_ed25519
 server_0_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/tailscale_auth_key
-server_0_storage_user = u123456
-server_0_storage_host = u123456.your-storagebox.de
+server_0_storage_user = op://Personal/JoyBox/UserData.Servers/server_0_storage_user
+server_0_storage_host = op://Personal/JoyBox/UserData.Servers/server_0_storage_host
 server_0_storage_pass = op://Personal/JoyBox/UserData.Servers/server_0_storage_pass
 ```
 
-Order the server with `~/.ssh/id_ed25519.pub` as its root key. Leave the `storage` fields out if
-you have no Storage Box. The fields are described in
+Order the server with `~/.ssh/id_ed25519.pub` as its root key. If you have no
+Storage Box, make the `storage` and `files` fields empty. The fields are described in
 [Configuration](../reference/configuration.md#provisioning); keep the passwords in 1Password with
 [Secrets](../reference/secrets.md).
 

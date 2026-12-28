@@ -109,11 +109,12 @@ def _get_missing_day0_settings(server, prefix, components):
         ("files_pass", server.has_files_account(), server.get_files_password())]:
         if is_used and not value:
             missing.append("%s_%s" % (prefix, field))
+    missing += server.get_unread_storage_fields()
     if server.has_storage_box() and (not components or "filebrowser" in components):
         for field, value in [("user", server.get_files_user()), ("host", server.get_files_host())]:
             if not value:
                 missing.append("%s_files_%s" % (prefix, field))
-    return missing
+    return sorted(set(missing), key = missing.index)
 
 # Find what an entry is missing before anything touches the target; no components means all
 def get_missing_settings(server, stages, components = None):

@@ -129,6 +129,21 @@ class ServerInfo:
     def has_files_account(self):
         return bool(self.files_user and self.files_host)
 
+    # Storage fields that are set but could not be read, as when 1Password has no such entry;
+    # taken as unset, they would put local storage where the Storage Box belongs
+    def get_unread_storage_fields(self):
+        fields = {
+            "storage_user": self.storage_user,
+            "storage_host": self.storage_host,
+            "storage_pass": self.storage_password,
+            "files_user": self.files_user,
+            "files_host": self.files_host,
+            "files_pass": self.files_password,
+        }
+        names = {"server_%s_%s" % (self.server_index, field): value for field, value in fields.items()}
+        return [name for name, value in names.items()
+            if not value and settings.get_raw_value(SECTION, name, default_value = "", throw_exception = False)]
+
     # Check if this entry names a server at all
     def is_configured(self):
         return bool(self.host)

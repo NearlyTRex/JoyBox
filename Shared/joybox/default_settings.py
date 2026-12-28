@@ -198,14 +198,14 @@ ini_defaults["UserData.Servers"]["server_0_pass"] = get_secret_reference("UserDa
 ini_defaults["UserData.Servers"]["server_0_key_filepath"] = ""
 # Local test guest this entry points at (testvm's name, e.g. joybox-test); empty for a real host
 ini_defaults["UserData.Servers"]["server_0_vm"] = ""
-# Storage Box mounted at /mnt/storage; leave empty to use local storage instead
-ini_defaults["UserData.Servers"]["server_0_storage_user"] = ""
-ini_defaults["UserData.Servers"]["server_0_storage_host"] = ""
-ini_defaults["UserData.Servers"]["server_0_storage_pass"] = ""
+# Storage Box mounted at /mnt/storage; make these and the files fields empty to use local storage instead
+ini_defaults["UserData.Servers"]["server_0_storage_user"] = get_secret_reference("UserData.Servers", "server_0_storage_user")
+ini_defaults["UserData.Servers"]["server_0_storage_host"] = get_secret_reference("UserData.Servers", "server_0_storage_host")
+ini_defaults["UserData.Servers"]["server_0_storage_pass"] = get_secret_reference("UserData.Servers", "server_0_storage_pass")
 # Storage Box sub-account mounted at /mnt/public for FileBrowser, limited to its own folder
-ini_defaults["UserData.Servers"]["server_0_files_user"] = ""
-ini_defaults["UserData.Servers"]["server_0_files_host"] = ""
-ini_defaults["UserData.Servers"]["server_0_files_pass"] = ""
+ini_defaults["UserData.Servers"]["server_0_files_user"] = get_secret_reference("UserData.Servers", "server_0_files_user")
+ini_defaults["UserData.Servers"]["server_0_files_host"] = get_secret_reference("UserData.Servers", "server_0_files_host")
+ini_defaults["UserData.Servers"]["server_0_files_pass"] = get_secret_reference("UserData.Servers", "server_0_files_pass")
 # Auth key joining the server to the tailnet everything on it is served on
 ini_defaults["UserData.Servers"]["server_0_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "tailscale_auth_key")
 # Server 1: the local test guest, at the address reserved for its fixed MAC on libvirt's default network
