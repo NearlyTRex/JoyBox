@@ -229,8 +229,10 @@ saves. For computer games:
 - **Epic, GOG and Amazon:** files missing from the game are put back from the newest archive in the
   local locker, into Heroic's install folder and prefix. A file already there is never overwritten.
   A save you deleted in the game can come back if the newest archive still has it.
+
 - **When Heroic's cloud sync is on for a game**, nothing is restored, so a restored file can't pass
   for newer than the cloud's copy. Heroic leaves the sync off by default and has none for Amazon.
+
 - **Steam:** the same is done for games Steam Cloud keeps no saves for, into the install folder and
   the game's Proton prefix. This goes by `cloud_saves` in the game's JSON:
 
