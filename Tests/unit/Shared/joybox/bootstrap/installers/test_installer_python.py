@@ -217,8 +217,7 @@ def test_install_creates_missing_venv_then_installs_specs(isolated_settings):
     assert python.install()
 
     assert connection.ran("-m venv", os.path.expandvars("$HOME/.venv"))
-    assert connection.ran("install --upgrade rich")
-    assert connection.ran("install --upgrade git+https://x.test/x")
+    assert connection.ran("install --upgrade", "rich git+https://x.test/x")
 
 
 def test_install_uses_configured_venv_dir(isolated_settings):
@@ -253,11 +252,11 @@ def test_joybox_failure_fails_install(isolated_settings):
 
 
 def test_package_failure_fails_install(isolated_settings):
-    python, connection = with_packages([{"id": "rich", "name": "Rich"}, "lxml"], return_codes = {"--upgrade rich": 1})
+    python, connection = with_packages(["rich", AIDER], return_codes = {"--upgrade --editable": 1})
     connection.existing_paths.add(os.path.expandvars("$HOME/.venv"))
     assert not python.install()
 
-    assert not connection.ran("--upgrade lxml")
+    assert not connection.ran("--upgrade aider-chat")
 
 
 def test_install_package_accepts_a_plain_name(isolated_settings):
@@ -430,3 +429,32 @@ def test_on_windows_uninstall_has_no_links_to_remove(isolated_settings, monkeypa
 
     assert python.uninstall_isolated_package(AIDER)
     assert connection.removed_paths == [venv]
+
+
+###########################################################
+# Updating
+#
+# One pip run upgrades the shared venv, so the versions it picks suit every
+# package in it.
+###########################################################
+
+def test_update_upgrades_everything_in_one_run(isolated_settings, tmp_path, monkeypatch):
+    build_in_checkout(tmp_path, monkeypatch, [])
+    python, connection = with_packages(
+        ["rich", {"id": "x", "spec": "git+https://x.test/x"}, AIDER],
+        command_output = {"list --format=freeze": "coverage==7.18.0\nother==1.0\nrich==15.0+local\n"})
+
+    assert python.update()
+
+    assert [command[1:] for command in connection.commands if "install" in command] == [
+        ["install", "--upgrade", "--editable", str(tmp_path) + "[dev,decompiler]",
+            "coverage>=7.18.0", "rich>=15.0", "rich", "git+https://x.test/x"],
+        ["install", "--upgrade", "aider-chat"]]
+    assert connection.ran(os.path.join(aider_bin(), "pip3"), "install --upgrade aider-chat")
+
+
+@pytest.mark.parametrize("failing", ["--editable", "aider-chat"])
+def test_a_failed_upgrade_fails_the_update(isolated_settings, failing):
+    python, _ = with_packages(["rich", AIDER], return_codes = {failing: 1})
+
+    assert not python.update()

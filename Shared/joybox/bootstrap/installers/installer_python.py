@@ -42,6 +42,20 @@ def get_requirement_names(lines):
             names.add(get_requirement_name(line))
     return names
 
+# The pip install arguments for a checkout of joybox, editable with its extras
+def get_joybox_spec(repo_dir):
+    return ["--editable", repo_dir + "[%s]" % ",".join(JOYBOX_EXTRAS)]
+
+# Requirements for the named packages in pip's name==version lines, each at least at that
+# version, as pip may otherwise settle a conflict by moving one back to an older release
+def get_minimum_requirements(installed_lines, names):
+    requirements = []
+    for line in installed_lines:
+        name, _, version = line.strip().partition("==")
+        if version and get_requirement_name(name) in names:
+            requirements.append("%s>=%s" % (name, version.split("+", 1)[0]))
+    return requirements
+
 # Extract what pip install receives for a package: its "spec" when it has one,
 # such as a git URL or local checkout, else its id; pip show still uses the id
 def get_package_spec(pkg):
@@ -166,12 +180,10 @@ class Python(installer.Installer):
             return False
         return self.get_installed_commands() == self.get_declared_commands()
 
-    # pip install the checkout editable with its extras into the main venv; False on failure
+    # pip install the checkout into the main venv; False on failure
     def install_joybox(self):
         logger.log_info(f"Installing joybox from {self.get_repo_dir()}")
-        code = self.connection.run_blocking([
-            self.python_venv_pip_tool, "install", "--editable",
-            self.get_repo_dir() + "[%s]" % ",".join(JOYBOX_EXTRAS)])
+        code = self.connection.run_blocking([self.python_venv_pip_tool, "install"] + get_joybox_spec(self.get_repo_dir()))
         return code == 0
 
     # Whether joybox is an up-to-date editable install and pip show finds every
@@ -193,8 +205,8 @@ class Python(installer.Installer):
             self.get_packages(),
             lambda pkg: self.is_package_installed(installer.get_package_id(pkg), self.get_pip_tool(pkg)))
 
-    # Create the main venv when absent, install joybox into it, then each listed
-    # package, isolated ones in their own venv; False at the first failure
+    # Create the main venv when absent, install joybox into it, then the listed
+    # packages, isolated ones in their own venv; False at the first failure
     def install(self):
         logger.log_info("Installing Python packages")
 
@@ -214,18 +226,24 @@ class Python(installer.Installer):
         if not self.install_joybox():
             logger.log_error("Unable to install joybox")
             return False
+        return self.update()
 
-        # Install packages
-        for pkg in self.get_packages():
-            pkg_id = installer.get_package_id(pkg)
-            pkg_info = installer.get_package_info(pkg)
-            display_name = pkg_info["name"] if pkg_info["name"] != pkg_id else pkg_id
-            if is_isolated_package(pkg):
-                installed = self.install_isolated_package(pkg)
-            else:
-                installed = self.install_package(get_package_spec(pkg))
-            if not installed:
-                logger.log_error(f"Unable to install package {display_name}")
+    # Install or upgrade joybox's requirements and the listed packages in one pip run, so the
+    # versions it picks suit them all, then each isolated package; False on failure
+    def update(self):
+        logger.log_info("Upgrading outdated Python packages")
+        isolated = [pkg for pkg in self.get_packages() if is_isolated_package(pkg)]
+        shared = [pkg for pkg in self.get_packages() if not is_isolated_package(pkg)]
+        listing = self.connection.run_output([self.python_venv_pip_tool, "list", "--format=freeze"]) or ""
+        names = self.get_declared_requirement_names() | get_requirement_names(map(installer.get_package_id, shared))
+        requirements = get_minimum_requirements(listing.splitlines(), names)
+        specs = [part for pkg in shared for part in get_package_spec(pkg)]
+        if not self.install_package(get_joybox_spec(self.get_repo_dir()) + requirements + specs):
+            logger.log_error("Unable to upgrade the Python packages")
+            return False
+        for pkg in isolated:
+            if not self.install_isolated_package(pkg):
+                logger.log_error(f"Unable to upgrade package {installer.get_package_info(pkg)['name']}")
                 return False
         return True
 

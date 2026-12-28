@@ -54,11 +54,14 @@ python[constants.EnvironmentType.LOCAL_UBUNTU] += [
     {"id": "GitPython", "name": "GitPython", "description": "Git repository interface", "category": "Dev"},
     {"id": "keystone-engine", "name": "Keystone", "description": "Assembler framework", "category": "Dev"},
     {"id": "pip", "name": "pip", "description": "Python package installer", "category": "Dev"},
+    {"id": "pip-audit", "name": "pip-audit", "description": "Python dependency vulnerability scanner", "category": "Dev"},
     {"id": "pipenv", "name": "Pipenv", "description": "Python dev workflow tool", "category": "Dev"},
     {"id": "pyghidra", "name": "PyGhidra", "description": "Ghidra Python bindings", "category": "Dev"},
     {"id": "ruff", "name": "Ruff", "description": "Python linter", "category": "Dev"},
     {"id": "rumdl", "name": "rumdl", "description": "Markdown linter", "category": "Dev"},
     {"id": "wheel", "name": "Wheel", "description": "Python wheel packaging", "category": "Dev"},
+    {"id": "yamllint", "name": "yamllint", "description": "YAML linter", "category": "Dev"},
+    {"id": "zizmor", "name": "zizmor", "description": "GitHub Actions security linter", "category": "Dev"},
 
     # GUI
     {"id": "PyQt5", "name": "PyQt5", "description": "Qt5 bindings for Python", "category": "GUI"},

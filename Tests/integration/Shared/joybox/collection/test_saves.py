@@ -8,6 +8,7 @@ import pytest
 # Local imports
 from joybox import config
 from joybox.collection import saves
+from file_helpers import write_files
 
 pytestmark = [
     pytest.mark.integration,
@@ -37,6 +38,12 @@ class FakeGameInfo:
 
     def get_save_dir(self):
         return self.save_dir
+
+    def get_general_save_dir(self):
+        return os.path.join(os.path.dirname(self.save_dir), config.SaveType.GENERAL.val())
+
+    def get_store_paths(self):
+        return []
 
     def get_local_save_dir(self):
         return self.local_save_dir
@@ -158,13 +165,12 @@ def test_an_explicit_save_directory_is_used(tmp_path, game):
 
 
 def test_a_computer_save_excludes_its_prefix_directories(tmp_path, game):
-    # The wine and sandboxie trees are the prefix, not the save.
+    # The wine and sandboxie trees are the prefix, not the save, which is in the General folder beside them.
+    root = tmp_path / "computer"
     game.category = config.Category.COMPUTER
-    for save_type in [config.SaveType.WINE, config.SaveType.SANDBOXIE]:
-        nested = os.path.join(game.get_save_dir(), save_type.val())
-        os.makedirs(nested, exist_ok = True)
-        with open(os.path.join(nested, "prefix.dat"), "wb") as handle:
-            handle.write(b"prefix data")
+    game.save_dir = str(root / config.SaveType.WINE.val())
+    write_files(root, *["%s/prefix.dat" % save_type.val() for save_type in [config.SaveType.WINE, config.SaveType.SANDBOXIE]])
+    write_files(root, "%s/slot1.sav" % config.SaveType.GENERAL.val())
 
     assert saves.pack_save(game) is True
 

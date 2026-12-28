@@ -22,7 +22,7 @@
 #   JOYBOX_REF    branch/tag/commit to use    (default: main)
 #
 # Re-running is safe: an existing checkout is fast-forwarded and bootstrap.py skips
-# anything already installed.
+# anything already installed, except that it upgrades the Python packages in ~/.venv.
 
 set -euo pipefail
 

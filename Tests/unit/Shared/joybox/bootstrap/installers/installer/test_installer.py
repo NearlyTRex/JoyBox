@@ -21,9 +21,10 @@ def test_the_base_does_not_claim_a_successful_action():
     assert base.uninstall() is False
 
 
-def test_the_base_backup_and_restore_are_harmless():
+def test_the_base_update_backup_and_restore_are_harmless():
     base, connection = build()
 
+    assert base.update() is True
     assert base.backup() is True
     assert base.restore() is True
     assert connection.calls == []

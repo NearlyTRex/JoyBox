@@ -103,6 +103,13 @@ def test_a_refused_saved_password_falls_back_to_the_browser_without_the_password
     assert ran == [("--login", True), ("--browser-login", False)]
 
 
+def test_without_lgogdownloader_there_is_nothing_to_sign_in(gog_store, tools, recording_command):
+    tools["programs"]["LGOGDownloader"] = None
+
+    assert gog_store.login_lgog_downloader() is False
+    assert recording_command.calls == []
+
+
 def test_a_failed_browser_login_fails(gog_store, tools, recording_command):
     recording_command.returncode = 1
 
@@ -229,6 +236,14 @@ def test_a_login_uses_heroics_sign_in(gog_store, handover, logins):
 
     assert gog_store.is_logged_in() is True
     assert logins == []
+
+
+def test_a_second_login_does_nothing(gog_store, handover):
+    gog_store.login()
+    handover["credentials"] = None
+
+    assert gog_store.login() is True
+    assert len(handover["asked"]) == 1
 
 
 @pytest.mark.parametrize("status, signed_in", [(0, True), (1, False)])

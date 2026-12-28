@@ -72,6 +72,14 @@ def test_a_game_reads_its_json_contents(game):
     assert game.get_store_appid("steam") == "220"
 
 
+def test_a_game_reads_what_the_stores_cloud_keeps(game_tree):
+    steam = {"steam": {"appid": "220", "cloud_saves": "config"}, "gog": {"cloud_saves": "none"}}
+    game = gameinfo.GameInfo(json_file = write_game(game_tree, steam))
+
+    assert game.get_store_cloud_saves("steam") == "config"
+    assert game.get_store_cloud_saves("gog") == "none"
+
+
 def test_a_game_without_a_json_file_cannot_be_built(game_tree, tmp_path):
     with pytest.raises(FileNotFoundError):
         gameinfo.GameInfo(json_file = str(tmp_path / "absent.json"))

@@ -146,6 +146,17 @@ def test_each_location_appears_once(store_game, store):
     assert len(entries) == len({entry["full"] for entry in entries})
 
 
+def test_only_a_computer_game_saves_in_the_general_folder(store_game, store):
+    store_game.store_paths = [PROFILE + "/Hades"]
+    general_save = store_game.get_general_save_dir() + "/Hades"
+
+    assert general_save in [entry["full"] for entry in saves.get_store_path_entries(store_game)]
+
+    store.translation_map[PROFILE].remove(store_game.get_general_save_dir())
+    store_game.category = config.Category.NINTENDO
+    assert general_save not in [entry["full"] for entry in saves.get_store_path_entries(store_game)]
+
+
 def test_a_game_without_recorded_paths_has_no_entries(store_game, store):
     store_game.store_paths = None
 
@@ -424,7 +435,7 @@ def test_the_stores_own_install_folder_comes_first(tmp_path, dos_game, store, pa
     assert packing[0][0]["files"] == ["General/GameData/SAVE/slot"]
 
 
-@pytest.mark.parametrize("installdir", [None, "DOS_MAIN_ROOT/C/MISSING", "gw2", "dos_main_root/c/gw2"])
+@pytest.mark.parametrize("installdir", [None, "DOS_MAIN_ROOT/C/MISSING", "gw2", "dos_main_root/c/gw2", "DOS_MAIN_ROOT/C/GW2/GW2.EXE"])
 def test_a_missing_or_wrong_installdir_is_found_by_searching_the_cache(tmp_path, dos_game, installdir):
     dos_game.installdir = installdir
     write_files(tmp_path / "cache", "Program Files/Tool/tool.exe")
@@ -549,6 +560,24 @@ def test_unpacking_puts_in_install_saves_back_without_overwriting(tmp_path, loca
     assert (folder / "HOME_001.SAV").read_bytes() == b"data"
 
 
+def test_unpacking_a_save_without_in_install_files_leaves_the_install_alone(tmp_path, local_game, fake_archive):
+    (tmp_path / "saves" / "General").mkdir()
+
+    assert saves.unpack_save(local_game) is True
+
+    assert tree(tmp_path / "cache/MS-DOS/C/GW2") == ["GW2.DAT", "GW2.EXE", "HOME_001.SAV", "home_002.sav"]
+
+
+def test_an_unpack_that_cannot_refill_the_install_fails(tmp_path, local_game, fake_archive, monkeypatch):
+    def extract_archive(archive_file, extract_dir, **kwargs):
+        write_files(tmp_path / "saves/General/GameData", "HOME_003.SAV")
+        return True
+    fake_archive.extract_archive = extract_archive
+    monkeypatch.setattr(filebulk, "smart_copy", lambda **kwargs: False)
+
+    assert saves.unpack_save(local_game) is False
+
+
 def test_a_general_folder_with_files_is_never_unpacked_over(tmp_path, local_game):
     write_files(tmp_path / "saves/General", "Documents/one.sav")
 
@@ -650,6 +679,29 @@ def test_a_failed_restore_is_reported(store_game, restorable, monkeypatch):
     monkeypatch.setattr(filebulk, "smart_copy", lambda **kwargs: False)
 
     assert saves.restore_store_game_save(store_game) is False
+
+
+def test_an_archive_that_cannot_be_extracted_is_reported(tmp_path, store_game, restorable, monkeypatch):
+    monkeypatch.setattr(saves.archive, "extract_archive", lambda **kwargs: False)
+
+    assert saves.restore_store_game_save(store_game) is False
+    assert not (tmp_path / "game").exists()
+
+
+def test_no_temporary_directory_fails_the_restore(store_game, restorable, monkeypatch):
+    monkeypatch.setattr(saves.fileops, "create_temporary_directory", lambda **kwargs: (False, None))
+
+    assert saves.restore_store_game_save(store_game) is False
+    assert restorable == []
+
+
+def test_archived_files_outside_the_general_folder_are_left_out(tmp_path, store_game, restorable):
+    write_files(tmp_path / "source", "Wine/drive_c/six")
+
+    assert saves.restore_store_game_save(store_game) is True
+
+    restored = [name for folder in ("game", "public", "user") for name in tree(tmp_path / folder)]
+    assert restored == ["Save/ONE.SAV", "two", "Documents/General/three"]
 
 
 def test_in_install_saves_archived_under_the_stores_folder_go_back_to_the_install(tmp_path, store_game, restorable):

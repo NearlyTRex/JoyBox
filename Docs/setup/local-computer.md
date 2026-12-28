@@ -68,7 +68,8 @@ non-zero. Override the destination or branch with the
 curl -fsSL https://raw.githubusercontent.com/NearlyTRex/JoyBox/main/install.sh | bash -s -- -a setup -t local_ubuntu --components aptget chrome
 ```
 
-Re-running is safe: the checkout is fast-forwarded and anything already installed is skipped.
+Re-running is safe: the checkout is fast-forwarded and anything already installed is skipped, except
+that the `python` component upgrades the packages in `~/.venv` to their latest versions.
 
 ## The JoyBox commands
 
@@ -138,6 +139,7 @@ python3 bootstrap.py -t local_ubuntu --list-components
 | `claude` | Claude Code CLI |
 | `deno` | Deno JS runtime |
 | `brave` | Brave Browser |
+| `fastfetch` | Fastfetch system information, from its author's PPA |
 | `gh` | GitHub CLI |
 | `gitkraken` | GitKraken |
 | `hermes` | Hermes Agent |
