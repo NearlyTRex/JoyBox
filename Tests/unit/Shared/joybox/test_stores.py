@@ -467,10 +467,10 @@ def test_a_store_without_its_settings_stops_with_the_reason(isolated_settings, m
     import joybox.stores as stores
     errors = []
     monkeypatch.setattr(stores.logger, "log_error", lambda message, quit_program = False: errors.append((message, quit_program)))
-    isolated_settings.set_value("UserData.Epic", "epic_username", "")
+    isolated_settings.set_value("UserData.GOG", "gog_platform", "")
 
-    assert stores.get_store_by_type(config.StoreType.EPIC) is None
-    assert errors == [("Unable to set up the Epic store: Ini file does not have a valid username", True)]
+    assert stores.get_store_by_type(config.StoreType.GOG) is None
+    assert errors == [("Unable to set up the GOG store: Ini file does not have a valid platform", True)]
 
 
 ###########################################################

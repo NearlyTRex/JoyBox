@@ -34,7 +34,7 @@ def test_update_waits_for_the_server_to_answer_again(updating, recording_command
 
 
 def test_update_needs_the_ssh_host(updating, recording_command, tunneled):
-    tunneled["ollama_ssh_host"] = ""
+    tunneled["autoinstall_ssh_host"] = ""
 
     assert actions.action_update() is False
     assert recording_command.ran() is False

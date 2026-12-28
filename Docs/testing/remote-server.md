@@ -36,7 +36,7 @@ server_1_port = 22
 server_1_user = <you>
 server_1_key_filepath = $HOME/.ssh/id_ed25519
 server_1_vm = joybox-test
-server_1_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/tailscale_auth_key
+server_1_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_1_tailscale_auth_key
 ```
 
 - `server_1_vm` is what makes this entry a test guest: the `vm` stage builds or starts

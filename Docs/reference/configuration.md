@@ -73,7 +73,7 @@ Any key type works — ed25519, ECDSA or RSA. `-k` overrides it for a single run
 ```ini
 [UserData.Servers]
 server_0_pass = op://Personal/JoyBox/UserData.Servers/server_0_pass
-server_0_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/tailscale_auth_key
+server_0_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_0_tailscale_auth_key
 server_0_storage_user = op://Personal/JoyBox/UserData.Servers/server_0_storage_user
 server_0_storage_host = op://Personal/JoyBox/UserData.Servers/server_0_storage_host
 server_0_storage_pass = op://Personal/JoyBox/UserData.Servers/server_0_storage_pass

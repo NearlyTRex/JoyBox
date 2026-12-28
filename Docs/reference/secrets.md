@@ -118,25 +118,21 @@ op read 'op://Private/JoyBox/locker_passphrase' | wc -c
 A byte count says it resolved and that the length looks right, without putting the secret on the
 screen or in the scrollback.
 
-## Fields worth converting
+## Which fields are references
+
+Every login, password and API key in a new `~/JoyBox.ini` is already a reference, to a field of
+the same name in the section it is filed under:
+
+```text
+op://Personal/JoyBox/UserData.Kanboard/kanboard_admin_pass
+```
+
+These secrets are optional and start out empty. Use a reference if you fill one in:
 
 | Section | Fields |
 |---------|--------|
-| `UserData.Protection` | `general_passphrase`, `locker_passphrase` |
-| `UserData.Backup` | `backup_age_identity_key` |
-| `UserData.Streaming` | `sunshine_user`, `sunshine_pass` |
-| `UserData.Share` | `locker_*_passphrase`, `locker_*_config`, `locker_*_token` |
-| `UserData.GOG` | `gog_password` |
-| `UserData.Servers` | `server_*_pass`, `server_*_storage_pass`, `server_*_files_pass`, `server_*_tailscale_auth_key` |
-| `UserData.FileBrowser` | `filebrowser_admin_pass`, `filebrowser_totp_secret` |
-| `UserData.Kanboard` | `kanboard_admin_pass` |
-| `UserData.Navidrome` | `navidrome_admin_pass` |
-| `UserData.Audiobookshelf` | `audiobookshelf_admin_pass` |
-| `UserData.FitLog` | `fitlog_pass` |
-| `UserData.Oscar` | `oscar_pass` |
-| `UserData.Autoinstall` | `autoinstall_password_hash`, `autoinstall_username`, `autoinstall_realname` |
-| `Tools.Ollama` | `ollama_ssh_host` (its default reads the `UserData.Autoinstall/autoinstall_ssh_host` field) |
-| `Tools.*` | `github_access_token`, `steam_web_api_key`, `steamgriddb_api_key`, `anthropic_api_key`, `google_search_engine_api_key` |
+| `UserData.Share` | `locker_*_passphrase`, `locker_*_token` |
+| `UserData.Autoinstall` | `autoinstall_password_hash` |
 
 ## How it behaves
 

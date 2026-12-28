@@ -164,3 +164,16 @@ def test_a_pretend_run_writes_nothing(tmp_path):
 
     assert default_settings.create_default_config_file(path, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(path)
+
+
+###########################################################
+# 1Password references
+###########################################################
+
+def test_references_name_their_own_section_and_setting():
+    references = {(section, key): value
+        for section, values in default_settings.ini_defaults.items()
+        for key, value in values.items() if value.startswith("op://")}
+
+    assert references
+    assert references == {(section, key): default_settings.get_secret_reference(section, key) for section, key in references}

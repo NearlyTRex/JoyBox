@@ -56,11 +56,10 @@ class Steam(installs.SteamInstalls):
         if not self.accountname:
             raise RuntimeError("Ini file does not have a valid account name")
 
-        # Get user details
-        self.username = settings.get_value("UserData.Steam", "steam_username")
+        # Get user id
         self.userid = settings.get_required_value("UserData.Steam", "steam_userid")
-        if not self.username or not self.userid:
-            raise RuntimeError("Ini file does not have a valid username")
+        if not self.userid:
+            raise RuntimeError("Ini file does not have a valid user id")
 
         # Get web api key
         self.web_api_key = settings.get_value("UserData.Steam", "steam_web_api_key")
@@ -85,10 +84,6 @@ class Steam(installs.SteamInstalls):
     # The Steam login account name from the settings, used for SteamCMD and DepotDownloader sign-in
     def get_account_name(self):
         return self.accountname
-
-    # The Steam profile name from the settings; the constructor refuses to build without one
-    def get_user_name(self):
-        return self.username
 
     # The configured 64-bit SteamID, or the same account rendered in another SteamIDFormatType
     def get_user_id(self, format_type = None):

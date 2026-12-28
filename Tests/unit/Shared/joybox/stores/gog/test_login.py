@@ -11,11 +11,7 @@ from joybox.stores import gog
 
 
 ###########################################################
-# Saved password
-#
-# LGOGDownloader reads a login.txt beside its config for the email and
-# password; it must exist only while the login runs, readable only by its
-# owner, so the password does not stay on disk.
+# Its own sign-in
 ###########################################################
 
 @pytest.fixture(autouse = True)
@@ -31,76 +27,12 @@ def login_status(monkeypatch):
     return state
 
 
-@pytest.fixture
-def login_file(gog_store, tmp_path):
-    return tmp_path / "config" / "lgogdownloader" / "login.txt"
-
-
-@pytest.fixture
-def seen_login_file(login_file, monkeypatch):
-    seen = []
-
-    def run_interactive_command(cmd, **kwargs):
-        if login_file.exists():
-            seen.append((login_file.read_text(), os.stat(login_file).st_mode & 0o777))
-        else:
-            seen.append(None)
-        return 0
-    monkeypatch.setattr(gog.login.command, "run_interactive_command", run_interactive_command)
-    return seen
-
-
-def test_a_saved_password_is_handed_to_lgogdownloader_while_it_signs_in(gog_store, isolated_settings, tools, seen_login_file, login_file):
-    isolated_settings.set_value("UserData.GOG", "gog_password", "hunter2")
-
-    assert gog_store.login_lgog_downloader() is True
-
-    assert seen_login_file == [("player@joybox.test\nhunter2\n", 0o600)]
-    assert not login_file.exists()
-
-
-def test_the_password_file_is_removed_when_the_login_fails(gog_store, isolated_settings, tools, login_file, monkeypatch):
-    isolated_settings.set_value("UserData.GOG", "gog_password", "hunter2")
-
-    def run_interactive_command(cmd, **kwargs):
-        raise KeyboardInterrupt()
-    monkeypatch.setattr(gog.login.command, "run_interactive_command", run_interactive_command)
-
-    with pytest.raises(KeyboardInterrupt):
-        gog_store.login_lgog_downloader()
-    assert not login_file.exists()
-
-
-def test_without_a_saved_password_lgogdownloader_signs_in_through_the_browser(gog_store, tools, recording_command, login_file):
+def test_lgogdownloader_signs_in_through_the_browser(gog_store, tools, recording_command):
     assert gog_store.login_lgog_downloader() is True
 
     assert [call["cmd"] for call in recording_command.calls] == [
         ["/tools/lgogdownloader", "--browser-login"],
         ["/tools/lgogdownloader", "--check-login-status"]]
-    assert not login_file.exists()
-
-
-def test_a_saved_password_that_works_needs_no_browser(gog_store, isolated_settings, tools, recording_command):
-    isolated_settings.set_value("UserData.GOG", "gog_password", "hunter2")
-
-    assert gog_store.login_lgog_downloader() is True
-
-    assert [call["cmd"] for call in recording_command.calls] == [
-        ["/tools/lgogdownloader", "--login"],
-        ["/tools/lgogdownloader", "--check-login-status"]]
-
-
-def test_a_refused_saved_password_falls_back_to_the_browser_without_the_password_file(gog_store, isolated_settings, tools, login_file, monkeypatch):
-    isolated_settings.set_value("UserData.GOG", "gog_password", "hunter2")
-    ran = []
-
-    def run_interactive_command(cmd, **kwargs):
-        ran.append((cmd[-1], login_file.exists()))
-        return 1 if cmd[-1] == "--login" else 0
-    monkeypatch.setattr(gog.login.command, "run_interactive_command", run_interactive_command)
-
-    assert gog_store.login_lgog_downloader() is True
-    assert ran == [("--login", True), ("--browser-login", False)]
 
 
 def test_without_lgogdownloader_there_is_nothing_to_sign_in(gog_store, tools, recording_command):
@@ -150,21 +82,6 @@ def test_a_browser_login_that_leaves_it_signed_out_fails(gog_store, tools, login
 
     assert logins == ["--browser-login"]
     assert "LGOGDownloader --browser-login finished, but it is not signed in" in caplog.text
-
-
-def test_a_saved_password_login_that_leaves_it_signed_out_falls_back_to_the_browser(gog_store, isolated_settings, tools, logins, login_status, monkeypatch):
-    isolated_settings.set_value("UserData.GOG", "gog_password", "hunter2")
-    codes = iter([1, 0])
-
-    def run_returncode_command(cmd, **kwargs):
-        login_status["calls"].append(cmd)
-        return next(codes)
-    monkeypatch.setattr(gog.login.command, "run_returncode_command", run_returncode_command)
-
-    assert gog_store.login_lgog_downloader() is True
-
-    assert logins == ["--login", "--browser-login"]
-    assert len(login_status["calls"]) == 2
 
 
 def test_a_pretend_login_does_not_check_the_status(gog_store, tools, logins, login_status):

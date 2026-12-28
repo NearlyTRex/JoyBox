@@ -213,12 +213,12 @@ def test_a_new_config_file_asks_only_when_there_is_a_terminal(created, component
 
 def test_recreating_the_config_needs_no_action_and_runs_nothing(created, components, tmp_path, monkeypatch):
     config_file = tmp_path / "JoyBox.ini"
-    config_file.write_text("[Tools.Ollama]\nollama_ssh_host = me@llm\n")
+    config_file.write_text("[UserData.Autoinstall]\nautoinstall_ssh_host = me@llm\n")
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
 
     cli.main(["-t", "local_ubuntu", "--recreate-config", "-c", str(config_file)])
 
-    assert "ollama_ssh_host = me@llm" in config_file.read_text()
+    assert "autoinstall_ssh_host = me@llm" in config_file.read_text()
     assert "[Tools.Sunshine]" in config_file.read_text()
     assert created == []
 

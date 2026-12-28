@@ -1,5 +1,4 @@
 # Imports
-import contextlib
 import json
 import os
 import time
@@ -14,7 +13,6 @@ from joybox import logger
 from joybox import serialization
 from joybox import fileops
 from joybox import paths
-from joybox import settings
 from joybox import webrequests
 
 # Page LGOGDownloader opens with a Galaxy token to start its gog.com session
@@ -72,8 +70,8 @@ class GogLogin(heroic.HeroicStoreBase):
                 (paths.join_paths(self.get_lgog_config_dir(), "cookies.txt"), cookies),
                 (tokens_file, json.dumps(credentials))))
 
-    # Sign LGOGDownloader in with the saved password, else through the browser, where the
-    # user logs in and pastes back the page it lands on; GOG often refuses scripted logins
+    # Sign LGOGDownloader in through the browser, where the user logs in and pastes back
+    # the page it lands on; GOG often refuses scripted logins
     def login_lgog_downloader(
         self,
         flags = runoptions.CallFlags()):
@@ -82,13 +80,6 @@ class GogLogin(heroic.HeroicStoreBase):
         gog_tool = programs.find_tool_program("LGOGDownloader")
         if not gog_tool:
             return False
-
-        # Try the saved password first
-        with self.lgog_login_file(flags = flags) as has_password:
-            if has_password:
-                if self.run_lgog_login(gog_tool, "--login", flags.having(exit_on_failure = False)):
-                    return True
-                logger.log_info("GOG refused the saved password login, so signing in through the browser instead")
 
         # Sign in through the browser
         return self.run_lgog_login(gog_tool, "--browser-login", flags)
@@ -117,26 +108,6 @@ class GogLogin(heroic.HeroicStoreBase):
                 stdin_input = ""),
             flags = runoptions.CallFlags(verbose = flags.verbose))
         return code == 0
-
-    # Hand LGOGDownloader the saved password through its login file for the length of the
-    # block, removing it after; yields whether there was a password to hand it
-    @contextlib.contextmanager
-    def lgog_login_file(self, flags = runoptions.CallFlags()):
-        login_file = paths.join_paths(self.get_lgog_config_dir(), "login.txt")
-        password = settings.get_value("UserData.GOG", "gog_password", throw_exception = False)
-        if not password:
-            logger.log_info("No usable gog_password in [UserData.GOG] of the ini, so signing in through the browser")
-            yield False
-            return
-        fileops.touch_file(
-            src = login_file,
-            contents = "%s\n%s\n" % (self.get_email(), password),
-            private = True,
-            flags = flags.having(exit_on_failure = False))
-        try:
-            yield True
-        finally:
-            fileops.remove_file(login_file, flags = flags.having(exit_on_failure = False))
 
     # Use Heroic's sign-in for LGOGDownloader, else sign LGOGDownloader in by itself
     def login(

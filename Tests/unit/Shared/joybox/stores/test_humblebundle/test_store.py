@@ -15,8 +15,6 @@ from humble_helpers import COOKIE_FILE
 ###########################################################
 
 @pytest.mark.parametrize("field", [
-    "humblebundle_username",
-    "humblebundle_email",
     "humblebundle_platform",
     "humblebundle_install_dir"])
 def test_every_account_setting_is_required(humble_settings, field):
@@ -34,8 +32,6 @@ def test_the_install_dir_expands_variables(humble_settings, tmp_path, monkeypatc
 
 
 def test_the_account_comes_from_settings(humble_store, tmp_path):
-    assert humble_store.get_user_name() == "player"
-    assert humble_store.get_email() == "player@joybox.test"
     assert humble_store.get_preferred_platform() == "windows"
     assert humble_store.get_install_dir() == str(tmp_path / "humble")
 

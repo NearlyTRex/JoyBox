@@ -18,7 +18,7 @@ HOST = "testuser@192.168.1.15"
 
 
 def make(isolated_settings, host = HOST, port = "11444", **kwargs):
-    isolated_settings.set_value("Tools.Ollama", "ollama_ssh_host", host)
+    isolated_settings.set_value("UserData.Autoinstall", "autoinstall_ssh_host", host)
     isolated_settings.set_value("Tools.Ollama", "ollama_tunnel_port", port)
     connection = RecordingConnection(**kwargs)
     return installers.OllamaTunnel(connection), connection
@@ -158,4 +158,4 @@ def test_making_the_component_reads_no_setting(isolated_settings, monkeypatch):
 
     installers.OllamaTunnel(RecordingConnection())
 
-    assert "ollama_ssh_host" not in read
+    assert "autoinstall_ssh_host" not in read

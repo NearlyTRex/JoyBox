@@ -73,14 +73,6 @@ class StoreIdentity:
     def get_account_name(self) -> str | None:
         return None
 
-    # Store display user name; None in the base
-    def get_user_name(self) -> str | None:
-        return None
-
-    # Store account email address; None in the base
-    def get_email(self) -> str | None:
-        return None
-
     # Where the store installs games, from the settings; None when it has none
     def get_install_dir(self):
         return self.install_dir

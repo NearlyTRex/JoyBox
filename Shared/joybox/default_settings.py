@@ -207,7 +207,7 @@ ini_defaults["UserData.Servers"]["server_0_files_user"] = get_secret_reference("
 ini_defaults["UserData.Servers"]["server_0_files_host"] = get_secret_reference("UserData.Servers", "server_0_files_host")
 ini_defaults["UserData.Servers"]["server_0_files_pass"] = get_secret_reference("UserData.Servers", "server_0_files_pass")
 # Auth key joining the server to the tailnet everything on it is served on
-ini_defaults["UserData.Servers"]["server_0_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "tailscale_auth_key")
+ini_defaults["UserData.Servers"]["server_0_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "server_0_tailscale_auth_key")
 # Server 1: the local test guest, at the address reserved for its fixed MAC on libvirt's default network
 ini_defaults["UserData.Servers"]["server_1_host"] = "192.168.122.10"
 ini_defaults["UserData.Servers"]["server_1_port"] = "22"
@@ -218,7 +218,7 @@ if platform_info.is_windows_platform():
 else:
     ini_defaults["UserData.Servers"]["server_1_key_filepath"] = "$HOME/.ssh/id_ed25519"
 ini_defaults["UserData.Servers"]["server_1_vm"] = "joybox-test"
-ini_defaults["UserData.Servers"]["server_1_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "tailscale_auth_key")
+ini_defaults["UserData.Servers"]["server_1_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "server_1_tailscale_auth_key")
 
 # UserData.Scraping
 ini_defaults["UserData.Scraping"] = {}
@@ -240,6 +240,7 @@ ini_defaults["UserData.Autoinstall"]["autoinstall_realname"] = get_secret_refere
 ini_defaults["UserData.Autoinstall"]["autoinstall_hostname"] = "ubuntu"
 ini_defaults["UserData.Autoinstall"]["autoinstall_password_hash"] = ""
 ini_defaults["UserData.Autoinstall"]["autoinstall_ssh_keys"] = get_secret_reference("UserData.Autoinstall", "autoinstall_ssh_keys")
+ini_defaults["UserData.Autoinstall"]["autoinstall_ssh_host"] = get_secret_reference("UserData.Autoinstall", "autoinstall_ssh_host")
 ini_defaults["UserData.Autoinstall"]["autoinstall_locale"] = "en_US.UTF-8"
 ini_defaults["UserData.Autoinstall"]["autoinstall_keyboard"] = "us"
 ini_defaults["UserData.Autoinstall"]["autoinstall_timezone"] = "Etc/UTC"
@@ -310,7 +311,6 @@ else:
 
 # UserData.Epic
 ini_defaults["UserData.Epic"] = {}
-ini_defaults["UserData.Epic"]["epic_username"] = get_secret_reference("UserData.Epic", "epic_username")
 if platform_info.is_windows_platform():
     ini_defaults["UserData.Epic"]["epic_install_dir"] = "C:\\Program Files\\Epic Games"
 else:
@@ -318,9 +318,6 @@ else:
 
 # UserData.GOG
 ini_defaults["UserData.GOG"] = {}
-ini_defaults["UserData.GOG"]["gog_username"] = get_secret_reference("UserData.GOG", "gog_username")
-ini_defaults["UserData.GOG"]["gog_email"] = get_secret_reference("UserData.GOG", "gog_email")
-ini_defaults["UserData.GOG"]["gog_password"] = get_secret_reference("UserData.GOG", "gog_password")
 ini_defaults["UserData.GOG"]["gog_platform"] = "windows"
 ini_defaults["UserData.GOG"]["gog_includes"] = "i,e"
 ini_defaults["UserData.GOG"]["gog_excludes"] = ""
@@ -331,8 +328,6 @@ else:
 
 # UserData.HumbleBundle
 ini_defaults["UserData.HumbleBundle"] = {}
-ini_defaults["UserData.HumbleBundle"]["humblebundle_username"] = get_secret_reference("UserData.HumbleBundle", "humblebundle_username")
-ini_defaults["UserData.HumbleBundle"]["humblebundle_email"] = get_secret_reference("UserData.HumbleBundle", "humblebundle_email")
 ini_defaults["UserData.HumbleBundle"]["humblebundle_platform"] = "windows"
 if platform_info.is_windows_platform():
     ini_defaults["UserData.HumbleBundle"]["humblebundle_install_dir"] = "C:\\Program Files (x86)\\Humble Bundle"
@@ -377,7 +372,6 @@ else:
 # UserData.Steam
 ini_defaults["UserData.Steam"] = {}
 ini_defaults["UserData.Steam"]["steam_accountname"] = get_secret_reference("UserData.Steam", "steam_accountname")
-ini_defaults["UserData.Steam"]["steam_username"] = get_secret_reference("UserData.Steam", "steam_username")
 ini_defaults["UserData.Steam"]["steam_userid"] = get_secret_reference("UserData.Steam", "steam_userid")
 ini_defaults["UserData.Steam"]["steam_web_api_key"] = get_secret_reference("UserData.Steam", "steam_web_api_key")
 ini_defaults["UserData.Steam"]["steam_platform"] = "windows"
@@ -436,7 +430,6 @@ ini_defaults["Tools.Ollama"] = {}
 ini_defaults["Tools.Ollama"]["ollama_api_base"] = "http://localhost:11444"
 ini_defaults["Tools.Ollama"]["ollama_gpu_vram_mb"] = ""
 ini_defaults["Tools.Ollama"]["ollama_system_ram_mb"] = ""
-ini_defaults["Tools.Ollama"]["ollama_ssh_host"] = get_secret_reference("UserData.Autoinstall", "autoinstall_ssh_host")
 ini_defaults["Tools.Ollama"]["ollama_tunnel_port"] = "11444"
 
 # Tools.Sunshine

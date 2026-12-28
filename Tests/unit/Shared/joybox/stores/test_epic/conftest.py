@@ -19,7 +19,6 @@ if _here not in sys.path:
 def epic_store(isolated_settings, tmp_path):
     install_dir = tmp_path / "epic"
     install_dir.mkdir()
-    isolated_settings.set_value("UserData.Epic", "epic_username", "player")
     isolated_settings.set_value("UserData.Epic", "epic_install_dir", str(install_dir))
     return epic.Epic()
 

@@ -58,16 +58,6 @@ class HumbleBundle(storebase.StoreBase):
     def __init__(self):
         super().__init__()
 
-        # Get username
-        self.username = settings.get_value("UserData.HumbleBundle", "humblebundle_username")
-        if not self.username:
-            raise RuntimeError("Ini file does not have a valid username")
-
-        # Get email
-        self.email = settings.get_value("UserData.HumbleBundle", "humblebundle_email")
-        if not self.email:
-            raise RuntimeError("Ini file does not have a valid email")
-
         # Get platform
         self.platform = settings.get_value("UserData.HumbleBundle", "humblebundle_platform")
         if not self.platform:
@@ -83,14 +73,6 @@ class HumbleBundle(storebase.StoreBase):
     # The download platform (windows, linux, mac...) from the settings, used to filter listings and builds
     def get_preferred_platform(self):
         return self.platform
-
-    # The Humble Bundle username from the settings; the constructor refuses to build without one
-    def get_user_name(self):
-        return self.username
-
-    # The Humble Bundle account email from the settings; the constructor refuses to build without one
-    def get_email(self):
-        return self.email
 
     # Check if purchases can be imported
     def can_import_purchases(self):

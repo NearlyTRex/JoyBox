@@ -90,7 +90,7 @@ def game_tree(tmp_path, monkeypatch):
 # An Ollama server reached through an SSH tunnel's local end
 @pytest.fixture
 def tunneled(monkeypatch):
-    values = {"ollama_ssh_host": "testuser@llm"}
+    values = {"autoinstall_ssh_host": "testuser@llm"}
     monkeypatch.setattr(
         server.settings, "get_value",
         lambda section, field, default_value = None, throw_exception = True: values.get(field, default_value))
