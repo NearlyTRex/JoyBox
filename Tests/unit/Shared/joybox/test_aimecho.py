@@ -1,5 +1,4 @@
 # Imports
-import hashlib
 import runpy
 import socket
 import struct
@@ -19,7 +18,6 @@ from joybox import aimecho
 # automatic reply is not answered, or two of them could go on forever.
 ###########################################################
 
-KEY = b"123456"
 COOKIE = b"session-cookie"
 ADDRESS = ("oscar", 5190)
 FRAGMENTS = b"\x05\x01\x00\x01\x01\x01\x01\x00\x09\x00\x02\x00\x00\x26\x03\x00\x21"
@@ -57,7 +55,6 @@ class Server:
         self.connections = iter([client for client, _ in self.pairs])
         self.accepted = iter([server for _, server in self.pairs])
         self.received = []
-        self.login = (aimecho.KEY_RESPONSE, struct.pack(">H", len(KEY)) + KEY)
         self.result = aimecho.pack_tlv(aimecho.TLV_COOKIE, COOKIE)
         self.session = []
 
@@ -82,11 +79,7 @@ class Server:
 
     def serve(self):
         client, stream = self.accept()
-        self.read(stream)
-        self.send_message(client, *self.login)
-        if self.login[0] == aimecho.KEY_RESPONSE:
-            self.read(stream)
-            self.send_message(client, aimecho.LOGIN_RESPONSE, self.result)
+        self.send(client, aimecho.FRAME_SIGNOFF, self.result)
         stream.close()
         client.close()
         if self.session:
@@ -113,21 +106,17 @@ def server(monkeypatch):
             end.close()
 
 
-def test_the_password_is_proven_without_sending_it(server):
+def test_signing_in_gives_the_session_cookie(server):
     server.start()
 
     assert aimecho.sign_in(ADDRESS, "EchoBot", "hunter2") == COOKIE
-    login = server.received[2][1]
-    assert hashlib.md5(KEY + b"hunter2" + aimecho.PASSWORD_SALT, usedforsecurity = False).digest() in login
-    assert b"hunter2" not in login
+    [(_, login)] = server.received
+    assert login == (aimecho.FLAP_VERSION + aimecho.pack_tlv(aimecho.TLV_SCREEN_NAME, b"EchoBot")
+        + aimecho.pack_tlv(aimecho.TLV_PASSWORD, b"hunter2"))
 
 
-@pytest.mark.parametrize("stage", ["name", "password"])
-def test_a_refused_sign_in_says_so(server, stage):
-    refusal = aimecho.pack_tlv(aimecho.TLV_ERROR, b"\0\5")
-    if stage == "name":
-        server.login = (aimecho.LOGIN_RESPONSE, refusal)
-    server.result = refusal
+def test_a_refused_sign_in_says_so(server):
+    server.result = aimecho.pack_tlv(aimecho.TLV_ERROR, b"\0\5")
     server.start()
 
     with pytest.raises(aimecho.AimError, match = "error 0005"):
@@ -151,7 +140,7 @@ def test_a_session_answers_messages_until_the_server_ends_it(server, monkeypatch
     with pytest.raises(aimecho.AimError, match = "ended the session"):
         aimecho.run_session(ADDRESS, "EchoBot", "hunter2")
 
-    signon, *rest = server.received[3:]
+    signon, *rest = server.received[1:]
     messages = [payload for frame_type, payload in rest if frame_type == aimecho.FRAME_DATA]
     assert COOKIE in signon[1]
     assert [struct.unpack(">HH", payload[:4]) for payload in messages] == [

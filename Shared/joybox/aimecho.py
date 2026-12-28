@@ -5,7 +5,6 @@
 # but Python.
 
 # Imports
-import hashlib
 import logging
 import os
 import select
@@ -37,24 +36,17 @@ HOST_ONLINE = (0x01, 0x03)
 MESSAGE_SEND = (0x04, 0x06)
 MESSAGE_RECEIVED = (0x04, 0x07)
 BUDDY_LIST_IN_USE = (0x13, 0x07)
-LOGIN_REQUEST = (0x17, 0x02)
-LOGIN_RESPONSE = (0x17, 0x03)
-KEY_REQUEST = (0x17, 0x06)
-KEY_RESPONSE = (0x17, 0x07)
 
 # TLV tags of the login and of a message
 TLV_SCREEN_NAME = 0x01
 TLV_COOKIE = 0x06
 TLV_ERROR = 0x08
-TLV_PASSWORD_HASH = 0x25
+TLV_PASSWORD = 0x1339
 TLV_MESSAGE = 0x02
 TLV_AUTO_RESPONSE = 0x04
 
 # Channel of plain instant messages; the others carry invitations and file transfers
 CHANNEL_MESSAGE = 1
-
-# What AIM mixes into a password's hash
-PASSWORD_SALT = b"AOL Instant Messenger (SM)"
 
 # The server refused the sign-in or ended the session
 class AimError(Exception):
@@ -73,10 +65,6 @@ def read_tlvs(data, count = None):
         data = data[4 + length:]
         count = None if count is None else count - 1
     return fields, data
-
-# The hash that proves the password for the key the server handed out
-def hash_password(key, password):
-    return hashlib.md5(key + password.encode() + PASSWORD_SALT, usedforsecurity = False).digest()
 
 # The message that answers a received one with its own content, unread; None for an automatic
 # reply, which could go back and forth forever, and for anything but a plain message
@@ -146,23 +134,20 @@ class AimConnection:
             if frame_type == FRAME_DATA:
                 return struct.unpack(">HH", payload[:4]), payload[10:]
 
-    # The body of the next message of one of the given kinds, and which it was
-    def wait_for(self, *kinds):
+    # The body of the next message of the given kind, passing over any others
+    def wait_for(self, wanted):
         while True:
             kind, body = self.read_message()
-            if kind in kinds:
-                return kind, body
+            if kind == wanted:
+                return body
 
-# Prove the password to the server; the cookie that opens a session
+# Sign in, for the cookie that opens a session. The password goes as it is, which the server
+# allows: it only crosses the private network between their two containers.
 def sign_in(address, user, password):
-    name = pack_tlv(TLV_SCREEN_NAME, user.encode())
-    with AimConnection(address) as connection:
-        connection.send_message(KEY_REQUEST, name)
-        kind, body = connection.wait_for(KEY_RESPONSE, LOGIN_RESPONSE)
-        if kind == KEY_RESPONSE:
-            connection.send_message(LOGIN_REQUEST, name + pack_tlv(TLV_PASSWORD_HASH, hash_password(body[2:], password)))
-            _, body = connection.wait_for(LOGIN_RESPONSE)
-    fields, _ = read_tlvs(body)
+    login = pack_tlv(TLV_SCREEN_NAME, user.encode()) + pack_tlv(TLV_PASSWORD, password.encode())
+    with AimConnection(address, login) as connection:
+        _, answer = connection.read_frame()
+    fields, _ = read_tlvs(answer)
     if TLV_COOKIE not in fields:
         raise AimError("The server refused the sign-in (error %s)" % fields.get(TLV_ERROR, b"").hex())
     return fields[TLV_COOKIE]
@@ -177,7 +162,7 @@ def run_session(address, user, password):
         connection.send_message(CLIENT_ONLINE)
         logging.info("Signed in as %s", user)
         while True:
-            _, body = connection.wait_for(MESSAGE_RECEIVED)
+            body = connection.wait_for(MESSAGE_RECEIVED)
             try:
                 reply = build_reply(body)
             except struct.error:
