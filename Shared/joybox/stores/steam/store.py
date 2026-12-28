@@ -5,6 +5,7 @@ import types
 from joybox import config
 from joybox import runoptions
 from joybox.stores.steam import installs
+from joybox.stores.steam import running
 from joybox import command
 from joybox import commandbase
 from joybox import programs
@@ -350,7 +351,8 @@ class Steam(installs.SteamInstalls):
     # Install
     ############################################################
 
-    # Install or validate the app with SteamCMD for the preferred OS; quits when SteamCMD is missing
+    # Install the app with SteamCMD for the preferred OS; True at once when already installed, and quits
+    # when SteamCMD is missing
     def install(
         self,
         identifier,
@@ -360,6 +362,10 @@ class Steam(installs.SteamInstalls):
         if not self.is_valid_install_identifier(identifier):
             logger.log_warning("Install identifier '%s' was not valid" % identifier)
             return False
+
+        # Check if already installed
+        if self.is_installed(identifier):
+            return True
 
         # Get tool
         steam_tool = None
@@ -379,8 +385,8 @@ class Steam(installs.SteamInstalls):
             "+quit"
         ]
 
-        # Run install command
-        code = command.run_returncode_command(
+        # Run install command on the terminal, where it may ask for a password
+        code = command.run_interactive_command(
             cmd = install_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steam_tool]),
@@ -391,7 +397,8 @@ class Steam(installs.SteamInstalls):
     # Launch
     ############################################################
 
-    # Start the game through the Steam client's rungameid URL; quits when Steam is missing
+    # Start the game through the Steam client's rungameid URL, returning when the game exits and leaving
+    # Steam open; False when the game never starts, and quits when Steam is missing
     def launch(
         self,
         identifier,
@@ -416,13 +423,16 @@ class Steam(installs.SteamInstalls):
             "steam://rungameid/%s" % identifier,
         ]
 
-        # Run launch command
+        # Run launch command, detached as it becomes the Steam client when that is not open yet
         code = command.run_returncode_command(
             cmd = launch_cmd,
-            options = commandbase.create_command_options(
-                blocking_processes = [steam_tool]),
+            options = commandbase.create_command_options(is_daemon = True),
             flags = flags)
-        return code == 0
+        if code != 0:
+            return False
+
+        # Wait for the game to end
+        return flags.pretend_run or running.wait_for_app(identifier, self.get_installed_game_dir(identifier))
 
     ############################################################
     # Download
@@ -498,8 +508,8 @@ class Steam(installs.SteamInstalls):
                 "-remember-password"
             ]
 
-        # Run download command
-        code = command.run_returncode_command(
+        # Run download command on the terminal, where it may ask for a password
+        code = command.run_interactive_command(
             cmd = download_cmd,
             options = commandbase.create_command_options(
                 blocking_processes = [steamdepot_tool]),

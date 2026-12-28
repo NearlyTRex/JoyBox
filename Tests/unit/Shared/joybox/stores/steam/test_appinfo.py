@@ -94,3 +94,13 @@ def test_an_app_is_installed_when_its_manifest_exists(steam_store):
 
     assert steam_store.is_installed("220") is True
     assert steam_store.is_installed("") is False
+
+
+def test_an_app_in_another_library_is_installed(steam_store, tmp_path):
+    library = tmp_path / "library"
+    for steamapps in [library / "steamapps", tmp_path / "steam" / "steamapps"]:
+        steamapps.mkdir(parents = True)
+    (tmp_path / "steam" / "steamapps" / "libraryfolders.vdf").write_text('"path"\t\t"%s"\n' % library)
+    (library / "steamapps" / "appmanifest_220.acf").write_text("")
+
+    assert steam_store.is_installed("220") is True

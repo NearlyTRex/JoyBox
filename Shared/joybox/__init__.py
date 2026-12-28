@@ -5,3 +5,12 @@
 # than maintaining parallel copies. Where behavior legitimately differs by
 # context (e.g. POSIX/SSH vs. Windows command quoting), the variants live here
 # behind a single delegating entrypoint.
+
+# Imports
+import os
+
+# Local imports
+from joybox import hostenvironment
+
+# Before any module reads the home directory, which settings does on import
+hostenvironment.restore_host_variables(os.environ)

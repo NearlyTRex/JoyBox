@@ -5,6 +5,7 @@ import os
 from joybox import cmdline
 from joybox import commandbase
 from joybox import config
+from joybox import hostenvironment
 from joybox import paths
 from joybox import runoptions
 from joybox import sandbox
@@ -35,7 +36,13 @@ def setup_powershell_command(
     new_cmd += cmdline.create_command_list(cmd)
     return (new_cmd, new_options)
 
-# Point the XDG config, cache, data and state dirs at an AppImage's portable .home folder when it has one
+# Record the user's own HOME and XDG dirs in the options' environment, for JoyBox commands to put back
+def pass_down_host_variables(options):
+    for name, value in hostenvironment.get_host_variables(options.get_env()).items():
+        options.set_env_var(name, value)
+
+# Point the XDG config, cache, data and state dirs at an AppImage's portable .home folder when it has one,
+# passing the user's own down for the JoyBox commands it starts
 def setup_appimage_command(
     cmd,
     options = None):
@@ -49,6 +56,7 @@ def setup_appimage_command(
         if cmd_segment.lower().endswith(".appimage"):
             appimage_home_dir = os.path.realpath(cmd_segment + ".home")
             if os.path.exists(appimage_home_dir):
+                pass_down_host_variables(new_options)
                 new_options.set_env_var("XDG_CONFIG_HOME", paths.join_paths(appimage_home_dir, ".config"))
                 new_options.set_env_var("XDG_CACHE_HOME", paths.join_paths(appimage_home_dir, ".cache"))
                 new_options.set_env_var("XDG_DATA_HOME", paths.join_paths(appimage_home_dir, ".local", "share"))

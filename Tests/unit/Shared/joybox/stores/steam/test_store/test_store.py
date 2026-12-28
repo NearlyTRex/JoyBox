@@ -255,7 +255,55 @@ def test_install_passes_every_command_to_steamcmd(steam_store, tools, recording_
         "+quit"]
 
 
-def test_launch_opens_the_steam_url(steam_store, tools, recording_command):
+def test_an_installed_app_is_not_installed_again(steam_store, tools, recording_command, monkeypatch):
+    monkeypatch.setattr(steam_store, "is_installed", lambda identifier: True)
+
+    assert steam_store.install("220") is True
+
+    assert recording_command.calls == []
+
+
+@pytest.mark.parametrize("action", ["install", "download"])
+def test_a_password_prompt_reaches_the_terminal(steam_store, tools, recording_command, monkeypatch, tmp_path, action):
+    # Logged output is read by the line, which holds back a prompt that does not end one
+    ran = []
+    monkeypatch.setattr(steam.store.command, "run_interactive_command", lambda cmd, **kwargs: ran.append(cmd) or 1)
+    args = ("220", storebase.DownloadOutput(folder = str(tmp_path / "out"))) if action == "download" else ("220",)
+
+    assert getattr(steam_store, action)(*args) is False
+
+    assert len(ran) == 1
+    assert recording_command.calls == []
+
+
+@pytest.fixture
+def waits(monkeypatch):
+    state = {"calls": [], "result": True}
+    monkeypatch.setattr(steam.store.running, "wait_for_app", lambda *args: state["calls"].append(args) or state["result"])
+    return state
+
+
+def test_launch_waits_for_the_game_and_not_for_steam(steam_store, tools, recording_command, waits):
+    assert steam_store.launch("220") is True
+
+    options = recording_command.calls[0]["options"]
+    assert options.is_daemon()
+    assert not options.get_blocking_processes()
+    assert waits["calls"] == [("220", "")]
+
+
+def test_a_game_that_never_starts_fails_the_launch(steam_store, tools, recording_command, waits):
+    waits["result"] = False
+
+    assert steam_store.launch("220") is False
+
+
+def test_a_pretend_launch_waits_for_nothing(steam_store, tools, recording_command, waits):
+    assert steam_store.launch("220", flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert waits["calls"] == []
+
+
+def test_launch_opens_the_steam_url(steam_store, tools, recording_command, waits):
     assert steam_store.launch("220") is True
 
     assert recording_command.only() == ["/tools/steam", "steam://rungameid/220"]

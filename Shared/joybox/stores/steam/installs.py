@@ -52,8 +52,9 @@ class SteamInstalls(appinfo.SteamAppInfo):
             logger.log_warning("Install identifier '%s' was not valid" % identifier)
             return False
 
-        # Check for manifest
-        return paths.is_path_file(get_steam_manifest_file(self.get_install_dir(), identifier))
+        # Check for manifest in any library
+        library_dir = find_library_dir(self.get_install_dir(), identifier)
+        return paths.is_path_file(get_steam_manifest_file(library_dir, identifier))
 
     # Folder the app's manifest names, in whichever Steam library holds the manifest; empty when not installed
     def get_installed_game_dir(self, identifier):
