@@ -58,11 +58,12 @@ the first visitor could claim. Passwords can be `op://` references (see
 are written to the app's `.env` in single quotes, so they cannot contain a single quote or a
 newline.
 
-FileBrowser is not on the public site at all: it is served to your tailnet. Its own accounts are the login, each with a
-required authenticator code, and it locks an address out for 15 minutes after 8 failed attempts on
-one account. `filebrowser_totp_secret` encrypts the authenticator seeds in its database; generate it
-with `openssl rand -base64 32` and keep it, since changing it breaks every enrolled code. The OSCAR
-management API uses only the htpasswd login; AIM clients on port 5190 use the screen name.
+FileBrowser is not on the public site at all: it is served to your tailnet. Its own accounts are
+the login, each with a required authenticator code, and it locks an address out for 15 minutes
+after 8 failed attempts on one account. `filebrowser_totp_secret` encrypts the authenticator seeds
+in its database; generate it with `openssl rand -base64 32` and keep it, since changing it breaks
+every enrolled code. The OSCAR management API uses only the htpasswd login; AIM clients on port
+5190 use the screen name.
 
 ## The website
 

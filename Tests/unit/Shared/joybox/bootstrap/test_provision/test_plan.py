@@ -73,6 +73,9 @@ def test_the_file_ui_needs_its_own_account_beside_a_storage_box(entry):
 
     assert provision.get_missing_settings(server(), ["day0"]) == ["server_1_files_user", "server_1_files_host"]
 
+    entry.set_value(SECTION, "server_1_files_user", "u123-sub1")
+    assert provision.get_missing_settings(server(), ["day0"]) == ["server_1_files_host"]
+
 
 def test_a_files_account_needs_its_password(entry):
     entry.set_value(SECTION, "server_1_files_user", "u123-sub1")

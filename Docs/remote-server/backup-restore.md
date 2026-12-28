@@ -93,9 +93,9 @@ During restore the private key is read from your machine, staged on the server's
 or fails.
 
 A recipient that is set but cannot be read, such as when 1Password is locked, stops the backup
-rather than leaving it plain. Leaving `backup_age_recipient` empty keeps the old plain-gzip behaviour, and restore
-detects `.age` by extension — so archives taken before encryption was enabled keep
-restoring unchanged.
+rather than leaving it plain. Leaving `backup_age_recipient` empty keeps the old plain-gzip
+behaviour, and restore detects `.age` by extension — so archives taken before encryption was
+enabled keep restoring unchanged.
 
 > **Store the private key somewhere off-server that you will not lose.** Without it
 > every encrypted backup is unrecoverable. There is no recovery path by design.

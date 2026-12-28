@@ -43,6 +43,7 @@ is not at Hetzner.
 **3. Prepare Tailscale** in its [admin console](https://login.tailscale.com/admin):
 
 - **DNS**: turn on MagicDNS and HTTPS certificates.
+
 - **Access controls**: replace the whole policy in the JSON editor with the one below. It creates
   the server's tag, and lets your devices reach the server but not the other way round, so a
   break-in on the server does not lead to your computers. Put your own login in `tests`:
