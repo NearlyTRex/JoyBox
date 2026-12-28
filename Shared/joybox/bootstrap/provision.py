@@ -190,14 +190,26 @@ class Provisioner:
         finally:
             connection.teardown()
 
-    # Open a login as root for the length of a block. When the server refuses root and the
-    # setup is being rerun, the account's login raised through sudo instead; None for neither
+    # Whether the account finds the server set to refuse root. Asked rather than tried, since
+    # fail2ban counts each refused login and bans this machine after a few
+    def is_root_closed(self):
+        with self.session(self.server.get_user()) as connection:
+            if not connection:
+                return False
+            output = connection.run_output(["sshd", "-T"], sudo = True)
+            return hardening.parse_sshd_settings(output).get("permitrootlogin") == "no"
+
+    # Open a login as root for the length of a block. On a server that refuses root, None, or
+    # the account's login raised through sudo when the setup is being rerun
     @contextlib.contextmanager
     def root_session(self):
-        with self.session("root") as connection:
-            if connection or not self.rerun_setup:
+        if not self.is_root_closed():
+            with self.session("root") as connection:
                 yield connection
-                return
+            return
+        if not self.rerun_setup:
+            yield None
+            return
         user = self.server.get_user()
         with self.session(user) as connection:
             if connection:
@@ -376,7 +388,7 @@ class Provisioner:
     def run_day0(self):
         with self.root_session() as connection:
             if not connection:
-                if not self.rerun_setup and self.can_log_in(self.server.get_user()):
+                if not self.rerun_setup and self.is_root_closed():
                     logger.log_info("root login is closed, so the server is hardened; skipping day-0")
                     return True
                 logger.log_error("root cannot log in to run the day-0 scripts")
@@ -440,7 +452,8 @@ class Provisioner:
         if not self.can_log_in(user):
             logger.log_error("%s cannot log in with its key; refusing to disable the other ways in" % user)
             return False
-        if not self.rerun_setup and not self.can_log_in("root"):
+        was_closed = self.is_root_closed()
+        if was_closed and not self.rerun_setup:
             logger.log_info("root login is already closed; skipping")
             return True
         name = self.server.get_vm_name()
@@ -449,7 +462,7 @@ class Provisioner:
             virtualmachine.snapshot_vm(name, SNAPSHOT_PRE_SSHD, flags = runoptions.CallFlags(verbose = self.flags.verbose))
         if not self._run_sshd_hardening(user):
             return False
-        return self._check_sshd_hardened(user, name)
+        return self._check_sshd_hardened(user, name, was_closed)
 
     # Push the day-0 scripts as root and run the sshd hardening script
     def _run_sshd_hardening(self, user):
@@ -465,9 +478,9 @@ class Provisioner:
             finally:
                 self.remove_day0_scripts(connection, remote_dir)
 
-    # After hardening the account must still log in and root must not; a test
+    # After hardening the account must still log in and root, when it could before, must not; a test
     # guest that lost the account's login is reverted to its pre-sshd snapshot
-    def _check_sshd_hardened(self, user, name):
+    def _check_sshd_hardened(self, user, name, was_closed):
         if not self.can_log_in(user):
             if self.server.is_local_vm():
                 logger.log_error("%s lost its key login; reverting to %s" % (user, SNAPSHOT_PRE_SSHD))
@@ -475,7 +488,7 @@ class Provisioner:
             else:
                 logger.log_error("%s lost its key login; recover through the provider's console" % user)
             return False
-        if self.can_log_in("root"):
+        if not was_closed and self.can_log_in("root"):
             logger.log_error("root can still log in after the sshd hardening")
             return False
         return True

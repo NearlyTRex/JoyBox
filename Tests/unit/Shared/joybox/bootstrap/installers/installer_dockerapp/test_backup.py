@@ -389,3 +389,16 @@ def test_an_uninstalled_app_leaves_the_nightly_backup():
 
     assert app.uninstall()
     assert app.get_nightly_script_path() in app.connection.removed_paths
+
+
+@pytest.mark.requires_binary("bash")
+@pytest.mark.parametrize("mounted, warned", [("/mnt/storage", False), ("/elsewhere", True)])
+def test_only_unmounted_storage_is_warned_about(isolated_settings, tmp_path, mounted, warned):
+    # The app's own directory is never the mount; the storage above the backup root is
+    isolated_settings.set_value("UserData.Backup", "backup_root", "/mnt/storage/Backups")
+    stubs = 'mountpoint() { [ "$2" = "%s" ]; }; mkdir() { :; }; ' % mounted
+    result = subprocess.run(
+        ["bash", "-c", stubs + build_demo(backup_volumes = ["web"]).get_backup_preamble()],
+        capture_output = True, text = True, check = False)
+
+    assert ("Warning: /mnt/storage is not a mount point" in result.stdout) is warned

@@ -24,6 +24,7 @@ class World:
     def __init__(self, logins, tweak = None):
         self.logins = dict(logins)
         self.connections = []
+        self.attempts = []
         self.passwords = []
         self.sudo_password = "example"
         self.tweak = tweak
@@ -44,6 +45,8 @@ class World:
 
         connection = Login()
         connection.username = username
+        self.attempts.append(username)
+        connection.command_output["sshd -T"] = "permitrootlogin %s\n" % ("yes" if self.logins.get("root") else "no")
         if self.tweak:
             self.tweak(connection)
         self.connections.append(connection)

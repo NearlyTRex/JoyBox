@@ -123,8 +123,8 @@ provision_server --server 0 --rerun_setup
 ```
 
 That needs your account's password on the server: `server_0_pass`, or it asks. An account that
-never had one is given one with `passwd`, as root from the provider's console. Docker restarts, so
-the services drop out for a moment.
+never had one is given one with `passwd`, as root from the provider's console. If
+Docker's settings changed it restarts, and the services drop out for a moment.
 
 ## By hand
 

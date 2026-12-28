@@ -105,23 +105,24 @@ class DockerBackupInstaller(installer.Installer):
         return ("docker ps -q --filter label=com.docker.compose.project=%s "
                 "--filter label=com.docker.compose.service=%s | head -n1") % (self.app_name, service)
 
-    # Shell prologue that sets BACKUP_BASE, warns when its parent is not a mount
+    # Shell prologue that sets BACKUP_BASE, warns when the backup root is not on a mount
     # and fails when it is not writable
     def get_backup_preamble(self):
 
         # A silent backup onto an unmounted path fills the root disk instead.
         return """set -euo pipefail
+STORAGE=%s
 BACKUP_BASE=%s
 ls "$BACKUP_BASE" >/dev/null 2>&1 || true
-if ! mountpoint -q "$(dirname "$BACKUP_BASE")" 2>/dev/null; then
-    echo "Warning: $(dirname "$BACKUP_BASE") is not a mount point"
+if ! mountpoint -q "$STORAGE" 2>/dev/null; then
+    echo "Warning: $STORAGE is not a mount point"
 fi
 mkdir -p "$BACKUP_BASE"
 if [ ! -w "$BACKUP_BASE" ]; then
     echo "Error: $BACKUP_BASE is not writable"
     exit 1
 fi
-""" % self.get_backup_dir()
+""" % (os.path.dirname(os.path.dirname(self.get_backup_dir())), self.get_backup_dir())
 
     # Shell script that dumps the database and tars volumes and directories into a
     # timestamped dir, age-encrypted when a recipient is set, then prunes old backups

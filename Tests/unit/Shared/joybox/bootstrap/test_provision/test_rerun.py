@@ -1,3 +1,6 @@
+# Third-party imports
+import pytest
+
 # Local imports
 from joybox.bootstrap import provision
 from provision_helpers import SECTION, World, build, flat
@@ -60,3 +63,29 @@ def test_the_sshd_hardening_can_be_rerun_too(entry):
 
     assert build(world, rerun_setup = True).run_sshd() is True
     assert ran_scripts(world, "deploy") == ["init_sshd.sh"]
+
+
+@pytest.mark.parametrize("rerun_setup", [True, False])
+def test_a_server_that_refuses_root_is_never_asked_to_let_it_in(entry, rerun_setup):
+    # fail2ban bans this machine for an hour after three refusals
+    entry.set_value(SECTION, "server_1_pass", "example")
+    world = hardened_world()
+    provisioner = build(world, rerun_setup = rerun_setup)
+
+    assert provisioner.run_login() and provisioner.run_day0() and provisioner.run_sshd()
+    assert "root" not in world.attempts
+
+
+def test_an_account_that_drops_out_before_sudo_fails(entry):
+    world = hardened_world()
+    provisioner = build(world, rerun_setup = True)
+
+    def connect(username):
+        connection = world.connect(username)
+        connection.try_setup = lambda timeout = 15: len(world.attempts) == 1
+        return connection
+
+    provisioner.build_connection = connect
+
+    assert provisioner.run_day0() is False
+    assert world.passwords == []
