@@ -2,17 +2,21 @@
 import dataclasses
 
 # Local imports
+from joybox import command
+from joybox import commandbase
 from joybox import config
 from joybox import logger
 from joybox import network
 from joybox import paths
 from joybox import prompts
 from joybox import runoptions
-from joybox import settings
 
 ###########################################################
 # GitHub repository archives and fork updates
 ###########################################################
+
+# Host the GitHub CLI has to be signed in to
+GITHUB_HOST = "github.com"
 
 # A GitHub user and the access token to act as them
 @dataclasses.dataclass(frozen = True)
@@ -31,11 +35,24 @@ class ArchiveOptions:
     clone: network.CloneOptions = network.CloneOptions(recursive = False)
     locker_type: str | None = None
 
-# The given GitHub account, with a missing user or token taken from its [UserData.GitHub] setting
-def resolve_github_credentials(account = GithubAccount()):
-    return GithubAccount(
-        username = account.username or settings.get_value("UserData.GitHub", "github_username"),
-        access_token = account.access_token or settings.get_value("UserData.GitHub", "github_access_token"))
+# What a read-only GitHub CLI command prints, run even when pretending; None when it fails.
+# Its output is never logged, since it can be the token.
+def read_github_cli(args, flags = runoptions.CallFlags()):
+    output, code = command.run_command(
+        cmd = ["gh", *args],
+        options = commandbase.create_command_options(include_stderr = False),
+        flags = runoptions.CallFlags(verbose = flags.verbose))
+    return output.strip() or None if code == 0 else None
+
+# The account the GitHub CLI is signed in to, acting for username when one is given;
+# stops the program, saying how to sign in, when it is not signed in
+def get_signed_in_account(username = None, flags = runoptions.CallFlags()):
+    access_token = read_github_cli(["auth", "token", "--hostname", GITHUB_HOST], flags = flags)
+    if access_token:
+        username = username or read_github_cli(["api", "user", "--hostname", GITHUB_HOST, "--jq", ".login"], flags = flags)
+    if not access_token or not username:
+        logger.log_error("Unable to use the GitHub CLI's sign-in; check it with 'gh auth status', and sign in with 'gh auth login'", quit_program = True)
+    return GithubAccount(username, access_token)
 
 # The repository names of a comma-separated list; none for an empty list
 def split_repository_names(repository_names):
@@ -84,16 +101,17 @@ def update_github_forks(github_repositories, account, flags = runoptions.CallFla
         if not success:
             logger.log_warning("Unable to update repository %s" % github_repository.name)
 
-# After an optional preview, archive each of the account's repositories the filter selects into
-# the locker as a zip, or sync each selected fork with its upstream
+# After an optional preview, archive each of the user's repositories the filter selects into
+# the locker as a zip, or sync each selected fork with its upstream; the user is the one the
+# GitHub CLI is signed in as unless given
 def run_github_action(
     action,
-    account = GithubAccount(),
+    github_username = None,
     repository_filter = network.RepositoryFilter(),
     archive_options = ArchiveOptions(),
     show_preview = True,
     flags = runoptions.CallFlags()):
-    account = resolve_github_credentials(account)
+    account = get_signed_in_account(github_username, flags = flags)
     github_repositories = network.get_github_repositories(
         github_user = account.username,
         github_token = account.access_token,

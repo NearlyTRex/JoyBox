@@ -278,11 +278,6 @@ ini_defaults["UserData.GameMic"]["game_mic_allow"] = ""
 ini_defaults["UserData.GameMic"]["game_mic_protect"] = "Discord,WEBRTC VoiceEngine,obs,firefox,chrome,brave,zoom,teams-for-linux"
 ini_defaults["UserData.GameMic"]["game_mic_lock_output"] = "False"
 
-# UserData.GitHub
-ini_defaults["UserData.GitHub"] = {}
-ini_defaults["UserData.GitHub"]["github_username"] = get_secret_reference("UserData.GitHub", "github_username")
-ini_defaults["UserData.GitHub"]["github_access_token"] = get_secret_reference("UserData.GitHub", "github_access_token")
-
 # UserData.HuggingFace
 ini_defaults["UserData.HuggingFace"] = {}
 ini_defaults["UserData.HuggingFace"]["huggingface_publishers"] = "unsloth,ggml-org,lmstudio-community,bartowski"

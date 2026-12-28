@@ -27,8 +27,8 @@ the working tree.
 `Update` asks GitHub to merge the upstream changes into the default branch of each of
 your forks (the merge-upstream API). Repositories that are not forks are skipped.
 
-The username and access token come from `[UserData.GitHub] github_username` and
-`github_access_token` in `~/JoyBox.ini` unless given on the command line.
+It uses the GitHub CLI's sign-in, so run `gh auth login` once first. No GitHub token is
+kept in `~/JoyBox.ini`.
 
 ## Options
 
@@ -37,8 +37,7 @@ The username and access token come from `[UserData.GitHub] github_username` and
 | Option | Description |
 |--------|-------------|
 | `-a, --action <Archive\|Update>` | What to do with each repository: back it up as a zip, or merge upstream into a fork. Default: `Archive`. Allowed: `Archive`, `Update`. |
-| `-u, --github_username <github_username>` | GitHub user whose repositories are used; `[UserData.GitHub] github_username` when omitted. |
-| `-t, --github_access_token <github_access_token>` | GitHub personal access token; `[UserData.GitHub] github_access_token` when omitted. |
+| `-u, --github_username <github_username>` | GitHub user whose repositories are used; the one `gh` is signed in as when omitted. |
 
 ### Output
 
@@ -105,8 +104,8 @@ github_tool -p -v
 
 ## Notes
 
-- The token needs access to private repositories for them to be listed, and write access for
-  `Update`.
+- The sign-in `gh auth login` makes in the browser covers private repositories and `Update`; a token
+  given to it by hand needs the `repo` and `workflow` scopes.
 - Repository names in `--include_repos` and `--exclude_repos` must match exactly, including case.
 - A repository that fails to archive or update is reported and the rest still run.
 - For `Archive`, `--archive_base_dir` must already exist and Git must be installed with

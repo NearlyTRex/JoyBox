@@ -17,8 +17,7 @@ def build_parser():
         arg_type = config.GithubActionType,
         default = config.GithubActionType.ARCHIVE,
         description = "What to do with each repository: back it up as a zip, or merge upstream into a fork")
-    parser.add_string_argument(args = ("-u", "--github_username"), description = "GitHub user whose repositories are used; `[UserData.GitHub] github_username` when omitted")
-    parser.add_string_argument(args = ("-t", "--github_access_token"), description = "GitHub personal access token; `[UserData.GitHub] github_access_token` when omitted")
+    parser.add_string_argument(args = ("-u", "--github_username"), description = "GitHub user whose repositories are used; the one `gh` is signed in as when omitted")
     parser.add_group("Output")
     parser.add_string_argument(
         args = ("-d", "--archive_base_dir"),
@@ -54,7 +53,7 @@ def main():
     # Archive or update the repositories
     githubrepos.run_github_action(
         action = args.action,
-        account = githubrepos.GithubAccount(args.github_username, args.github_access_token),
+        github_username = args.github_username,
         repository_filter = network.RepositoryFilter(
             include_repos = githubrepos.split_repository_names(args.include_repos),
             exclude_repos = githubrepos.split_repository_names(args.exclude_repos)),

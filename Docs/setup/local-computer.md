@@ -140,7 +140,7 @@ python3 bootstrap.py -t local_ubuntu --list-components
 | `deno` | Deno JS runtime |
 | `brave` | Brave Browser |
 | `fastfetch` | Fastfetch system information, from its author's PPA |
-| `gh` | GitHub CLI |
+| `gh` | GitHub CLI; run `gh auth login` afterwards, since `github_tool` uses its sign-in |
 | `gitkraken` | GitKraken |
 | `hermes` | Hermes Agent |
 | `llvm` | Current stable LLVM from apt.llvm.org beside the distribution's clang: `clang++-23`, clang-tidy, clang-format, lld, llvm-cov and libc++ |
