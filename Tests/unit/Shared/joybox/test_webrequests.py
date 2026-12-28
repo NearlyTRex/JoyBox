@@ -14,10 +14,11 @@ real_requests = pytest.importorskip("requests")
 
 class FakeResponse:
 
-    def __init__(self, status_code = 200, payload = None, text = ""):
+    def __init__(self, status_code = 200, payload = None, text = "", content = b""):
         self.status_code = status_code
         self.payload = payload
         self.text = text
+        self.content = content
 
     def json(self):
         if isinstance(self.payload, Exception):
@@ -41,7 +42,7 @@ def requests_module(monkeypatch):
     state = {"response": FakeResponse(), "error": None, "calls": []}
 
     def record(method):
-        def run(url, headers = None, timeout = None, json = None, params = None):
+        def run(url, headers = None, timeout = None, json = None, params = None, allow_redirects = True):
             state["calls"].append({
                 "method": method,
                 "url": url,
@@ -49,6 +50,7 @@ def requests_module(monkeypatch):
                 "headers": headers,
                 "timeout": timeout,
                 "json": json,
+                "allow_redirects": allow_redirects,
             })
             error = state["error"]
             if error is not None:
@@ -375,3 +377,49 @@ def test_an_unreachable_post_endpoint_yields_nothing(requests_module):
     requests_module["error"] = real_requests.ConnectionError("no route to host")
 
     assert webrequests.post_remote_json("https://example.test/api", data = {}) is None
+
+
+###########################################################
+# Cookies
+###########################################################
+
+def make_cookie(name, domain = ".example.test", expires = 1700000000):
+    return types.SimpleNamespace(
+        name = name, value = "v", domain = domain, path = "/", secure = True, expires = expires)
+
+
+def test_response_cookies_are_written_as_a_cookie_file(requests_module):
+    requests_module["response"].cookies = [make_cookie("one"), make_cookie("two", "example.test", None)]
+
+    assert webrequests.get_response_cookies("https://example.test", headers = {"A": "b"}).splitlines() == [
+        "# Netscape HTTP Cookie File",
+        ".example.test\tTRUE\t/\tTRUE\t1700000000\tone\tv",
+        "example.test\tFALSE\t/\tTRUE\t0\ttwo\tv"]
+    assert only_call(requests_module)["headers"] == {"A": "b"}
+    assert only_call(requests_module)["allow_redirects"] is False
+
+
+def test_an_answer_without_usable_cookies_gives_none(requests_module):
+    requests_module["response"].cookies = []
+    assert webrequests.get_response_cookies("https://example.test") == ""
+
+    requests_module["response"] = FakeResponse(status_code = 302)
+    assert webrequests.get_response_cookies("https://example.test") == ""
+
+    requests_module["error"] = real_requests.ConnectionError()
+    assert webrequests.get_response_cookies("https://example.test") == ""
+
+
+###########################################################
+# Bytes
+###########################################################
+
+def test_remote_content_is_the_body_as_bytes(requests_module):
+    requests_module["response"] = FakeResponse(content = b"raw")
+    assert webrequests.get_remote_content("https://example.test") == b"raw"
+
+    requests_module["response"] = FakeResponse(status_code = 404, content = b"raw")
+    assert webrequests.get_remote_content("https://example.test") is None
+
+    requests_module["error"] = real_requests.ConnectionError()
+    assert webrequests.get_remote_content("https://example.test") is None

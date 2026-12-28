@@ -7,6 +7,7 @@ import os.path
 # Local imports
 from joybox import config
 from joybox import runoptions
+from joybox import savefolders
 from joybox.storebase import signin
 from joybox.storebase import web
 from joybox import command
@@ -92,6 +93,14 @@ def get_appdata_path_variants(path):
             for appdata_variant in appdata_variants:
                 variants.append(path.replace(appdata_base, appdata_variant))
     return variants
+
+# Save paths raised to the highest folder safe to archive, told from the manifest's other games;
+# unchanged when no manifest is loaded
+def _raise_save_paths(save_paths, game_names):
+    shared_folders = manifest.get_manifest_instance().get_shared_folders()
+    if shared_folders is None:
+        return save_paths
+    return savefolders.raise_save_paths(save_paths, game_names, shared_folders)
 
 # Base store
 class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
@@ -218,8 +227,8 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         manifest_entry = manifest.get_manifest_instance().find_entry_by_name(name = identifier)
         return [(manifest_entry, config.TOKEN_GAME_INSTALL_DIR)]
 
-    # Merge the manifest matches' save paths and keys into the json and drop C:, store install
-    # dir and store user id paths; returns the json sorted
+    # Merge the manifest matches' save paths and keys into the store's own, raise the paths and
+    # drop unrooted, catch-all, store install dir and store user id ones; returns the json sorted
     def augment_jsondata(
         self,
         json_data,
@@ -237,14 +246,15 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
                 game_paths = list(set(game_paths).union(manifest_entry.get_paths(base_path, store_name = self.MANIFEST_STORE)))
                 game_keys = list(set(game_keys).union(manifest_entry.get_keys()))
 
-        # Remove invalid paths
-        game_paths = [item for item in game_paths if not item.startswith("C:")]
+        # Remove invalid paths; a folder named after the game and the user id is the game's own, one named by the id alone may not be
+        game_paths = _raise_save_paths(game_paths, [json_data.get_value(config.JSON_KEY_STORE_NAME), identifier])
+        game_paths = [item for item in game_paths if storepaths.is_rooted_path(item)]
         game_paths = [item for item in game_paths if config.TOKEN_STORE_INSTALL_DIR not in item]
-        game_paths = [item for item in game_paths if config.TOKEN_STORE_USER_ID not in item]
+        game_paths = [item for item in game_paths if config.TOKEN_STORE_USER_ID not in item.split(config.OS_PATHSEP)]
         game_paths = [item for item in game_paths if not storepaths.is_catch_all_path(item)]
 
         # Remove duplicate paths
-        game_paths = list(dict.fromkeys(game_paths))
+        game_paths = storepaths.merge_path_spellings(game_paths)
 
         # Save paths and keys
         json_data.set_value(config.JSON_KEY_STORE_PATHS, strings.sort_strings(game_paths))
@@ -374,6 +384,19 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     # Install
     ############################################################
 
+    # Folder holding the files of the game the store installed; empty when the store cannot
+    # tell, as in the base
+    def get_installed_game_dir(self, identifier) -> str:
+        del identifier
+        return ""
+
+    # Folders saves are put back into before a launch, by root token; empty when there is nowhere
+    # to put them or the store restores its own, as in the base. cloud_saves is the CloudSaveType
+    # value the game's JSON records
+    def get_save_restore_dirs(self, identifier, cloud_saves = None) -> dict:
+        del identifier, cloud_saves
+        return {}
+
     # Check if installed
     def is_installed(
         self,
@@ -394,7 +417,7 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     def uninstall(
         self,
         identifier,
-        flags = runoptions.CallFlags()):
+        flags = runoptions.CallFlags()) -> bool:
         del identifier, flags
         return False
 

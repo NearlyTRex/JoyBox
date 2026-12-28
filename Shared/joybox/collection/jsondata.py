@@ -10,6 +10,7 @@ from joybox import gamecollection
 from joybox import gameinfo
 from joybox import gamenaming
 from joybox import cryption
+from joybox import storepaths
 from joybox import stores
 from joybox import strings
 from joybox import jsondata
@@ -216,7 +217,7 @@ def _fill_computer_store_keys(json_obj, store_obj, game_name):
         json_obj.fill_subvalue(store_obj.get_key(), config.JSON_KEY_STORE_APPNAME, strings.get_slug_string(game_regular_name))
         json_obj.fill_subvalue(store_obj.get_key(), config.JSON_KEY_STORE_NAME, game_regular_name)
 
-# Fill one store subdata key from the latest store json, keeping a real build id over a default one and pruning child paths
+# Fill one store subdata key from the latest store json, keeping a real build id over a default one and dropping catch-all, repeated and child paths
 def _merge_store_subdata_key(json_obj, store_key, latest_jsondata, store_subdata_key):
     if not latest_jsondata.has_key(store_subdata_key):
         return
@@ -228,7 +229,10 @@ def _merge_store_subdata_key(json_obj, store_key, latest_jsondata, store_subdata
     json_obj.fill_subvalue(store_key, store_subdata_key, latest_jsondata.get_value(store_subdata_key))
     if store_subdata_key == config.JSON_KEY_STORE_PATHS:
         store_paths = json_obj.get_subvalue(store_key, store_subdata_key, [])
-        store_paths = paths.prune_child_paths(store_paths)
+        store_paths = [path for path in store_paths if not storepaths.is_catch_all_path(path)]
+        store_paths = storepaths.drop_repeated_install_paths(
+            store_paths, json_obj.get_subvalue(store_key, config.JSON_KEY_STORE_INSTALLDIR))
+        store_paths = paths.prune_child_paths(storepaths.merge_path_spellings(store_paths))
         json_obj.set_subvalue(store_key, store_subdata_key, store_paths)
 
 # Merge the store's latest json for the game into its store section

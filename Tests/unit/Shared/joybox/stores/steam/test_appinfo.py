@@ -4,6 +4,7 @@ import os
 # Third-party imports
 
 # Local imports
+from joybox import manifest
 from joybox import config
 from joybox.stores import steam
 from steam_store_helpers import APP_INFO, app_info
@@ -16,11 +17,9 @@ def test_manifest_paths_join_the_app_info(steam_store, tools, recording_command,
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/Valve"]
 
-    class OneEntryManifest:
-        def find_entry_by_steamid(self, steamid, **kwargs):
+    class OneEntryManifest(manifest.Manifest):
+        def find_entry_by_steamid(self, steamid):
             return Entry() if steamid == "220" else None
-        def find_entry_by_name(self, **kwargs):
-            return None
 
     monkeypatch.setattr(steam.appinfo.manifest, "get_manifest_instance", OneEntryManifest)
     data = app_info(steam_store, recording_command, APP_INFO)
@@ -49,11 +48,9 @@ def test_manifest_paths_are_rooted_at_the_install_dir_once(steam_store, tools, r
         def get_keys(self):
             return []
 
-    class OneEntryManifest:
-        def find_entry_by_steamid(self, steamid, **kwargs):
+    class OneEntryManifest(manifest.Manifest):
+        def find_entry_by_steamid(self, steamid):
             return Entry()
-        def find_entry_by_name(self, **kwargs):
-            return None
 
     monkeypatch.setattr(steam.appinfo.manifest, "get_manifest_instance", OneEntryManifest)
     app_info(steam_store, recording_command, APP_INFO)
@@ -71,11 +68,9 @@ def test_an_app_without_an_installdir_takes_manifest_paths_unrooted(steam_store,
         def get_keys(self):
             return []
 
-    class OneEntryManifest:
-        def find_entry_by_steamid(self, steamid, **kwargs):
+    class OneEntryManifest(manifest.Manifest):
+        def find_entry_by_steamid(self, steamid):
             return Entry()
-        def find_entry_by_name(self, **kwargs):
-            return None
 
     monkeypatch.setattr(steam.appinfo.manifest, "get_manifest_instance", OneEntryManifest)
     data = app_info(steam_store, recording_command, APP_INFO_WITHOUT_INSTALLDIR)

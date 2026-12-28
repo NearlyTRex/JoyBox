@@ -63,6 +63,10 @@ class GameInfoStore(identifiers.GameInfoIdentifiers):
     def set_store_controller_support(self, value, store_key = None):
         self.set_subvalue(store_key if store_key else self.get_main_store_key(), config.JSON_KEY_STORE_CONTROLLER_SUPPORT, value)
 
+    # What the store's cloud keeps of the game, a CloudSaveType value, under the given or platform store key; None when not recorded
+    def get_store_cloud_saves(self, store_key = None):
+        return self.get_subvalue(store_key if store_key else self.get_main_store_key(), config.JSON_KEY_STORE_CLOUD_SAVES)
+
     # The folder name the store installs the game under, under the given or platform store key
     def get_store_installdir(self, store_key = None):
         return self.get_subvalue(store_key if store_key else self.get_main_store_key(), config.JSON_KEY_STORE_INSTALLDIR)

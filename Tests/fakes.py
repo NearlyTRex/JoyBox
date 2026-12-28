@@ -294,6 +294,9 @@ class RecordingInstaller:
     def install(self):
         return self._record("install")
 
+    def update(self):
+        return self._record("update")
+
     def uninstall(self):
         return self._record("uninstall")
 

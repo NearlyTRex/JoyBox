@@ -115,6 +115,7 @@ def steps(monkeypatch):
     recorder = Recorder()
     for name in [
         "install_store_game", "install_local_game",
+        "restore_store_game_save",
         "export_store_game_save",
         "import_local_game_save", "export_local_game_save"]:
         monkeypatch.setattr(launching, name, recorder.step(name))
@@ -153,7 +154,7 @@ def test_a_store_game_is_installed_restored_launched_and_saved(steps, store):
     game = FakeGameInfo(platform = "Steam")
 
     assert launching.launch_store_game(game, locker_type = config.LockerType.HETZNER) is True
-    assert steps.names() == ["install_store_game", "export_store_game_save"]
+    assert steps.names() == ["install_store_game", "restore_store_game_save", "export_store_game_save"]
     assert store.launches[0][0] == "1145360"
 
 
@@ -185,9 +186,16 @@ def test_a_failed_store_install_stops_the_launch(steps, store):
     assert store.launches == []
 
 
+def test_a_failed_store_restore_stops_the_launch(steps, store):
+    steps.results["restore_store_game_save"] = False
+
+    assert launching.launch_store_game(FakeGameInfo(platform = "Steam")) is False
+    assert store.launches == []
+
+
 def test_a_store_game_without_a_store_is_not_launched(steps, store):
     assert launching.launch_store_game(FakeGameInfo(platform = "Unknown Store")) is False
-    assert steps.names() == ["install_store_game"]
+    assert steps.names() == ["install_store_game", "restore_store_game_save"]
 
 
 def test_a_store_that_cannot_launch_is_not_asked_to(steps, store):
@@ -381,6 +389,16 @@ def test_a_store_platform_launches_through_the_store(steps, store, launcher):
     assert "install_store_game" in steps.names()
     assert steps.kwargs("export_store_game_save")["locker_type"] == config.LockerType.LOCAL
     assert launcher.launches == []
+
+
+def test_a_store_that_launches_nothing_leaves_its_games_to_the_emulator(steps, store, launcher):
+    # Disc games belong to a store with no client.
+    store.handles_launching = False
+
+    assert launching.launch_game(FakeGameInfo(platform = "Steam")) is True
+    assert "export_local_game_save" in steps.names()
+    assert store.launches == []
+    assert len(launcher.launches) == 1
 
 
 def test_other_platforms_launch_through_their_emulator(steps, store, launcher):

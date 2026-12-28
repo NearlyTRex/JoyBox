@@ -27,5 +27,10 @@ def test_an_undeclared_optional_field_is_absent(accessor):
     assert getattr(storebase.StoreBase(), accessor)() is None
 
 
+def test_the_base_knows_no_install_or_save_folders():
+    assert storebase.StoreBase().get_installed_game_dir("220") == ""
+    assert storebase.StoreBase().get_save_restore_dirs("220", cloud_saves = "none") == {}
+
+
 def test_the_base_declares_no_identifier_keys():
     assert storebase.StoreBase().get_identifier_keys() == {}

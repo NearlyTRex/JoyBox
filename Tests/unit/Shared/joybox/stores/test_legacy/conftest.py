@@ -6,6 +6,7 @@ import sys
 import pytest
 
 # Local imports
+from joybox import manifest
 from joybox.stores import legacy
 
 # Helpers beside this file are imported by name, so this directory has to be
@@ -26,10 +27,7 @@ def legacy_store(isolated_settings, tmp_path, monkeypatch):
 
 @pytest.fixture
 def no_manifest(monkeypatch):
-    class EmptyManifest:
-        def find_entry_by_name(self, **kwargs):
-            return None
-    monkeypatch.setattr(legacy.storebase.store.manifest, "get_manifest_instance", EmptyManifest)
+    monkeypatch.setattr(legacy.storebase.store.manifest, "get_manifest_instance", manifest.Manifest)
 
 
 @pytest.fixture

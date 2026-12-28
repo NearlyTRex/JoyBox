@@ -5,17 +5,10 @@ import json
 import pytest
 
 # Local imports
+from joybox import manifest
+from joybox import storebase
 from joybox import config
-from joybox.stores import amazon
 from amazon_helpers import APPID, NILE, PYTHON
-
-
-@pytest.fixture
-def no_manifest(monkeypatch):
-    class EmptyManifest:
-        def find_entry_by_name(self, **kwargs):
-            return None
-    monkeypatch.setattr(amazon.storebase.store.manifest, "get_manifest_instance", EmptyManifest)
 
 
 def details(amazon_store, recording_command, output):
@@ -84,11 +77,11 @@ def test_manifest_paths_join_the_details(amazon_store, tools, recording_command,
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/Tomb Raider"]
 
-    class OneEntryManifest:
-        def find_entry_by_name(self, name, **kwargs):
+    class OneEntryManifest(manifest.Manifest):
+        def find_entry_by_name(self, name):
             return Entry() if name == APPID else None
 
-    monkeypatch.setattr(amazon.storebase.store.manifest, "get_manifest_instance", OneEntryManifest)
+    monkeypatch.setattr(storebase.store.manifest, "get_manifest_instance", OneEntryManifest)
     data = details(amazon_store, recording_command, {"product": {"title": "Tomb Raider"}})
 
     assert data.get_value(config.JSON_KEY_STORE_PATHS) == [config.TOKEN_GAME_INSTALL_DIR + "/saves"]

@@ -24,6 +24,7 @@ _COMPONENT_INSTALLERS = (
     ("claude", "Claude"),
     ("deno", "Deno"),
     ("brave", "Brave"),
+    ("fastfetch", "Fastfetch"),
     ("gh", "Gh"),
     ("gitkraken", "GitKraken"),
     ("hermes", "HermesAgent"),

@@ -69,13 +69,13 @@ def test_components_uninstall_in_reverse_order():
 # Skip rules
 ###########################################################
 
-def test_an_installed_component_is_skipped_on_install(three_components):
+def test_an_installed_component_is_only_updated_on_install(three_components):
     three_components["second"].installed = True
     environment = build_environment(three_components)
 
     environment.process_components("install")
 
-    assert three_components["second"].calls == []
+    assert three_components["second"].calls == ["update"]
     assert three_components["first"].calls == ["install"]
 
 
@@ -151,6 +151,16 @@ def test_a_failure_stops_the_run_by_default(three_components):
 
     assert environment.process_components("install") is False
     assert three_components["second"].calls == []
+
+
+@pytest.mark.parametrize("continue_on_failure, expected", [(False, []), (True, ["install"])])
+def test_a_failed_update_is_a_failure(three_components, continue_on_failure, expected):
+    three_components["first"].installed = True
+    three_components["first"].results = {"update": False}
+    environment = build_environment(three_components)
+
+    assert environment.process_components("install", continue_on_failure = continue_on_failure) is False
+    assert three_components["second"].calls == expected
 
 
 def test_continue_on_failure_runs_the_rest(three_components):

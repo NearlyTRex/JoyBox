@@ -354,6 +354,12 @@ class SteamIDFormatType(EnumType):
 class SteamBranchType(EnumType):
     PUBLIC                  = "Public"
 
+# What a store's cloud keeps of a game
+class CloudSaveType(EnumType):
+    NONE                    = "None"
+    CONFIG                  = "Config"
+    SAVES                   = "Saves"
+
 # Metadata format types
 class MetadataFormatType(EnumType):
     PEGASUS                 = "Pegasus"

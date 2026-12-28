@@ -1,4 +1,5 @@
 # Local imports
+from joybox import config
 from joybox.collection import saves
 
 
@@ -124,6 +125,9 @@ class DirectoriesOnly:
     def __init__(self, save_dir, local_save_dir):
         self.save_dir = save_dir
         self.local_save_dir = local_save_dir
+
+    def get_category(self):
+        return config.Category.NINTENDO
 
     def get_save_dir(self):
         return self.save_dir

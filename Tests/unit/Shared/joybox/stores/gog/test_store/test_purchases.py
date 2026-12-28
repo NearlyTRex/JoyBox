@@ -7,6 +7,7 @@ import time
 import pytest
 
 # Local imports
+from joybox import manifest
 from joybox import config
 from joybox import runoptions
 from joybox.stores import gog
@@ -169,13 +170,14 @@ API_URL = "https://api.gog.com/products/1207658924?expand=downloads"
 
 @pytest.fixture
 def product(monkeypatch, reachable, no_manifest):
-    state = {"json": json.loads(json.dumps(PRODUCT)), "fetched": []}
+    state = {"json": json.loads(json.dumps(PRODUCT)), "fetched": [], "cloud": []}
     reachable["all"] = True
 
     def get_remote_json(url, **kwargs):
         state["fetched"].append(url)
         return state["json"]
     monkeypatch.setattr(gog.store.webrequests, "get_remote_json", get_remote_json)
+    monkeypatch.setattr(gog.store.cloudsaves, "get_cloud_save_paths", lambda identifier: state["cloud"])
     return state
 
 
@@ -187,6 +189,14 @@ def test_product_info_is_read_from_the_api(gog_store, product):
     assert data.get_value(config.JSON_KEY_STORE_APPNAME) == "the_witcher"
     assert data.get_value(config.JSON_KEY_STORE_NAME) == "The Witcher"
     assert data.get_value(config.JSON_KEY_STORE_APPURL) == "https://www.gog.com/game/the_witcher"
+
+
+def test_the_folders_gogs_cloud_syncs_are_save_paths(gog_store, product):
+    product["cloud"] = [config.TOKEN_GAME_INSTALL_DIR + "/Save"]
+
+    data = gog_store.get_latest_jsondata("1207658924")
+
+    assert data.get_value(config.JSON_KEY_STORE_PATHS) == [config.TOKEN_GAME_INSTALL_DIR + "/Save"]
 
 
 def test_the_build_is_the_first_installer_for_the_preferred_platform(gog_store, product):
@@ -253,11 +263,9 @@ def test_manifest_paths_join_the_product_info(gog_store, product, monkeypatch):
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/CD Projekt"]
 
-    class OneEntryManifest:
-        def find_entry_by_gogid(self, gogid, **kwargs):
+    class OneEntryManifest(manifest.Manifest):
+        def find_entry_by_gogid(self, gogid):
             return Entry() if gogid == "1207658924" else None
-        def find_entry_by_name(self, **kwargs):
-            return None
 
     monkeypatch.setattr(gog.store.manifest, "get_manifest_instance", OneEntryManifest)
     data = gog_store.get_latest_jsondata("1207658924")

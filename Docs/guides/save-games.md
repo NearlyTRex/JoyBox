@@ -22,18 +22,21 @@ save_game_tool --action Export -c Computer -s Steam
 save_game_tool --action Export -c Computer -s Steam -n "Hollow Knight" -l Local
 ```
 
-`--action Pack`, by contrast, only re-archives a save directory that is already in the locker —
+`--action Pack`, by contrast, archives the save folder JoyBox keeps for a game it runs itself —
 it won't pull fresh files from the store. So for "grab from Steam → archive → onto backups",
 `Export` is the one.
+
+How each save location is worked out, and what happens automatically around a launch:
+[How Save Files Are Found](../reference/save-paths.md).
 
 ## Other actions
 
 | Action | What it does |
 |--------|--------------|
 | `Export` | Store games: pull live saves → archive → back up. Non-store games: pack the existing save dir. |
-| `Pack` | Re-archive a save directory already in the locker (timestamped, deduplicated). |
+| `Pack` | Archive the game's live save folder in the cache, including saves a computer game keeps in its install folder (timestamped, deduplicated). |
 | `Unpack` | Extract the latest packed archive back into the live save directory (won't overwrite a non-empty one). |
-| `Import` | Non-store games: unpack the latest archive into place. Store games: no-op. |
+| `Import` | Unpack the latest archive into place. For installed Epic, GOG and Amazon games, put back only the files that are missing. The same for Steam games without cloud saves; others are left to Steam Cloud. |
 | `ImportSavePaths` | Store games: derive save paths from packed archives and merge them into the game's JSON. |
 
 ## Key flags

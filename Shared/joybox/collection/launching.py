@@ -21,6 +21,7 @@ from joybox.collection import installing
 from .installing import install_store_game
 from .installing import install_local_game
 from .saves import export_store_game_save
+from .saves import restore_store_game_save
 from .saves import import_local_game_save
 from .saves import export_local_game_save
 
@@ -37,7 +38,7 @@ def _launch_through_store(
         identifier = store_identifier,
         flags = flags)
 
-# Install the game through its store client, launch it there, then export its save to the locker
+# Install the game through its store client, put missing saves back, launch it there, then export its save to the locker
 def launch_store_game(
     game_info,
     locker_type = None,
@@ -49,6 +50,13 @@ def launch_store_game(
 
     # Install store game
     success = install_store_game(
+        game_info = game_info,
+        flags = flags)
+    if not success:
+        return False
+
+    # Restore save
+    success = restore_store_game_save(
         game_info = game_info,
         flags = flags)
     if not success:
@@ -250,14 +258,14 @@ def launch_local_game(
 
 ###########################################################
 
-# Launch through the store client for store platforms, otherwise through the platform's emulator
+# Launch through the store client for stores that launch games, otherwise from the cache through the platform's emulator
 def launch_game(
     game_info,
     locker_type = None,
     capture_type = None,
     fullscreen = False,
     flags = runoptions.CallFlags()):
-    if stores.is_store_platform(game_info.get_platform()):
+    if stores.can_handle_launching(game_info.get_platform()):
         return launch_store_game(
             game_info = game_info,
             locker_type = locker_type,

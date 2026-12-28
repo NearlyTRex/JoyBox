@@ -264,17 +264,17 @@ def uninstall_local_game(
 
 # Check if game is installed
 def is_game_installed(game_info):
-    if stores.is_store_platform(game_info.get_platform()):
+    if stores.can_handle_installing(game_info.get_platform()):
         return is_store_game_installed(game_info)
     return is_local_game_installed(game_info)
 
-# Install through the store client for store platforms, otherwise into the local cache from the locker
+# Install through the store client for stores that install games, otherwise into the local cache from the locker
 def install_game(
     game_info,
     locker_type = None,
     keep_setup_files = False,
     flags = runoptions.CallFlags()):
-    if stores.is_store_platform(game_info.get_platform()):
+    if stores.can_handle_installing(game_info.get_platform()):
         return install_store_game(
             game_info = game_info,
             flags = flags)
@@ -295,11 +295,11 @@ def install_game_addons(
         game_info = game_info,
         flags = flags)
 
-# Uninstall through the store client for store platforms, otherwise remove the local game's cache
+# Uninstall through the store client for stores that install games, otherwise remove the local game's cache
 def uninstall_game(
     game_info,
     flags = runoptions.CallFlags()):
-    if stores.is_store_platform(game_info.get_platform()):
+    if stores.can_handle_installing(game_info.get_platform()):
         return uninstall_store_game(
             game_info = game_info,
             flags = flags)

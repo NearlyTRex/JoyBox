@@ -16,6 +16,13 @@ def write(path, contents = "x"):
     return str(path)
 
 
+# Each named file under folder, a Path, holding its own name
+def write_files(folder, *names):
+    for name in names:
+        (folder / name).parent.mkdir(parents = True, exist_ok = True)
+        (folder / name).write_bytes(name.encode())
+
+
 # Every file under root, relative and sorted, so a layout can be compared
 # as a whole rather than one exists() call at a time
 def tree(root):

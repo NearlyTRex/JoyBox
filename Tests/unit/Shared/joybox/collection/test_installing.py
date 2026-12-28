@@ -85,6 +85,9 @@ def store(monkeypatch):
         lambda platform, **kwargs: holder["store"])
     monkeypatch.setattr(
         installing.stores, "is_store_platform", lambda platform: holder["is_store"])
+    monkeypatch.setattr(
+        installing.stores, "can_handle_installing",
+        lambda platform: holder["is_store"] and holder["store"].can_handle_installing())
     return holder
 
 
@@ -366,7 +369,7 @@ def test_addons_dispatch_on_the_platform(store, monkeypatch):
 def test_every_entry_point_consults_the_platform(store, monkeypatch, call, tmp_path):
     seen = []
     monkeypatch.setattr(
-        installing.stores, "is_store_platform",
+        installing.stores, "can_handle_installing",
         lambda platform: seen.append(platform) or False)
     monkeypatch.setattr(installing, "install_local_game", lambda **kwargs: True)
     call(FakeGameInfo(platform = "Sony PlayStation",
@@ -681,3 +684,12 @@ def test_installing_a_local_platform_reaches_the_local_install(store, local):
 
     assert installing.install_game(a_local_game(local)) is True
     assert local["copied"] != []
+
+
+def test_a_store_that_installs_nothing_leaves_its_games_to_the_cache(store, monkeypatch):
+    # Disc games belong to a store with no client.
+    store["store"] = FakeStore(handles_installing = False)
+    monkeypatch.setattr(installing, "install_local_game", lambda **kwargs: "cached")
+
+    assert installing.install_game(FakeGameInfo()) == "cached"
+    assert store["store"].installs == []

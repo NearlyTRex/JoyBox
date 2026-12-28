@@ -5,8 +5,9 @@ import json
 import pytest
 
 # Local imports
+from joybox import manifest
+from joybox import storebase
 from joybox import config
-from joybox.stores import epic
 from epic_helpers import LEGENDARY, legendary_info
 
 
@@ -78,11 +79,11 @@ def test_manifest_paths_join_the_game_info(epic_store, tools, recording_command,
         def get_keys(self):
             return ["HKEY_CURRENT_USER/Software/Supergiant"]
 
-    class OneEntryManifest:
-        def find_entry_by_name(self, name, **kwargs):
+    class OneEntryManifest(manifest.Manifest):
+        def find_entry_by_name(self, name):
             return Entry() if name == "Sugar" else None
 
-    monkeypatch.setattr(epic.storebase.store.manifest, "get_manifest_instance", OneEntryManifest)
+    monkeypatch.setattr(storebase.store.manifest, "get_manifest_instance", OneEntryManifest)
     data = info(epic_store, recording_command, legendary_info(title = "Hades", version = "1"))
 
     assert data.get_value(config.JSON_KEY_STORE_PATHS) == [config.TOKEN_GAME_INSTALL_DIR + "/Saves"]

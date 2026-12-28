@@ -46,6 +46,7 @@ Which VM tool is for which server: [Testing](testing/README.md).
 |------|----------------|
 | [Command Reference](reference/man/README.md) | Every JoyBox command, generated from its `--help` |
 | [Configuration](reference/configuration.md) | `~/JoyBox.ini` and its key settings |
+| [How Save Files Are Found](reference/save-paths.md) | Save path tokens, how launching maps folders, and automatic save backup and restore |
 | [Secrets](reference/secrets.md) | Referencing passwords and keys in 1Password instead of the ini |
 | [Bootstrap Commands](reference/bootstrap-commands.md) | Everyday `bootstrap.py` commands and flags |
 | [Dotfiles](reference/dotfiles.md) | How the shell config is managed, plus backup and capture |

@@ -24,12 +24,23 @@ download_game_metadata_assets -c Computer -s Steam -e -v   # -e skips assets alr
 
 Process every store at once by dropping `-s` (and `-c`).
 
+Epic Games, GOG and Amazon Games share one sign-in with the Heroic Games Launcher. Sign in to
+each in Heroic, and the tools that list, describe and download their games use it:
+
+| Store | Tool | How it gets Heroic's sign-in |
+|-------|------|------------------------------|
+| Epic Games | Legendary | Runs on Heroic's own Legendary folder |
+| Amazon Games | Nile | Runs on Heroic's own Nile folder, and on a copy of it for downloads |
+| GOG | LGOGDownloader | Heroic's tokens are copied to it, with a gog.com session started from them |
+
+If GOG refuses that session, LGOGDownloader signs in by itself, as below.
+
 Signing in needs less typing when the store's password is saved in the ini, usually as a
 1Password reference (see [Secrets](../reference/secrets.md)):
 
 | Store | Saved field | What it saves |
 |-------|-------------|---------------|
-| GOG | `UserData.GOG/gog_password` | LGOGDownloader signs in without asking; it still asks for the browser URL when GOG shows a captcha. HeroicGogDL reuses that sign-in instead of opening a second browser login |
+| GOG | `UserData.GOG/gog_password` | LGOGDownloader signs in without asking; it still asks for the browser URL when GOG shows a captcha. |
 
 Without the field, each tool asks in the terminal as before.
 

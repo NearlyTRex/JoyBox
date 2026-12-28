@@ -26,6 +26,31 @@ class FakeGameInfo:
         self.store_paths = store_paths
         self.updates = []
         self.update_result = True
+        self.installdir = None
+        self.cloud_saves = None
+        self.general_save_dir = os.path.join(save_dir, "General")
+        self.local_cache_dir = None
+
+    def get_main_store_key(self):
+        return "steam"
+
+    def get_subvalue(self, key, subkey):
+        return {("steam", "appid"): self.get_store_appid()}.get((key, subkey))
+
+    def get_general_save_dir(self):
+        return self.general_save_dir
+
+    def get_store_appname(self):
+        return "hades"
+
+    def get_store_cloud_saves(self):
+        return self.cloud_saves
+
+    def get_store_installdir(self):
+        return self.installdir
+
+    def get_local_cache_dir(self):
+        return self.local_cache_dir
 
     def get_name(self):
         return self.name

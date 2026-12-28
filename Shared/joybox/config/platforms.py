@@ -193,6 +193,7 @@ json_keys_autofill_computer = [
     keys.JSON_KEY_STORE_BUILDID,
     keys.JSON_KEY_STORE_NAME,
     keys.JSON_KEY_STORE_CONTROLLER_SUPPORT,
+    keys.JSON_KEY_STORE_CLOUD_SAVES,
     keys.JSON_KEY_STORE_INSTALLDIR
 ]
 

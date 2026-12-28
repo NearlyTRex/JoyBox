@@ -81,6 +81,35 @@ def get_remote_html(
             logger.log_error(e, quit_program = True)
         return None
 
+# GET a URL and return its body as bytes; None on any non-200 answer or request error
+def get_remote_content(url, timeout = REQUEST_TIMEOUT_SECONDS):
+    requests = _get_requests()
+    try:
+        response = requests.get(url, timeout=timeout)
+    except requests.RequestException:
+        return None
+    return response.content if response.status_code == 200 else None
+
+# Cookies a GET is answered with, without following redirects, as the text of a Netscape cookie
+# file; empty on any non-200 answer or request error
+def get_response_cookies(
+    url,
+    headers = None,
+    timeout = REQUEST_TIMEOUT_SECONDS):
+    requests = _get_requests()
+    try:
+        response = requests.get(url, headers=headers, timeout=timeout, allow_redirects=False)
+    except requests.RequestException:
+        return ""
+    if response.status_code != 200:
+        return ""
+    lines = [
+        "\t".join((
+            cookie.domain, "TRUE" if cookie.domain.startswith(".") else "FALSE", cookie.path,
+            "TRUE" if cookie.secure else "FALSE", str(cookie.expires or 0), cookie.name, cookie.value or ""))
+        for cookie in response.cookies]
+    return "".join(line + "\n" for line in ["# Netscape HTTP Cookie File"] + lines) if lines else ""
+
 # POST data as JSON and decode the JSON reply; None on a non-200 answer, request error or pretend run
 def post_remote_json(
     url,

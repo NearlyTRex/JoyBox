@@ -2,6 +2,7 @@
 import pytest
 
 # Local imports
+from joybox import manifest
 from joybox import config
 from joybox.stores import legacy
 
@@ -34,8 +35,8 @@ def test_save_paths_come_from_the_manifest(legacy_store, monkeypatch):
         def get_keys(self):
             return ["HKCU/Legacy"]
 
-    class Manifest:
-        def find_entry_by_name(self, name, **kwargs):
+    class Manifest(manifest.Manifest):
+        def find_entry_by_name(self, name):
             return Entry() if name == "uuid-1" else None
 
     monkeypatch.setattr(legacy.storebase.store.manifest, "get_manifest_instance", Manifest)

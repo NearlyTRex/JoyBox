@@ -99,8 +99,15 @@ def test_an_empty_save_directory_packs_nothing(game, fake_archive, temp_dirs, ve
     assert temp_dirs == []
 
 
-def test_a_computer_save_excludes_its_prefix_directories(game, fake_archive):
+def make_computer_game(game):
     game.category = config.Category.COMPUTER
+    os.mkdir(game.get_general_save_dir())
+    with open(os.path.join(game.get_general_save_dir(), "slot1.sav"), "wb") as handle:
+        handle.write(b"save")
+
+
+def test_a_computer_save_excludes_its_prefix_directories(game, fake_archive):
+    make_computer_game(game)
     saves.pack_save(game)
 
     assert fake_archive.created[0]["excludes"] == [
@@ -111,6 +118,39 @@ def test_other_saves_exclude_nothing(game, fake_archive):
     saves.pack_save(game)
 
     assert fake_archive.created[0]["excludes"] == []
+
+
+@pytest.mark.parametrize("program", ["Game.exe", "ENGINE.DLL", "Setup.Msi"])
+def test_a_game_install_is_skipped_without_failing(game, fake_archive, fake_locker, temp_dirs, program):
+    nested = os.path.join(game.get_save_dir(), "bin")
+    os.mkdir(nested)
+    with open(os.path.join(nested, program), "wb") as handle:
+        handle.write(b"MZ")
+
+    assert saves.pack_save(game) is True
+    assert fake_archive.created == []
+    assert fake_locker.backups == []
+    assert temp_dirs == []
+
+
+def test_a_memory_card_icon_is_not_a_program(game, fake_archive):
+    with open(os.path.join(game.get_save_dir(), "icon.sys"), "wb") as handle:
+        handle.write(b"PS2D")
+
+    assert saves.pack_save(game) is True
+    assert len(fake_archive.created) == 1
+
+
+@pytest.mark.parametrize("folder, packed", [("Wine", 1), ("Sandboxie", 1), ("WineCellar", 0)])
+def test_only_programs_in_an_excluded_prefix_are_ignored(game, fake_archive, folder, packed):
+    make_computer_game(game)
+    prefix = os.path.join(game.get_save_dir(), folder)
+    os.mkdir(prefix)
+    with open(os.path.join(prefix, "notepad.exe"), "wb") as handle:
+        handle.write(b"MZ")
+
+    assert saves.pack_save(game) is True
+    assert len(fake_archive.created) == packed
 
 
 def test_an_identical_archive_is_not_backed_up_again(game, fake_hashing, fake_locker, temp_dirs):

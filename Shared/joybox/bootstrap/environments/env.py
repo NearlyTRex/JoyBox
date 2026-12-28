@@ -61,8 +61,8 @@ class Environment:
             return True
         return component_name in self.components_to_process
 
-    # Call the named action on each selected installer, skipping installs already
-    # done and uninstalls of absent ones unless forced; False when any action fails
+    # Call the named action on each selected installer. Unless forced, installs already done
+    # only update the component and uninstalls of absent ones are skipped; False when any fails
     def process_components(self, action_method_name, reverse_order = False, force = False, continue_on_failure = False):
         self.connect()
         component_items = list(self.available_components.items())
@@ -76,12 +76,13 @@ class Environment:
                 continue
             if not force and self._is_action_already_done(component_name, installer, action_method_name):
                 skipped_count += 1
-                continue
-            logger.log_info(f"Starting {action_method_name.title()} of {component_name}")
-            method = getattr(installer, action_method_name)
-            if method():
-                processed_count += 1
-                continue
+                if action_method_name != "install" or installer.update():
+                    continue
+            else:
+                logger.log_info(f"Starting {action_method_name.title()} of {component_name}")
+                if getattr(installer, action_method_name)():
+                    processed_count += 1
+                    continue
             if not continue_on_failure:
                 return False
             logger.log_error(f"{action_method_name.title()} of {component_name} failed, continuing")

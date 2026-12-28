@@ -1,6 +1,5 @@
 # Imports
 import types
-import os
 import re
 
 # Local imports
@@ -8,18 +7,19 @@ from joybox import config
 from joybox import logger
 from joybox import paths
 from joybox import command
+from joybox import fileops
 from joybox import programs
 from joybox import runoptions
 from joybox import serialization
 from joybox import jsondata
-from joybox import storebase
+from joybox import heroic
 from joybox import strings
 
 # Nile library list line: optional installed marker, title, id, optional genres
 nile_library_line = re.compile(r"^(?:\(INSTALLED\) )?(?P<title>.*) ID: (?P<appid>\S+)(?: GENRES: .*)?$")
 
-# Amazon store
-class Amazon(storebase.StoreBase):
+# Amazon store: Nile lists and downloads its games, Heroic installs and launches them
+class Amazon(heroic.HeroicStoreBase):
 
     TYPE = config.StoreType.AMAZON
     PLATFORM = config.Platform.COMPUTER_AMAZON_GAMES
@@ -37,6 +37,7 @@ class Amazon(storebase.StoreBase):
         config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_NAME,
     })
     MANIFEST_STORE = "prime"
+    HEROIC_RUNNER = heroic.RUNNER_NILE
 
     # Constructor
     def __init__(self):
@@ -56,61 +57,6 @@ class Amazon(storebase.StoreBase):
     # Check if purchases can be downloaded
     def can_download_purchases(self):
         return True
-
-    ############################################################
-    # Connection
-    ############################################################
-
-    # Get files the purchase listing's saved sign-in is kept in
-    def get_login_files(self):
-        config_dir = paths.join_paths(os.environ.get("NILE_CONFIG_PATH") or self.get_user_config_dir(), "nile")
-        return [paths.join_paths(config_dir, "user.json")]
-
-    # Sign in through Nile interactively, then refresh its token; True at once when already signed in
-    def login(
-        self,
-        flags = runoptions.CallFlags()):
-
-        # Check if already logged in
-        if self.is_logged_in():
-            return True
-
-        # Get script command
-        script_cmd = programs.get_python_script_command("Nile")
-        if not script_cmd:
-            return False
-
-        # Log in, then refresh the token
-        for auth_flag in ("--login", "--refresh"):
-            code = self._run_interactive_auth(
-                script_cmd = script_cmd,
-                auth_flag = auth_flag,
-                flags = flags)
-            if code != 0:
-                return False
-
-        # Should be successful
-        self.set_logged_in(True)
-        return True
-
-    # Run one interactive Nile auth step (--login or --refresh); returns its exit code
-    def _run_interactive_auth(
-        self,
-        script_cmd,
-        auth_flag,
-        flags = runoptions.CallFlags()):
-
-        # Get auth command
-        auth_cmd = script_cmd + [
-                        "--quiet",
-            "auth",
-            auth_flag
-        ]
-
-        # Run auth command
-        return command.run_interactive_command(
-            cmd = auth_cmd,
-            flags = flags)
 
     ############################################################
     # Purchases
@@ -160,6 +106,7 @@ class Amazon(storebase.StoreBase):
         for nile_args in (["auth", "--refresh"], ["library", "sync"]):
             code = command.run_returncode_command(
                 cmd = script_cmd + ["--quiet"] + nile_args,
+                options = heroic.create_tool_options(self.HEROIC_RUNNER),
                 flags = flags)
             if code != 0:
                 return None
@@ -173,6 +120,7 @@ class Amazon(storebase.StoreBase):
         # Run list command
         list_output = self.run_query_command(
             cmd = list_cmd,
+            options = heroic.create_tool_options(self.HEROIC_RUNNER),
             flags = flags)
         if len(list_output) == 0:
             logger.log_error("Unable to find amazon purchases")
@@ -274,6 +222,7 @@ class Amazon(storebase.StoreBase):
         # Run info command
         info_output = self.run_query_command(
             cmd = info_cmd,
+            options = heroic.create_tool_options(self.HEROIC_RUNNER),
             flags = flags)
         if len(info_output) == 0:
             logger.log_error("Unable to find amazon information for '%s'" % identifier)
@@ -294,6 +243,22 @@ class Amazon(storebase.StoreBase):
     # Nile's command prefix, the tool download fetches games with; None when Nile is missing
     def get_download_tool_cmd(self):
         return programs.get_python_script_command("Nile")
+
+    # Run Nile's download with a copy of Heroic's sign-in, as Nile records what it downloads as installed
+    def run_download_command(
+        self,
+        tool_cmd,
+        identifier,
+        download_dir,
+        flags = runoptions.CallFlags()):
+        with fileops.temporary_directory(flags = flags) as config_dir:
+            if not config_dir or not heroic.copy_nile_config(config_dir, flags = flags):
+                return False
+            code = command.run_returncode_command(
+                cmd = self.build_download_cmd(tool_cmd, identifier, download_dir),
+                options = heroic.create_tool_options(self.HEROIC_RUNNER, config_dir),
+                flags = flags)
+        return code == 0
 
     # Nile's verify command line, which fetches the game into download_dir
     def build_download_cmd(self, tool_cmd, identifier, download_dir):

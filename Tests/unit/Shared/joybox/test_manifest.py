@@ -238,3 +238,27 @@ def test_the_shared_instance_is_reused():
     first = manifest.get_manifest_instance()
 
     assert manifest.get_manifest_instance() is first
+
+
+###########################################################
+# Shared folders
+###########################################################
+
+def test_shared_folders_come_from_every_stores_windows_paths():
+    loaded = manifest.Manifest({
+        "One": {"files": {
+            "<winAppData>/Studio/One": {"when": [{"store": "gog"}]},
+            "<winAppData>/Alone/x": {"when": [{"os": "linux"}]}}},
+        "Two": {"files": {"<winAppData>/Studio/Two": {"when": [{"os": "windows"}]}}},
+        "Three": {},
+    })
+
+    shared_folders = loaded.get_shared_folders()
+
+    assert "user_profile_dir/appdata/roaming/studio" in shared_folders
+    assert not any("alone" in folder for folder in shared_folders)
+    assert loaded.get_shared_folders() is shared_folders
+
+
+def test_an_empty_manifest_cannot_tell_shared_folders():
+    assert manifest.Manifest().get_shared_folders() is None

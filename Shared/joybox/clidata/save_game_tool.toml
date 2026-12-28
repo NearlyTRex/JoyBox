@@ -3,22 +3,26 @@
 description = "Archive, restore and back up game saves."
 details = """
 Works on each selected game that has a JSON entry. Two directories are involved: the
-live save directory in the cache (`Wine` or `Sandboxie` below it for `Computer` games,
-depending on the host), and the save archive directory in the local locker,
+live save directory in the cache (the folder holding `General` for `Computer` games, whose
+`Wine` and `Sandboxie` prefixes are left out), and the save archive directory in the local locker,
 `Gaming/Saves/<category>/<subcategory>/<game>`.
 
 Actions:
 
-- `Pack`: zip the live save directory, test the zip, and skip it if an identical
+- `Pack`: for `Computer` games, first copy the saves kept in the game's install folder
+  into `General/GameData`. Then zip the live save directory, test the zip, and skip it if an identical
   archive is already in the save archive directory. Otherwise copy it to that path,
   as `<game>_<timestamp>.zip`, in the local locker and each locker selected by `-l`.
 - `Unpack`: extract the newest archive from the save archive directory into the live
-  save directory.
+  save directory, and for `Computer` games copy `General/GameData` on into the game's
+  install folder, never over a file already there.
 - `Export`: for store games, copy the save files from the store's save paths on this
   machine (as recorded in the game's JSON entry) into a temporary tree and pack that.
   For other games, the same as `Pack`.
-- `Import`: for non-store games, the same as `Unpack` when there is an archive to
-  unpack. For store games, nothing.
+- `Import`: the same as `Unpack` when there is an archive to unpack. For installed Epic,
+  GOG and Amazon games, copy only the files missing from where Heroic runs the game,
+  unless its cloud sync is on. The same for Steam games whose JSON says Steam Cloud
+  keeps no saves for them.
 - `ImportSavePaths`: for store games, list the files inside the save archives,
   convert them to tokenized store paths, and merge them into the game's JSON entry.
 
@@ -34,6 +38,7 @@ notes = [
     "Every pack or export writes a new timestamped archive rather than replacing an old one, unless an identical archive already exists.",
     "Archives are copied to the lockers as plain zip files, without encryption.",
     "`Pack` skips games with an empty live save directory; `Unpack` skips games with no archive or a non-empty live save directory.",
+    "Anything holding `.exe`, `.dll` or `.msi` files is taken for a game install and skipped with a warning.",
     "The first game that fails stops the run.",
 ]
 examples = [

@@ -4,6 +4,7 @@ import types
 # Local imports
 from joybox import config
 from joybox import runoptions
+from joybox.stores.gog import cloudsaves
 from joybox.stores.gog import login
 from joybox import command
 from joybox import commandbase
@@ -18,15 +19,9 @@ from joybox import settings
 from joybox import jsondata
 from joybox import webpage
 from joybox import storebase
-from joybox.stores.gog import gogdl
 from joybox import strings
 from joybox import metadataentry
 from joybox import manifest
-
-# GOG platform names as gogdl spells them
-gogdl_platforms = {
-    "mac": "osx"
-}
 
 # Set developer/publisher, release date or genre from one "details__row" text on the game page
 def _read_detail_row(element_detail_text, metadata_entry):
@@ -98,7 +93,7 @@ class GOG(login.GogLogin):
     IDENTIFIER_KEYS = types.MappingProxyType({
         config.StoreIdentifierType.INFO: config.JSON_KEY_STORE_APPID,
         config.StoreIdentifierType.INSTALL: config.JSON_KEY_STORE_APPID,
-        config.StoreIdentifierType.LAUNCH: config.JSON_KEY_STORE_APPNAME,
+        config.StoreIdentifierType.LAUNCH: config.JSON_KEY_STORE_APPID,
         config.StoreIdentifierType.DOWNLOAD: config.JSON_KEY_STORE_APPNAME,
         config.StoreIdentifierType.ASSET: config.JSON_KEY_STORE_APPURL,
         config.StoreIdentifierType.METADATA: config.JSON_KEY_STORE_APPURL,
@@ -149,14 +144,6 @@ class GOG(login.GogLogin):
     # The GOG account email from the settings; the constructor refuses to build without one
     def get_email(self):
         return self.email
-
-    # Check if store can handle installing
-    def can_handle_installing(self):
-        return True
-
-    # Check if store can handle launching
-    def can_handle_launching(self):
-        return False
 
     # Check if purchases can be imported
     def can_import_purchases(self):
@@ -218,6 +205,7 @@ class GOG(login.GogLogin):
         gog_tool = programs.find_tool_program("LGOGDownloader")
         if not gog_tool:
             return None
+        self.hand_over_sign_in(flags = flags)
 
         # List purchases into a temporary manifest
         with fileops.temporary_directory(flags = flags.having(pretend_run = False)) as tmp_dir_result:
@@ -271,7 +259,7 @@ class GOG(login.GogLogin):
         manifest_entry = manifest.get_manifest_instance().find_entry_by_gogid(gogid = identifier)
         return [(manifest_entry, config.TOKEN_GAME_INSTALL_DIR)] + super().get_manifest_matches(json_data, identifier)
 
-    # Slug, title, page and the preferred-OS installer version from the GOG products API; None when unreachable
+    # Slug, title, page, cloud save folders and the preferred-OS installer version from the GOG products API; None when unreachable
     def fetch_latest_jsondata(
         self,
         identifier,
@@ -297,6 +285,7 @@ class GOG(login.GogLogin):
         json_data.set_value(config.JSON_KEY_STORE_APPID, identifier)
         json_data.set_value(config.JSON_KEY_STORE_APPNAME, str(gog_json.get("slug", "")))
         json_data.set_value(config.JSON_KEY_STORE_NAME, str(gog_json.get("title", "")).strip())
+        json_data.set_value(config.JSON_KEY_STORE_PATHS, cloudsaves.get_cloud_save_paths(identifier))
         self._set_installer_buildid(json_data, gog_json)
         self._set_product_url(json_data, gog_json)
         return json_data
@@ -360,66 +349,6 @@ class GOG(login.GogLogin):
         return metadata_entry
 
     ############################################################
-    # Install
-    ############################################################
-
-    # Where the game with this product id installs: its own folder under the store install dir
-    def get_install_path(self, identifier):
-        return paths.join_paths(self.get_install_dir(), identifier)
-
-    # Check if installed
-    def is_installed(
-        self,
-        identifier,
-        flags = runoptions.CallFlags()):
-        if not self.is_valid_install_identifier(identifier):
-            return False
-        return paths.does_directory_contain_files(self.get_install_path(identifier))
-
-    # Install the game into its install path with HeroicGogDL for the preferred OS; True when the tool exits cleanly
-    def install(
-        self,
-        identifier,
-        flags = runoptions.CallFlags()):
-
-        # Check identifier
-        if not self.is_valid_install_identifier(identifier):
-            logger.log_warning("Install identifier '%s' was not valid" % identifier)
-            return False
-
-        # Get tool
-        python_tool = programs.find_tool_program("PythonVenvPython")
-        if not python_tool:
-            return False
-
-        # Get script
-        gogdl_script, auth_json = gogdl.find_gogdl_script()
-        if not gogdl_script:
-            return False
-
-        # Get install command
-        install_cmd = self._get_gogdl_install_cmd(python_tool, gogdl_script, auth_json, identifier)
-
-        # Run install command
-        code = command.run_returncode_command(
-            cmd = install_cmd,
-            flags = flags)
-        return code == 0
-
-    # HeroicGogDL download command for the preferred OS, as gogdl names it, into the game's install path
-    def _get_gogdl_install_cmd(self, python_tool, gogdl_script, auth_json, identifier):
-        return [
-            python_tool,
-            gogdl_script,
-            "--auth-config-path",
-            auth_json,
-            "download",
-            identifier,
-            "--platform", gogdl_platforms.get(self.get_preferred_platform(), self.get_preferred_platform()),
-            "--path", self.get_install_path(identifier)
-        ]
-
-    ############################################################
     # Download
     ############################################################
 
@@ -441,6 +370,7 @@ class GOG(login.GogLogin):
         gog_tool = programs.find_tool_program("LGOGDownloader")
         if not gog_tool:
             return False
+        self.hand_over_sign_in(flags = flags)
 
         # Download into a temporary directory and move it to the output
         with fileops.temporary_directory(flags = flags) as tmp_dir_result:

@@ -513,6 +513,31 @@ def test_latest_store_data_is_merged_under_the_store_key(json_root, game_root, s
     assert data["store"][config.JSON_KEY_STORE_PATHS] == ["saves"]
 
 
+def test_whole_root_and_repeated_paths_leave_the_record(json_root, game_root, store):
+    installdir = config.TOKEN_STORE_INSTALL_DIR + "/steamapps/common/Game"
+    roaming = config.TOKEN_USER_PROFILE_DIR + "/AppData/Roaming"
+    write(json_path(json_root, CATEGORY, SUBCATEGORY), json.dumps({"store": {
+        config.JSON_KEY_STORE_APPID: "220", config.JSON_KEY_STORE_PATHS: [roaming, installdir + "/Save.ini"]}}))
+    store["store"].latest = latest(**{
+        config.JSON_KEY_STORE_INSTALLDIR: installdir,
+        config.JSON_KEY_STORE_PATHS: [config.TOKEN_GAME_INSTALL_DIR + "/save.ini"]})
+
+    data = update_as(json_root, game_root)
+
+    assert data["store"][config.JSON_KEY_STORE_PATHS] == [installdir + "/Save.ini"]
+
+
+def test_a_recorded_path_in_another_spelling_is_merged(json_root, game_root, store):
+    documents = config.TOKEN_USER_PROFILE_DIR + "/Documents"
+    write(json_path(json_root, CATEGORY, SUBCATEGORY), json.dumps({"store": {
+        config.JSON_KEY_STORE_APPID: "220", config.JSON_KEY_STORE_PATHS: [documents + "/my games/borderlands"]}}))
+    store["store"].latest = latest(**{config.JSON_KEY_STORE_PATHS: [documents + "/My Games/Borderlands"]})
+
+    data = update_as(json_root, game_root)
+
+    assert data["store"][config.JSON_KEY_STORE_PATHS] == [documents + "/My Games/Borderlands"]
+
+
 def test_a_default_build_id_does_not_replace_a_known_one(json_root, game_root, store):
     write(json_path(json_root, CATEGORY, SUBCATEGORY), json.dumps({
         "store": {config.JSON_KEY_STORE_APPID: "220", config.JSON_KEY_STORE_BUILDID: "500"}}))

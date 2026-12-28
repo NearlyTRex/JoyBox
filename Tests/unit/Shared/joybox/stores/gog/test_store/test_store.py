@@ -6,7 +6,7 @@ import pytest
 
 # Local imports
 from joybox import config
-from joybox import runoptions
+from joybox import heroic
 from joybox.stores import gog
 from gog_helpers import GOG_SETTINGS
 
@@ -40,9 +40,17 @@ def test_the_store_describes_itself(gog_store):
     assert gog_store.can_import_purchases() and gog_store.can_download_purchases()
 
 
-def test_launching_is_not_offered(gog_store):
-    assert gog_store.can_handle_launching() is False
-    assert gog_store.launch("1207658924") is False
+def test_heroic_installs_and_launches_its_games(gog_store):
+    assert gog_store.can_handle_launching() is True
+    assert gog_store.HEROIC_RUNNER == "gog"
+
+
+def test_saves_are_looked_for_in_heroics_prefix(gog_store, monkeypatch):
+    monkeypatch.setattr(heroic, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
+
+    translation_map = gog_store.build_path_translation_map(appid = "1207658924", appname = "nox")
+
+    assert "/prefix/1207658924/pfx/drive_c/users/steamuser" in translation_map[config.TOKEN_USER_PROFILE_DIR]
 
 
 def test_identifiers_split_between_id_name_and_page(gog_store):
@@ -50,7 +58,7 @@ def test_identifiers_split_between_id_name_and_page(gog_store):
 
     assert keys[config.StoreIdentifierType.INFO] == config.JSON_KEY_STORE_APPID
     assert keys[config.StoreIdentifierType.INSTALL] == config.JSON_KEY_STORE_APPID
-    assert keys[config.StoreIdentifierType.LAUNCH] == config.JSON_KEY_STORE_APPNAME
+    assert keys[config.StoreIdentifierType.LAUNCH] == config.JSON_KEY_STORE_APPID
     assert keys[config.StoreIdentifierType.DOWNLOAD] == config.JSON_KEY_STORE_APPNAME
     assert keys[config.StoreIdentifierType.PAGE] == config.JSON_KEY_STORE_APPNAME
     assert keys[config.StoreIdentifierType.ASSET] == config.JSON_KEY_STORE_APPURL
@@ -60,162 +68,3 @@ def test_identifiers_split_between_id_name_and_page(gog_store):
 def test_the_latest_url_is_the_store_page(gog_store):
     assert gog_store.get_latest_url("the_witcher") == "https://www.gog.com/en/game/the_witcher"
     assert gog_store.get_latest_url("") is None
-
-
-###########################################################
-# Logging in
-###########################################################
-
-def test_login_signs_in_both_tools_once(gog_store, tools, recording_command):
-    assert gog_store.login() is True
-    assert gog_store.login() is True
-
-    assert [call["cmd"] for call in recording_command.calls] == [
-        ["/tools/lgogdownloader", "--browser-login"],
-        ["/tools/lgogdownloader", "--check-login-status"],
-        ["/tools/python", "/tools/gogdl/login.py", "/tools/gogdl/auth.json"]]
-    assert recording_command.options(0).get_blocking_processes() == ["/tools/lgogdownloader"]
-    assert gog_store.is_logged_in() is True
-
-
-def test_a_failed_lgogdownloader_login_stops_there(gog_store, tools, recording_command):
-    recording_command.returncode = 1
-
-    assert gog_store.login() is False
-    assert len(recording_command.calls) == 1
-    assert gog_store.is_logged_in() is False
-
-
-def test_a_failed_gogdl_login_is_not_remembered(gog_store, tools, monkeypatch):
-    codes = iter([0, 1])
-    monkeypatch.setattr(gog.store.command, "run_interactive_command", lambda cmd, **kwargs: next(codes))
-
-    assert gog_store.login() is False
-    assert gog_store.is_logged_in() is False
-
-
-def test_login_needs_lgogdownloader(gog_store, tools, recording_command):
-    del tools["programs"]["LGOGDownloader"]
-
-    assert gog_store.login() is False
-    assert recording_command.calls == []
-
-
-@pytest.mark.parametrize("missing", ["PythonVenvPython", "HeroicGogDL"])
-def test_gogdl_login_needs_python_and_gogdl(gog_store, tools, recording_command, missing):
-    del tools["programs"][missing]
-
-    assert gog_store.login_heroic_gogdl() is False
-    assert recording_command.calls == []
-
-
-@pytest.mark.parametrize("key", ["login_script", "auth_json"])
-def test_gogdl_login_needs_its_script_and_auth_file(gog_store, tools, recording_command, key):
-    del tools["paths"][("HeroicGogDL", key)]
-
-    assert gog_store.login_heroic_gogdl() is False
-    assert recording_command.calls == []
-
-
-###########################################################
-# Installing
-###########################################################
-
-def test_install_downloads_into_a_folder_per_game(gog_store, tools, recording_command):
-    assert gog_store.install("1207658924") is True
-
-    assert recording_command.only() == [
-        "/tools/python", "/tools/gogdl/main.py",
-        "--auth-config-path", "/tools/gogdl/auth.json",
-        "download", "1207658924",
-        "--platform", "windows",
-        "--path", os.path.join(gog_store.get_install_dir(), "1207658924")]
-
-
-@pytest.mark.parametrize("platform,gogdl_platform", [("windows", "windows"), ("linux", "linux"), ("mac", "osx")])
-def test_install_uses_the_preferred_platform(gog_store, tools, recording_command, platform, gogdl_platform):
-    gog_store.platform = platform
-
-    gog_store.install("1207658924")
-
-    assert recording_command.value_after("--platform") == gogdl_platform
-
-
-def test_install_passes_pretend_run_through(gog_store, tools, recording_command):
-    gog_store.install("1207658924", flags = runoptions.CallFlags(pretend_run = True))
-
-    assert recording_command.calls[0]["kwargs"]["flags"].pretend_run is True
-
-
-def test_a_failed_install_is_reported(gog_store, tools, recording_command):
-    recording_command.returncode = 1
-
-    assert gog_store.install("1207658924") is False
-
-
-def test_an_invalid_install_identifier_runs_nothing(gog_store, tools, recording_command):
-    assert gog_store.install("") is False
-    assert recording_command.calls == []
-
-
-@pytest.mark.parametrize("missing", ["PythonVenvPython", "HeroicGogDL"])
-def test_install_needs_python_and_gogdl(gog_store, tools, recording_command, missing):
-    del tools["programs"][missing]
-
-    assert gog_store.install("1207658924") is False
-    assert recording_command.calls == []
-
-
-def test_install_needs_the_auth_file(gog_store, tools, recording_command):
-    del tools["paths"][("HeroicGogDL", "auth_json")]
-
-    assert gog_store.install("1207658924") is False
-    assert recording_command.calls == []
-
-
-def test_a_game_is_installed_when_its_folder_has_files(gog_store):
-    game_dir = os.path.join(gog_store.get_install_dir(), "1207658924")
-
-    assert gog_store.is_installed("1207658924") is False
-    os.makedirs(game_dir)
-    assert gog_store.is_installed("1207658924") is False
-    with open(os.path.join(game_dir, "game.exe"), "w", encoding = "utf-8"):
-        pass
-
-    assert gog_store.is_installed("1207658924") is True
-    assert gog_store.is_installed("") is False
-
-
-###########################################################
-# Saved sign-in
-#
-# The purchase step checks these files before running the store's tool, so
-# they must be where the tool keeps its sign-in.
-###########################################################
-
-@pytest.fixture
-def lgogdownloader(monkeypatch, tmp_path):
-    state = {"installed": True, "program": str(tmp_path / "LGOGDownloader.AppImage")}
-    monkeypatch.setattr(gog.store.programs, "is_tool_installed", lambda name: state["installed"] and name == "LGOGDownloader")
-    monkeypatch.setattr(gog.store.programs, "get_tool_program", lambda name: state["program"])
-    return state
-
-
-def test_the_sign_in_is_in_the_appimages_own_home(gog_store, lgogdownloader, tmp_path):
-    (tmp_path / "LGOGDownloader.AppImage.home").mkdir()
-
-    expected = tmp_path / "LGOGDownloader.AppImage.home" / ".config" / "lgogdownloader" / "galaxy_tokens.json"
-    assert gog_store.get_login_files() == [str(expected)]
-
-
-def test_without_an_appimage_home_the_sign_in_is_in_the_user_config(gog_store, lgogdownloader, monkeypatch, tmp_path):
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
-
-    assert gog_store.get_login_files() == [str(tmp_path / "config" / "lgogdownloader" / "galaxy_tokens.json")]
-
-
-def test_without_lgogdownloader_the_sign_in_cannot_be_checked(gog_store, lgogdownloader):
-    lgogdownloader["installed"] = False
-
-    assert gog_store.get_login_files() == []
-    assert gog_store.has_saved_login() is True

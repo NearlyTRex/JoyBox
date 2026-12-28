@@ -27,6 +27,8 @@ from joybox.bootstrap.installers.installer_dockerapp import (
     DockerAppInstaller)
 from joybox.bootstrap.installers.installer_dotfiles import (
     Dotfiles)
+from joybox.bootstrap.installers.installer_fastfetch import (
+    Fastfetch)
 from joybox.bootstrap.installers.installer_gh import (
     Gh)
 from joybox.bootstrap.installers.installer_githooks import (
@@ -79,6 +81,8 @@ from joybox.bootstrap.installers.installer_pidgin import (
 from joybox.bootstrap.installers.installer_pipewire import (
     Pipewire)
 from joybox.bootstrap.installers.installer_python import (
+    get_joybox_spec,
+    get_minimum_requirements,
     get_package_spec,
     is_isolated_package,
     get_package_commands,
@@ -143,6 +147,7 @@ __all__ = [
     "Deno",
     "DockerAppInstaller",
     "Dotfiles",
+    "Fastfetch",
     "Gh",
     "GitHooks",
     "FileBrowser",
@@ -172,6 +177,8 @@ __all__ = [
     "OnePassword",
     "Pidgin",
     "Pipewire",
+    "get_joybox_spec",
+    "get_minimum_requirements",
     "get_package_spec",
     "is_isolated_package",
     "get_package_commands",

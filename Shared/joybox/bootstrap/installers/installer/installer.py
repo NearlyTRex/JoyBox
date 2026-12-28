@@ -19,6 +19,10 @@ class Installer(InstallerEnvironments, InstallerFiles):
     def install(self) -> bool:
         return False
 
+    # Bring a component that is already installed up to date; the base has nothing to update and returns True
+    def update(self) -> bool:
+        return True
+
     # Take the component off the target; the base does nothing and returns False
     def uninstall(self) -> bool:
         return False
