@@ -1,10 +1,15 @@
 # Imports
 import os
+from xml.etree import ElementTree
 
 # Local imports
 from joybox.bootstrap import constants
 from joybox import runoptions
 from joybox import logger
+from joybox import pidginaccounts
+from joybox import serialization
+from joybox import serverinfo
+from joybox import settings
 from . import installer
 
 # Pidgin AIM/ICQ plugins
@@ -66,8 +71,15 @@ OSCAR_CONFIG_HEADER = """\
 #define SIZEOF_TIME_T 8
 """
 
+# How an AIM account signs in to our own server. Pidgin's defaults go through AOL's
+# website, which is gone, and ask for encryption, which Tailscale already provides.
+AIM_SIGN_IN_SETTINGS = [
+    ("login_type", "string", "md5_login"),
+    ("encryption", "string", "no_encryption"),
+]
+
 # Builds Pidgin 2.14.2's AIM and ICQ plugins from source against the installed
-# libpurple and puts them in ~/.purple/plugins
+# libpurple, puts them in ~/.purple/plugins, and sets up the account on our AIM server
 class Pidgin(installer.Installer):
     def __init__(
         self,
@@ -100,9 +112,18 @@ class Pidgin(installer.Installer):
     def get_plugin_paths(self):
         return [os.path.join(self.get_plugin_dir(), f"lib{protocol}.so") for protocol in OSCAR_PROTOCOLS]
 
+    # Pidgin's accounts file, ~/.purple/accounts.xml, which holds saved passwords
+    def get_accounts_file(self):
+        return os.path.join(os.path.expanduser("~"), ".purple", "accounts.xml")
+
     # Whether both the AIM and ICQ plugin files exist
-    def is_installed(self):
+    def are_plugins_installed(self):
         return all(self.connection.does_file_or_directory_exist(path) for path in self.get_plugin_paths())
+
+    # Whether the plugins are built and an AIM account is set up for our server. The screen
+    # name is not looked at, since reading it can ask to unlock 1Password.
+    def is_installed(self):
+        return self.are_plugins_installed() and self.has_server_account()
 
     # pidgin-aim and pidgin-icq as installed or missing, by their plugin files
     def get_package_status(self):
@@ -142,9 +163,84 @@ class Pidgin(installer.Installer):
             return None
         return output_path
 
+    # Build the plugins unless they are there already, then set up the AIM account
+    def install(self):
+        if not self.are_plugins_installed() or self.flags.force:
+            if not self.install_plugins():
+                return False
+        return self.set_up_account()
+
+    # The accounts file's contents as an XML tree, a new one when there is none; None, logged,
+    # when it cannot be read
+    def read_accounts(self):
+        path = self.get_accounts_file()
+        if not self.connection.does_file_or_directory_exist(path):
+            return ElementTree.Element("account", version = "1.0")
+        try:
+            return ElementTree.fromstring(self.connection.read_file(path) or "")
+        except ElementTree.ParseError as e:
+            logger.log_error(f"Unable to read Pidgin's accounts in {path}: {e}")
+            return None
+
+    # Whether an AIM account signs in to the real server the way it needs
+    def has_server_account(self):
+        if not self.connection.does_file_or_directory_exist(self.get_accounts_file()):
+            return False
+        accounts = self.read_accounts()
+        if accounts is None:
+            return False
+        for account in accounts.findall("account"):
+            values = {setting.get("name"): setting.text for setting in account.findall("settings/setting")}
+            server = (values.get("server") or "").split(".")[0]
+            if (account.findtext("protocol") == pidginaccounts.AIM_PROTOCOL and server == serverinfo.DEFAULT_TAILNET_HOSTNAME
+                    and all(values.get(name) == value for name, _, value in AIM_SIGN_IN_SETTINGS)):
+                return True
+        return False
+
+    # The real server's name on this computer's tailnet; None when the computer is not on one
+    def get_server_name(self):
+        output = self.connection.run_output(["tailscale", "status", "--json", "--peers=false"])
+        status = serialization.parse_json_or_none(output or "")
+        suffix = status.get("MagicDNSSuffix") if isinstance(status, dict) else None
+        return f"{serverinfo.DEFAULT_TAILNET_HOSTNAME}.{suffix}" if suffix else None
+
+    # Point Pidgin's account for oscar_user at the server, adding it when there is none; Pidgin
+    # asks for its password. False when the account is needed but cannot be written.
+    def set_up_account(self):
+        if self.flags.pretend_run:
+            return True
+        screen_name = settings.get_value("UserData.Oscar", "oscar_user", default_value = "", throw_exception = False)
+        server = self.get_server_name()
+        if not screen_name or not server:
+            logger.log_warning("No AIM account was set up in Pidgin; that needs oscar_user in the ini and Tailscale signed in")
+            return True
+
+        # A running Pidgin writes its own accounts back over ours
+        if self.connection.run_return_code(["pgrep", "-x", "pidgin"]) == 0:
+            logger.log_error("Quit Pidgin and run this again, so its AIM account can be set up")
+            return False
+        accounts = self.read_accounts()
+        if accounts is None:
+            return False
+        port = settings.get_value("UserData.Oscar", "oscar_port_tailnet", default_value = "5190", throw_exception = False)
+        account = pidginaccounts.find_aim_account(accounts, screen_name)
+        if account is None:
+            account = pidginaccounts.add_aim_account(accounts, screen_name)
+        pidginaccounts.set_account_settings(account, [("server", "string", server), ("port", "int", port), *AIM_SIGN_IN_SETTINGS])
+
+        # Write it back, readable only by the user
+        path = self.get_accounts_file()
+        self.connection.make_directory(os.path.dirname(path))
+        contents = "<?xml version='1.0' encoding='UTF-8' ?>\n\n" + ElementTree.tostring(accounts, encoding = "unicode") + "\n"
+        if not self.write_secret_file(path, contents):
+            logger.log_error(f"Unable to write Pidgin's accounts to {path}")
+            return False
+        logger.log_info(f"Pidgin's AIM account {screen_name} signs in to {server}")
+        return True
+
     # Download and verify the source, compile both plugins against libpurple's
     # headers and move them into the plugin dir; False when libpurple-dev is missing or a step fails
-    def install(self):
+    def install_plugins(self):
 
         # Start install
         logger.log_info(f"Installing Pidgin AIM/ICQ plugins from Pidgin {self.oscar_version}")
@@ -175,7 +271,7 @@ class Pidgin(installer.Installer):
 
         # Verify installation
         logger.log_info("Verifying installation")
-        if not self.is_installed():
+        if not self.are_plugins_installed():
             logger.log_error("Pidgin plugin installation verification failed")
             return False
 

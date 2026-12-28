@@ -10,6 +10,7 @@ import yaml
 import joybox.bootstrap.installers as installers
 from joybox.bootstrap.installers import installer_filebrowser
 from joybox.bootstrap.installers import installer_kanboard
+from joybox.bootstrap.installers import installer_oscar
 from joybox import runoptions
 from fakes import RecordingConnection, TAILNET_NAME
 
@@ -271,9 +272,43 @@ def oscar_login(isolated_settings):
     isolated_settings.set_value("UserData.Oscar", "oscar_pass", "secret")
 
 
-def test_oscar_without_a_screen_name_does_nothing(isolated_settings):
-    oscar, connection = make(installers.Oscar)
+def test_oscar_without_a_screen_name_creates_only_the_echo_user(isolated_settings):
+    isolated_settings.set_value("UserData.Oscar", "oscar_user", "")
+    oscar, connection = make(installers.Oscar, command_output = {"-X POST": "201"})
+
     assert oscar.post_install()
+    [payload] = [contents for path, contents in connection.write_log if "api-payload" in path]
+    assert json.loads(payload) == {"screen_name": "EchoBot", "password": oscar.env_values["echo_pass"]}
+
+
+def test_oscar_does_nothing_on_a_pretend_run(oscar_login):
+    oscar, connection = make(installers.Oscar)
+    oscar.flags = runoptions.RunFlags(pretend_run = True)
+
+    assert oscar.post_install()
+    assert connection.commands == []
+
+
+def test_oscar_fails_when_the_echo_user_does_not_sign_in(oscar_login, caplog):
+    oscar, _ = make(installers.Oscar, command_output = {"-X POST": "201"}, return_codes = {"/session/EchoBot": 1})
+
+    assert not oscar.post_install()
+    assert "EchoBot did not sign in" in caplog.text
+
+
+def test_oscar_gives_the_echo_user_a_new_usable_password_each_time(isolated_settings):
+    first, second = (make(installers.Oscar)[0].env_values["echo_pass"] for _ in range(2))
+
+    assert first != second
+    assert len(first) in installer_oscar.PASSWORD_LENGTHS
+
+
+def test_the_echo_user_cannot_take_over_your_screen_name(oscar_login, isolated_settings, caplog):
+    isolated_settings.set_value("UserData.Oscar", "oscar_echo_user", "P am")
+    oscar, connection = make(installers.Oscar)
+
+    assert not oscar.install()
+    assert "different screen name" in caplog.text
     assert connection.commands == []
 
 

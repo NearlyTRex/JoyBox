@@ -91,6 +91,7 @@ oscar_port_tailnet = 5190
 oscar_port_bos = 15190
 oscar_port_api = 18080
 oscar_log_level = info
+oscar_echo_user = EchoBot
 oscar_user = myname
 oscar_pass = ...
 ```
@@ -148,7 +149,24 @@ Pidgin offers AIM and ICQ again. Run it after `aptget`, which installs `pidgin` 
 python3 bootstrap.py -a setup -t local_ubuntu --components pidgin
 ```
 
-In Pidgin, add an AIM account and set the server and port under its Advanced tab.
+It also sets up an account for `oscar_user` on your server, or points the one you have at it, so
+quit Pidgin first. Pidgin asks for the password when it signs in.
+
+To set an account up by hand, or for the test guest, change these on its **Advanced** tab:
+
+| Setting | Value |
+|---------|-------|
+| Server | `joybox.<your-tailnet>.ts.net` |
+| Port | `5190` |
+| Connection security | Don't use encryption (Tailscale encrypts the connection) |
+| Authentication method | MD5-based (`clientLogin` goes to AOL's website, which is gone) |
+
+### Trying it alone
+
+`EchoBot` is always signed in and sends every message back to you. In Pidgin, choose
+**Buddies → New Instant Message** and write to `EchoBot`. It runs in a container of its own, gets a
+new random password on every deploy, and a deploy fails when it cannot sign in. Set
+`oscar_echo_user` to give it another name.
 
 TOC, WebAPI and legacy ICQ are disabled: TOC is bound to container loopback (the server requires
 the setting), the others are switched off.
