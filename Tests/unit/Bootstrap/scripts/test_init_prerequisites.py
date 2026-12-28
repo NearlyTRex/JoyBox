@@ -24,7 +24,6 @@ def calls(contents):
 
 @pytest.mark.parametrize("script, install, first_use", [
     ("init_docker.sh", "install_docker", 'configure_docker_group "$USERNAME"'),
-    ("init_nginx.sh", "install_nginx", "configure_unattended_upgrades"),
 ])
 def test_the_package_is_installed_before_it_is_configured(bootstrap_dir, script, install, first_use):
     lines = calls(read_script(bootstrap_dir, script))
@@ -35,7 +34,6 @@ def test_the_package_is_installed_before_it_is_configured(bootstrap_dir, script,
 
 @pytest.mark.parametrize("function, package", [
     ("install_docker", "docker.io"),
-    ("install_nginx", "nginx"),
 ])
 def test_the_installed_package_is_the_one_bootstrap_manages(bootstrap_dir, function, package):
     common_sh = read_script(bootstrap_dir, "common.sh")

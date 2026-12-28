@@ -33,8 +33,6 @@ def test_the_store_describes_itself(gog_store):
     assert gog_store.get_subcategory() == config.Subcategory.COMPUTER_GOG
     assert gog_store.get_key() == config.JSON_KEY_GOG
     assert gog_store.get_preferred_platform() == "windows"
-    assert gog_store.get_user_name() == "player"
-    assert gog_store.get_email() == "player@joybox.test"
     assert os.path.isdir(gog_store.get_install_dir())
     assert gog_store.can_handle_installing()
     assert gog_store.can_import_purchases() and gog_store.can_download_purchases()

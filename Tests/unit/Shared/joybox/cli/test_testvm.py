@@ -4,7 +4,6 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox import command as joybox_command
-from joybox import hostsfile
 from joybox import runoptions
 from joybox import virtualmachine
 from joybox.cli import testvm
@@ -30,8 +29,6 @@ def tool(monkeypatch, isolated_settings):
     command.revert = Recorder(result = True)
     command.ip = Recorder(result = "192.168.122.10")
     command.console = Recorder(result = 0)
-    command.set_hosts = Recorder(result = True)
-    command.remove_hosts = Recorder(result = True)
     monkeypatch.setattr(vm, "create_vm", command.create)
     monkeypatch.setattr(vm, "destroy_vm", command.destroy)
     monkeypatch.setattr(vm, "snapshot_vm", command.snapshot)
@@ -40,8 +37,6 @@ def tool(monkeypatch, isolated_settings):
     monkeypatch.setattr(vm, "get_vm_ip", command.ip)
     monkeypatch.setattr(vm, "get_console_command", lambda name: ["virsh", "console", name])
     monkeypatch.setattr(joybox_command, "run_interactive_command", command.console)
-    monkeypatch.setattr(hostsfile, "set_entries", command.set_hosts)
-    monkeypatch.setattr(hostsfile, "remove_entries", command.remove_hosts)
     return command
 
 
@@ -119,32 +114,6 @@ def test_console_attaches_through_virsh(tool):
     tool.main("console", "-n", "guest")
 
     assert tool.console.values("cmd") == [["virsh", "console", "guest"]]
-
-
-def test_hosts_points_the_domain_at_the_guest(tool):
-    tool.main("hosts", "-d", "example.test")
-
-    assert tool.set_hosts.calls == [{
-        "address": "192.168.122.10",
-        "domain": "example.test",
-        "sudo": True,
-        "flags": runoptions.CallFlags(verbose = True)}]
-    assert tool.remove_hosts.calls == []
-
-
-def test_hosts_without_an_address_writes_nothing(tool):
-    tool.ip.result = ""
-
-    with pytest.raises(SystemExit):
-        tool.main("hosts")
-    assert tool.set_hosts.calls == []
-
-
-def test_hosts_remove_drops_the_managed_block(tool):
-    tool.main("hosts", "--remove", "-p")
-
-    assert tool.remove_hosts.calls == [{"sudo": True, "flags": runoptions.CallFlags(verbose = True, pretend_run = True)}]
-    assert tool.ip.calls == []
 
 
 def test_an_unknown_action_stops_the_run(tool):

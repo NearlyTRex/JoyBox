@@ -417,17 +417,17 @@ def test_an_encrypted_file_is_recorded_under_its_embedded_name(json_root, game_r
     assert data[config.JSON_KEY_FILES] == ["game.nes"]
 
 
-def test_without_a_passphrase_files_are_recorded_as_stored(json_root, game_root, no_store, locker_phrase, monkeypatch):
-    # Reading an embedded name needs the passphrase, so none is attempted.
+def test_without_a_passphrase_the_recorded_names_are_kept(json_root, game_root, no_store, locker_phrase, monkeypatch):
+    # The names on disk are hashes, which would replace the real ones
     write(game_root / "abc.enc")
+    monkeypatch.setattr(jsondata.cryption, "get_embedded_filename", lambda *args, **kwargs: "game.nes")
+    recorded = update(json_root, game_root)
     locker_phrase["passphrase"] = None
-    monkeypatch.setattr(
-        jsondata.cryption, "get_embedded_filename",
-        lambda *args, **kwargs: pytest.fail("no embedded name can be read without a passphrase"))
 
     data = update(json_root, game_root)
 
-    assert data[config.JSON_KEY_FILES] == ["abc.enc"]
+    assert data[config.JSON_KEY_FILES] == ["game.nes"]
+    assert data == recorded
 
 
 ###########################################################

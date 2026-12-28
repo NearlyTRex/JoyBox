@@ -19,8 +19,8 @@ def test_day0_runs_the_scripts_as_root_and_cleans_up(entry):
     assert build(world).run_day0() is True
     commands = [flat(cmd) for cmd in world.commands_as("root")]
     ran = [cmd.split()[0].rsplit("/", 1)[-1] for cmd in commands if "/scripts/init_" in cmd.split()[0]]
-    assert ran == ["init_sudoers.sh", "init_docker.sh", "init_nginx.sh",
-                   "init_htpasswd.sh", "init_localstorage.sh", "init_tailscale.sh"]
+    assert ran == ["init_sudoers.sh", "init_docker.sh", "init_firewall.sh",
+                   "init_localstorage.sh", "init_tailscale.sh"]
     assert commands[-1].startswith("rm -rf /root/joybox-day0-")
 
 
@@ -33,12 +33,12 @@ def test_day0_ships_this_checkouts_scripts(entry):
     assert any(source.endswith("/Bootstrap/managers") for source in sources)
 
 
-def test_the_admin_password_is_written_privately(entry):
+def test_the_tailnet_key_is_written_privately(entry):
     world = World({"deploy": True, "root": True})
     build(world).run_day0()
 
     calls = world.calls_as("root")
-    written = [i for i, call in enumerate(calls) if call[0] == "write_file" and call[1][1] == "admin-secret"]
+    written = [i for i, call in enumerate(calls) if call[0] == "write_file" and call[1][1] == "tailnet-secret"]
     locked = [i for i, call in enumerate(calls)
               if call[0] == "run_return_code" and flat(call[1][0]).startswith("install -m 600 /dev/null")]
     assert written and locked and locked[0] < written[0]
@@ -58,7 +58,7 @@ def test_a_failed_script_stops_day0_and_still_cleans_up(entry):
 
     assert provisioner.run_day0() is False
     commands = [flat(cmd) for cmd in world.commands_as("root")]
-    assert not any("init_nginx.sh" in cmd for cmd in commands)
+    assert not any("init_firewall.sh" in cmd for cmd in commands)
     assert commands[-1].startswith("rm -rf /root/joybox-day0-")
 
 
@@ -88,7 +88,7 @@ def test_day0_stops_when_the_scripts_cannot_be_shipped(entry):
     assert not any("/scripts/init_" in flat(cmd) for cmd in world.commands_as("root"))
 
 
-def test_day0_stops_when_the_admin_password_cannot_be_written(entry):
+def test_day0_stops_when_the_tailnet_key_cannot_be_written(entry):
     world = World({"root": True}, tweak = fail_on(**{"/dev/null": 1}))
 
     assert build(world).run_day0() is False
@@ -134,18 +134,3 @@ def test_the_tailnet_key_stays_in_roots_directory(entry):
     written = [call[1][0] for call in world.calls_as("root")
                if call[0] == "write_file" and call[1][1] == "tailnet-secret"]
     assert written and written[0].startswith("/root/joybox-day0-")
-
-
-def test_day0_leaves_the_tailnet_alone_without_a_key(entry):
-    entry.set_value(SECTION, "server_1_tailscale_auth_key", "")
-    world = World({"deploy": True, "root": True})
-
-    assert build(world).run_day0() is True
-    assert not any("init_tailscale.sh" in flat(cmd) for cmd in world.commands_as("root"))
-
-
-def test_day0_stops_when_the_tailnet_key_cannot_be_written(entry):
-    world = World({"root": True}, tweak = fail_on(**{"tailscale.secret": 1}))
-
-    assert build(world).run_day0() is False
-    assert not any("/scripts/init_" in flat(cmd) for cmd in world.commands_as("root"))

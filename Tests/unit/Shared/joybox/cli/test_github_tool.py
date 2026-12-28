@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox import config
+from joybox import githubrepos
 from joybox import network
 from joybox.cli import github_tool
 
@@ -18,8 +19,8 @@ from joybox.cli import github_tool
 # repository that fails is warned about and the rest still run.
 ###########################################################
 
-CONFIGURED_USER = "configured-user"
-CONFIGURED_TOKEN = "configured-token-value"
+SIGNED_IN_USER = "signed-in-user"
+SIGNED_IN_TOKEN = "signed-in-token-value"
 REPOSITORIES = [
     types.SimpleNamespace(name = "own", fork = False, default_branch = "main"),
     types.SimpleNamespace(name = "forked", fork = True, default_branch = "master"),
@@ -27,14 +28,12 @@ REPOSITORIES = [
 
 
 @pytest.fixture
-def tool(monkeypatch, isolated_settings):
+def tool(monkeypatch):
     harness = CommandHarness(monkeypatch, github_tool)
     harness.listed = []
     harness.archived = []
     harness.updated = []
     harness.result = True
-    isolated_settings.set_value("UserData.GitHub", "github_username", CONFIGURED_USER)
-    isolated_settings.set_value("UserData.GitHub", "github_access_token", CONFIGURED_TOKEN)
 
     def list_repositories(**kwargs):
         harness.listed.append(kwargs)
@@ -48,6 +47,8 @@ def tool(monkeypatch, isolated_settings):
         harness.updated.append(kwargs)
         return harness.result
 
+    monkeypatch.setattr(githubrepos, "get_signed_in_account",
+        lambda username, flags: githubrepos.GithubAccount(username or SIGNED_IN_USER, SIGNED_IN_TOKEN))
     monkeypatch.setattr(network, "get_github_repositories", list_repositories)
     monkeypatch.setattr(network, "archive_github_repository", archive)
     monkeypatch.setattr(network, "update_github_repository", update)
@@ -58,9 +59,9 @@ def test_archive_zips_every_repository_under_the_user(tool, tmp_path):
     tool.run("--no-preview", "-d", str(tmp_path), "-r", "-c", "-l", "Hetzner")
 
     assert [call["output_dir"] for call in tool.archived] == [
-        str(tmp_path / CONFIGURED_USER / "own"), str(tmp_path / CONFIGURED_USER / "forked")]
+        str(tmp_path / SIGNED_IN_USER / "own"), str(tmp_path / SIGNED_IN_USER / "forked")]
     assert all(call["clone"] == network.CloneOptions(recursive = True, clean = True) for call in tool.archived)
-    assert {call["repository"].github_token for call in tool.archived} == {CONFIGURED_TOKEN}
+    assert {call["repository"].github_token for call in tool.archived} == {SIGNED_IN_TOKEN}
     assert tool.archived[0]["locker_type"] == config.LockerType.HETZNER
     assert tool.updated == []
 
@@ -71,11 +72,11 @@ def test_a_missing_archive_dir_stops_before_listing(tool, tmp_path):
     assert tool.listed == []
 
 
-def test_explicit_credentials_and_filters_are_passed_through(tool):
-    tool.run("--no-preview", "-a", "Update", "-u", "someone", "-t", "explicit", "-i", "a,b", "-e", "c")
+def test_an_explicit_user_and_filters_are_passed_through(tool):
+    tool.run("--no-preview", "-a", "Update", "-u", "someone", "-i", "a,b", "-e", "c")
 
     [call] = tool.listed
-    assert (call["github_user"], call["github_token"]) == ("someone", "explicit")
+    assert (call["github_user"], call["github_token"]) == ("someone", SIGNED_IN_TOKEN)
     assert call["repository_filter"] == network.RepositoryFilter(["a", "b"], ["c"])
 
 
@@ -103,7 +104,7 @@ def test_the_archive_preview_names_the_archive_dir(tool, tmp_path):
 
     archive_details, update_details = (details for _, details in tool.previews)
     assert archive_details[-1] == "Archive dir: %s" % tmp_path
-    assert update_details == ["Action: Update", "User: %s" % CONFIGURED_USER, "Repositories: 2"]
+    assert update_details == ["Action: Update", "User: %s" % SIGNED_IN_USER, "Repositories: 2"]
 
 
 def test_a_cancelled_preview_changes_nothing(tool):

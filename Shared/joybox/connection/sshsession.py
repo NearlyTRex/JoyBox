@@ -94,6 +94,7 @@ class SSHSession(session.ConnectionSession):
         self.login = login
         self.remote_home_directory = None
         self.shared_client = SharedClient()
+        self.sudo_password = None
 
     # Log in with the key (string preferred over file) or else the password; no-op when a session is already live
     def connect(self, timeout = None):

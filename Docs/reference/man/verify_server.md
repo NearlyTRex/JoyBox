@@ -20,18 +20,16 @@ machine when `--server` is omitted. Nothing has to be installed on the target.
 
 Every check tests the effect rather than the configuration:
 
-- Container port bindings: no container publishes on `0.0.0.0`, and `ss` shows no
-  unexpected wildcard listeners.
-- Firewall: ufw is active, not just installed.
+- Container port bindings: no container publishes on `0.0.0.0`, and `ss` shows nothing
+  but ssh listening on every interface.
+- Firewall: ufw is active, not just installed, and lets in nothing but ssh.
 - sshd: the effective config (`sshd -T`) has password authentication off and root
   login restricted.
-- fail2ban: the `sshd` and `nginx-http-auth` jails are running.
+- fail2ban: the `sshd` jail is running.
 - Docker daemon: `userns-remap` and `no-new-privileges` are configured, and
   userns-remap is active.
-- Rate limiting and headers: nginx defines and uses a `limit_req` zone and has
-  `server_tokens off`. With `--domain`, 40 requests are sent to it from the server
-  and at least one must be refused.
 - Unattended upgrades: the JoyBox config is present with automatic reboot enabled.
+- Backups: the last nightly backup did not fail. Skipped when none are set up.
 
 A check whose tool is not installed on the target is reported as skipped rather than
 failed. The command exits with the number of failed checks, so it works as a gate.
@@ -43,7 +41,6 @@ failed. The command exits with the number of failed checks, so it works as a gat
 | Option | Description |
 |--------|-------------|
 | `-s, --server <server>` | Index of the `server_<n>_*` entry to check over SSH, e.g. `0`; this machine when omitted. |
-| `-d, --domain <domain>` | Domain to send a burst of HTTPS requests to, to prove rate limiting refuses them; no burst when omitted. |
 
 ### Common options
 
@@ -56,10 +53,10 @@ failed. The command exits with the number of failed checks, so it works as a gat
 
 ## Examples
 
-### Check server entry 0, including a rate-limit burst
+### Check server entry 0
 
 ```bash
-verify_server --server 0 --domain joybox.test
+verify_server --server 0
 ```
 
 ### Check this machine
@@ -71,13 +68,12 @@ verify_server
 ### Check a server and fail a script if anything is wrong
 
 ```bash
-verify_server -s 1 -d example.com || echo "hardening incomplete"
+verify_server -s 1 || echo "hardening incomplete"
 ```
 
 ## Notes
 
-- The sshd, firewall, fail2ban and nginx checks run their commands with sudo on the target.
-- Without `--domain` the rate-limit burst is skipped; the domain is not read from `domain_name`.
+- The sshd, firewall and fail2ban checks run their commands with sudo on the target.
 - Each check is a function in `Shared/joybox/hardening.py` and can be run on its own from Python.
 
 ## See also

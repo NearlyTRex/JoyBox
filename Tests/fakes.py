@@ -6,6 +6,12 @@ from joybox import runoptions
 from joybox.connection import connection
 from joybox import cmdline
 
+
+# What a server on a tailnet answers "tailscale status --json" with
+TAILNET_NAME = "joybox.tail1234.ts.net"
+TAILNET_STATUS = '{"BackendState": "Running", "Self": {"DNSName": "%s."}}' % TAILNET_NAME
+
+
 ###########################################################
 # Recording connection
 #
@@ -52,8 +58,6 @@ class RecordingConnection(connection.Connection):
         self.moved = []
         self.copied = []
         self.downloads = []
-        self.crontab_added = []
-        self.crontab_removed = []
 
     def copy(self):
 
@@ -147,10 +151,6 @@ class RecordingConnection(connection.Connection):
     # Filesystem
     ###########################################################
 
-    def make_temporary_directory(self):
-        self._record("make_temporary_directory")
-        return "/tmp/joybox-test"
-
     def get_home_directory(self):
         return None
 
@@ -232,16 +232,6 @@ class RecordingConnection(connection.Connection):
 
     def set_current_working_directory(self, cwd):
         self._record("set_current_working_directory", cwd)
-        return True
-
-    def add_to_crontab(self, pattern):
-        self._record("add_to_crontab", pattern)
-        self.crontab_added.append(pattern)
-        return True
-
-    def remove_from_crontab(self, pattern):
-        self._record("remove_from_crontab", pattern)
-        self.crontab_removed.append(pattern)
         return True
 
 
@@ -408,6 +398,7 @@ class FakeSFTP:
         self.made_directories = []
         self.uploaded = []
         self.removed = []
+        self.modes = {}
         self.closed = False
 
     def normalize(self, path):
@@ -463,6 +454,10 @@ class FakeRemoteFile:
     def flush(self):
         pass
 
+    def chmod(self, mode):
+        assert not self.buffer, "locked down only after it was written"
+        self.sftp.modes[self.path] = mode
+
 
 class FakeChannel:
 
@@ -515,6 +510,24 @@ class FakeTransport:
         return self.active
 
 
+# A started command's input, which has to be closed for the command to see its end
+class FakeInput:
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.buffer = ""
+        self.channel = self
+
+    def write(self, text):
+        self.buffer += text
+
+    def flush(self):
+        pass
+
+    def shutdown_write(self):
+        self.answers.append(self.buffer)
+
+
 class FakeSSHClient:
 
     def __init__(self, output = b"", error = b"", exit_code = 0, sftp = None):
@@ -524,13 +537,14 @@ class FakeSSHClient:
         self.sftp = sftp if sftp is not None else FakeSFTP()
         self.commands = []
         self.ptys = []
+        self.answers = []
         self.closed = False
 
     def exec_command(self, command, get_pty = False):
         self.commands.append(command)
         self.ptys.append(get_pty)
         channel = FakeChannel(exit_code = self.exit_code, output = self.output)
-        return (None, FakeStream(self.output, channel), FakeStream(self.error))
+        return (FakeInput(self.answers), FakeStream(self.output, channel), FakeStream(self.error))
 
     def invoke_shell(self):
         return FakeChannel(exit_code = self.exit_code, output = self.output)
@@ -586,9 +600,6 @@ def write_param_sfo(path, values):
 
 class StubConnection(connection.Connection):
     def get_home_directory(self):
-        return None
-
-    def make_temporary_directory(self):
         return None
 
     def run_output(self, cmd, sudo = False):

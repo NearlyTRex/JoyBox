@@ -8,14 +8,12 @@ import re
 from joybox import settings
 from joybox import runoptions
 from joybox import logger
-from joybox import serialization
 from . import installer_dockerapp
 
 # Docker compose template
 #
-# Served to the tailnet by Tailscale and never through nginx, so the login page
-# itself is out of the internet's reach. Login throttling is keyed by client IP,
-# read from X-Forwarded-For, which Tailscale always overwrites.
+# Login throttling is keyed by client IP, read from X-Forwarded-For, which Tailscale
+# always overwrites.
 #
 # Public is the one place it can write. The rest of the locker is there to look
 # at and download from: mounted read-only, with an empty directory over the
@@ -90,7 +88,7 @@ FILEBROWSER_PORT_HTTP={port_http}
 FILEBROWSER_ROOT={user_root}
 FILEBROWSER_LOCKER_ROOT={locker_root}
 FILEBROWSER_BACKUPS_MASK={backups_mask}
-FILEBROWSER_HOST={host}
+FILEBROWSER_HOST={tailnet_name}
 FILEBROWSER_PORT_TAILNET={port_tailnet}
 FILEBROWSER_ADMIN_USER='{admin_user}'
 FILEBROWSER_ADMIN_PASS='{admin_pass}'
@@ -118,8 +116,6 @@ def is_totp_secret(value):
 
 # FileBrowser Installer
 class FileBrowser(installer_dockerapp.DockerAppInstaller):
-    tailscale_manager_tool = "/usr/local/bin/manager_tailscale.sh"
-
     def __init__(
         self,
         connection,
@@ -127,10 +123,11 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
         self.app_name = "filebrowser"
+        self.port_tailnet = settings.get_value("UserData.FileBrowser", "filebrowser_port_tailnet")
+        self.port_local = settings.get_value("UserData.FileBrowser", "filebrowser_port_http")
         self.env_values = {
-            "host": "",
-            "port_tailnet": settings.get_value("UserData.FileBrowser", "filebrowser_port_tailnet"),
-            "port_http": settings.get_value("UserData.FileBrowser", "filebrowser_port_http"),
+            "port_tailnet": self.port_tailnet,
+            "port_http": self.port_local,
             "user_root": settings.get_value("UserData.FileBrowser", "filebrowser_user_root"),
             "locker_root": settings.get_value("UserData.FileBrowser", "filebrowser_locker_root"),
             "backups_mask": "",
@@ -144,21 +141,13 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
         self.env_template = ENV_TEMPLATE
 
         # Behavior
-        self.required_settings = ["port_http", "port_tailnet", "user_root", "locker_root", "admin_user", "admin_pass", "totp_secret"]
+        self.required_settings = ["user_root", "locker_root", "admin_user", "admin_pass", "totp_secret"]
         self.quoted_settings = ["admin_user", "admin_pass", "totp_secret"]
 
         # Backup
         self.backup_label = "FileBrowser"
         self.backup_volumes = ["data"]
         self.env_values["backups_mask"] = self.get_backups_mask()
-
-    # The server's full name on the tailnet; empty when it has not joined one
-    def get_tailnet_name(self):
-        output = self.connection.run_output(["tailscale", "status", "--json", "--peers=false"])
-        status = serialization.parse_json_or_none(output or "")
-        if not isinstance(status, dict) or status.get("BackendState") != "Running":
-            return ""
-        return ((status.get("Self") or {}).get("DNSName") or "").rstrip(".")
 
     # Where the server's backups would show in the container's view of the locker, to be
     # covered by an empty directory; somewhere harmless when they are not in the locker
@@ -194,35 +183,12 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
             return False
         return True
 
-    # Look up the tailnet name the app is reached at, then install as the base does;
-    # False when the settings are bad or the server is on no tailnet
+    # Install as the base does, once the settings are good
     def install(self):
         if not self.check_required_settings():
-            return False
-        self.env_values["host"] = self.get_tailnet_name()
-        if not self.env_values["host"]:
-            logger.log_error("The server is not on a tailnet; run init_tailscale.sh on it first")
             return False
 
         # The cover over the backups needs a directory to sit on, which a
         # read-only mount cannot be given later
         self.connection.make_directory(self.get_backup_root())
         return super().install()
-
-    # Nothing to publish through nginx; removes the public site older versions installed
-    def install_nginx_config(self):
-        return super().uninstall_nginx_config()
-
-    # Serve the app to the tailnet once it is up
-    def post_install(self):
-        port_tailnet = str(self.env_values["port_tailnet"])
-        self.connection.run_checked(
-            [self.tailscale_manager_tool, "serve", port_tailnet, str(self.env_values["port_http"])], sudo = True)
-        logger.log_info(f"FileBrowser is at https://{self.env_values['host']}:{port_tailnet} on your tailnet")
-        return True
-
-    # Stop serving the app to the tailnet, along with any public site
-    def uninstall_nginx_config(self):
-        self.connection.run_checked(
-            [self.tailscale_manager_tool, "unserve", str(self.env_values["port_tailnet"])], sudo = True)
-        return super().uninstall_nginx_config()

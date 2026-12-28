@@ -21,12 +21,9 @@ import uuid
 from joybox import bootstrap
 from joybox.bootstrap import constants
 from joybox.bootstrap import runner
-from joybox import command
-from joybox import commandbase
-from joybox import paths
 from joybox import hardening
-from joybox import hostsfile
 from joybox import logger
+from joybox import prompts
 from joybox import runtime
 from joybox import serverinfo
 from joybox import terminal
@@ -79,11 +76,7 @@ def build_day0_commands(server, scripts_dir, secret_paths = None):
     commands = [
         ("sudoers", [script("init_sudoers.sh"), "--action", "setup", "--user", user]),
         ("docker", [script("init_docker.sh"), "--user", user]),
-        ("nginx", [script("init_nginx.sh")]),
-        ("htpasswd", [
-            script("init_htpasswd.sh"), "--action", "setup",
-            "--user", server.get_htpasswd_user() or user,
-            "--password-file", secret_paths.get("htpasswd", "")]),
+        ("firewall", [script("init_firewall.sh")]),
     ]
     if server.has_storage_box():
         commands.append(("storage", [
@@ -100,38 +93,28 @@ def build_day0_commands(server, scripts_dir, secret_paths = None):
             "--storage-host", server.get_files_host(),
             "--mount-path", FILES_MOUNT_PATH,
             "--password-file", secret_paths.get("files", "")]))
-    if server.get_tailscale_auth_key():
-        commands.append(("tailscale", [
-            script("init_tailscale.sh"),
-            "--hostname", server.get_tailnet_hostname(),
-            "--auth-key-file", secret_paths.get("tailscale", "")]))
+    commands.append(("tailscale", [
+        script("init_tailscale.sh"),
+        "--hostname", server.get_tailnet_hostname(),
+        "--auth-key-file", secret_paths.get("tailscale", "")]))
     return commands
 
-# What serving the file UI needs: a tailnet to serve it on and, beside a Storage
-# Box, the sub-account that keeps it out of the rest of the box
-def _get_missing_file_ui_settings(server, prefix):
-    missing = []
-    if not server.get_tailscale_auth_key():
-        missing.append("%s_tailscale_auth_key" % prefix)
-    if server.has_storage_box():
-        for field, value in [("user", server.get_files_user()), ("host", server.get_files_host())]:
-            if not value:
-                missing.append("%s_files_%s" % (prefix, field))
-    return missing
-
-# What the day-0 scripts need: the admin password, one for each Storage Box login, and
-# whatever the file UI needs when it is among the components
+# What the day-0 scripts need: a password for each Storage Box login, the key that joins
+# the tailnet every service is reached on, and the file UI's sub-account beside a Storage Box
 def _get_missing_day0_settings(server, prefix, components):
     missing = []
     for field, is_used, value in [
-        ("htpasswd_pass", True, server.get_htpasswd_password()),
+        ("tailscale_auth_key", True, server.get_tailscale_auth_key()),
         ("storage_pass", server.has_storage_box(), server.get_storage_password()),
         ("files_pass", server.has_files_account(), server.get_files_password())]:
         if is_used and not value:
             missing.append("%s_%s" % (prefix, field))
-    if not components or "filebrowser" in components:
-        missing += _get_missing_file_ui_settings(server, prefix)
-    return missing
+    missing += server.get_unread_storage_fields()
+    if server.has_storage_box() and (not components or "filebrowser" in components):
+        for field, value in [("user", server.get_files_user()), ("host", server.get_files_host())]:
+            if not value:
+                missing.append("%s_files_%s" % (prefix, field))
+    return sorted(set(missing), key = missing.index)
 
 # Find what an entry is missing before anything touches the target; no components means all
 def get_missing_settings(server, stages, components = None):
@@ -143,8 +126,6 @@ def get_missing_settings(server, stages, components = None):
             missing.append("%s_%s" % (prefix, field))
     if "day0" in stages:
         missing += _get_missing_day0_settings(server, prefix, components)
-    if ("deploy" in stages or "verify" in stages) and not server.get_domain_name():
-        missing.append("%s_domain_name" % prefix)
     return missing
 
 ###########################################################
@@ -159,18 +140,6 @@ def is_port_open(host, port, timeout = 3):
     except OSError:
         return False
 
-# Check the local certificate authority is trusted here, for mkcert entries
-def is_mkcert_ready():
-    if not paths.is_runnable_command("mkcert"):
-        return False
-    output = command.run_output_command(
-        cmd = ["mkcert", "-CAROOT"],
-        options = commandbase.create_command_options(suppress_output = True))
-    if isinstance(output, bytes):
-        output = output.decode()
-    ca_root = (output or "").strip()
-    return bool(ca_root) and os.path.isfile(os.path.join(ca_root, "rootCA.pem"))
-
 ###########################################################
 # Provisioner
 ###########################################################
@@ -183,11 +152,13 @@ class Provisioner:
         components = None,
         stages = None,
         flags = None,
+        rerun_setup = False,
         wait_for_port = is_port_open):
         self.server = server
         self.components = components
         self.stages = [stage for stage in STAGES if stage in (stages or STAGES)]
         self.flags = flags if flags is not None else runoptions.RunFlags()
+        self.rerun_setup = rerun_setup
         self.wait_for_port = wait_for_port
         self.verify_failures = 0
 
@@ -219,6 +190,35 @@ class Provisioner:
             yield connection
         finally:
             connection.teardown()
+
+    # Whether the account finds the server set to refuse root. Asked rather than tried, since
+    # fail2ban counts each refused login and bans this machine after a few
+    def is_root_closed(self):
+        with self.session(self.server.get_user()) as connection:
+            if not connection:
+                return False
+            output = connection.run_output(["sshd", "-T"], sudo = True)
+            return hardening.parse_sshd_settings(output).get("permitrootlogin") == "no"
+
+    # Open a login as root for the length of a block. On a server that refuses root, None, or
+    # the account's login raised through sudo when the setup is being rerun
+    @contextlib.contextmanager
+    def root_session(self):
+        if not self.is_root_closed():
+            with self.session("root") as connection:
+                yield connection
+            return
+        if not self.rerun_setup:
+            yield None
+            return
+        user = self.server.get_user()
+        with self.session(user) as connection:
+            if connection:
+                password = self.server.get_password() or prompts.prompt_for_password("Password of %s on the server" % user)
+                if not connection.become_root(password):
+                    logger.log_error("sudo refused the password of %s" % user)
+                    connection = None
+            yield connection
 
     # Whether user can login
     def can_log_in(self, username):
@@ -277,8 +277,8 @@ class Provisioner:
     # Stages
     ###########################################################
 
-    # The local test guest: built when absent, started when stopped, reachable
-    # at the entry's address, and the domain pointed at it on this machine
+    # The local test guest: built when absent, started when stopped, and reachable
+    # at the entry's address
     def run_vm(self):
         if not self.server.is_local_vm():
             logger.log_info("Not a test guest; skipping")
@@ -306,10 +306,6 @@ class Provisioner:
         if created and not self._finish_first_boot(name, deadline, flags):
             return False
 
-        # Point the domain at it here
-        domain = self.server.get_domain_name()
-        if domain:
-            hostsfile.set_entries(address = address, domain = domain, sudo = True, flags = runoptions.CallFlags(verbose = True))
         return True
 
     # Reserve the guest's fixed address and start it; False for a guest built before fixed addresses
@@ -389,11 +385,11 @@ class Provisioner:
         return self.run_step(connection, "account password", build_set_password_command(secret_path))
 
     # The day-0 scripts, run as root; once hardening has closed root login they
-    # are done and are skipped
+    # are done and are skipped, unless the setup is being rerun
     def run_day0(self):
-        with self.session("root") as connection:
+        with self.root_session() as connection:
             if not connection:
-                if self.can_log_in(self.server.get_user()):
+                if not self.rerun_setup and self.is_root_closed():
                     logger.log_info("root login is closed, so the server is hardened; skipping day-0")
                     return True
                 logger.log_error("root cannot log in to run the day-0 scripts")
@@ -401,7 +397,7 @@ class Provisioner:
             remote_dir = self.push_day0_scripts(connection)
             if not remote_dir:
                 return False
-            secret_paths = {"htpasswd": "%s/htpasswd.secret" % remote_dir}
+            secret_paths = {"tailscale": "%s/tailscale.secret" % remote_dir}
             try:
                 if not self._run_day0_steps(connection, remote_dir, secret_paths):
                     return False
@@ -415,13 +411,8 @@ class Provisioner:
     # Stage the secrets, recording each path in secret_paths, then run every day-0
     # step; False at the first failure
     def _run_day0_steps(self, connection, remote_dir, secret_paths):
-        if not self.put_secret(connection, secret_paths["htpasswd"], self.server.get_htpasswd_password()):
+        if not self.put_secret(connection, secret_paths["tailscale"], self.server.get_tailscale_auth_key()):
             return False
-
-        if self.server.get_tailscale_auth_key():
-            secret_paths["tailscale"] = "%s/tailscale.secret" % remote_dir
-            if not self.put_secret(connection, secret_paths["tailscale"], self.server.get_tailscale_auth_key()):
-                return False
 
         # The Storage Box passwords are read by the account rather than
         # root, so they cannot sit in root's directory; the script hands
@@ -441,16 +432,6 @@ class Provisioner:
 
     # The components, deployed as the account, the same way bootstrap.py does
     def run_deploy(self):
-        if self.server.get_tls_mode() == "mkcert" and not is_mkcert_ready():
-            if not paths.is_runnable_command("mkcert"):
-                logger.log_error(
-                    "mkcert is not installed; run: python3 bootstrap.py -a setup "
-                    "-t local_ubuntu --components aptget")
-                return False
-            logger.log_info("Trusting mkcert's local certificate authority on this machine")
-            code = command.run_interactive_command(cmd = ["mkcert", "-install"])
-            if code != 0:
-                return False
         environment = runner.create_environment(
             environment_type = constants.EnvironmentType.REMOTE_UBUNTU,
             server_index = self.server.get_index(),
@@ -472,7 +453,8 @@ class Provisioner:
         if not self.can_log_in(user):
             logger.log_error("%s cannot log in with its key; refusing to disable the other ways in" % user)
             return False
-        if not self.can_log_in("root"):
+        was_closed = self.is_root_closed()
+        if was_closed and not self.rerun_setup:
             logger.log_info("root login is already closed; skipping")
             return True
         name = self.server.get_vm_name()
@@ -481,11 +463,11 @@ class Provisioner:
             virtualmachine.snapshot_vm(name, SNAPSHOT_PRE_SSHD, flags = runoptions.CallFlags(verbose = self.flags.verbose))
         if not self._run_sshd_hardening(user):
             return False
-        return self._check_sshd_hardened(user, name)
+        return self._check_sshd_hardened(user, name, was_closed)
 
     # Push the day-0 scripts as root and run the sshd hardening script
     def _run_sshd_hardening(self, user):
-        with self.session("root") as connection:
+        with self.root_session() as connection:
             if not connection:
                 return False
             remote_dir = self.push_day0_scripts(connection)
@@ -497,9 +479,9 @@ class Provisioner:
             finally:
                 self.remove_day0_scripts(connection, remote_dir)
 
-    # After hardening the account must still log in and root must not; a test
+    # After hardening the account must still log in and root, when it could before, must not; a test
     # guest that lost the account's login is reverted to its pre-sshd snapshot
-    def _check_sshd_hardened(self, user, name):
+    def _check_sshd_hardened(self, user, name, was_closed):
         if not self.can_log_in(user):
             if self.server.is_local_vm():
                 logger.log_error("%s lost its key login; reverting to %s" % (user, SNAPSHOT_PRE_SSHD))
@@ -507,7 +489,7 @@ class Provisioner:
             else:
                 logger.log_error("%s lost its key login; recover through the provider's console" % user)
             return False
-        if self.can_log_in("root"):
+        if not was_closed and self.can_log_in("root"):
             logger.log_error("root can still log in after the sshd hardening")
             return False
         return True
@@ -519,9 +501,7 @@ class Provisioner:
                 logger.log_error("%s cannot log in to verify" % self.server.get_user())
                 return False
             results = hardening.verify_hardening(
-                connection = connection,
-                domain = self.server.get_domain_name(),
-                public_ports = runner.get_public_ports(self.server.get_index()))
+                connection = connection)
         terminal.write(hardening.format_results(results) + "\n")
         self.verify_failures = hardening.count_failures(results)
         if self.verify_failures:
@@ -591,11 +571,13 @@ def provision_server(
     server,
     stages,
     components = None,
+    rerun_setup = False,
     flags = runoptions.CallFlags()):
     provisioner = Provisioner(
         server = server,
         components = components,
         stages = stages,
+        rerun_setup = rerun_setup,
         flags = runoptions.RunFlags(
             verbose = flags.verbose,
             pretend_run = False,
@@ -606,7 +588,6 @@ def provision_server(
         return
 
     # Run
-    serverinfo.select_server(server_index)
     if provisioner.run():
         logger.log_info("Server %s is provisioned" % server_index)
         return
@@ -616,7 +597,7 @@ def provision_server(
 
 # Connect to a server entry, run the hardening checks against it and disconnect, returning
 # the results; quits when no host is configured for it
-def verify_server(server_index, domain = None, flags = runoptions.CallFlags()):
+def verify_server(server_index, flags = runoptions.CallFlags()):
     connection = serverinfo.get_connection(
         server_index = server_index,
         flags = runoptions.RunFlags(
@@ -630,8 +611,6 @@ def verify_server(server_index, domain = None, flags = runoptions.CallFlags()):
     try:
         return hardening.verify_hardening(
             connection = connection,
-            domain = domain,
-            public_ports = runner.get_public_ports(server_index),
             flags = runoptions.CallFlags())
     finally:
         connection.teardown()

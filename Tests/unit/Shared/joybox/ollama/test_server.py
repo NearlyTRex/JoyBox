@@ -60,7 +60,7 @@ def test_a_tunnel_end_on_localhost_is_not_a_local_server(tunneled):
 
 
 def test_no_ssh_host_means_no_tunnel(tunneled):
-    tunneled["ollama_ssh_host"] = ""
+    tunneled["autoinstall_ssh_host"] = ""
 
     assert server.is_tunneled() is False
     assert server.is_local_server() is True

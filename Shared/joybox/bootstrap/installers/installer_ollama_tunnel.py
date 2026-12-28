@@ -25,9 +25,9 @@ class OllamaTunnel(installer.Installer):
         self.unit_name = "ollama-tunnel.service"
         self.unit_path = os.path.join(os.path.expanduser("~"), ".config", "systemd", "user", self.unit_name)
 
-    # The LLM server's ssh host from Tools.Ollama; empty when unset
+    # The LLM server's ssh host from UserData.Autoinstall; empty when unset
     def get_ssh_host(self):
-        return settings.get_value("Tools.Ollama", "ollama_ssh_host", "", throw_exception = False) or ""
+        return settings.get_value("UserData.Autoinstall", "autoinstall_ssh_host", "", throw_exception = False) or ""
 
     # Not 11434, which a local ollama may hold
     def get_tunnel_port(self):
@@ -85,7 +85,7 @@ class OllamaTunnel(installer.Installer):
         # Nothing to do without a server to reach
         ssh_host = self.get_ssh_host()
         if not ssh_host:
-            logger.log_info("No [Tools.Ollama] ollama_ssh_host is set, so there is no tunnel to keep up")
+            logger.log_info("No [UserData.Autoinstall] autoinstall_ssh_host is set, so there is no tunnel to keep up")
             return True
 
         # Write the unit

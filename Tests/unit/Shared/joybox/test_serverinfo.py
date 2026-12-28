@@ -142,69 +142,6 @@ def test_the_ssh_login_carries_every_field(server):
 
 
 ###########################################################
-# Domain and certificate mode
-###########################################################
-
-def test_each_entry_has_its_own_domain_contact_and_tls_mode(server):
-    server.set_value(SECTION, "server_0_domain_name", "example.com")
-    server.set_value(SECTION, "server_0_domain_contact", "me@example.com")
-    server.set_value(SECTION, "server_1_domain_name", "example.test")
-    server.set_value(SECTION, "server_1_domain_contact", "vm@example.test")
-    server.set_value(SECTION, "server_1_tls_mode", "mkcert")
-
-    assert serverinfo.ServerInfo(0).get_domain_name() == "example.com"
-    assert serverinfo.ServerInfo(0).get_domain_contact() == "me@example.com"
-    assert serverinfo.ServerInfo(1).get_domain_contact() == "vm@example.test"
-    assert serverinfo.ServerInfo(0).get_tls_mode() == "letsencrypt"
-    assert serverinfo.ServerInfo(1).get_domain_name() == "example.test"
-    assert serverinfo.ServerInfo(1).get_tls_mode() == "mkcert"
-
-
-def test_an_unset_tls_mode_means_letsencrypt(isolated_settings):
-    isolated_settings.set_value(SECTION, "server_2_domain_name", "example.com")
-
-    assert serverinfo.ServerInfo(2).get_tls_mode() == "letsencrypt"
-
-
-def test_tls_mode_is_normalised(isolated_settings):
-    isolated_settings.set_value(SECTION, "server_0_tls_mode", "  MkCert ")
-
-    assert serverinfo.ServerInfo(0).get_tls_mode() == "mkcert"
-
-
-def test_an_unset_domain_reads_back_as_none(isolated_settings):
-    isolated_settings.set_value(SECTION, "server_0_domain_name", "")
-
-    assert serverinfo.ServerInfo(0).get_domain_name() is None
-
-
-###########################################################
-# The server a run targets
-###########################################################
-
-def test_the_selected_server_supplies_its_certificate_settings(server):
-    server.set_value(SECTION, "server_1_domain_name", "example.test")
-    server.set_value(SECTION, "server_1_domain_contact", "vm@example.test")
-    server.set_value(SECTION, "server_1_tls_mode", "selfsigned")
-
-    serverinfo.select_server(1)
-
-    assert serverinfo.get_selected_server().get_index() == 1
-    assert serverinfo.get_domain_name() == "example.test"
-    assert serverinfo.get_domain_contact() == "vm@example.test"
-    assert serverinfo.get_tls_mode() == "selfsigned"
-
-
-def test_no_selection_means_no_domain(isolated_settings):
-    isolated_settings.reset()
-
-    assert serverinfo.get_selected_server() is None
-    assert serverinfo.get_domain_name() is None
-    assert serverinfo.get_domain_contact() is None
-    assert serverinfo.get_tls_mode() == "letsencrypt"
-
-
-###########################################################
 # Building a connection
 ###########################################################
 
@@ -273,15 +210,6 @@ def test_an_entry_names_its_test_guest(isolated_settings):
 
 def test_a_real_host_is_not_a_test_guest(server):
     assert serverinfo.ServerInfo(0).is_local_vm() is False
-
-
-def test_the_admin_login_is_read(isolated_settings):
-    isolated_settings.set_value(SECTION, "server_0_htpasswd_user", "admin")
-    isolated_settings.set_value(SECTION, "server_0_htpasswd_pass", "secret")
-    entry = serverinfo.ServerInfo(0)
-
-    assert entry.get_htpasswd_user() == "admin"
-    assert entry.get_htpasswd_password() == "secret"
 
 
 def test_a_storage_box_needs_both_user_and_host(isolated_settings):

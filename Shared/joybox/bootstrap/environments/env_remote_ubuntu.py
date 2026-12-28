@@ -40,25 +40,15 @@ class RemoteUbuntu(env.Environment):
             "aptget": installers.AptGet(**self.installer_options),
             "dotfiles": installers.Dotfiles(**self.installer_options),
             "flatpak": installers.Flatpak(**self.installer_options),
-            "nginx": installers.Nginx(**self.installer_options),
-            "certbot": installers.Certbot(**self.installer_options),
             "cockpit": installers.Cockpit(**self.installer_options),
-            "wordpress": installers.Wordpress(**self.installer_options),
             "audiobookshelf": installers.Audiobookshelf(**self.installer_options),
             "navidrome": installers.Navidrome(**self.installer_options),
             "filebrowser": installers.FileBrowser(**self.installer_options),
             "fitlog": installers.FitLog(**self.installer_options),
-            "jenkins": installers.Jenkins(**self.installer_options),
             "kanboard": installers.Kanboard(**self.installer_options),
-            "oscar": installers.Oscar(**self.installer_options)
+            "oscar": installers.Oscar(**self.installer_options),
+            "backups": installers.ServerBackups(**self.installer_options)
         }
-
-    # The sorted port strings the components serve through nginx
-    def get_public_ports(self):
-        ports = set()
-        for component in self.available_components.values():
-            ports.update(str(port) for port in getattr(component, "nginx_ports", []))
-        return sorted(ports)
 
     # Refresh apt lists, install the selected server components stopping at the
     # first failure, then autoremove when asked

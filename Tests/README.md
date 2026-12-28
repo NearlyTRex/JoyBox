@@ -71,8 +71,8 @@ Test files mirror the path of the source they cover:
 Shared/joybox/cmdline.py            → Tests/unit/Shared/joybox/test_cmdline.py
 Shared/joybox/bootstrap/packages/aptget.py
                                     → Tests/unit/Shared/joybox/bootstrap/packages/test_aptget.py
-Shared/joybox/bootstrap/installers/installer_certbot.py
-                                    → Tests/unit/Shared/joybox/bootstrap/installers/test_installer_certbot.py
+Shared/joybox/bootstrap/installers/installer_oscar.py
+                                    → Tests/unit/Shared/joybox/bootstrap/installers/test_installer_oscar.py
 Bootstrap/scripts/common.sh         → Tests/unit/Bootstrap/scripts/test_hardening_contract.py
 Shared/joybox/connection/connection_local.py
                                     → Tests/integration/Shared/joybox/connection/test_connection_local.py
@@ -86,7 +86,7 @@ holds the checks that run across every installer.
 |---|---|
 | `unit/Shared` | The bulk of the value. `Shared/joybox` holds the logic, and most of it is pure functions with real contracts |
 | `unit/Bootstrap` | Installer behaviour via the fake connection, plus package-list and template invariants |
-| `integration/Bootstrap` | Generated compose files, vhosts and shell scripts handed to docker and bash for judgement |
+| `integration/Bootstrap` | Generated compose files and shell scripts handed to docker and bash for judgement |
 | `integration/Shared` | `ConnectionLocal` running real commands, every command launched as a subprocess with `--help`, and wrappers run against the real tools they drive |
 
 What decides the directory is whether a test needs a program outside this
@@ -127,18 +127,18 @@ abstract ~30-method interface. That makes it the one seam worth faking: an
 installer can be driven end to end and then asserted on, with nothing installed.
 
 ```python
-def test_selfsigned_never_contacts_lets_encrypt(isolated_settings, recording_connection):
-    isolated_settings.set_value("UserData.Servers", "server_0_tls_mode", "selfsigned")
-    certbot = installers.Certbot(recording_connection)
-    certbot.install()
+def test_cockpit_is_published_on_its_port(isolated_settings, recording_connection):
+    isolated_settings.set_value("UserData.Cockpit", "cockpit_port_tailnet", "9000")
+    recording_connection.command_output["tailscale status"] = TAILNET_STATUS
+    installers.Cockpit(recording_connection).install()
 
-    assert not recording_connection.ran("register")
-    assert recording_connection.ran("openssl", "req", "-x509")
+    assert recording_connection.ran("manager_tailscale.sh", "serve", "9000")
+    assert not recording_connection.ran("uninstall")
 ```
 
 Helpers on the double: `ran(*fragments)` (one command containing all fragments),
 `command_strings()`, `called(method)`, `written(path_fragment)`, plus recorded
-lists such as `permissions`, `moved`, `crontab_added`.
+lists such as `permissions` and `moved`.
 
 **One thing to know about the double.** `Installer.__init__` does
 `self.connection = connection.copy()`, and the base `copy()` is a deepcopy — so
@@ -245,7 +245,7 @@ unless it is labeled `gate-change`.
 ## Known gaps
 
 - The shell under `Bootstrap/` is fully covered in the sandbox, but against
-  stubs: nothing checks that the real apt, systemd, nginx or certbot accept what
+  stubs: nothing checks that the real apt, systemd or tailscale accept what
   it hands them. `verify_server` covers that on the rehearsal VM.
 - `Shared/joybox` is 58k lines across 242 files. The pure modules are covered;
   `collection/`, `config/`, `stores/`, `emulators/` and `tools/` are not.

@@ -37,8 +37,6 @@ class FakeServer:
         self.ran.append(list(cmd))
         if cmd[:2] == ["command", "-v"]:
             return cmd[2] if cmd[2] in self.present else ""
-        if cmd[:2] == ["bash", "-c"] and cmd[3] == "burst":
-            return "\n".join([self.commands.get("curl", "")] * int(cmd[5]))
         return self.commands.get(cmd[0], "")
 
     def run_return_code(self, cmd, sudo = False):
@@ -55,7 +53,7 @@ class FakeServer:
 
 
 # A server with everything hardened correctly
-def hardened_server(domain = "joybox.test"):
+def hardened_server():
     server = FakeServer()
     server.install("docker", "")
     server.install("ss", "LISTEN 0 4096 0.0.0.0:22 0.0.0.0:*\n"
@@ -63,10 +61,6 @@ def hardened_server(domain = "joybox.test"):
     server.install("ufw", "Status: active\n22/tcp ALLOW Anywhere\n")
     server.install("sshd", "passwordauthentication no\npermitrootlogin prohibit-password\n")
     server.install("fail2ban-client", "", code = 0)
-    server.install("nginx", "limit_req_zone $binary_remote_addr zone=mylimit:10m rate=5r/s;\n"
-                            "    limit_req zone=mylimit burst=20 nodelay;\n"
-                            "server_tokens off;\n")
-    server.install("curl", "503")
     server.commands["docker"] = "/var/lib/docker/165536.165536"
     server.add_file("/etc/docker/daemon.json",
                     '{"userns-remap": "default", "no-new-privileges": true}')

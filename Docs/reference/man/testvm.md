@@ -17,8 +17,7 @@ testvm <action> [options]
 Builds and manages a throwaway Ubuntu Server guest under libvirt, so a server change
 such as the SSH lockout or a firewall rule can be proven before it touches a real
 server. The guest is treated as just another `[UserData.Servers]` entry: point
-`server_<n>_host` at its address, with `server_<n>_domain_name` and
-`server_<n>_tls_mode = mkcert`, and the same bootstrap installers run against it as
+`server_<n>_host` at its address, and the same bootstrap installers run against it as
 against a real host. `provision_server` drives all of this in one command.
 
 Actions:
@@ -30,10 +29,6 @@ Actions:
   your own; the root console password is `joybox`. Refuses if a guest with that
   name already exists.
 - `ip`: print the guest's address once it has a lease.
-- `hosts`: write a marked block into `/etc/hosts` pointing `--domain` and every
-  subdomain configured in `~/JoyBox.ini` (each `*_subdomain` setting) at the guest.
-  With `--remove` it takes the block out again. Re-run it after a revert if the
-  address changed.
 - `snapshot` / `revert`: take a snapshot, or go back to one; `revert` without
   `--snapshot` goes back to the current one. `snapshots` lists them.
 - `console`: attach to the serial console, the way back in when SSH is broken. Log
@@ -46,7 +41,7 @@ Actions:
 
 | Option | Description |
 |--------|-------------|
-| `<action>` | `create`, `destroy`, `snapshot`, `revert`, `snapshots`, `ip`, `console` or `hosts`. |
+| `<action>` | `create`, `destroy`, `snapshot`, `revert`, `snapshots`, `ip` or `console`. |
 
 ### Machine
 
@@ -61,12 +56,10 @@ Actions:
 |--------|-------------|
 | `-a, --address <address>` | `create`: address reserved for the guest on the libvirt network. Default: `192.168.122.10`. |
 | `-k, --ssh_key <ssh_key>` | `create`: SSH public key file to authorise for root; `~/.ssh/id_ed25519.pub` or `id_rsa.pub` when omitted. |
-| `-d, --domain <domain>` | `hosts`: domain whose name and configured subdomains point at the guest. Default: `joybox.test`. |
 | `--release <release>` | `create`: Ubuntu release codename of the cloud image, e.g. `noble`. Default: `noble`. |
 | `--memory <memory>` | `create`: memory in MB. Default: `4096`. |
 | `--vcpus <vcpus>` | `create`: processor count. Default: `2`. |
 | `--disk_size <disk_size>` | `create`: disk size in GB. Default: `20`. |
-| `--remove` | `hosts`: remove the managed block from `/etc/hosts` instead of writing it. |
 
 ### Common options
 
@@ -97,12 +90,6 @@ testvm create -k ~/.ssh/id_ed25519.pub --memory 8192 --vcpus 4 --disk_size 40
 testvm ip
 ```
 
-### Point joybox.test and its subdomains at it
-
-```bash
-testvm hosts
-```
-
 ### Snapshot before a risky step
 
 ```bash
@@ -121,12 +108,6 @@ testvm revert --snapshot pre-sshd
 testvm console
 ```
 
-### Take the test domain out of /etc/hosts
-
-```bash
-testvm hosts --remove
-```
-
 ### Delete the guest with its disk and snapshots
 
 ```bash
@@ -142,8 +123,7 @@ testvm destroy -p -v
 ## Notes
 
 - Run it as yourself. It talks to the system libvirt, which needs membership of the `libvirt` group,
-  and asks sudo for the root-only steps: writing guest images under `/var/lib/libvirt/images` and
-  editing `/etc/hosts`.
+  and asks sudo to write guest images under `/var/lib/libvirt/images`.
 - Needs `virt-install`, `virsh`, `qemu-img` and `cloud-localds`; `python3 bootstrap.py -a setup -t
   local_ubuntu --components aptget` installs them.
 - Without `--ssh_key`, `create` authorises `~/.ssh/id_ed25519.pub` or `~/.ssh/id_rsa.pub`.
@@ -152,7 +132,7 @@ testvm destroy -p -v
 - Take a snapshot before anything you would not want to repeat by hand; a revert takes seconds, a
   rebuild much longer.
 - The guest defaults to 2 processors, 4 GB and 20 GB, close to a Hetzner CX22. It has no sshfs
-  Storage Box, no real DNS or ACME, and no public address.
+  Storage Box and no public address.
 
 ## See also
 

@@ -14,8 +14,7 @@ from fakes import RecordingInstaller
 ###########################################################
 # Remote Ubuntu
 #
-# Server components depend on each other (nginx before certbot before the
-# apps), so the first failure stops the run.
+# Later server components depend on earlier ones, so the first failure stops the run.
 ###########################################################
 
 def build(autoremove = False, aptget_results = None, installed = False, extra = None):
@@ -41,8 +40,8 @@ def test_setup_refreshes_package_lists_before_installing(isolated_settings):
 
 
 def test_setup_stops_at_the_first_failure_even_without_exit_on_failure(isolated_settings):
-    later = RecordingInstaller("certbot")
-    environment, _ = build(aptget_results = {"install": False}, extra = {"certbot": later})
+    later = RecordingInstaller("cockpit")
+    environment, _ = build(aptget_results = {"install": False}, extra = {"cockpit": later})
 
     assert environment.setup() is False
     assert later.calls == []

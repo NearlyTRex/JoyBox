@@ -36,6 +36,12 @@ secret_tool_paths = ["/usr/bin/op", "/usr/local/bin/op", "/opt/1Password/op"]
 # person reaching for a key rather than a machine answering.
 SECRET_TIMEOUT_SECONDS = 120
 
+# Set in the environment of a run nobody is there to unlock the vault for
+UNATTENDED_VARIABLE = "JOYBOX_UNATTENDED"
+
+# References an unattended run went without, so each is reported once
+_withheld = set()
+
 # Secrets already fetched this run, so a field read in a loop asks once
 _resolved = {}
 
@@ -117,7 +123,12 @@ def log_tool_refusal(message, result):
 # Forget everything fetched this run
 def clear_resolved_secrets():
     _resolved.clear()
+    _withheld.clear()
     _no_account["seen"] = False
+
+# Whether this run must never ask for the vault to be unlocked
+def is_unattended():
+    return bool(os.environ.get(UNATTENDED_VARIABLE))
 
 # Log why a reference failed to resolve; a missing account also stops later lookups this run
 def log_resolve_failure(reference, result):
@@ -143,6 +154,11 @@ def resolve_secret_reference(reference, flags = runoptions.CallFlags()):
     reference = reference.strip()
     if reference in _resolved:
         return _resolved[reference]
+    if is_unattended():
+        if reference not in _withheld:
+            _withheld.add(reference)
+            logger.log_info("Going without %s, since nobody is there to unlock it" % reference)
+        return None
     if _no_account["seen"]:
         return None
     value = fetch_secret_reference(reference, flags = flags)

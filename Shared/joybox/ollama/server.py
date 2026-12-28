@@ -29,7 +29,7 @@ def is_running():
 # The server's API then listens on its own localhost, and the base URL is the
 # local end of the tunnel (the bootstrap's ollama_tunnel component).
 def get_ssh_host():
-    return settings.get_value("Tools.Ollama", "ollama_ssh_host", "", throw_exception = False) or ""
+    return settings.get_value("UserData.Autoinstall", "autoinstall_ssh_host", "", throw_exception = False) or ""
 
 # Check if the server is reached through an SSH tunnel
 def is_tunneled():

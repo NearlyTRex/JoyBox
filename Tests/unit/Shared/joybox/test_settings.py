@@ -88,7 +88,7 @@ def test_a_shipped_secret_reference_is_not_a_fallback(config_file, monkeypatch):
                         lambda *args, **kwargs: pytest.fail("a shipped reference was resolved"))
     config_file("[S]\nname = joybox\n")
 
-    assert settings.get_value("UserData.Wordpress", "wordpress_admin_pass") is None
+    assert settings.get_value("UserData.Kanboard", "kanboard_admin_pass") is None
     assert settings.get_integer_value("UserData.Servers", "server_0_port", throw_exception = False) is None
 
 
@@ -329,11 +329,6 @@ def test_is_present_reflects_the_file(tmp_path):
 # Introspection
 ###########################################################
 
-def test_sections_are_listed(config_file):
-    config_file("[A]\nx = 1\n\n[B]\ny = 2\n")
-    assert sorted(settings.get_sections()) == ["A", "B"]
-
-
 def test_section_and_field_presence(config_file):
     config_file("[A]\nx = 1\n")
 
@@ -438,7 +433,7 @@ def test_a_raw_read_falls_back_like_an_ordinary_one(config_file, vault):
 
     assert settings.get_raw_value("Tools.Tar", "tar_exe") == "tar"
     assert settings.get_raw_value("S", "absent", default_value = "d") == "d"
-    assert settings.get_raw_value("UserData.Wordpress", "wordpress_admin_pass") is None
+    assert settings.get_raw_value("UserData.Kanboard", "kanboard_admin_pass") is None
 
 
 ###########################################################
@@ -448,16 +443,7 @@ def test_a_raw_read_falls_back_like_an_ordinary_one(config_file, vault):
 MALFORMED = "no section header here\n"
 
 
-def test_fields_are_listed_and_a_missing_section_has_none(config_file):
-    config_file("[A]\nx = 1\ny = 2\n")
-
-    assert settings.get_fields("A") == ["x", "y"]
-    assert settings.get_fields("Z") == []
-
-
 @pytest.mark.parametrize("call", [
-    settings.get_sections,
-    lambda: settings.get_fields("A"),
     lambda: settings.has_section("A"),
     lambda: settings.has_field("A", "x"),
     lambda: settings.get_value("A", "x"),
@@ -476,8 +462,6 @@ def test_a_malformed_file_raises_a_runtime_error_naming_the_file(config_file, ca
 
 
 @pytest.mark.parametrize("call, expected", [
-    (lambda: settings.get_sections(throw_exception = False), []),
-    (lambda: settings.get_fields("A", throw_exception = False), []),
     (lambda: settings.has_section("A", throw_exception = False), False),
     (lambda: settings.has_field("A", "x", throw_exception = False), False),
     (lambda: settings.get_value("A", "x", default_value = "d", throw_exception = False), "d"),

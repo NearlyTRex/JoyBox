@@ -5,7 +5,6 @@ import pytest
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox import hardening
 from joybox import serverinfo
-from joybox.bootstrap import runner
 from joybox.cli import verify_server
 
 
@@ -47,7 +46,6 @@ def tool(monkeypatch, isolated_settings):
         return harness.results
 
     monkeypatch.setattr(serverinfo, "get_connection", get_connection)
-    monkeypatch.setattr(runner, "get_public_ports", lambda server: [80, 443])
     monkeypatch.setattr(verify_server.hardening, "verify_hardening", verify)
     return harness
 
@@ -56,13 +54,12 @@ def test_a_clean_server_exits_zero(tool, capsys):
     tool.results = [hardening.CheckResult("Firewall", hardening.PASS, "ufw active")]
 
     with pytest.raises(SystemExit) as raised:
-        tool.run("-s", "0", "-d", "joybox.test", "-v")
+        tool.run("-s", "0", "-v")
 
     assert raised.value.code == 0
     assert "All checks passed." in capsys.readouterr().out
     assert tool.connection.events == ["setup", "teardown"]
-    [call] = tool.checked
-    assert (call["domain"], call["public_ports"]) == ("joybox.test", [80, 443])
+    assert [call["connection"] for call in tool.checked] == [tool.connection]
     [(server, flags)] = tool.connected
     assert server == "0" and flags.verbose
 

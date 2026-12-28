@@ -35,11 +35,12 @@ class FakeProvisioner:
     result = True
     verify_failures = 0
 
-    def __init__(self, server, components, stages, flags):
+    def __init__(self, server, components, stages, flags, rerun_setup):
         self.server = server
         self.components = components
         self.stages = stages
         self.flags = flags
+        self.rerun_setup = rerun_setup
         self.ran = False
         FakeProvisioner.created.append(self)
 
@@ -55,14 +56,12 @@ class FakeProvisioner:
 def tool(monkeypatch):
     harness = CommandHarness(monkeypatch, provision_server)
     harness.missing = []
-    harness.selected = []
     harness.paramiko = True
     monkeypatch.setattr(FakeServer, "configured", True)
     monkeypatch.setattr(FakeProvisioner, "created", [])
     monkeypatch.setattr(FakeProvisioner, "result", True)
     monkeypatch.setattr(FakeProvisioner, "verify_failures", 0)
     monkeypatch.setattr(serverinfo, "ServerInfo", FakeServer)
-    monkeypatch.setattr(serverinfo, "select_server", harness.selected.append)
     monkeypatch.setattr(provision_server.provision, "Provisioner", FakeProvisioner)
     monkeypatch.setattr(provision_server.provision, "get_missing_settings", lambda server, stages, components: harness.missing)
     real_find_spec = importlib.util.find_spec
@@ -71,19 +70,25 @@ def tool(monkeypatch):
     return harness
 
 
-def test_a_successful_run_selects_the_server_and_runs_every_stage(tool):
-    tool.run("-s", "1", "-c", "nginx", "certbot")
+def test_a_successful_run_runs_every_stage(tool):
+    tool.run("-s", "1", "-c", "cockpit", "oscar")
 
     assert len(FakeProvisioner.created) == 1
     provisioner = FakeProvisioner.created[0]
     assert provisioner.ran
     assert provisioner.server.index == 1
-    assert provisioner.components == ["nginx", "certbot"]
+    assert provisioner.components == ["cockpit", "oscar"]
+    assert provisioner.rerun_setup is False
     assert provisioner.stages == provision_server.provision.STAGES
     assert provisioner.flags.pretend_run is False
-    assert tool.selected == [1]
     assert "plan: vm,login,day0,deploy,sshd,verify" in tool.infos
     assert tool.infos[-1] == "Server 1 is provisioned"
+
+
+def test_the_setup_scripts_can_be_rerun(tool):
+    tool.run("-s", "1", "--rerun_setup")
+
+    assert FakeProvisioner.created[0].rerun_setup is True
 
 
 def test_a_pretend_run_only_describes_the_plan(tool):
@@ -92,7 +97,6 @@ def test_a_pretend_run_only_describes_the_plan(tool):
     assert len(FakeProvisioner.created) == 1
     provisioner = FakeProvisioner.created[0]
     assert not provisioner.ran
-    assert tool.selected == []
     assert "plan: deploy,verify" in tool.infos
 
 

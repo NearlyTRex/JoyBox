@@ -1,7 +1,5 @@
 # Imports
 import base64
-import importlib
-import re
 import subprocess
 
 # Third-party imports
@@ -9,6 +7,7 @@ import pytest
 
 # Local imports
 import joybox.bootstrap.installers as installers
+from fakes import TAILNET_NAME
 
 pytestmark = pytest.mark.integration
 
@@ -24,18 +23,12 @@ DOCKER_APPS = [
     "Audiobookshelf",
     "FileBrowser",
     "FitLog",
-    "Jenkins",
     "Kanboard",
     "Navidrome",
     "Oscar",
-    "Wordpress",
 ]
 
 REQUIRED_SETTINGS = [
-    ("UserData.Wordpress", "wordpress_db_pass", "dbpass"),
-    ("UserData.Wordpress", "wordpress_db_root_pass", "rootpass"),
-    ("UserData.Wordpress", "wordpress_admin_pass", "adminpass"),
-    ("UserData.Wordpress", "wordpress_admin_email", "nobody@joybox.test"),
     ("UserData.FileBrowser", "filebrowser_user_root", "/mnt/public"),
     ("UserData.FileBrowser", "filebrowser_admin_pass", "a long adminpass"),
     ("UserData.FileBrowser", "filebrowser_totp_secret", base64.b64encode(bytes(range(32))).decode()),
@@ -57,17 +50,8 @@ def build_installer(app_name, connection):
 def render_env(installer):
     # Image pins are appended separately from packages/images.py, so rendering
     # only the template leaves every ${..._IMAGE} reference unset.
-    return installer.env_template.format(**installer.env_values) + installer.get_image_env_lines()
-
-
-def nginx_template_for(app_name, installer):
-    # Cockpit and Certbot format the module-level template directly rather than
-    # assigning it to the instance, so fall back to the module.
-    template = getattr(installer, "NGINX_CONFIG_TEMPLATE", "")
-    if template:
-        return template
-    module = importlib.import_module(f"joybox.bootstrap.installers.installer_{app_name.lower()}")
-    return getattr(module, "NGINX_CONFIG_TEMPLATE", "")
+    values = {"tailnet_name": TAILNET_NAME, **installer.env_values}
+    return installer.env_template.format(**values) + installer.get_image_env_lines()
 
 
 ###########################################################
@@ -171,26 +155,3 @@ def test_encrypted_backup_script_parses(app_name, populated_settings, recording_
 
     result = subprocess.run(["bash", "-n", str(script_path)], capture_output = True, text = True, check = False)
     assert result.returncode == 0, f"{app_name} encrypted backup script:\n{result.stderr}"
-
-
-###########################################################
-# Nginx vhosts
-###########################################################
-
-@pytest.mark.parametrize("app_name", DOCKER_APPS + ["Cockpit", "Certbot"])
-def test_nginx_template_renders_and_is_balanced(app_name, populated_settings, recording_connection):
-    # An unbalanced brace produces a config that takes every site down.
-    installer = build_installer(app_name, recording_connection)
-    template = nginx_template_for(app_name, installer)
-    if not template:
-        pytest.skip(f"{app_name} has no nginx template")
-
-    rendered = template.format(**installer.nginx_config_values)
-
-    assert rendered.count("{") == rendered.count("}"), \
-        f"{app_name} vhost has unbalanced braces"
-    assert "server_name" in rendered
-
-    # nginx would reject a literal "{domain}" at load time.
-    leftovers = re.findall(r"\{[a-z_]+\}", rendered)
-    assert not leftovers, f"{app_name} vhost has unrendered placeholders: {set(leftovers)}"

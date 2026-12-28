@@ -32,7 +32,7 @@ python3 bootstrap.py -a backup -t remote_ubuntu -s 0
 
 # Restore one service (see Backup and Restore for the required flags)
 python3 bootstrap.py -a restore -t remote_ubuntu -s 0 \
-    --components wordpress --backup-id latest --confirm restore
+    --components kanboard --backup-id latest --confirm restore
 
 # Show the pinned container image for every docker component
 python3 bootstrap.py -t remote_ubuntu --list-images

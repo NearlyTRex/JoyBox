@@ -52,14 +52,6 @@ def test_pretending_assumes_remote_paths_exist():
     assert connection.does_file_or_directory_exist("/opt/absent") is True
 
 
-def test_a_temporary_directory_is_made_on_the_server():
-    client = FakeSSHClient(output = b"/tmp/tmp.XYZ\n")
-    connection = build(client)
-
-    assert connection.make_temporary_directory() == "/tmp/tmp.XYZ"
-    assert client.only() == "mktemp -d"
-
-
 ###########################################################
 # Reading and writing remote files
 ###########################################################
@@ -285,25 +277,6 @@ def test_a_removal_path_is_never_parsed_by_a_shell():
     assert client.only() == "rm -rf -- '/opt/my app; reboot'"
 
 
-def test_pretending_makes_no_temporary_directory():
-    client = FakeSSHClient(output = b"/tmp/tmp.XYZ")
-
-    assert build(client, pretend_run = True).make_temporary_directory() is None
-    assert client.commands == []
-
-
-def test_a_failed_temporary_directory_is_none():
-    assert build(FakeSSHClient(output = b"")).make_temporary_directory() is None
-
-
-def test_a_verbose_temporary_directory_is_logged(monkeypatch):
-    lines = logged(monkeypatch)
-
-    build(FakeSSHClient(output = b"/tmp/tmp.XYZ"), verbose = True).make_temporary_directory()
-
-    assert lines[-1] == "Created temporary directory: /tmp/tmp.XYZ"
-
-
 def test_a_verbose_existence_check_is_logged(monkeypatch):
     lines = logged(monkeypatch)
 
@@ -356,3 +329,28 @@ def test_a_failed_write_closes_its_session():
 
     assert build(FakeSSHClient(sftp = sftp)).write_file("/opt/app/.env", "KEY=value") is False
     assert sftp.closed
+
+
+def test_a_login_that_became_root_writes_through_a_private_copy():
+    # The account cannot write to /root over sftp, and /tmp is open to everyone
+    client = FakeSSHClient()
+    connection = build(client)
+    connection.become_root("s3cret")
+
+    assert connection.write_file("/root/key", "tailnet-secret") is True
+    staged = next(iter(client.sftp.written))
+    assert staged.startswith("/tmp/")
+    assert client.sftp.modes == {staged: 0o600}
+    assert client.commands[-1].endswith("cp %s /root/key" % staged)
+
+
+def test_a_login_that_became_root_copies_uploads_into_place(tmp_path):
+    source = tmp_path / "script.sh"
+    source.write_text("x")
+    client = FakeSSHClient()
+    connection = build(client)
+    connection.become_root("s3cret")
+
+    assert connection.transfer_files(str(source), "/root/script.sh") is True
+    assert client.sftp.uploaded[0][1].startswith("/tmp/transfer_")
+    assert any(cmd.endswith(" /root/script.sh") for cmd in client.commands)

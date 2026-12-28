@@ -115,9 +115,9 @@ def test_only_the_named_sections_are_written(tmp_path):
 
 
 def test_a_secret_is_written_as_a_reference_rather_than_left_unset():
-    content = default_settings.generate_default_config_content(["UserData.Wordpress"])
+    content = default_settings.generate_default_config_content(["UserData.Kanboard"])
 
-    assert "wordpress_admin_pass = op://Personal/JoyBox/UserData.Wordpress/wordpress_admin_pass\n" in content
+    assert "kanboard_admin_pass = op://Personal/JoyBox/UserData.Kanboard/kanboard_admin_pass\n" in content
 
 
 def test_an_empty_default_is_written_as_a_comment(tmp_path):
@@ -164,3 +164,16 @@ def test_a_pretend_run_writes_nothing(tmp_path):
 
     assert default_settings.create_default_config_file(path, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert not os.path.exists(path)
+
+
+###########################################################
+# 1Password references
+###########################################################
+
+def test_references_name_their_own_section_and_setting():
+    references = {(section, key): value
+        for section, values in default_settings.ini_defaults.items()
+        for key, value in values.items() if value.startswith("op://")}
+
+    assert references
+    assert references == {(section, key): default_settings.get_secret_reference(section, key) for section, key in references}

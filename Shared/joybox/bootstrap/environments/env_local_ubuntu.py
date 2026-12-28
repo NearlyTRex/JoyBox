@@ -30,6 +30,7 @@ _COMPONENT_INSTALLERS = (
     ("hermes", "HermesAgent"),
     ("llamacpp", "LlamaCpp"),
     ("llvm", "Llvm"),
+    ("nightly", "NightlyJobs"),
     ("ollama", "Ollama"),
     ("ollama_tunnel", "OllamaTunnel"),
     ("onepassword", "OnePassword"),

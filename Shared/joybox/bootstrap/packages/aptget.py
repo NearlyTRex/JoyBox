@@ -330,10 +330,6 @@ aptget[constants.EnvironmentType.REMOTE_UBUNTU] += [
     {"id": "ripgrep", "name": "ripgrep", "description": "Fast recursive grep alternative", "category": "Devel"},
 
     # Server
-    {"id": "certbot", "name": "Certbot", "description": "Let's Encrypt client", "category": "Server"},
-    {"id": "nginx", "name": "Nginx", "description": "Web server", "category": "Server"},
-    {"id": "nginx-common", "name": "Nginx Common", "description": "Nginx common files", "category": "Server"},
-    {"id": "python3-certbot-nginx", "name": "Certbot Nginx", "description": "Nginx plugin for Certbot", "category": "Server"},
 
     # Net
     {"id": "curl", "name": "cURL", "description": "URL transfer tool", "category": "Net"},

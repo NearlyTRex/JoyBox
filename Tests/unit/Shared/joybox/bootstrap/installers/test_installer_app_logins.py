@@ -9,10 +9,9 @@ import yaml
 # Local imports
 import joybox.bootstrap.installers as installers
 from joybox.bootstrap.installers import installer_filebrowser
-from joybox.bootstrap.installers import installer_jenkins
 from joybox.bootstrap.installers import installer_kanboard
 from joybox import runoptions
-from fakes import RecordingConnection
+from fakes import RecordingConnection, TAILNET_NAME
 
 
 ###########################################################
@@ -37,7 +36,7 @@ def app_dir(name):
 
 
 def env_file(installer):
-    return installer.env_template.format(**installer.env_values)
+    return installer.env_template.format(**{"tailnet_name": TAILNET_NAME, **installer.env_values})
 
 
 ###########################################################
@@ -200,52 +199,6 @@ def test_kanboard_waits_for_a_healthy_container(isolated_settings):
     kanboard, connection = make(installers.Kanboard, return_codes = {"sh -c": 1})
     assert not kanboard.post_install()
     assert not connection.ran("php -r")
-
-
-###########################################################
-# Jenkins
-###########################################################
-
-def test_jenkins_home_is_a_named_volume_with_backups(isolated_settings):
-    jenkins, _ = make(installers.Jenkins)
-    assert "jenkins_home:/var/jenkins_home" in installer_jenkins.DOCKER_COMPOSE_TEMPLATE
-    assert jenkins.backup_volumes == ["jenkins_home"]
-
-
-def test_jenkins_skips_the_wizard_only_with_an_admin_password(isolated_settings):
-    jenkins, _ = make(installers.Jenkins)
-    assert jenkins.env_values["java_opts"] == ""
-
-    isolated_settings.set_value("UserData.Jenkins", "jenkins_admin_pass", "secret")
-    jenkins, _ = make(installers.Jenkins)
-    assert jenkins.env_values["java_opts"] == "-Djenkins.install.runSetupWizard=false"
-
-
-def test_jenkins_writes_a_readable_admin_script_before_compose(isolated_settings, monkeypatch):
-    jenkins, connection = make(installers.Jenkins)
-    monkeypatch.setattr(installers.DockerAppInstaller, "install", lambda self: True)
-    script_path = f"{app_dir('jenkins')}/joybox-admin.groovy"
-
-    assert jenkins.install()
-    assert connection.written(script_path) == installer_jenkins.ADMIN_SCRIPT
-    assert (script_path, "644") in connection.permissions
-
-
-def test_jenkins_with_an_admin_password_skips_the_wizard_warning(isolated_settings, monkeypatch, capsys):
-    isolated_settings.set_value("UserData.Jenkins", "jenkins_admin_pass", "secret")
-    jenkins, _ = make(installers.Jenkins)
-    monkeypatch.setattr(installers.DockerAppInstaller, "install", lambda self: True)
-
-    assert jenkins.install()
-    assert "setup wizard" not in capsys.readouterr().out
-
-
-def test_jenkins_fails_when_the_admin_script_cannot_be_written(isolated_settings, monkeypatch):
-    jenkins, connection = make(installers.Jenkins)
-    monkeypatch.setattr(connection, "write_file", lambda *args, **kwargs: False)
-    monkeypatch.setattr(installers.DockerAppInstaller, "install", lambda self: pytest.fail("compose started"))
-
-    assert not jenkins.install()
 
 
 ###########################################################

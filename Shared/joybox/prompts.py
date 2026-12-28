@@ -1,6 +1,7 @@
 # Interactive user input prompts.
 
 # Imports
+import getpass
 import os
 
 # Local imports
@@ -21,6 +22,10 @@ def prompt_for_value(description, default_value = None):
     if len(value) == 0:
         return default_value
     return value
+
+# Prompt for a password without showing what is typed
+def prompt_for_password(description):
+    return getpass.getpass(">>> %s: " % description)
 
 # Prompt for an integer value
 def prompt_for_int(description, default_value = None):

@@ -21,8 +21,6 @@ def humble_settings(isolated_settings, tmp_path):
     install_dir = tmp_path / "humble"
     install_dir.mkdir()
     for key, value in [
-        ("humblebundle_username", "player"),
-        ("humblebundle_email", "player@joybox.test"),
         ("humblebundle_platform", "windows"),
         ("humblebundle_install_dir", str(install_dir))]:
         isolated_settings.set_value("UserData.HumbleBundle", key, value)

@@ -40,7 +40,6 @@ def test_the_store_describes_itself(steam_store):
     assert steam_store.get_preferred_platform() == "linux"
     assert steam_store.get_preferred_architecture() == "64"
     assert steam_store.get_account_name() == "player"
-    assert steam_store.get_user_name() == "Player"
     assert steam_store.get_web_api_key() == "apikey"
     assert steam_store.can_handle_installing() and steam_store.can_handle_launching()
     assert steam_store.can_import_purchases() and steam_store.can_download_purchases()

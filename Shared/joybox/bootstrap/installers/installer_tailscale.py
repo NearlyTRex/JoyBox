@@ -5,6 +5,9 @@ from joybox import logger
 from joybox import platform_info
 from . import installer
 
+# How long to wait for someone to approve a sign-in
+SIGN_IN_TIMEOUT = "5m"
+
 # Installs Tailscale from its apt repository. Servers get it from init_tailscale.sh instead
 class Tailscale(installer.Installer):
     def __init__(
@@ -29,7 +32,7 @@ class Tailscale(installer.Installer):
         return self.connection.does_file_or_directory_exist("/usr/bin/tailscale")
 
     # Fetch Tailscale's keyring and source for the Ubuntu codename, then apt-get
-    # install tailscale; False when a download fails. Signing in is left to the user
+    # install tailscale and sign in; False when a download fails
     def install(self):
         logger.log_info("Installing Tailscale")
 
@@ -43,7 +46,21 @@ class Tailscale(installer.Installer):
 
         self.connection.run_checked([self.aptget_tool, "update"], sudo = True)
         self.connection.run_checked([self.aptget_tool, "install", "-y", "tailscale"], sudo = True)
-        logger.log_info("To sign this computer in, run: sudo tailscale up")
+        return self.sign_in()
+
+    # Offer to sign in again when the computer is signed out
+    def update(self):
+        return self.sign_in()
+
+    # Sign the computer in, through a link tailscale prints, unless it already is or was
+    # disconnected on purpose; always True, since an unapproved sign-in can wait
+    def sign_in(self):
+        if self.get_tailnet_status().get("BackendState") not in ["NeedsLogin", "NoState"]:
+            return True
+        logger.log_info("Open the link below to sign this computer in to Tailscale")
+        code = self.connection.run_blocking(["tailscale", "up", f"--timeout={SIGN_IN_TIMEOUT}"], sudo = True)
+        if code != 0:
+            logger.log_warning("This computer is not signed in to Tailscale; to try again, run: sudo tailscale up")
         return True
 
     # apt-get remove tailscale and delete its source and keyring

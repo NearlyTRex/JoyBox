@@ -152,7 +152,6 @@ def test_a_remote_machine_is_reached_through_its_server(run_bootstrap, created, 
 
     assert created[0]["server_index"] == 1
     assert created[0]["ssh_key_filepath"] == "/keys/id"
-    assert created[0]["require_domain"] is True
 
 
 def test_a_negative_server_index_is_no_server(run_bootstrap, created):
@@ -214,12 +213,12 @@ def test_a_new_config_file_asks_only_when_there_is_a_terminal(created, component
 
 def test_recreating_the_config_needs_no_action_and_runs_nothing(created, components, tmp_path, monkeypatch):
     config_file = tmp_path / "JoyBox.ini"
-    config_file.write_text("[Tools.Ollama]\nollama_ssh_host = me@llm\n")
+    config_file.write_text("[UserData.Autoinstall]\nautoinstall_ssh_host = me@llm\n")
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
 
     cli.main(["-t", "local_ubuntu", "--recreate-config", "-c", str(config_file)])
 
-    assert "ollama_ssh_host = me@llm" in config_file.read_text()
+    assert "autoinstall_ssh_host = me@llm" in config_file.read_text()
     assert "[Tools.Sunshine]" in config_file.read_text()
     assert created == []
 
@@ -254,7 +253,6 @@ def test_other_actions_need_an_existing_config_file(created, tmp_path):
 def test_components_are_listed_without_an_action(created, logged, tmp_path):
     cli.main(["-t", "local_ubuntu", "--list-components", "-c", str(tmp_path / "absent.ini")])
 
-    assert created[0]["require_domain"] is False
     assert logged[-3:] == ["  - first", "  - second", "  - third"]
     assert not (tmp_path / "absent.ini").exists()
 

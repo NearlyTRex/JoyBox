@@ -1,6 +1,5 @@
 # Local imports
 from joybox import settings
-from joybox import serverinfo
 from joybox import runoptions
 from joybox import logger
 from . import installer_dockerapp
@@ -39,13 +38,10 @@ class Navidrome(installer_dockerapp.DockerAppInstaller):
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
         self.app_name = "navidrome"
-        self.nginx_config_values = {
-            "domain": serverinfo.get_domain_name(),
-            "subdomain": settings.get_value("UserData.Navidrome", "navidrome_subdomain"),
-            "port_http": settings.get_value("UserData.Navidrome", "navidrome_port_http")
-        }
+        self.port_tailnet = settings.get_value("UserData.Navidrome", "navidrome_port_tailnet")
+        self.port_local = settings.get_value("UserData.Navidrome", "navidrome_port_http")
         self.env_values = {
-            "port_http": settings.get_value("UserData.Navidrome", "navidrome_port_http"),
+            "port_http": self.port_local,
             "music_dir": settings.get_value("UserData.Navidrome", "navidrome_music_dir")
         }
 
@@ -54,7 +50,7 @@ class Navidrome(installer_dockerapp.DockerAppInstaller):
         self.env_template = ENV_TEMPLATE
 
         # Behavior
-        self.required_settings = ["domain", "subdomain", "port_http", "music_dir"]
+        self.required_settings = ["music_dir"]
 
         # Admin created on first install
         self.admin_user = settings.get_value("UserData.Navidrome", "navidrome_admin_user",
@@ -72,9 +68,9 @@ class Navidrome(installer_dockerapp.DockerAppInstaller):
     # warning when no admin password is set, and True when an admin exists
     def post_install(self):
 
-        # Without a password the first visitor to the site creates the admin
+        # Without a password the first of your devices to open it creates the admin
         if not self.admin_pass:
-            logger.log_warning("navidrome_admin_pass is not set; the first visitor to the site creates the admin")
+            logger.log_warning("navidrome_admin_pass is not set; the first of your devices to open it creates the admin")
             return True
         if self.flags.pretend_run:
             return True

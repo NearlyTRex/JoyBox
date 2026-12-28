@@ -381,7 +381,7 @@ def get_server_version():
 def action_update():
     host = server.get_ssh_host()
     if not host:
-        logger.log_error("Updating needs the server's SSH destination in [Tools.Ollama] ollama_ssh_host")
+        logger.log_error("Updating needs the server's SSH destination in [UserData.Autoinstall] autoinstall_ssh_host")
         return False
     before = get_server_version()
     logger.log_info("Updating ollama on %s (now %s)" % (host, before or "not answering"))

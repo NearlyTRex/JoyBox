@@ -4,10 +4,9 @@
 import pytest
 
 # Local imports
-import joybox.bootstrap.installers as installers
 import joybox.bootstrap.constants as constants
 import joybox.bootstrap.packages as packages
-from fakes import RecordingConnection
+from fakes import RecordingConnection, TAILNET_STATUS
 from dockerapp_helpers import FailingWrites, REMOTE_HOME, build_demo, docker_app
 
 
@@ -18,56 +17,64 @@ from dockerapp_helpers import FailingWrites, REMOTE_HOME, build_demo, docker_app
 # still up (running, healthy containers); either alone is not enough.
 ###########################################################
 
-HEALTHY = ("wordpress-db-1\trunning\tUp 5 minutes (healthy)\n"
-           "wordpress-wordpress-1\trunning\tUp 4 minutes (healthy)\n"
+HEALTHY = ("demo-db-1\trunning\tUp 5 minutes (healthy)\n"
+           "demo-web-1\trunning\tUp 4 minutes (healthy)\n"
            "navidrome-1\texited\tExited (1) 2 hours ago\n")
 
 
-def build_with_containers(isolated_settings, listing, marked = True):
-    connection = RecordingConnection(command_output = {"docker ps -a": listing})
-    wordpress = installers.Wordpress(connection)
-    if marked:
-        connection.existing_paths.add(wordpress.get_install_marker())
-    return wordpress
+def build_with_containers(listing, marked = True):
+    return build_demo(RecordingConnection(command_output = {"docker ps -a": listing}), installed = marked)
 
 
 def test_no_containers_is_not_installed(isolated_settings):
-    assert not build_with_containers(isolated_settings, "").is_installed()
+    assert not build_with_containers("").is_installed()
 
 
 def test_running_healthy_containers_are_installed(isolated_settings):
-    assert build_with_containers(isolated_settings, HEALTHY).is_installed()
+    assert build_with_containers(HEALTHY).is_installed()
 
 
 def test_healthy_containers_without_the_marker_are_not_installed(isolated_settings):
-    assert not build_with_containers(isolated_settings, HEALTHY, marked = False).is_installed()
+    assert not build_with_containers(HEALTHY, marked = False).is_installed()
+
+
+def test_an_app_published_another_way_is_not_installed(isolated_settings):
+    # Covers a port changed in the ini, and installs from before the tailnet
+    app = build_with_containers(HEALTHY)
+    app.port_tailnet = "8451"
+    assert not app.is_installed()
+
+    app.connection.written_files[app.get_install_marker()] = "demo\n"
+    assert not app.is_installed()
 
 
 def test_an_unhealthy_container_is_not_installed(isolated_settings):
-    listing = ("wordpress-db-1\trunning\tUp 5 minutes (unhealthy)\n"
-               "wordpress-wordpress-1\tcreated\tCreated\n")
-    assert not build_with_containers(isolated_settings, listing).is_installed()
+    listing = ("demo-db-1\trunning\tUp 5 minutes (unhealthy)\n"
+               "demo-web-1\tcreated\tCreated\n")
+    assert not build_with_containers(listing).is_installed()
 
 
 def test_a_stopped_container_is_not_installed(isolated_settings):
-    listing = ("wordpress-db-1\trunning\tUp 5 minutes (healthy)\n"
-               "wordpress-wordpress-1\texited\tExited (0) 1 minute ago\n")
-    assert not build_with_containers(isolated_settings, listing).is_installed()
+    listing = ("demo-db-1\trunning\tUp 5 minutes (healthy)\n"
+               "demo-web-1\texited\tExited (0) 1 minute ago\n")
+    assert not build_with_containers(listing).is_installed()
 
 
-def test_a_finished_install_writes_the_marker(wordpress, recording_connection, monkeypatch):
-    monkeypatch.setattr(wordpress, "post_install", lambda: True)
+def test_a_finished_install_writes_the_marker(isolated_settings, monkeypatch):
+    app = build_demo()
+    monkeypatch.setattr(app, "post_install", lambda: True)
 
-    assert wordpress.install()
-    assert wordpress.get_install_marker() in recording_connection.written_files
+    assert app.install()
+    assert app.get_install_marker() in app.connection.written_files
 
 
-def test_a_failed_post_install_leaves_no_marker(wordpress, recording_connection, monkeypatch):
-    monkeypatch.setattr(wordpress, "post_install", lambda: False)
+def test_a_failed_post_install_leaves_no_marker(isolated_settings, monkeypatch):
+    app = build_demo()
+    monkeypatch.setattr(app, "post_install", lambda: False)
 
-    assert not wordpress.install()
-    assert wordpress.get_install_marker() not in recording_connection.written_files
-    assert wordpress.get_install_marker() in recording_connection.removed_paths
+    assert not app.install()
+    assert app.get_install_marker() not in app.connection.written_files
+    assert app.get_install_marker() in app.connection.removed_paths
 
 
 def test_only_remote_ubuntu_is_supported(isolated_settings):
@@ -88,19 +95,11 @@ def test_an_app_without_pins_has_no_images(isolated_settings):
     assert build_demo().get_image_env_lines() == ""
 
 
-def test_nginx_actions_follow_the_config_mode(isolated_settings):
-    app = build_demo()
-    assert app.get_nginx_action("install") == "install_conf"
-    app.nginx_config_mode = "stream"
-    assert app.get_nginx_action("install") == "install_stream_conf"
-
-
 @pytest.mark.parametrize("value", [None, "", "  ", "None"])
 def test_unset_required_settings_block_install(isolated_settings, value):
     app = build_demo()
     app.env_values["domain"] = value
 
-    # domain is also set in nginx_config_values; that must not mask the blank.
     assert not app.check_required_settings()
     assert not app.install()
     assert app.connection.made_directories == []
@@ -132,30 +131,49 @@ def test_install_stages_files_and_starts_compose(isolated_settings):
     assert connection.written_files[f"{app_dir}/.env"] == "DOMAIN=joybox.test\n"
     assert ("/tmp/demo.env", "600") in connection.permissions
     assert (f"{app_dir}/.env", "600") in connection.permissions
-    assert "proxy_pass http://localhost:8080;" in connection.written("/tmp/demo.conf")
-    assert connection.ran("manager_nginx.sh", "install_conf", "/tmp/demo.conf")
-    assert connection.ran("manager_nginx.sh", "link_conf", "demo.conf")
-    assert "/tmp/demo.conf" in connection.removed_paths
-    assert connection.ran("manager_nginx.sh", "open_port", "9000")
-    assert connection.ran("manager_nginx.sh", "systemctl", "restart")
     assert connection.ran("compose", "--env-file", f"{app_dir}/.env", "up", "-d", "--build")
-    assert connection.written_files[app.get_install_marker()] == "demo\n"
+    assert connection.written_files[app.get_install_marker()] == "demo https 8450\n"
+    assert connection.ran("manager_tailscale.sh", "serve", "https", "8450", "8080")
 
 
-def test_install_without_ports_opens_none(isolated_settings):
-    app = build_demo(nginx_ports = [])
-    assert app.install()
-    assert not app.connection.ran("open_port")
-
-
-@pytest.mark.parametrize("fragment", ["docker-compose.yml", "demo.env", "demo.conf"])
+@pytest.mark.parametrize("fragment", ["docker-compose.yml", "demo.env"])
 def test_install_stops_when_a_staged_file_cannot_be_written(isolated_settings, fragment):
-    connection = FailingWrites(fragment)
+    connection = FailingWrites(fragment, command_output = {"tailscale status": TAILNET_STATUS})
     app = build_demo(connection)
 
     assert not app.install()
     assert not connection.ran("up", "-d")
     assert app.get_install_marker() not in connection.written_files
+
+
+def test_an_app_is_published_only_once_it_is_set_up(isolated_settings, monkeypatch):
+    app = build_demo()
+    monkeypatch.setattr(app, "post_install", lambda: False)
+
+    assert not app.install()
+    assert app.connection.ran("up", "-d")
+    assert not app.connection.ran("serve")
+
+
+def test_install_without_a_tailnet_changes_nothing(isolated_settings, caplog):
+    app = build_demo(RecordingConnection())
+
+    assert not app.install()
+    assert "not on a tailnet" in caplog.text
+    assert app.connection.made_directories == []
+
+
+def test_a_raw_port_is_published_without_https(isolated_settings, caplog):
+    app = build_demo(tailnet_protocol = "tcp")
+
+    assert app.install()
+    assert app.connection.ran("manager_tailscale.sh", "serve", "tcp", "8450", "8080")
+    assert app.get_tailnet_address() == "joybox.tail1234.ts.net:8450"
+
+
+@pytest.mark.parametrize("field", ["port_tailnet", "port_local"])
+def test_both_ports_are_required(isolated_settings, field):
+    assert not build_demo(**{field: ""}).check_required_settings()
 
 
 def test_the_default_post_install_succeeds(isolated_settings):
@@ -171,21 +189,6 @@ def test_service_health_waits_on_the_compose_service(isolated_settings):
 def test_service_health_reports_a_timeout(isolated_settings):
     connection = RecordingConnection(return_codes = {"Timed out waiting for web": 1})
     assert not build_demo(connection).wait_for_service_health("web")
-
-
-def test_a_failed_nginx_removal_fails_the_uninstall_after_cleanup(isolated_settings):
-    app = build_demo(uninstall_nginx_config = lambda: False)
-    connection = app.connection
-
-    assert app.uninstall() is False
-    assert connection.ran("manager_nginx.sh", "close_port", "9000")
-    assert connection.ran("manager_nginx.sh", "systemctl", "restart")
-
-
-def test_uninstall_without_ports_closes_none(isolated_settings):
-    app = build_demo(nginx_ports = [])
-    assert app.uninstall()
-    assert not app.connection.ran("close_port")
 
 
 ###########################################################

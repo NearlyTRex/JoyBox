@@ -1,11 +1,10 @@
 from joybox.bootstrap.installers.installer_dockerapp.app import (
-    DockerAppInstaller,
-    NGINX_HTTP_CONFIG_TEMPLATE,
-    NGINX_HTTP_WEBSOCKET_CONFIG_TEMPLATE)
+    DockerAppInstaller)
+from joybox.bootstrap.installers.installer_dockerapp.backup import (
+    BACKUP_SCRIPTS_DIR)
 
 # The names this package re-exports
 __all__ = [
+    "BACKUP_SCRIPTS_DIR",
     "DockerAppInstaller",
-    "NGINX_HTTP_CONFIG_TEMPLATE",
-    "NGINX_HTTP_WEBSOCKET_CONFIG_TEMPLATE",
 ]

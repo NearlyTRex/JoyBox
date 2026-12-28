@@ -5,16 +5,24 @@
 The rules every service on the server follows, and why. `verify_server` checks them from your
 computer — see [Remote Server Setup](../setup/remote-server.md) step 5.
 
+## Only SSH is public
+
+Every service is published by Tailscale to your own devices, and the firewall lets in nothing but
+SSH. `verify_server` fails if ufw allows anything else, or anything else listens on a public
+interface.
+
+The tailnet's access policy is the other half: it lets your devices reach the services' ports,
+and never lets the server start a connection to your devices. See
+[Prepare Tailscale](../setup/remote-server.md#prepare-tailscale).
+
 ## Containers bind to loopback, never 0.0.0.0
 
-Every app's compose file publishes as `127.0.0.1:<port>:<container-port>`, and nginx
-is the only thing listening on a public interface.
+Every app's compose file publishes as `127.0.0.1:<port>:<container-port>`, and
+Tailscale serves that port to the tailnet.
 
 This is not a style preference. **Docker's published ports bypass ufw** — its DNAT
 rules sit ahead of ufw's chains in `FORWARD`, so a port published on `0.0.0.0` is
-reachable from the internet whatever `ufw status` claims. A container reachable
-directly is a container reached *without* nginx, which means without TLS, without
-the shared `.htpasswd`, without ModSecurity and without rate limiting.
+reachable from the internet whatever `ufw status` claims.
 
 Any new installer must follow this. `verify_server` checks it.
 

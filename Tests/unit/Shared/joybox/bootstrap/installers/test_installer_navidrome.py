@@ -3,7 +3,6 @@ import json
 
 # Local imports
 import joybox.bootstrap.installers as installers
-from joybox.bootstrap.installers import installer_dockerapp
 from joybox.bootstrap.installers import installer_navidrome
 
 
@@ -21,14 +20,6 @@ def test_the_env_carries_the_port_library_and_pinned_image(docker_app):
 
 def test_the_music_is_mounted_read_only():
     assert "${NAVIDROME_MUSIC_DIR}:/music:ro" in installer_navidrome.DOCKER_COMPOSE_TEMPLATE
-
-
-def test_the_site_is_a_plain_http_proxy(docker_app):
-    app = docker_app(installers.Navidrome)
-
-    assert app.installer.nginx_config_template == installer_dockerapp.NGINX_HTTP_CONFIG_TEMPLATE
-    assert "music.joybox.test" in app.nginx()
-    assert "proxy_pass http://localhost:8085" in app.nginx()
 
 
 def test_a_missing_music_dir_fails_the_settings_check(isolated_settings, docker_app):

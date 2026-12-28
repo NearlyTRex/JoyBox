@@ -16,12 +16,6 @@ nodejs
 npm
 ripgrep
 
-# Server
-certbot
-nginx
-nginx-common
-python3-certbot-nginx
-
 # Net
 curl
 wget

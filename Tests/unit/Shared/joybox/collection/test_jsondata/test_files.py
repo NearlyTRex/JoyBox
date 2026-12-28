@@ -274,3 +274,13 @@ def test_game_root_files_are_listed_relative_to_it(tmp_path, monkeypatch):
     (tmp_path / "DLC" / "Extra.nes").write_text("x")
 
     assert sorted(jsondata.list_game_root_files(str(tmp_path))) == [os.path.join("DLC", "Extra.nes"), "Game.nes"]
+
+
+def test_encrypted_files_are_not_listed_by_their_hashes(tmp_path, monkeypatch, caplog):
+    # Without the passphrase the real names are unknown, and the json would lose them
+    monkeypatch.setattr(jsondata.lockerinfo, "LockerInfo", PlainLocker)
+    (tmp_path / "0123456789abcdef.enc").write_text("x")
+    (tmp_path / "Game.nes").write_text("x")
+
+    assert jsondata.list_game_root_files(str(tmp_path)) == []
+    assert "needs the locker passphrase" in caplog.text

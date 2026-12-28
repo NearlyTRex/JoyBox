@@ -23,29 +23,32 @@ Stages, in order:
 
 - `vm`: only when the entry names a test guest (`server_<n>_vm`). Builds it with
   `testvm`'s defaults at the entry's address, or starts it; waits for first boot and
-  snapshots it as `provision-fresh`; points the domain and its subdomains at it in
-  `/etc/hosts`.
+  snapshots it as `provision-fresh`.
 - `login`: if the account cannot log in with the entry's key, logs in as root with
   that key, creates the account with root's authorised keys, and sets its password
   from `server_<n>_pass` when there is one.
 - `day0`: copies `Bootstrap/scripts` and `Bootstrap/managers` from this checkout and
-  runs, as root, the sudoers, docker, nginx and htpasswd setup, then the Storage Box
+  runs, as root, the sudoers, docker and firewall setup, then the Storage Box
   mount when `server_<n>_storage_user` and `_host` are set, or local storage when
   not. Then mounts the FileBrowser sub-account at `/mnt/public` when
   `server_<n>_files_user` and `_host` are set, and joins the tailnet with
-  `server_<n>_tailscale_auth_key`. Skipped once root login is closed.
+  `server_<n>_tailscale_auth_key`. Skipped once root login is closed, unless
+  `--rerun_setup` is given.
 - `deploy`: the same as `bootstrap.py -a setup -t remote_ubuntu -s <n>`, for
-  `--components` or every component. Trusts mkcert's local authority first when the
-  entry uses `tls_mode = mkcert`.
+  `--components` or every component.
 - `sshd`: proves the account's key login, snapshots a test guest as `pre-sshd`, runs
   the sshd hardening that closes root and password login, then proves the key login
   again. A test guest that loses it is reverted.
 - `verify`: the `verify_server` checks, as the account.
 
-Secrets come from the entry, so they can be `op://` references: `_htpasswd_pass` for
-the admin pages, `_storage_pass` and `_files_pass` for the Storage Box and its
-sub-account, `_tailscale_auth_key` for the tailnet, and `_pass` for the account.
+Secrets come from the entry, so they can be `op://` references: `_storage_pass` and
+`_files_pass` for the Storage Box and its sub-account, `_tailscale_auth_key` for the
+tailnet, and `_pass` for the account.
 They reach the server as files only root can read, and are removed after use.
+
+`--rerun_setup` runs the `day0` and `sshd` scripts again on a server that has closed
+root login, such as after they change. It logs in as the account and runs them through
+sudo, with `server_<n>_pass` as the password, or asking for it when that is unset.
 
 ## Options
 
@@ -56,6 +59,7 @@ They reach the server as files only root can read, and are removed after use.
 | `-s, --server <server>` | Index of the server entry under `[UserData.Servers]`. |
 | `-c, --components <components>` | Components to deploy; every remote component when omitted. |
 | `--stages <stages>` | Stages to run, from `vm`, `login`, `day0`, `deploy`, `sshd` and `verify`; all of them when omitted. |
+| `--rerun_setup` | Run the `day0` and `sshd` scripts again on a server that has closed root login, as the account through sudo. |
 
 ### Common options
 
@@ -77,13 +81,19 @@ provision_server --server 1
 ### Provision a real server with only some components
 
 ```bash
-provision_server -s 0 --components nginx certbot wordpress fitlog
+provision_server -s 0 --components cockpit filebrowser fitlog
 ```
 
 ### Redeploy and re-verify without the earlier stages
 
 ```bash
 provision_server -s 1 --stages deploy verify
+```
+
+### Rerun the setup scripts on a hardened server
+
+```bash
+provision_server -s 0 --rerun_setup --stages day0 sshd verify
 ```
 
 ### Show what would run
@@ -99,7 +109,7 @@ provision_server -s 1 -p
 - A real host must accept root with the entry's key on first contact, as a freshly ordered server
   does when given that key.
 - Root login is closed by the `sshd` stage, so on a hardened server the `login` and `day0` stages
-  only confirm the account and move on.
+  only confirm the account and move on, unless `--rerun_setup` is given.
 - The exit code is 0 on success, the number of failed checks when only `verify` fails, and 1 when an
   earlier stage fails.
 

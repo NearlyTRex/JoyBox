@@ -9,38 +9,10 @@ from joybox import settings
 from joybox import runoptions
 from joybox import logger
 from joybox.bootstrap.installers.installer_dockerapp import backup
-from joybox.bootstrap.installers import installer_nginx
-
-# Nginx http config template
-NGINX_HTTP_CONFIG_TEMPLATE = installer_nginx.build_https_site_template("""
-    location / {{
-        proxy_pass http://localhost:{port_http};
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header Cookie $http_cookie;
-    }}
-}}
-""")
-
-# Nginx http websocket config template
-NGINX_HTTP_WEBSOCKET_CONFIG_TEMPLATE = installer_nginx.build_https_site_template("""
-    location / {{
-        proxy_pass http://localhost:{port_http};
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header Cookie $http_cookie;
-    }}
-}}
-""")
 
 # Shared skeleton for the Docker Compose apps: a subclass sets its name, its
-# compose/env/nginx templates and their values; this handles directories,
-# staging, nginx wiring and the compose lifecycle
+# compose/env templates and their values, and the tailnet port it is reached on; this
+# handles directories, staging, publishing to the tailnet and the compose lifecycle
 class DockerAppInstaller(backup.DockerBackupInstaller):
     def __init__(
         self,
@@ -55,15 +27,15 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         # Templates
         self.docker_compose_template = ""
         self.env_template = ""
-        self.nginx_config_template = NGINX_HTTP_CONFIG_TEMPLATE
 
         # Template values
         self.env_values = {}
-        self.nginx_config_values = {}
 
         # Behavior
-        self.nginx_config_mode = "http"
-        self.nginx_ports = []
+        self.port_tailnet = None
+        self.port_local = None
+        self.tailnet_protocol = "https"
+        self.tailnet_name = ""
         self.required_settings = []
         self.quoted_settings = []
 
@@ -109,10 +81,17 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
     def get_install_marker(self):
         return f"{self.get_app_dir()}/.joybox-installed"
 
-    # Whether the install marker exists and every container named for the app is
-    # running and not unhealthy
+    # What the marker of an install published the way the settings ask for holds
+    def get_marker_contents(self):
+        return f"{self.app_name} {self.tailnet_protocol} {self.port_tailnet}\n"
+
+    # Whether the install marker matches the settings and every container named for
+    # the app is running and not unhealthy
     def is_installed(self):
-        if not self.connection.does_file_or_directory_exist(self.get_install_marker()):
+        marker = self.get_install_marker()
+        if not self.connection.does_file_or_directory_exist(marker):
+            return False
+        if (self.connection.read_file(marker) or "").strip() != self.get_marker_contents().strip():
             return False
         containers = self.connection.run_output("docker ps -a --format '{{.Names}}\t{{.State}}\t{{.Status}}'")
         mine = [line.split("\t") for line in containers.splitlines() if self.app_name in line.split("\t")[0]]
@@ -146,25 +125,15 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
             lines += f"{env_name}={image_ref}\n"
         return lines
 
-    # The nginx manager subcommand for an action, the stream variant in stream mode
-    def get_nginx_action(self, action):
-        if self.nginx_config_mode == "stream":
-            return f"{action}_stream_conf"
-        return f"{action}_conf"
-
     # Whether every required setting is present and non-blank, and no quoted
     # setting holds a single quote or newline; logs the offenders
     def check_required_settings(self):
 
         # A missing key resolves to None and formats into templates as the
         # string "None", producing a config that looks valid and is not.
-        # Check every source holding a key so one cannot mask another's blank.
-        sources = [self.env_values, self.nginx_config_values]
-        def is_blank(value):
-            return value is None or str(value).strip() in ["", "None"]
-        missing = [key for key in self.required_settings
-            if not any(key in source for source in sources)
-            or any(key in source and is_blank(source[key]) for source in sources)]
+        values = dict(self.env_values, port_tailnet = self.port_tailnet, port_local = self.port_local)
+        missing = [key for key in ["port_tailnet", "port_local"] + self.required_settings
+            if str(values.get(key)).strip() in ["", "None"]]
         if missing:
             logger.log_error(f"Missing required settings for {self.app_name}: {', '.join(missing)}")
             logger.log_error(f"Set them in {settings.get_settings_file()} and re-run")
@@ -179,30 +148,18 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
             return False
         return True
 
-    # Render the nginx template and have the nginx manager install and enable it
-    def install_nginx_config(self):
-        nginx_tmp_path = f"/tmp/{self.app_name}.conf"
-        if not self.connection.write_file(nginx_tmp_path, self.nginx_config_template.format(**self.nginx_config_values)):
-            logger.log_error(f"Unable to write nginx config for {self.app_name}")
-            return False
-        self.connection.run_checked([self.nginx_manager_tool, self.get_nginx_action("install"), nginx_tmp_path], sudo = True)
-        self.connection.run_checked([self.nginx_manager_tool, self.get_nginx_action("link"), f"{self.app_name}.conf"], sudo = True)
-        self.connection.remove_file_or_directory(nginx_tmp_path)
-        return True
-
-    # Have the nginx manager remove the app's nginx config
-    def uninstall_nginx_config(self) -> bool:
-        self.connection.run_checked([self.nginx_manager_tool, self.get_nginx_action("remove"), f"{self.app_name}.conf"], sudo = True)
-        return True
-
-    # Write the compose file and a 600 .env, add the nginx config and firewall ports,
-    # bring the project up, run post_install, then write the install marker
+    # Write the compose file and a 600 .env, bring the project up, run post_install,
+    # add it to the nightly backup and the tailnet, then write the install marker
     def install(self):
 
         # Check required settings
         logger.log_info("Checking settings")
         if not self.check_required_settings():
             return False
+        self.tailnet_name = self.get_tailnet_name()
+        if not self.tailnet_name:
+            return False
+        self.env_values["tailnet_name"] = self.tailnet_name
 
         # Create directories
         logger.log_info("Creating directories")
@@ -217,20 +174,30 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         if not self._write_compose_files(app_dir):
             return False
 
-        # Create Nginx entry, open its ports and restart it
-        if not self._configure_nginx():
-            return False
-
         # Start docker
         logger.log_info("Starting docker")
         self.connection.set_current_working_directory(app_dir)
         self.connection.run_checked(self.docker_compose_command + ["--env-file", f"{app_dir}/.env", "up", "-d", "--build"])
         self.connection.set_current_working_directory(None)
 
-        # Post install
-        if not self.post_install():
+        # Finish up
+        return self.post_install() and self._publish()
+
+    # Add the running app to the nightly backup and the tailnet, then write the install marker
+    def _publish(self):
+
+        # Include it in the nightly backup
+        if not self.write_nightly_script():
             return False
-        return self.connection.write_file(self.get_install_marker(), f"{self.app_name}\n")
+
+        # Publish last, so nobody meets an app before its login is set
+        self.serve_to_tailnet(self.port_tailnet, self.port_local, self.tailnet_protocol)
+        logger.log_info(f"{self.app_name} is at {self.get_tailnet_address()} on your tailnet")
+        return self.connection.write_file(self.get_install_marker(), self.get_marker_contents())
+
+    # Refresh the nightly backup script, which holds the backup settings
+    def update(self):
+        return self.write_nightly_script()
 
     # Stage the compose file and the 600 .env in /tmp and move them into app_dir;
     # False when either cannot be written
@@ -259,24 +226,10 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         self.connection.change_permission(f"{app_dir}/.env", "600")
         return True
 
-    # Install the app's nginx config, open its firewall ports and restart nginx
-    def _configure_nginx(self):
-
-        # Create Nginx entry
-        logger.log_info("Creating Nginx entry")
-        if not self.install_nginx_config():
-            return False
-
-        # Open firewall ports
-        if self.nginx_ports:
-            logger.log_info("Opening firewall ports")
-            for port in self.nginx_ports:
-                self.connection.run_checked([self.nginx_manager_tool, "open_port", port], sudo = True)
-
-        # Restart Nginx
-        logger.log_info("Restarting Nginx")
-        self.connection.run_checked([self.nginx_manager_tool, "systemctl", "restart"], sudo = True)
-        return True
+    # Where the app is reached on the tailnet, known once an install has looked up the name
+    def get_tailnet_address(self):
+        address = f"{self.tailnet_name}:{self.port_tailnet}"
+        return f"https://{address}" if self.tailnet_protocol == "https" else address
 
     # Setup an app runs once its containers are up; the base has none and returns True
     def post_install(self) -> bool:
@@ -331,9 +284,15 @@ exit 1
 """ % (timeout_seconds, lookup, service, service)
         return self.connection.run_return_code(["sh", "-c", script]) == 0
 
-    # Stop the project, retire its directory, remove the nginx config, close its
-    # firewall ports and restart nginx; False when the nginx config step fails
+    # Stop publishing the app, stop the project and retire its directory
     def uninstall(self):
+        logger.log_info("Removing it from the tailnet")
+        self.unserve_from_tailnet(self.port_tailnet, self.tailnet_protocol)
+
+        # Take it out of the nightly backup
+        script = self.get_nightly_script_path()
+        if self.connection.does_file_or_directory_exist(script):
+            self.connection.remove_file_or_directory(script)
 
         # Stop docker
         logger.log_info("Stopping docker")
@@ -342,20 +301,4 @@ exit 1
         # Retire directory
         logger.log_info("Retiring directory")
         self.retire_app_dir()
-
-        # Remove Nginx entry
-        logger.log_info("Removing Nginx entry")
-        nginx_removed = self.uninstall_nginx_config()
-        if not nginx_removed:
-            logger.log_error(f"Removing the nginx config for {self.app_name} failed")
-
-        # Close firewall ports
-        if self.nginx_ports:
-            logger.log_info("Closing firewall ports")
-            for port in self.nginx_ports:
-                self.connection.run_checked([self.nginx_manager_tool, "close_port", port], sudo = True)
-
-        # Restart Nginx
-        logger.log_info("Restarting Nginx")
-        self.connection.run_checked([self.nginx_manager_tool, "systemctl", "restart"], sudo = True)
-        return nginx_removed
+        return True

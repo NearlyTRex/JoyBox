@@ -13,8 +13,7 @@ install_cockpit() {
         exit 1
     fi
 
-    # Reached only through nginx's admin subdomain, which carries the TLS
-    # policy and rate limiting; a public 9090 would bypass both
+    # Reached only through Tailscale, which publishes the loopback port
     mkdir -p /etc/systemd/system/cockpit.socket.d
     cat > /etc/systemd/system/cockpit.socket.d/joybox-listen.conf <<EOF
 [Socket]

@@ -12,6 +12,7 @@ def build_parser():
     parser.add_integer_argument(args = ("-s", "--server"), description = "Index of the server entry under `[UserData.Servers]`")
     parser.add_string_list_argument(args = ("-c", "--components"), several_per_flag = True, description = "Components to deploy; every remote component when omitted")
     parser.add_string_list_argument(args = ("--stages",), several_per_flag = True, description = "Stages to run, from `vm`, `login`, `day0`, `deploy`, `sshd` and `verify`; all of them when omitted")
+    parser.add_boolean_argument(args = ("--rerun_setup",), description = "Run the `day0` and `sshd` scripts again on a server that has closed root login, as the account through sudo")
     parser.add_common_arguments()
     return parser
 
@@ -38,6 +39,7 @@ def main():
         server = server,
         stages = stages,
         components = args.components,
+        rerun_setup = args.rerun_setup,
         flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling

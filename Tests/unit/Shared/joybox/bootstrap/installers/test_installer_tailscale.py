@@ -55,3 +55,31 @@ def test_uninstall_removes_the_package_and_the_repository(tailscale):
     assert tailscale.uninstall()
     assert tailscale.connection.ran("remove -y tailscale")
     assert tailscale.connection.removed_paths == [SOURCES_LIST, KEYRING]
+
+
+###########################################################
+# Signing in
+###########################################################
+
+def in_state(tailscale, state):
+    tailscale.connection.command_output["tailscale status"] = '{"BackendState": "%s"}' % state
+    return tailscale
+
+
+@pytest.mark.parametrize("action", ["install", "update"])
+def test_a_signed_out_computer_is_offered_a_sign_in(tailscale, action):
+    assert getattr(in_state(tailscale, "NeedsLogin"), action)()
+    assert tailscale.connection.ran("tailscale up", "--timeout=5m")
+
+
+@pytest.mark.parametrize("state", ["Running", "Stopped"])
+def test_a_signed_in_or_disconnected_computer_is_left_alone(tailscale, state):
+    assert in_state(tailscale, state).update()
+    assert not tailscale.connection.ran("tailscale up")
+
+
+def test_a_sign_in_nobody_approves_does_not_fail_the_bootstrap(tailscale, caplog):
+    in_state(tailscale, "NeedsLogin").connection.return_codes = {"tailscale up": 1}
+
+    assert tailscale.update()
+    assert "sudo tailscale up" in caplog.text

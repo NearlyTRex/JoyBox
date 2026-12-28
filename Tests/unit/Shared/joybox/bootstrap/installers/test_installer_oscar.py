@@ -1,10 +1,11 @@
 # Third-party imports
-import pytest
+import yaml
 
 # Local imports
 import joybox.bootstrap.installers as installers
 from joybox import runoptions
-from fakes import RecordingConnection
+from joybox.bootstrap.installers import installer_oscar
+from fakes import RecordingConnection, TAILNET_STATUS
 
 
 class FailingWrites(RecordingConnection):
@@ -23,41 +24,6 @@ def build_oscar(connection):
     return installers.Oscar(connection, runoptions.RunFlags(verbose = False))
 
 
-def test_nginx_config_installs_the_stream_entry_and_the_api_vhost(isolated_settings):
-    connection = RecordingConnection()
-    oscar = build_oscar(connection)
-
-    assert oscar.install_nginx_config()
-    assert connection.ran("install_stream_conf", "/tmp/oscar.stream.conf")
-    assert connection.ran("link_stream_conf", "oscar.stream.conf")
-    assert connection.written("oscar.conf")
-
-
-@pytest.mark.parametrize("fragment", ["oscar.stream.conf", "oscar.conf"])
-def test_nginx_config_fails_when_a_config_cannot_be_written(isolated_settings, fragment):
-    connection = FailingWrites(fragment)
-    oscar = build_oscar(connection)
-
-    assert not oscar.install_nginx_config()
-
-
-def test_unwritable_stream_config_installs_nothing(isolated_settings):
-    connection = FailingWrites("oscar.stream.conf")
-    oscar = build_oscar(connection)
-
-    oscar.install_nginx_config()
-    assert not connection.ran("install_stream_conf")
-    assert not connection.written("/tmp/oscar.conf")
-
-
-def test_uninstall_removes_the_stream_entry_and_the_api_vhost(isolated_settings):
-    connection = RecordingConnection()
-    oscar = build_oscar(connection)
-
-    assert oscar.uninstall_nginx_config()
-    assert connection.ran("remove_stream_conf", "oscar.stream.conf")
-
-
 def test_an_unwritable_dockerfile_stops_the_install(isolated_settings):
     connection = FailingWrites("oscar.Dockerfile")
     oscar = build_oscar(connection)
@@ -65,3 +31,41 @@ def test_an_unwritable_dockerfile_stops_the_install(isolated_settings):
     assert not oscar.install()
     assert connection.moved == []
     assert not connection.ran("compose")
+
+
+###########################################################
+# Reached over the tailnet only
+###########################################################
+
+def compose():
+    return yaml.safe_load(installer_oscar.DOCKER_COMPOSE_TEMPLATE)
+
+
+def test_clients_are_sent_to_the_tailnet_name(isolated_settings):
+    connection = RecordingConnection(command_output = {"tailscale status": TAILNET_STATUS})
+    oscar = build_oscar(connection)
+
+    assert oscar.install()
+    env = connection.written("/tmp/oscar.env")
+    assert "OSCAR_TAILNET_NAME=joybox.tail1234.ts.net\nOSCAR_PORT_TAILNET=5190\n" in env
+    assert (compose()["services"]["oscar"]["environment"]["OSCAR_ADVERTISED_LISTENERS_PLAIN"]
+        == "WAN://${OSCAR_TAILNET_NAME}:${OSCAR_PORT_TAILNET}")
+
+
+def test_only_the_aim_port_is_published(isolated_settings):
+    connection = RecordingConnection(command_output = {"tailscale status": TAILNET_STATUS})
+    build_oscar(connection).install()
+
+    served = [command for command in connection.command_strings() if "manager_tailscale.sh" in command]
+    assert served == ["/usr/local/bin/manager_tailscale.sh serve tcp 5190 15190"]
+
+
+def test_the_container_has_no_privileges_and_no_way_out():
+    service = compose()["services"]["oscar"]
+
+    assert service["read_only"] is True
+    assert service["cap_drop"] == ["ALL"]
+    assert service["security_opt"] == ["no-new-privileges:true"]
+    assert service["mem_limit"] and service["pids_limit"]
+    assert compose()["networks"]["default"]["driver_opts"] == {
+        "com.docker.network.bridge.enable_ip_masquerade": "false"}

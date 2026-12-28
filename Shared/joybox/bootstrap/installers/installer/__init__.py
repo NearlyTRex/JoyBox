@@ -8,6 +8,8 @@ from joybox.bootstrap.installers.installer.environments import (
     InstallerEnvironments)
 from joybox.bootstrap.installers.installer.files import (
     InstallerFiles)
+from joybox.bootstrap.installers.installer.tailnet import (
+    InstallerTailnet)
 from joybox.bootstrap.installers.installer.installer import (
     Installer)
 
@@ -18,6 +20,7 @@ __all__ = [
     "Installer",
     "InstallerEnvironments",
     "InstallerFiles",
+    "InstallerTailnet",
     "InstallerTarget",
     "split_package_status",
 ]

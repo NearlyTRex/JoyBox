@@ -2,10 +2,11 @@
 from joybox import logger
 from joybox.bootstrap.installers.installer.environments import InstallerEnvironments
 from joybox.bootstrap.installers.installer.files import InstallerFiles
+from joybox.bootstrap.installers.installer.tailnet import InstallerTailnet
 
 # Base for a bootstrap component: the install, uninstall and status contract
 # subclasses override
-class Installer(InstallerEnvironments, InstallerFiles):
+class Installer(InstallerEnvironments, InstallerFiles, InstallerTailnet):
 
     # Whether the component is present on the target; the base says False
     def is_installed(self) -> bool:

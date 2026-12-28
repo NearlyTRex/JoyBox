@@ -7,7 +7,6 @@ from joybox import programs
 from joybox import runoptions
 from joybox import serialization
 from joybox import logger
-from joybox import settings
 from joybox import jsondata
 from joybox import webpage
 from joybox import heroic
@@ -116,21 +115,12 @@ class Epic(heroic.HeroicStoreBase):
     def __init__(self):
         super().__init__()
 
-        # Get user details
-        self.username = settings.get_value("UserData.Epic", "epic_username")
-        if not self.username:
-            raise RuntimeError("Ini file does not have a valid username")
-
         # Get install dir
         self.load_install_dir("UserData.Epic", "epic_install_dir")
 
     ############################################################
     # Store
     ############################################################
-
-    # The Epic username from the settings; the constructor refuses to build without one
-    def get_user_name(self):
-        return self.username
 
     # Check if purchases can be imported
     def can_import_purchases(self):

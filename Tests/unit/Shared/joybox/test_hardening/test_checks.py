@@ -72,9 +72,9 @@ def test_no_tools_at_all_checks_nothing(server):
 ###########################################################
 
 def test_an_active_firewall_passes(server):
-    server.install("ufw", "Status: active\n22/tcp ALLOW Anywhere\n")
+    server.install("ufw", "Status: active\nOpenSSH ALLOW Anywhere\nOpenSSH (v6) ALLOW Anywhere (v6)\n")
 
-    assert only(hardening.check_firewall(server)).outcome == hardening.PASS
+    assert all_passed(hardening.check_firewall(server))
 
 
 def test_an_installed_but_inactive_firewall_fails(server):
@@ -88,10 +88,13 @@ def test_no_firewall_is_skipped(server):
     assert only(hardening.check_firewall(server)).outcome == hardening.SKIP
 
 
-def test_the_allowed_rules_are_reported(server):
-    server.install("ufw", "Status: active\n22/tcp ALLOW Anywhere\n443/tcp ALLOW Anywhere\n")
+def test_a_rule_for_anything_but_ssh_fails(server):
+    server.install("ufw", "Status: active\n22/tcp ALLOW Anywhere\nNginx Full ALLOW Anywhere\n")
+    active, others = hardening.check_firewall(server)
 
-    assert len(only(hardening.check_firewall(server)).detail) == 2
+    assert len(active.detail) == 2
+    assert others.outcome == hardening.FAIL
+    assert others.detail == ["Nginx Full ALLOW Anywhere"]
 
 
 ###########################################################
@@ -152,7 +155,7 @@ def test_a_jail_that_is_not_running_fails(server):
     server.install("fail2ban-client", "", code = 1)
     results = hardening.check_fail2ban(server)
 
-    assert hardening.count_failures(results) == 2
+    assert hardening.count_failures(results) == 1
 
 
 def test_each_named_jail_is_checked(server):
@@ -215,96 +218,6 @@ def test_an_unparseable_daemon_config_fails_both_keys(server):
 
 
 ###########################################################
-# Rate limiting
-###########################################################
-
-GOOD_NGINX = ("limit_req_zone $binary_remote_addr zone=mylimit:10m rate=5r/s;\n"
-              "    limit_req zone=mylimit burst=20 nodelay;\n"
-              "server_tokens off;\n")
-
-
-def test_a_configured_and_used_zone_passes(server):
-    server.install("nginx", GOOD_NGINX)
-
-    assert all_passed(hardening.check_rate_limiting(server))
-
-
-def test_a_zone_that_nothing_consumes_fails(server):
-    # This was the real defect: defined, never applied, nothing limited.
-    server.install("nginx", "limit_req_zone $binary_remote_addr zone=mylimit:10m;\n"
-                            "server_tokens off;\n")
-    results = outcomes(hardening.check_rate_limiting(server))
-
-    assert results[
-        "limit_req is missing - the zone is defined but never applied"] == hardening.FAIL
-
-
-def test_server_tokens_on_fails(server):
-    server.install("nginx", GOOD_NGINX.replace("server_tokens off", "server_tokens on"))
-    results = outcomes(hardening.check_rate_limiting(server))
-
-    assert results["server_tokens is not off"] == hardening.FAIL
-
-
-def test_no_nginx_is_skipped(server):
-    assert only(hardening.check_rate_limiting(server)).outcome == hardening.SKIP
-
-
-def test_a_burst_that_gets_refused_passes(server):
-    server.install("nginx", GOOD_NGINX)
-    server.install("curl", "503")
-
-    assert all_passed(hardening.check_rate_limiting(server, domain = "joybox.test"))
-
-
-def test_a_burst_that_is_never_refused_fails(server):
-    # Configuration is not proof that it works.
-    server.install("nginx", GOOD_NGINX)
-    server.install("curl", "200")
-    results = hardening.check_rate_limiting(server, domain = "joybox.test")
-
-    assert hardening.count_failures(results) == 1
-
-
-def test_no_domain_runs_no_burst(server):
-    server.install("nginx", GOOD_NGINX)
-    server.install("curl", "200")
-    hardening.check_rate_limiting(server)
-
-    assert not any(cmd[:2] == ["bash", "-c"] for cmd in server.ran)
-
-
-def test_the_burst_stays_on_the_machine_being_checked(server):
-    # A test guest using the real domain would otherwise burst production.
-    server.install("nginx", GOOD_NGINX)
-    server.install("curl", "503")
-    hardening.check_rate_limiting(server, domain = "example.com", burst_size = 1)
-
-    burst = [cmd for cmd in server.ran if cmd[:2] == ["bash", "-c"]][0]
-    assert '--resolve "$1:443:127.0.0.1" "https://$1/"' in burst[2]
-    assert burst[4] == "example.com"
-
-
-def test_the_burst_size_is_honoured(server):
-    server.install("nginx", GOOD_NGINX)
-    server.install("curl", "200")
-    hardening.check_rate_limiting(server, domain = "joybox.test", burst_size = 5)
-
-    bursts = [cmd for cmd in server.ran if cmd[:2] == ["bash", "-c"]]
-    assert len(bursts) == 1
-    assert bursts[0][5] == "5"
-
-
-def test_the_burst_is_sent_as_one_command(server):
-    # A round trip per request is slower than the zone refills
-    server.install("nginx", GOOD_NGINX)
-    server.install("curl", "200")
-    hardening.check_rate_limiting(server, domain = "joybox.test", burst_size = 40)
-
-    assert len([cmd for cmd in server.ran if cmd[:2] == ["bash", "-c"]]) == 1
-
-
-###########################################################
 # Unattended upgrades
 ###########################################################
 
@@ -334,7 +247,7 @@ def test_no_automatic_reboot_fails(server):
 ###########################################################
 
 def test_a_hardened_server_passes_everything():
-    results = hardening.verify_hardening(hardened_server(), domain = "joybox.test")
+    results = hardening.verify_hardening(hardened_server())
 
     assert hardening.count_failures(results) == 0
     assert results
@@ -353,13 +266,13 @@ def test_a_verbose_run_logs_the_report(monkeypatch):
     logged = []
     monkeypatch.setattr(hardening.logger, "log_info", logged.append)
 
-    results = hardening.verify_hardening(hardened_server(), domain = "joybox.test", flags = runoptions.CallFlags(verbose = True))
+    results = hardening.verify_hardening(hardened_server(), flags = runoptions.CallFlags(verbose = True))
 
     assert logged == [hardening.format_results(results)]
 
 
 def test_every_check_contributes_a_section():
-    results = hardening.verify_hardening(hardened_server(), domain = "joybox.test")
+    results = hardening.verify_hardening(hardened_server())
     sections = {result.section for result in results}
 
     assert len(sections) == len(hardening.CHECKS)
@@ -376,24 +289,24 @@ def test_a_bare_server_fails_only_what_it_should():
 def test_one_bad_setting_fails_the_run():
     server = hardened_server()
     server.install("sshd", "passwordauthentication yes\npermitrootlogin yes\n")
-    results = hardening.verify_hardening(server, domain = "joybox.test")
+    results = hardening.verify_hardening(server)
 
     assert hardening.count_failures(results) == 2
 
 
 def test_the_results_are_reported_in_check_order():
-    results = hardening.verify_hardening(hardened_server(), domain = "joybox.test")
+    results = hardening.verify_hardening(hardened_server())
     seen = []
     for result in results:
         if result.section not in seen:
             seen.append(result.section)
 
     assert seen[0] == "Container port bindings"
-    assert seen[-1] == "Unattended upgrades"
+    assert seen[-1] == "Backups"
 
 
 def test_the_report_groups_by_section():
-    results = hardening.verify_hardening(hardened_server(), domain = "joybox.test")
+    results = hardening.verify_hardening(hardened_server())
     report = hardening.format_results(results)
 
     assert "== Firewall" in report
@@ -401,6 +314,22 @@ def test_the_report_groups_by_section():
 
 
 def test_the_report_shows_the_detail_lines():
-    results = hardening.verify_hardening(hardened_server(), domain = "joybox.test")
+    results = hardening.verify_hardening(hardened_server())
 
     assert "22/tcp ALLOW Anywhere" in hardening.format_results(results)
+
+
+###########################################################
+# Backups
+###########################################################
+
+@pytest.mark.parametrize("output, outcome", [
+    ("Result=success\nLoadState=not-found\n", hardening.SKIP),
+    ("", hardening.SKIP),
+    ("Result=success\nLoadState=loaded\n", hardening.PASS),
+    ("Result=exit-code\nLoadState=loaded\n", hardening.FAIL),
+])
+def test_a_failed_nightly_backup_is_reported(output, outcome):
+    server = hardened_server().install("systemctl", output)
+
+    assert [result.outcome for result in hardening.check_backups(server)] == [outcome]

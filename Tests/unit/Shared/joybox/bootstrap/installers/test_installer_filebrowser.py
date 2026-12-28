@@ -1,6 +1,5 @@
 # Imports
 import base64
-import json
 
 # Third-party imports
 import pytest
@@ -72,52 +71,25 @@ def test_install_with_bad_settings_writes_nothing(docker_app):
 ###########################################################
 
 TAILSCALE = "/usr/local/bin/manager_tailscale.sh"
-NGINX = "/usr/local/bin/manager_nginx.sh"
-
-
-def tailnet_status(state = "Running", name = "joybox.tail1234.ts.net."):
-    return json.dumps({"BackendState": state, "Self": {"DNSName": name}})
 
 
 @pytest.fixture
 def app(admin, docker_app):
-    built = docker_app(installers.FileBrowser)
-    built.connection.command_output["tailscale status"] = tailnet_status()
-    return built
+    return docker_app(installers.FileBrowser)
 
 
 def test_install_serves_the_app_to_the_tailnet(app):
     assert app.installer.install()
 
-    assert app.connection.ran(TAILSCALE, "serve 8443 8082")
+    assert app.connection.ran(TAILSCALE, "serve https 8443 8082")
     assert "FILEBROWSER_HOST=joybox.tail1234.ts.net\n" in app.env()
     assert "FILEBROWSER_PORT_TAILNET=8443\n" in app.env()
-
-
-def test_install_publishes_nothing_through_nginx(app):
-    app.installer.install()
-
-    assert app.connection.ran(NGINX, "remove_conf filebrowser.conf")
-    assert not app.connection.ran(NGINX, "install_conf")
-    assert not app.connection.ran(NGINX, "open_port")
-
-
-@pytest.mark.parametrize("status", [
-    "", "not json", "[]", tailnet_status(state = "NeedsLogin"), tailnet_status(name = ""),
-    json.dumps({"BackendState": "Running", "Self": None})])
-def test_install_needs_a_tailnet(app, caplog, status):
-    app.connection.command_output["tailscale status"] = status
-
-    assert not app.installer.install()
-    assert "not on a tailnet" in caplog.text
-    assert app.connection.write_log == []
 
 
 def test_uninstall_stops_serving(app):
     assert app.installer.uninstall()
 
-    assert app.connection.ran(TAILSCALE, "unserve 8443")
-    assert app.connection.ran(NGINX, "remove_conf filebrowser.conf")
+    assert app.connection.ran(TAILSCALE, "unserve https 8443")
 
 
 @pytest.mark.parametrize("root", ["/mnt/storage", "/mnt/storage/", "/mnt", "/", "/mnt/storage/Backups"])

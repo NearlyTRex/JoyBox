@@ -105,16 +105,6 @@ class GOG(login.GogLogin):
     def __init__(self):
         super().__init__()
 
-        # Get username
-        self.username = settings.get_value("UserData.GOG", "gog_username")
-        if not self.username:
-            raise RuntimeError("Ini file does not have a valid username")
-
-        # Get email
-        self.email = settings.get_value("UserData.GOG", "gog_email")
-        if not self.email:
-            raise RuntimeError("Ini file does not have a valid email")
-
         # Get platform
         self.platform = settings.get_required_value("UserData.GOG", "gog_platform")
         if not self.platform:
@@ -136,14 +126,6 @@ class GOG(login.GogLogin):
     # The GOG installer OS (windows, linux, mac) from the settings, used to pick builds and downloads
     def get_preferred_platform(self):
         return self.platform
-
-    # The GOG username from the settings; the constructor refuses to build without one
-    def get_user_name(self):
-        return self.username
-
-    # The GOG account email from the settings; the constructor refuses to build without one
-    def get_email(self):
-        return self.email
 
     # Check if purchases can be imported
     def can_import_purchases(self):

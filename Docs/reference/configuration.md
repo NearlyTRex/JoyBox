@@ -12,7 +12,7 @@ Secrets and personal values (passwords, account names, API keys, server addresse
 value. A reference only takes effect when it is in the file: a field your file leaves out is
 treated as unset, never looked up. See [Secrets](secrets.md).
 
-Server 1 is generated as the [local test guest](../testing/remote-server.md), under the real server's domain.
+Server 1 is generated as the [local test guest](../testing/remote-server.md).
 
 To point at a config file somewhere other than `~/JoyBox.ini`, pass `-c /path/to/JoyBox.ini`.
 
@@ -27,52 +27,26 @@ server_0_host = myserver.com
 server_0_port = 22
 server_0_user = myuser
 server_0_pass = ...
-server_0_domain_name = example.com
-server_0_domain_contact = me@example.com
-server_0_tls_mode = letsencrypt
+server_0_tailscale_auth_key = ...
 ```
 
 Servers are numbered (`server_0_*`, `server_1_*`, …); the number is what you pass to `-s` when
-targeting `remote_ubuntu`. Each server has its own domain, Let's Encrypt contact and
-[TLS mode](#tls-mode), so a test VM can sit alongside the real server without either one's
-settings leaking into the other. The contact is only needed with `letsencrypt`. See [Remote Server Services](../remote-server/services.md).
+targeting `remote_ubuntu`. A test VM can sit alongside the real server as an entry of its own. See
+[Remote Server Services](../remote-server/services.md).
 
-## The website
+## Services
 
-WordPress serves the **apex domain** (`server_N_domain_name`). The `wordpress_subdomain` host redirects
-to it with a 301, so `www.example.com` sends visitors to `example.com`.
-
-```ini
-[UserData.Wordpress]
-wordpress_subdomain = www
-wordpress_port_http = 8080
-wordpress_db_user = wpuser
-wordpress_db_pass = ...
-wordpress_db_name = wpdatabase
-wordpress_db_root_pass = ...
-wordpress_site_title = My Site
-wordpress_site_tagline = Something short
-wordpress_admin_user = admin
-wordpress_admin_pass = ...
-wordpress_admin_email = me@example.com
-wordpress_seed_enabled = True
-```
-
-`wordpress_seed_enabled` controls whether the repo-tracked seed script runs after setup. See
-[Remote Server Services](../remote-server/services.md#the-website) for what it does.
-
-## Other services
-
-Each service takes a subdomain and an HTTP port:
+Each service takes the port it is served to your tailnet on, and the one it listens on within the
+server:
 
 ```ini
 [UserData.Cockpit]
-cockpit_subdomain = admin
+cockpit_port_tailnet = 8444
 cockpit_port_http = 9090
 ```
 
-The same shape applies to `UserData.Kanboard`, `UserData.Navidrome`, `UserData.Audiobookshelf`,
-`UserData.FileBrowser` and `UserData.Jenkins`. `UserData.Oscar` is
+The same shape applies to `UserData.Kanboard`, `UserData.Navidrome`, `UserData.Audiobookshelf`
+and `UserData.FileBrowser`. `UserData.Oscar` is
 documented in [Remote Server Services](../remote-server/services.md#aim--oscar-server) since it has extra ports,
 and `UserData.FitLog` in [Remote Server Services](../remote-server/services.md#fitlog) since it has a timezone and
 catalog settings.
@@ -99,10 +73,9 @@ Any key type works — ed25519, ECDSA or RSA. `-k` overrides it for a single run
 ```ini
 [UserData.Servers]
 server_0_pass = op://Personal/JoyBox/UserData.Servers/server_0_pass
-server_0_htpasswd_user = admin
-server_0_htpasswd_pass = op://Personal/JoyBox/UserData.Servers/server_0_htpasswd_pass
-server_0_storage_user = u123456
-server_0_storage_host = u123456.your-storagebox.de
+server_0_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_0_tailscale_auth_key
+server_0_storage_user = op://Personal/JoyBox/UserData.Servers/server_0_storage_user
+server_0_storage_host = op://Personal/JoyBox/UserData.Servers/server_0_storage_host
 server_0_storage_pass = op://Personal/JoyBox/UserData.Servers/server_0_storage_pass
 server_1_vm = joybox-test
 ```
@@ -112,27 +85,13 @@ Read by [`provision_server`](man/provision_server.md):
 | Field | Used for |
 |-------|----------|
 | `server_N_pass` | The account's password, set when the account is created. Optional; key login never needs it |
-| `server_N_htpasswd_user` | The login for the admin pages; the account name when unset |
-| `server_N_htpasswd_pass` | Its password. Required for the `day0` stage |
-| `server_N_storage_user`, `_host`, `_pass` | The Storage Box mounted at `/mnt/storage`. Leave them unset and local storage stands in |
+| `server_N_storage_user`, `_host`, `_pass` | The Storage Box mounted at `/mnt/storage`. Make these and the `files` fields empty and local storage stands in; one that is set but missing from 1Password stops the setup |
 | `server_N_files_user`, `_host`, `_pass` | The Storage Box sub-account mounted at `/mnt/public` for FileBrowser. Required beside a Storage Box when FileBrowser is deployed |
-| `server_N_tailscale_auth_key` | Joins the server to your tailnet, where FileBrowser is served. Required for the `day0` stage when FileBrowser is deployed. See [Private files](../remote-server/private-files.md) |
+| `server_N_tailscale_auth_key` | Joins the server to your tailnet, where every service is served. Required for the `day0` stage. See [Prepare Tailscale](../setup/remote-server.md#prepare-tailscale) |
 | `server_N_vm` | The name of the local test guest this entry points at. Unset for a real host |
 
 The passwords can be `op://` references, resolved only when a stage needs them. See
 [Secrets](secrets.md).
-
-## TLS mode
-
-```ini
-[UserData.Servers]
-server_0_tls_mode = letsencrypt
-```
-
-`letsencrypt` (the default) issues a real certificate with certbot. `mkcert` and
-`selfsigned` exist for [local testing](../testing/remote-server.md#tls) against a domain
-Let's Encrypt cannot validate. All three write to `/etc/letsencrypt/live/<domain>/`,
-so nothing downstream changes.
 
 ## Backup encryption
 
@@ -158,10 +117,13 @@ somewhere off-server that you will not lose.
 [UserData.Backup]
 backup_root = /mnt/storage/Backups
 backup_keep = 7
+backup_time = 02:00
 ```
 
 `backup_root` defaults to the Hetzner Storage Box mount. `backup_keep` is how many timestamped
-backups to retain per app; older ones are pruned. See [Backup and Restore](../remote-server/backup-restore.md).
+backups to retain per app; older ones are pruned. `backup_time` is when the server backs itself up
+each day, in its own time zone. Deploy again after changing any of these. See
+[Backup and Restore](../remote-server/backup-restore.md).
 
 ## Container image pins
 
@@ -171,10 +133,42 @@ one server, for example while migrating:
 
 ```ini
 [UserData.Images]
-wordpress_db_image = mariadb:11.4
+kanboard_image = kanboard/kanboard:v1.2.54
 ```
 
 Run `python3 bootstrap.py -t remote_ubuntu --list-images` to see every pin and any override.
+
+## Nightly jobs
+
+```ini
+[UserData.Nightly]
+nightly_time = 03:00
+nightly_scan_games = True
+nightly_audio_genres = Story,ASMR
+```
+
+Read by the `nightly` component, a systemd user timer on your own computer. Each night it downloads
+new videos from those genres' channels, then runs `scan_game_files`, both into the **Local** locker
+only. Leave the genres empty, or turn the scan off, to skip that part. Reinstall the component after
+a change:
+
+```bash
+python3 bootstrap.py -a setup -t local_ubuntu --components nightly
+```
+
+- It runs only if the computer is on, awake and logged in at that time. A missed night is skipped,
+  not made up for later.
+- Runs never overlap or queue up. One still going the next night carries on, and that night's is
+  skipped; anything stuck is stopped after 12 hours.
+- It never asks 1Password for anything, so store purchases are left out and nothing is uploaded.
+  Lookups that need an API key are skipped. Upload to the encrypted locker yourself.
+- With the Local locker's folder missing, such as an unplugged drive, the run is skipped.
+
+```bash
+systemctl --user list-timers joybox-nightly.timer   # when it next runs
+journalctl --user -u joybox-nightly                 # what it did
+systemctl --user stop joybox-nightly.service        # stop a run
+```
 
 ## Game mic
 

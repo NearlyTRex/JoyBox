@@ -21,7 +21,7 @@ def test_an_undeclared_string_field_is_empty(accessor):
 
 @pytest.mark.parametrize("accessor", [
     "get_type", "get_preferred_platform", "get_preferred_architecture",
-    "get_account_name", "get_user_name", "get_email", "get_install_dir",
+    "get_account_name", "get_install_dir",
 ])
 def test_an_undeclared_optional_field_is_absent(accessor):
     assert getattr(storebase.StoreBase(), accessor)() is None

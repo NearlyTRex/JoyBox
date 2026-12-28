@@ -14,12 +14,7 @@ source "$BASE_DIR/common.sh"
 ensure_bash_shell
 ensure_root_user
 
-# Setup nginx
-install_nginx
+# Setup the firewall, login throttling and automatic updates
 configure_unattended_upgrades
 configure_ufw_firewall
 configure_fail2ban
-configure_security_headers
-configure_rate_limit
-configure_modsecurity
-configure_nginx_stream_module

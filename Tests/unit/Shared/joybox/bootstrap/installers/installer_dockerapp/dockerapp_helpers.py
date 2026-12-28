@@ -5,7 +5,7 @@
 # Local imports
 from joybox import runoptions
 from joybox.bootstrap.installers import installer_dockerapp
-from fakes import RecordingConnection
+from fakes import RecordingConnection, TAILNET_STATUS
 
 
 DEMO_RUNNING = "demo-app-1\trunning\tUp 1 minute\n"
@@ -19,9 +19,9 @@ class DemoApp(installer_dockerapp.DockerAppInstaller):
         self.docker_compose_template = "services: {}\n"
         self.env_template = "DOMAIN={domain}\n"
         self.env_values = {"domain": "joybox.test"}
-        self.nginx_config_values = {"subdomain": "demo", "domain": "joybox.test", "port_http": "8080"}
-        self.required_settings = ["domain", "port_http"]
-        self.nginx_ports = ["9000"]
+        self.port_tailnet = "8450"
+        self.port_local = "8080"
+        self.required_settings = ["domain"]
 
 
 class FailingWrites(RecordingConnection):
@@ -36,14 +36,20 @@ class FailingWrites(RecordingConnection):
         return super().write_file(src, contents, sudo = sudo)
 
 
+# Leave the marker a finished install writes
+def mark_installed(app):
+    app.connection.existing_paths.add(app.get_install_marker())
+    app.connection.written_files[app.get_install_marker()] = app.get_marker_contents()
+
+
 def build_demo(connection = None, installed = False, flags = None, **items):
     if connection is None:
-        connection = RecordingConnection(command_output = {"docker ps -a": DEMO_RUNNING})
+        connection = RecordingConnection(command_output = {"docker ps -a": DEMO_RUNNING, "tailscale status": TAILNET_STATUS})
     app = DemoApp(connection, flags if flags is not None else runoptions.RunFlags(verbose = False))
     for name, value in items.items():
         setattr(app, name, value)
     if installed:
-        connection.existing_paths.add(app.get_install_marker())
+        mark_installed(app)
     return app
 
 

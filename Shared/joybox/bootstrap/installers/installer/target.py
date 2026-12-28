@@ -42,8 +42,7 @@ class InstallerTarget:
         # installed by serverpackages.txt.
         self.docker_compose_command = [self.docker_tool, "compose"]
         self.remote_home = None
-        self.nginx_manager_tool = "/usr/local/bin/manager_nginx.sh"
-        self.cert_manager_tool = "/usr/local/bin/manager_certbot.sh"
+        self.tailscale_manager_tool = "/usr/local/bin/manager_tailscale.sh"
         self.cockpit_manager_tool = "/usr/local/bin/manager_cockpit.sh"
 
     # The target's home directory, asked of its shell once and cached; a literal $HOME when it cannot say

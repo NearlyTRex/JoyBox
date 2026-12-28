@@ -8,8 +8,13 @@ SERVE_TIMEOUT_SECONDS=60
 
 print_usage() {
     echo "Usage:"
-    echo "  $0 serve <tailnet_port> <local_port>"
-    echo "  $0 unserve <tailnet_port>"
+    echo "  $0 serve <protocol> <tailnet_port> <local_port>"
+    echo "  $0 unserve <protocol> <tailnet_port>"
+    echo
+    echo "Protocols:"
+    echo "  https          HTTPS on the tailnet, in front of a plain HTTP service"
+    echo "  https-backend  HTTPS on the tailnet, in front of a service with its own certificate"
+    echo "  tcp            Raw TCP"
     exit 1
 }
 
@@ -21,16 +26,39 @@ check_port_number() {
     fi
 }
 
-# Publish a loopback port over HTTPS to the tailnet only; never "funnel", which
-# is Tailscale's way of publishing to the internet
+# Set LISTENER and BACKEND, the tailscale flag and local scheme of a protocol
+select_protocol() {
+    case "$1" in
+        https)
+            LISTENER="https"
+            BACKEND="http"
+            ;;
+        https-backend)
+            LISTENER="https"
+            BACKEND="https+insecure"
+            ;;
+        tcp)
+            LISTENER="tcp"
+            BACKEND="tcp"
+            ;;
+        *)
+            echo "Error: Invalid protocol '$1'."
+            print_usage
+            ;;
+    esac
+}
+
+# Publish a loopback port to the tailnet only; never "funnel", which is
+# Tailscale's way of publishing to the internet
 serve_port() {
-    local tailnet_port="$1"
-    local local_port="$2"
+    local tailnet_port="$2"
+    local local_port="$3"
+    select_protocol "$1"
     check_port_number "$tailnet_port"
     check_port_number "$local_port"
 
     if ! timeout "$SERVE_TIMEOUT_SECONDS" \
-        tailscale serve --bg --https="$tailnet_port" "http://127.0.0.1:$local_port"; then
+        tailscale serve --bg "--$LISTENER=$tailnet_port" "$BACKEND://127.0.0.1:$local_port"; then
         echo "Error: Tailscale could not serve port $tailnet_port."
         echo "Check that MagicDNS and HTTPS certificates are enabled for the tailnet:"
         echo "  https://login.tailscale.com/admin/dns"
@@ -40,10 +68,11 @@ serve_port() {
 }
 
 unserve_port() {
-    local tailnet_port="$1"
+    local tailnet_port="$2"
+    select_protocol "$1"
     check_port_number "$tailnet_port"
 
-    if tailscale serve --https="$tailnet_port" off; then
+    if tailscale serve "--$LISTENER=$tailnet_port" off; then
         echo "Stopped serving tailnet port $tailnet_port."
     else
         echo "Warning: Tailnet port $tailnet_port was not being served."
@@ -52,16 +81,16 @@ unserve_port() {
 
 case "${1:-}" in
     serve)
+        if [ $# -ne 4 ]; then
+            print_usage
+        fi
+        serve_port "$2" "$3" "$4"
+        ;;
+    unserve)
         if [ $# -ne 3 ]; then
             print_usage
         fi
-        serve_port "$2" "$3"
-        ;;
-    unserve)
-        if [ $# -ne 2 ]; then
-            print_usage
-        fi
-        unserve_port "$2"
+        unserve_port "$2" "$3"
         ;;
     *)
         echo "Error: Invalid operation '${1:-}'."

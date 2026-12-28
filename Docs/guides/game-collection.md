@@ -33,16 +33,8 @@ each in Heroic, and the tools that list, describe and download their games use i
 | Amazon Games | Nile | Runs on Heroic's own Nile folder, and on a copy of it for downloads |
 | GOG | LGOGDownloader | Heroic's tokens are copied to it, with a gog.com session started from them |
 
-If GOG refuses that session, LGOGDownloader signs in by itself, as below.
-
-Signing in needs less typing when the store's password is saved in the ini, usually as a
-1Password reference (see [Secrets](../reference/secrets.md)):
-
-| Store | Saved field | What it saves |
-|-------|-------------|---------------|
-| GOG | `UserData.GOG/gog_password` | LGOGDownloader signs in without asking; it still asks for the browser URL when GOG shows a captcha. |
-
-Without the field, each tool asks in the terminal as before.
+If GOG refuses that session, LGOGDownloader signs in by itself: log in through the browser it
+opens, then paste back the address of the page you land on.
 
 References: [`login_game_stores`](../reference/man/login_game_stores.md) ·
 [`build_game_store_purchases`](../reference/man/build_game_store_purchases.md).

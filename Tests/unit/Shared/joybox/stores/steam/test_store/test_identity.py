@@ -137,7 +137,6 @@ def test_the_store_knows_its_own_name(steam_store):
 
 def test_the_store_reports_its_configured_account(steam_store):
     assert steam_store.get_account_name() == "player"
-    assert steam_store.get_user_name() == "Player"
 
 
 def test_the_store_reports_its_install_directory(steam_store, tmp_path):
@@ -158,7 +157,6 @@ def test_the_store_can_import_and_download_purchases(steam_store):
 @pytest.mark.parametrize("key,value", [
     ("steam_platform", ""),
     ("steam_accountname", ""),
-    ("steam_username", ""),
     ("steam_web_api_key", ""),
 ])
 def test_a_store_without_its_settings_refuses_to_start(isolated_settings, tmp_path, key, value):
@@ -169,7 +167,6 @@ def test_a_store_without_its_settings_refuses_to_start(isolated_settings, tmp_pa
         ("steam_platform", "linux"),
         ("steam_arch", "64"),
         ("steam_accountname", "player"),
-        ("steam_username", "Player"),
         ("steam_userid", STEAMID64),
         ("steam_web_api_key", "apikey"),
         ("steam_install_dir", str(install_dir)),

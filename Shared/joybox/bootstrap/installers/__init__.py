@@ -7,10 +7,10 @@ from joybox.bootstrap.installers.installer_awscli import (
     AwsCli)
 from joybox.bootstrap.installers.installer_audiobookshelf import (
     Audiobookshelf)
+from joybox.bootstrap.installers.installer_backups import (
+    ServerBackups)
 from joybox.bootstrap.installers.installer_brave import (
     Brave)
-from joybox.bootstrap.installers.installer_certbot import (
-    Certbot)
 from joybox.bootstrap.installers.installer_cockpit import (
     Cockpit)
 from joybox.bootstrap.installers.installer_chrome import (
@@ -46,8 +46,6 @@ from joybox.bootstrap.installers.installer_gitkraken import (
     GitKraken)
 from joybox.bootstrap.installers.installer_hermes import (
     HermesAgent)
-from joybox.bootstrap.installers.installer_jenkins import (
-    Jenkins)
 from joybox.bootstrap.installers.installer_keys import (
     Keys)
 from joybox.bootstrap.installers.installer_kanboard import (
@@ -58,16 +56,14 @@ from joybox.bootstrap.installers.installer_llvm import (
     Llvm)
 from joybox.bootstrap.installers.installer_navidrome import (
     Navidrome)
-from joybox.bootstrap.installers.installer_nginx import (
-    build_https_site_template,
-    build_ssl_server_head,
-    Nginx)
 from joybox.bootstrap.installers.installer_node import (
     get_node_package_id,
     get_node_package_info,
     Node)
 from joybox.bootstrap.installers.installer_managedfiles import (
     ManagedFiles)
+from joybox.bootstrap.installers.installer_nightly import (
+    NightlyJobs)
 from joybox.bootstrap.installers.installer_ollama import (
     Ollama)
 from joybox.bootstrap.installers.installer_ollama_tunnel import (
@@ -107,6 +103,8 @@ from joybox.bootstrap.installers.installer_udev import (
     Udev)
 from joybox.bootstrap.installers.installer_ufw import (
     Ufw)
+from joybox.bootstrap.installers.installer_usertimer import (
+    UserTimer)
 from joybox.bootstrap.installers.installer_vale import (
     Vale)
 from joybox.bootstrap.installers.installer_virtualbox import (
@@ -119,8 +117,6 @@ from joybox.bootstrap.installers.installer_winget import (
     WinGet)
 from joybox.bootstrap.installers.installer_wireplumber import (
     Wireplumber)
-from joybox.bootstrap.installers.installer_wordpress import (
-    Wordpress)
 from joybox.bootstrap.installers.installer_wrappers import (
     Wrappers)
 from joybox.bootstrap.installers.installer_xorg import (
@@ -140,7 +136,6 @@ __all__ = [
     "AwsCli",
     "Audiobookshelf",
     "Brave",
-    "Certbot",
     "Cockpit",
     "Chrome",
     "Claude",
@@ -160,19 +155,17 @@ __all__ = [
     "Flatpak",
     "GitKraken",
     "HermesAgent",
-    "Jenkins",
     "Keys",
     "Kanboard",
     "LlamaCpp",
     "Llvm",
     "Navidrome",
-    "Nginx",
-    "build_https_site_template",
-    "build_ssl_server_head",
     "get_node_package_id",
     "get_node_package_info",
+    "NightlyJobs",
     "Node",
     "ManagedFiles",
+    "UserTimer",
     "Ollama",
     "OllamaTunnel",
     "Oscar",
@@ -191,6 +184,7 @@ __all__ = [
     "get_cargo_package_info",
     "Rust",
     "Sdl3",
+    "ServerBackups",
     "Steam",
     "Swapfile",
     "Sysctl",
@@ -203,7 +197,6 @@ __all__ = [
     "Wine",
     "WinGet",
     "Wireplumber",
-    "Wordpress",
     "Wrappers",
     "Xorg",
     "Zram",

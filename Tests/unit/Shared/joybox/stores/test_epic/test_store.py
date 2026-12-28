@@ -17,16 +17,7 @@ from epic_helpers import LEGENDARY, legendary_list, listed_game
 # Construction
 ###########################################################
 
-def test_a_username_is_required(isolated_settings, tmp_path):
-    isolated_settings.set_value("UserData.Epic", "epic_username", "")
-    isolated_settings.set_value("UserData.Epic", "epic_install_dir", str(tmp_path))
-
-    with pytest.raises(RuntimeError):
-        epic.Epic()
-
-
 def test_an_install_dir_is_required(isolated_settings):
-    isolated_settings.set_value("UserData.Epic", "epic_username", "player")
     isolated_settings.set_value("UserData.Epic", "epic_install_dir", "")
 
     with pytest.raises(RuntimeError):
@@ -41,7 +32,6 @@ def test_the_store_describes_itself(epic_store, tmp_path):
     assert epic_store.get_category() == config.Category.COMPUTER
     assert epic_store.get_subcategory() == config.Subcategory.COMPUTER_EPIC_GAMES
     assert epic_store.get_key() == config.JSON_KEY_EPIC
-    assert epic_store.get_user_name() == "player"
     assert epic_store.get_install_dir() == str(tmp_path / "epic")
     assert epic_store.can_handle_installing() and epic_store.can_handle_launching()
     assert epic_store.can_import_purchases() and epic_store.can_download_purchases()

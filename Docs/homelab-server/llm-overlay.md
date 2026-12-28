@@ -59,8 +59,10 @@ curl http://localhost:11435/hardware     # with the tunnel up
 On the computer you code on, reach the server through an SSH tunnel. In `~/JoyBox.ini`:
 
 ```ini
+[UserData.Autoinstall]
+autoinstall_ssh_host = you@<server>
+
 [Tools.Ollama]
-ollama_ssh_host = you@<server>
 ollama_api_base = http://localhost:11444
 ```
 

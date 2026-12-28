@@ -86,7 +86,7 @@ def test_a_test_guest_that_loses_its_login_is_reverted(entry, monkeypatch):
 
 
 def test_hardening_fails_when_root_drops_out_before_it_starts(entry):
-    world = World({"deploy": True, "root": False})
+    world = World({"deploy": True, "root": False}, tweak = lambda connection: connection.command_output.clear())
 
     assert always_logs_in(build(world)).run_sshd() is False
     assert world.commands_as("root") == []
