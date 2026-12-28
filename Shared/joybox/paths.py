@@ -250,9 +250,11 @@ def build_symlink_directory_list(root, excludes = None, new_relative_path = "", 
             directories.append(potential_dir)
     return directories
 
-# Whether a relative path, or any leading part of it, matches one of the fnmatch exclude patterns
+# Whether a relative path, or any leading part of it, matches one of the fnmatch exclude patterns.
+# Patterns are matched from the root, so the leading slash that tells rclone the same is dropped.
 def matches_exclude_pattern(rel_path, excludes):
-    for pattern in excludes:
+    for root_pattern in excludes:
+        pattern = root_pattern.removeprefix("/")
         if fnmatch.fnmatch(rel_path, pattern):
             return True
         parts = rel_path.split(os.sep)

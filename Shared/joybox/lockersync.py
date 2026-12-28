@@ -477,7 +477,7 @@ def build_primary_hash_map(primary_info, primary_backend, skip_cache = False, fl
     primary_hashes = build_locker_hash_map(
         backend = primary_backend,
         locker_name = primary_name,
-        excludes = [],
+        excludes = primary_info.get_protected_dirs(),
         use_cache = not skip_cache,
         flags = flags)
     if primary_hashes is None:
@@ -588,7 +588,7 @@ def plan_secondary_sync(primary, sec_info, secondary_hashes, options = LockerSyn
         secondary_hashes = secondary_hashes,
         primary_encrypted = primary_info.is_encrypted(),
         secondary_encrypted = sec_info.is_encrypted(),
-        exclude_write_paths = sec_info.get_excluded_dirs())
+        exclude_write_paths = sec_info.get_excluded_dirs() + primary_info.get_protected_dirs())
     if not actions:
         logger.log_info("No sync actions needed for %s" % sec_name)
         return []

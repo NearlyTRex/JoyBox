@@ -323,3 +323,14 @@ def test_uninstall_keeps_data_and_closes_ports(isolated_settings):
 def test_the_app_directory_is_built_from_the_home():
     base, _ = docker_app(app_name = "filebrowser")
     assert base.get_app_dir() == f"{REMOTE_HOME}/apps/filebrowser"
+
+
+def test_a_recipient_that_cannot_be_read_stops_the_backup(wordpress, isolated_settings, monkeypatch, caplog):
+    # A locked 1Password reads as nothing, which must not mean a plain backup
+    isolated_settings.set_value("UserData.Backup", "backup_age_recipient", "op://Personal/JoyBox/recipient")
+    monkeypatch.setattr(wordpress, "is_installed", lambda: True)
+    monkeypatch.setattr(wordpress, "get_backup_age_recipient", lambda: "")
+
+    assert not wordpress.backup()
+    assert "could not be read" in caplog.text
+    assert not wordpress.connection.ran("bash -c")

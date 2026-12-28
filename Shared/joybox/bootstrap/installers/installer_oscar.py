@@ -6,6 +6,9 @@ from joybox import logger
 from . import installer_dockerapp
 from . import installer_nginx
 
+# Lengths the server accepts for a password
+PASSWORD_LENGTHS = range(4, 17)
+
 # Nginx stream config template
 #
 # The container binds to loopback only and nginx publishes the port. Docker's
@@ -199,8 +202,17 @@ class Oscar(installer_dockerapp.DockerAppInstaller):
                 default_value = "info", throw_exception = False)
         }
 
-    # Write the Dockerfile into the app dir, then run the docker app install
+    # Whether the password is unset or a length the server accepts
+    def _is_password_usable(self):
+        return not self.screen_name_pass or len(self.screen_name_pass) in PASSWORD_LENGTHS
+
+    # Write the Dockerfile into the app dir, then run the docker app install; False when
+    # the screen name's password is one the server would refuse
     def install(self):
+        if not self._is_password_usable():
+            logger.log_error("oscar_pass must be %d to %d characters long, which is all AIM allows" % (
+                PASSWORD_LENGTHS.start, PASSWORD_LENGTHS.stop - 1))
+            return False
 
         # Write the Dockerfile before the base class runs compose build
         logger.log_info("Writing dockerfile")

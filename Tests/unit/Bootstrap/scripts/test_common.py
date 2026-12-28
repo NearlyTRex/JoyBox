@@ -82,6 +82,33 @@ def test_a_missing_user_is_refused(shell_sandbox):
 
 
 ###########################################################
+# apt
+###########################################################
+
+def test_apt_runs_at_once_on_a_quiet_system(shell_sandbox):
+    shell_sandbox.stub("systemctl", script = "echo inactive; echo inactive\n")
+    shell_sandbox.stub("sleep")
+
+    result = run(shell_sandbox, "apt-get install -y nginx")
+
+    assert "Waiting" not in result.stdout
+    assert shell_sandbox.calls("apt-get") == [["install", "-y", "nginx"]]
+    assert not shell_sandbox.calls("sleep")
+
+
+def test_apt_waits_for_the_systems_own_update(shell_sandbox):
+    # Installing while apt-daily holds the lock fails outright rather than queueing
+    shell_sandbox.stub("systemctl", script = "echo inactive; echo activating\n")
+    shell_sandbox.stub("sleep")
+
+    result = run(shell_sandbox, "apt-get install -y nginx")
+
+    assert result.stdout.count("Waiting for the system's own apt update") == 1
+    assert len(shell_sandbox.calls("sleep")) == 180
+    assert shell_sandbox.calls("apt-get") == [["install", "-y", "nginx"]]
+
+
+###########################################################
 # Package and manager lists
 ###########################################################
 
@@ -719,7 +746,8 @@ def setup_storage(sandbox, *extra):
 
 
 FSTAB_ENTRY = ('u1@u1.example.de:/home /mnt/storage fuse.sshfs noauto,x-systemd.automount,_netdev,user,'
-               'idmap=user,identityfile="/home/deploy/.ssh/id_rsa",port=23,allow_other,uid=1000,gid=1000 0 0\n')
+               'idmap=user,identityfile="/home/deploy/.ssh/id_rsa",UserKnownHostsFile="/home/deploy/.ssh/known_hosts",'
+               'port=23,allow_other,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,uid=1000,gid=1000 0 0\n')
 
 
 def test_the_storage_box_is_keyed_mounted_and_persisted(storage):
@@ -745,6 +773,15 @@ def test_a_rerun_neither_rekeys_nor_duplicates_the_mount(storage):
     assert storage.read("/etc/fstab") == FSTAB_ENTRY
     assert not storage.ran("sshfs")
     assert "/mnt/storage is already mounted" in result.stdout
+
+
+def test_a_changed_mount_replaces_its_old_entry_only(storage):
+    others = "UUID=1 / ext4 defaults 0 1\nu1@u1.example.de:/home /mnt/storage2 fuse.sshfs port=23 0 0\n"
+    storage.write("/etc/fstab", others + "u1@u1.example.de:/home /mnt/storage fuse.sshfs port=23 0 0\n")
+
+    setup_storage(storage)
+
+    assert storage.read("/etc/fstab") == others + FSTAB_ENTRY
 
 
 def test_an_unattended_upload_reads_the_password_from_a_file(storage):
@@ -799,3 +836,12 @@ def test_local_storage_is_seeded_with_placeholder_media_once(shell_sandbox):
 
     assert len(shell_sandbox.calls("ffmpeg")) == 1
     assert shell_sandbox.read("/mnt/media/Music/Audiobook/placeholder.mp3") == "audio\n"
+
+
+def test_local_files_get_a_directory_of_their_own(shell_sandbox):
+    result = run(shell_sandbox, "setup_local_files deploy")
+
+    assert result.returncode == 0
+    assert os.listdir(shell_sandbox.host_path("/mnt/public")) == []
+    assert shell_sandbox.ran("chown", "deploy:deploy", "/mnt/public")
+    assert mode(shell_sandbox, "/mnt/public") == 0o777

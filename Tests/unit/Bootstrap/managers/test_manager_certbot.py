@@ -149,7 +149,7 @@ def test_register_asks_certbot_for_every_domain(server):
 
     assert result.returncode == 0, output(result)
     assert server.calls("certbot") == [[
-        "certonly", "--nginx", "--non-interactive", "--expand", "--agree-tos", "--email", "a@example.com",
+        "certonly", "--nginx", "--non-interactive", "--cert-name", "example.com", "--renew-with-new-domains", "--agree-tos", "--email", "a@example.com",
         "-d", "example.com", "-d", "www.example.com"]]
 
 

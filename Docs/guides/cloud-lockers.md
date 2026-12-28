@@ -68,7 +68,11 @@ resolves with `sync_tool -a Init -l <locker>`.
 > **Important:** JoyBox does its **own** encryption (the `cryption` module) for encrypted
 > lockers — it is *not* rclone crypt. The rclone remote stays plain; encrypted lockers must go
 > through `master_backup` / the locker tools, never a raw `rclone copy` (that would upload
-> plaintext).
+> plaintext). `sync_tool` refuses to upload to one.
+
+An encrypted locker has one unencrypted folder, `Public`, for files edited in the browser; see
+[Private files](../remote-server/private-files.md). It, the server's `Backups` folder and a
+Storage Box's snapshots (`.zfs`) are never touched by a sync, in either direction.
 
 ## Step 2 — declare the locker in `~/JoyBox.ini`
 

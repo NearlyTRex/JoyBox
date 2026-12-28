@@ -46,6 +46,8 @@ server_1_htpasswd_pass = op://Personal/JoyBox/UserData.Servers/server_1_htpasswd
   `joybox-test` and points the domain at it in `/etc/hosts`.
 - `192.168.122.10` is reserved for the guest's fixed MAC on libvirt's default network, so
   it survives rebuilds and reverts and the entry never needs editing.
+- `server_1_tailscale_auth_key` lets FileBrowser be rehearsed too. The guest joins the tailnet
+  as `joybox-test`, beside the real server rather than in place of it.
 - Leave the `storage` fields out: `init_localstorage.sh` creates the same `/mnt/storage`
   tree a Storage Box would, so `navidrome_music_dir`, `audiobookshelf_audio_dir` and
   `backup_root` are already right.

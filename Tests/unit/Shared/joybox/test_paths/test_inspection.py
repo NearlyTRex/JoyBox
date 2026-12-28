@@ -323,6 +323,11 @@ def test_a_directory_pattern_matches_its_whole_subtree():
     assert paths.matches_exclude_pattern(deep, ["logs/**"]) is True
 
 
+def test_a_pattern_anchored_for_rclone_matches_from_the_root_only():
+    assert paths.matches_exclude_pattern(os.path.join("Public", "a", "b.txt"), ["/Public/**"]) is True
+    assert paths.matches_exclude_pattern(os.path.join("Photos", "Public", "b.txt"), ["/Public/**"]) is False
+
+
 def test_a_similarly_named_directory_is_not_matched():
     # "logs" must not take "logsarchive".
     assert paths.matches_exclude_pattern(

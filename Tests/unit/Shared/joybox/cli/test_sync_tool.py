@@ -27,6 +27,12 @@ class FakeLockerInfo:
     def is_local_only(self):
         return FakeLockerInfo.local_only
 
+    def is_encrypted(self):
+        return False
+
+    def get_protected_dirs(self):
+        return []
+
     def get_type(self):
         return config.RemoteType.SFTP.val()
 

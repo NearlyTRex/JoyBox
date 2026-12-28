@@ -154,6 +154,7 @@ python3 bootstrap.py -t local_ubuntu --list-components
 | `sysctl` | Kernel sysctl tweaks: a higher inotify limit, and swappiness tuned for zram |
 | `zram` | Compressed swap in RAM, sized at half of RAM with zstd, used before the swap file |
 | `swapfile` | Grows `/swapfile` to 16 GB as the fallback behind zram, and mounts it at boot; teardown leaves it in place |
+| `tailscale` | Tailscale, for reaching your [private files](../remote-server/private-files.md); sign in afterwards with `sudo tailscale up` |
 | `udev` | USB device rules, and virtual-controller access for Sunshine |
 | `ufw` | Firewall rules: Sunshine's ports, opened to the LAN on a streaming host |
 | `virtualbox` | VirtualBox |

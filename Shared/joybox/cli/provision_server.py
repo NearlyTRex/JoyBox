@@ -30,7 +30,7 @@ def main():
 
     # Check the inputs before touching anything; a dropped word could silently
     # skip a stage or a component
-    server, stages = provision.check_provision_inputs(args.server, args.stages, unknown)
+    server, stages = provision.check_provision_inputs(args.server, args.stages, unknown, args.components)
 
     # Plan, then run unless pretending
     provision.provision_server(

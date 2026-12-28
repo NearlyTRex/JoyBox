@@ -105,6 +105,9 @@ asks for the Storage Box password once, to install a key; after that it mounts a
 `/mnt/storage` on its own. Skip it if you have no Storage Box. Both also take
 `--password-file`, which is how `provision_server` runs them unattended.
 
+FileBrowser needs two more, for its own mount and the tailnet; see
+[Private files](../remote-server/private-files.md#by-hand).
+
 **Deploy**, from your computer:
 
 ```bash
@@ -147,6 +150,7 @@ It exits with the number of failed checks, so `0` is a pass.
 | `init_nginx.sh` | Firewall, fail2ban, unattended upgrades, and nginx's security headers, rate limiting, ModSecurity and stream module |
 | `init_htpasswd.sh` | Adds or updates the login shared by the admin pages |
 | `init_storagebox.sh` | Mounts the Storage Box over sshfs at `/mnt/storage`, and adds it to `/etc/fstab` |
+| `init_tailscale.sh` | Installs Tailscale and joins your tailnet as `tag:server`, for FileBrowser. See [Private files](../remote-server/private-files.md) |
 | `init_sshd.sh` | Turns off password and root SSH login |
 
 They need root, so they run on the server directly rather than as `bootstrap.py` components.

@@ -13,7 +13,7 @@ def build(client = None, **flag_overrides):
         flags = flags,
         options = runoptions.RunOptions())
     if client is not None:
-        connection.ssh_client = client
+        connection.shared_client.client = client
     return connection
 
 

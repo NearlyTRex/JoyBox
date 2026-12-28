@@ -42,6 +42,13 @@ def test_a_populated_entry_reads_back_every_field(server):
     assert info.get_key_filepath() == "/home/deploy/.ssh/id_ed25519"
 
 
+def test_the_key_path_has_its_variables_expanded(server, monkeypatch):
+    monkeypatch.setenv("HOME", "/home/tester")
+    server.set_value(SECTION, "server_0_key_filepath", "$HOME/.ssh/id_ed25519")
+
+    assert serverinfo.ServerInfo(0).get_key_filepath() == "/home/tester/.ssh/id_ed25519"
+
+
 def test_an_entry_is_read_by_index(server):
     server.set_value(SECTION, "server_1_host", "10.0.0.6")
 

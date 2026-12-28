@@ -86,7 +86,7 @@ def test_the_derived_subdomains_have_no_duplicates(isolated_settings):
 def test_the_default_configuration_derives_every_component(isolated_settings):
     derived = hostsfile.get_configured_subdomains()
 
-    assert set(derived) >= {"www", "admin", "cloud", "tools", "tasks", "audio", "music", "aim"}
+    assert set(derived) >= {"www", "admin", "tools", "tasks", "audio", "music", "aim"}
 
 
 ###########################################################

@@ -164,6 +164,17 @@ def test_no_excluded_directories_gives_an_empty_list(local_locker):
     assert build(LOCAL).get_excluded_dirs() == []
 
 
+def test_an_encrypted_locker_always_protects_what_is_not_locker_files(remote_locker, isolated_settings):
+    isolated_settings.set_value("UserData.Share", "locker_hetzner_encrypted", "True")
+    isolated_settings.set_value("UserData.Share", "locker_hetzner_excluded_dirs", "one")
+
+    assert build(config.LockerType.HETZNER).get_excluded_dirs() == ["one", "/Public/**", "/Backups/**", "/.zfs/**"]
+
+
+def test_a_plain_locker_has_nothing_protected(local_locker):
+    assert build(LOCAL).get_protected_dirs() == []
+
+
 ###########################################################
 # Passphrase
 ###########################################################

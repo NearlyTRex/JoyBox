@@ -114,9 +114,10 @@ ini_defaults["UserData.Navidrome"]["navidrome_admin_pass"] = get_secret_referenc
 
 # UserData.FileBrowser
 ini_defaults["UserData.FileBrowser"] = {}
-ini_defaults["UserData.FileBrowser"]["filebrowser_subdomain"] = "cloud"
 ini_defaults["UserData.FileBrowser"]["filebrowser_port_http"] = "8082"
-ini_defaults["UserData.FileBrowser"]["filebrowser_user_root"] = "/mnt/storage"
+ini_defaults["UserData.FileBrowser"]["filebrowser_port_tailnet"] = "8443"
+ini_defaults["UserData.FileBrowser"]["filebrowser_user_root"] = "/mnt/public"
+ini_defaults["UserData.FileBrowser"]["filebrowser_locker_root"] = "/mnt/storage"
 ini_defaults["UserData.FileBrowser"]["filebrowser_admin_user"] = get_secret_reference("UserData.FileBrowser", "filebrowser_admin_user")
 ini_defaults["UserData.FileBrowser"]["filebrowser_admin_pass"] = get_secret_reference("UserData.FileBrowser", "filebrowser_admin_pass")
 ini_defaults["UserData.FileBrowser"]["filebrowser_totp_secret"] = get_secret_reference("UserData.FileBrowser", "filebrowser_totp_secret")
@@ -232,6 +233,12 @@ ini_defaults["UserData.Servers"]["server_0_htpasswd_pass"] = get_secret_referenc
 ini_defaults["UserData.Servers"]["server_0_storage_user"] = ""
 ini_defaults["UserData.Servers"]["server_0_storage_host"] = ""
 ini_defaults["UserData.Servers"]["server_0_storage_pass"] = ""
+# Storage Box sub-account mounted at /mnt/public for FileBrowser, limited to its own folder
+ini_defaults["UserData.Servers"]["server_0_files_user"] = ""
+ini_defaults["UserData.Servers"]["server_0_files_host"] = ""
+ini_defaults["UserData.Servers"]["server_0_files_pass"] = ""
+# Auth key joining the server to the tailnet FileBrowser is served on
+ini_defaults["UserData.Servers"]["server_0_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "tailscale_auth_key")
 # Server 1: the local test guest, at the address reserved for its fixed MAC on libvirt's default network
 ini_defaults["UserData.Servers"]["server_1_host"] = "192.168.122.10"
 ini_defaults["UserData.Servers"]["server_1_port"] = "22"
@@ -246,6 +253,7 @@ ini_defaults["UserData.Servers"]["server_1_tls_mode"] = "mkcert"
 ini_defaults["UserData.Servers"]["server_1_vm"] = "joybox-test"
 ini_defaults["UserData.Servers"]["server_1_htpasswd_user"] = get_secret_reference("UserData.Servers", "htpasswd_user")
 ini_defaults["UserData.Servers"]["server_1_htpasswd_pass"] = get_secret_reference("UserData.Servers", "htpasswd_pass")
+ini_defaults["UserData.Servers"]["server_1_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "tailscale_auth_key")
 
 # UserData.Scraping
 ini_defaults["UserData.Scraping"] = {}

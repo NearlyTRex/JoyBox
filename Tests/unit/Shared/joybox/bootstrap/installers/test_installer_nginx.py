@@ -35,11 +35,15 @@ def test_only_remote_ubuntu_is_supported(isolated_settings):
     assert nginx.get_supported_environments() == [constants.EnvironmentType.REMOTE_UBUNTU]
 
 
-def test_installed_follows_the_binary(isolated_settings):
+def test_the_package_alone_is_not_installed(isolated_settings):
+    # Day-0 setup installs the package; certbot's site then needs the snippet
     nginx, connection = make()
     assert not nginx.is_installed()
 
     connection.existing_paths.add("/usr/sbin/nginx")
+    assert not nginx.is_installed()
+
+    connection.existing_paths.add("/etc/nginx/snippets/apex-root.conf")
     assert nginx.is_installed()
 
 

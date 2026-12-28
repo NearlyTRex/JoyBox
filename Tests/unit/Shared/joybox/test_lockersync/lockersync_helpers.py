@@ -155,5 +155,8 @@ class FakeLockerInfo:
     def get_passphrase(self):
         return self.passphrase
 
+    def get_protected_dirs(self):
+        return ["/Public/**", "/Backups/**", "/.zfs/**"] if self.encrypted else []
+
     def get_excluded_dirs(self):
-        return list(self.excluded_dirs)
+        return self.excluded_dirs + self.get_protected_dirs()

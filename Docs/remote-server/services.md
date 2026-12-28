@@ -30,7 +30,7 @@ python3 bootstrap.py -a setup -t remote_ubuntu -s 0 --components wordpress
 | `wordpress` | WordPress — serves the apex domain |
 | `audiobookshelf` | Audiobook streaming |
 | `navidrome` | Music streaming |
-| `filebrowser` | Web file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)) |
+| `filebrowser` | Web file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)), on your tailnet only. See [Private files](private-files.md) |
 | `jenkins` | CI/CD server |
 | `kanboard` | Project management |
 | `fitlog` | FitLog — personal food and exercise tracker |
@@ -52,13 +52,13 @@ the first visitor could claim. Passwords can be `op://` references (see
 | `navidrome` | `navidrome_admin_user`, `navidrome_admin_pass` | Created on the first deploy only; manage it in the app afterwards |
 | `audiobookshelf` | `audiobookshelf_admin_user`, `audiobookshelf_admin_pass` | Created on the first deploy only; manage it in the app afterwards |
 | `fitlog` | `fitlog_user`, `fitlog_pass` | Created on the first deploy only, which prints the authenticator QR code once |
-| `oscar` | `oscar_user`, `oscar_pass` | A screen name, created or its password reset on every deploy |
+| `oscar` | `oscar_user`, `oscar_pass` | A screen name, created or its password reset on every deploy. AIM passwords are 4 to 16 characters |
 
 "Synced" means the ini wins: a password changed in the app is reset on the next deploy. Passwords
 are written to the app's `.env` in single quotes, so they cannot contain a single quote or a
 newline.
 
-FileBrowser is not behind the shared htpasswd prompt: its own accounts are the login, each with a
+FileBrowser is not on the public site at all: it is served to your tailnet. Its own accounts are the login, each with a
 required authenticator code, and it locks an address out for 15 minutes after 8 failed attempts on
 one account. `filebrowser_totp_secret` encrypts the authenticator seeds in its database; generate it
 with `openssl rand -base64 32` and keep it, since changing it breaks every enrolled code. The OSCAR

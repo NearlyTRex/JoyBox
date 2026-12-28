@@ -3,7 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config, lockersync
-from lockersync_helpers import entry
+from lockersync_helpers import FakeLockerInfo, entry
 
 
 ###########################################################
@@ -294,3 +294,20 @@ def test_a_folder_that_only_looks_like_the_recycle_bin_is_recycled(path):
 
 def test_a_folder_that_only_looks_like_the_recycle_bin_is_copied():
     assert types_of(actions_for({".recycle_binary/Game.zip": entry()}, {})) == [config.SyncActionType.COPY]
+
+
+###########################################################
+# Protected folders
+###########################################################
+
+def test_an_encrypted_primarys_protected_folders_stay_put(monkeypatch):
+    # They are not locker files, so decrypting them onto a secondary would fail
+    planned = []
+    monkeypatch.setattr(lockersync, "approve_sync_actions", lambda actions, *args: planned.extend(actions) or [])
+    hashes = {"Public/note.txt": {"hash": "1"}, "Backups/db.age": {"hash": "2"},
+              ".zfs/snapshot/daily/Books/a.pdf": {"hash": "3"}, "Books/a.pdf": {"hash": "3"}}
+
+    lockersync.plan_secondary_sync(
+        (FakeLockerInfo("Hetzner", encrypted = True), None, hashes), FakeLockerInfo("External"), {})
+
+    assert [action["src"] for action in planned] == ["Books/a.pdf"]

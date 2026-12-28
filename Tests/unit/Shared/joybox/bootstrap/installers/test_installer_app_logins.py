@@ -103,7 +103,6 @@ def test_filebrowser_takes_its_admin_from_the_ini(isolated_settings):
     assert "FILEBROWSER_ADMIN_USER='admin'" in env_file(filebrowser)
     assert "FILEBROWSER_ADMIN_PASS='%s'" % ADMIN_PASS in env_file(filebrowser)
     assert "FILEBROWSER_TOTP_SECRET='%s'" % TOTP_SECRET in env_file(filebrowser)
-    assert "FILEBROWSER_HOST=cloud.joybox.test" in env_file(filebrowser)
 
 
 def test_filebrowser_needs_a_twelve_character_password(isolated_settings):
@@ -166,13 +165,8 @@ def test_filebrowser_takes_its_secrets_from_the_environment():
     assert "FILEBROWSER_TOTP_SECRET" not in filebrowser_compose()["configs"]["config"]["content"]
 
 
-def test_filebrowser_throttles_logins_by_the_address_nginx_saw():
-    assert filebrowser_config()["http"]["trustedHeaders"] == ["X-Real-IP"]
-    assert "proxy_set_header X-Real-IP $remote_addr;" in installer_filebrowser.NGINX_CONFIG_TEMPLATE
-
-
-def test_filebrowser_is_not_behind_basic_auth():
-    assert "auth_basic" not in installer_filebrowser.NGINX_CONFIG_TEMPLATE
+def test_filebrowser_throttles_logins_by_the_address_tailscale_saw():
+    assert filebrowser_config()["http"]["trustedHeaders"] == ["X-Forwarded-For"]
 
 
 ###########################################################
@@ -346,6 +340,17 @@ def test_oscar_resets_the_password_of_an_existing_screen_name(oscar_login):
 def test_oscar_reports_a_rejected_screen_name(oscar_login):
     oscar, _ = make(installers.Oscar, command_output = {"-X POST": "400"})
     assert not oscar.post_install()
+
+
+@pytest.mark.parametrize("password", ["abc", "a" * 17])
+def test_oscar_refuses_a_password_the_server_would(oscar_login, isolated_settings, caplog, password):
+    isolated_settings.set_value("UserData.Oscar", "oscar_pass", password)
+    oscar, connection = make(installers.Oscar)
+
+    assert not oscar.install()
+    assert "4 to 16 characters" in caplog.text
+    assert password not in caplog.text
+    assert connection.commands == []
 
 
 def test_oscar_waits_for_the_management_api(oscar_login):
