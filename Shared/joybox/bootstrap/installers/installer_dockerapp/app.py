@@ -2,7 +2,6 @@
 import datetime
 import hashlib
 import inspect
-import json
 import os
 
 # Local imports
@@ -231,7 +230,7 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         if not self.write_nightly_script():
             return False
         manifest_path = f"{self.get_app_dir()}/{serverupdates.MANIFEST_NAME}"
-        if not self.connection.write_file(manifest_path, json.dumps(self.get_update_manifest(), indent = 4) + "\n"):
+        if not self.connection.write_file(manifest_path, serialization.format_json_string(self.get_update_manifest(), indent = 4) + "\n"):
             logger.log_error(f"Unable to write {manifest_path}")
             return False
 
@@ -287,7 +286,7 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         # The payload carries a password, so it goes through a private file
         # rather than the command line
         payload_path = f"{self.get_app_dir()}/.api-payload.json"
-        if not self.write_secret_file(payload_path, json.dumps(payload)):
+        if not self.write_secret_file(payload_path, serialization.format_json_string(payload)):
             logger.log_error(f"Unable to stage the API request for {self.app_name}")
             return ""
         status = self.connection.run_output([

@@ -59,6 +59,16 @@ def test_a_malformed_json_string_parses_as_empty():
     assert serialization.parse_json_string("{nope") == {}
 
 
+def test_data_is_formatted_as_a_json_string():
+    assert serialization.format_json_string({"a": [1, None]}) == '{"a": [1, null]}'
+    assert serialization.format_json_string({"a": 1}, indent = 4) == '{\n    "a": 1\n}'
+
+
+def test_data_that_is_not_json_is_not_passed_off_as_empty():
+    with pytest.raises(TypeError):
+        serialization.format_json_string({"a": b"bytes"})
+
+
 ###########################################################
 # Writing
 ###########################################################

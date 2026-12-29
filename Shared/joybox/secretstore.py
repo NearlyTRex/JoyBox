@@ -12,7 +12,6 @@
 # authority it would have had over a plain file.
 
 # Imports
-import json
 import os
 import subprocess
 import uuid
@@ -251,7 +250,7 @@ def write_secret_item(tool, vault_name, item, reference):
     vault_id = (item.get("vault") or {}).get("id", vault_name)
     result = run_secret_tool(
         [tool, "item", "edit", item["id"], "--vault", vault_id],
-        "storing", reference, input_text = json.dumps(item))
+        "storing", reference, input_text = serialization.format_json_string(item))
     if not result:
         return False
     if result.returncode != 0:

@@ -1,7 +1,6 @@
 # Imports
 import dataclasses
 import http.client
-import json
 import os
 import sys
 import typing
@@ -57,7 +56,7 @@ class OllamaBackend:
         try:
             request = urllib.request.Request(
                 f"{self.endpoint}/api/show",
-                data = json.dumps({"name": model}).encode(),
+                data = serialization.format_json_string({"name": model}).encode(),
                 headers = {"Content-Type": "application/json"})
             with urllib.request.urlopen(request, timeout = 10) as response:
                 info = serialization.parse_json_or_none(response.read().decode()) or {}
@@ -75,7 +74,7 @@ class OllamaBackend:
             options["num_ctx"] = num_ctx
         request = urllib.request.Request(
             f"{self.endpoint}/api/chat",
-            data = json.dumps({"model": model, "messages": messages,
+            data = serialization.format_json_string({"model": model, "messages": messages,
                                "stream": True, "options": options}).encode(),
             headers = {"Content-Type": "application/json"})
         parts = []
@@ -131,7 +130,7 @@ class OpenAIBackend:
     def stream(self, model, messages, temperature, max_tokens, on_text):
         request = urllib.request.Request(
             f"{self.endpoint}/v1/chat/completions",
-            data = json.dumps({"model": model, "messages": messages,
+            data = serialization.format_json_string({"model": model, "messages": messages,
                                "temperature": temperature, "max_tokens": max_tokens,
                                "stream": True}).encode(),
             headers = self.headers())

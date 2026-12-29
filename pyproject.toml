@@ -217,6 +217,7 @@ wrapper_modules = [
 "json.load" = "joybox.serialization.read_json_file"
 "json.dump" = "joybox.serialization.write_json_file"
 "json.loads" = "joybox.serialization.parse_json_string"
+"json.dumps" = "joybox.serialization.format_json_string"
 "subprocess.run" = "joybox.command"
 "subprocess.Popen" = "joybox.command"
 "subprocess.check_output" = "joybox.command"

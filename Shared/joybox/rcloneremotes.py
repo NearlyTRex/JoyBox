@@ -2,7 +2,6 @@
 import base64
 import binascii
 import importlib
-import json
 import os
 import re
 
@@ -126,7 +125,7 @@ def format_option_value(value):
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, (dict, list)):
-        return json.dumps(value)
+        return serialization.format_json_string(value)
     return str(value)
 
 # Get a remote's rclone options from its locker's settings, or None when no

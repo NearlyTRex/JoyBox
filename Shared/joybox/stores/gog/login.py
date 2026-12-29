@@ -1,5 +1,4 @@
 # Imports
-import json
 import os
 import time
 
@@ -68,7 +67,7 @@ class GogLogin(heroic.HeroicStoreBase):
             fileops.touch_file(src = src, contents = contents, private = True)
             for src, contents in (
                 (paths.join_paths(self.get_lgog_config_dir(), "cookies.txt"), cookies),
-                (tokens_file, json.dumps(credentials))))
+                (tokens_file, serialization.format_json_string(credentials))))
 
     # Sign LGOGDownloader in through the browser, where the user logs in and pastes back
     # the page it lands on; GOG often refuses scripted logins
