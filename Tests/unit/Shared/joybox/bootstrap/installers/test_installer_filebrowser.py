@@ -21,7 +21,7 @@ SECRET = base64.b64encode(bytes(range(16))).decode()
 def admin(isolated_settings):
     isolated_settings.set_value("UserData.FileBrowser", "filebrowser_admin_user", "pam@home")
     isolated_settings.set_value("UserData.FileBrowser", "filebrowser_admin_pass", "x" * installer_filebrowser.MINIMUM_ADMIN_PASS_LENGTH)
-    isolated_settings.set_value("UserData.FileBrowser", "filebrowser_totp_secret", SECRET)
+    isolated_settings.set_value("UserData.FileBrowser", "filebrowser_totp_encryption_key", SECRET)
     return isolated_settings
 
 
@@ -52,7 +52,7 @@ def test_a_quote_in_the_password_is_refused(admin, docker_app):
 
 
 def test_a_value_that_is_not_text_is_not_a_secret():
-    assert not installer_filebrowser.is_totp_secret(None)
+    assert not installer_filebrowser.is_totp_encryption_key(None)
 
 
 def test_only_the_data_volume_is_backed_up(docker_app):

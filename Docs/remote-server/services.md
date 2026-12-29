@@ -63,11 +63,11 @@ anyone could claim. Passwords can be `op://` references (see
 | Component | Settings | Behaviour |
 |-----------|----------|-----------|
 | `cockpit` | `server_N_user`, `server_N_pass` | Cockpit signs in with the server's own account |
-| `filebrowser` | `filebrowser_admin_user`, `filebrowser_admin_pass`, `filebrowser_totp_secret` | Synced on every start; the password needs 12 or more characters. Every account must set up an authenticator code at first login. Add other people in the app's user management |
+| `filebrowser` | `filebrowser_admin_user`, `filebrowser_admin_pass`, `filebrowser_totp_encryption_key` | Synced on every start; the password needs 12 or more characters. Every account must set up an authenticator code at first login. Add other people in the app's user management |
 | `kanboard` | `kanboard_admin_user`, `kanboard_admin_pass` | Required. Synced on every deploy; the stock `admin`/`admin` account is renamed to the configured user |
 | `navidrome` | `navidrome_admin_user`, `navidrome_admin_pass` | Created on the first deploy only; manage it in the app afterwards |
 | `audiobookshelf` | `audiobookshelf_admin_user`, `audiobookshelf_admin_pass` | Created on the first deploy only; manage it in the app afterwards |
-| `fitlog` | `fitlog_user`, `fitlog_pass` | Created on the first deploy only, which prints the authenticator QR code once |
+| `fitlog` | `fitlog_user`, `fitlog_pass`, `fitlog_totp_secret` | Created on the first deploy only; the authenticator secret is synced on every deploy |
 | `oscar` | `oscar_user`, `oscar_pass` | A screen name, created or its password reset on every deploy. AIM passwords are 4 to 16 characters |
 
 "Synced" means the ini wins: a password changed in the app is reset on the next deploy. Passwords
@@ -75,9 +75,9 @@ are written to the app's `.env` in single quotes, so they cannot contain a singl
 newline.
 
 FileBrowser's accounts each need an authenticator code, and it locks an address out for 15 minutes
-after 8 failed attempts on one account. `filebrowser_totp_secret` encrypts the authenticator seeds
-in its database; generate it with `openssl rand -base64 32` and keep it, since changing it breaks
-every enrolled code. AIM clients sign in with the screen name.
+after 8 failed attempts on one account. `filebrowser_totp_encryption_key` encrypts the
+authenticator seeds in its database; generate it with `openssl rand -base64 32` and keep it, since
+changing it breaks every enrolled code. AIM clients sign in with the screen name.
 
 ## AIM / OSCAR server
 
@@ -192,6 +192,7 @@ fitlog_pull_minutes = 10
 fitlog_catalog_branch = main
 fitlog_user = me
 fitlog_pass = ...
+fitlog_totp_secret = ...
 ```
 
 `fitlog_timezone` decides when "today" rolls over, so set it to your own zone.
@@ -201,10 +202,21 @@ app clones it on first start and pulls `fitlog_catalog_branch` every `fitlog_pul
 catalog change reaches the server with a push and no redeploy. Code changes need a new FitLog
 release and a bump of `FITLOG_VERSION`.
 
-FitLog has one login and no sign-up page. With `fitlog_user` and `fitlog_pass` set, the first
-deploy creates it and prints the authenticator QR code to the terminal, once and never to a log
-file; enroll it then. Later deploys leave the login alone. Without those settings, create it by
-hand after the first deploy. The command prompts for a password and shows the QR code:
+FitLog has one login and no sign-up page, and asks for an authenticator code at every login. With
+`fitlog_user` and `fitlog_pass` set, the first deploy creates the login, and
+`fitlog_totp_secret` is required. It holds the secret the codes come from, as a base32 key or an
+`otpauth://` URI. Make a key with:
+
+```bash
+python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode())'
+```
+
+In 1Password, save it as a one-time password field named `fitlog_totp_secret`, beside
+`fitlog_pass`, and 1Password shows the codes. Later deploys keep the password and set the
+authenticator to `fitlog_totp_secret`; a changed secret signs out every session.
+
+Without a login in the settings, create it by hand after the first deploy. The command prompts for
+a password and shows a QR code for an authenticator app:
 
 ```bash
 cd ~/apps/fitlog && docker compose exec fitlog fitlog user create <name>

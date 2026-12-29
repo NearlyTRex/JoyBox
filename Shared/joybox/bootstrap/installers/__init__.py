@@ -35,7 +35,7 @@ from joybox.bootstrap.installers.installer_githooks import (
     GitHooks)
 from joybox.bootstrap.installers.installer_filebrowser import (
     FileBrowser,
-    is_totp_secret)
+    is_totp_encryption_key)
 from joybox.bootstrap.installers.installer_fitlog import (
     FitLog)
 from joybox.bootstrap.installers.installer_flatpak import (
@@ -148,7 +148,7 @@ __all__ = [
     "Gh",
     "GitHooks",
     "FileBrowser",
-    "is_totp_secret",
+    "is_totp_encryption_key",
     "FitLog",
     "get_flatpak_package_id",
     "get_flatpak_package_info",

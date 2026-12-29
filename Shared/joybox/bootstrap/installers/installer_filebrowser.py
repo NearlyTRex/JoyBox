@@ -23,7 +23,7 @@ from . import installer_dockerapp
 # The admin account is synced from JoyBox.ini on every start: created on the
 # first, its password reset on the rest, so the ini stays the source of truth.
 # Other accounts are managed in the app. Every account must add an
-# authenticator code, whose seeds are stored encrypted with the TOTP secret. The config is inline so compose fills
+# authenticator code, whose seeds are encrypted with the TOTP encryption key. The config is inline so compose fills
 # it from .env like the rest of the file.
 DOCKER_COMPOSE_TEMPLATE = """
 services:
@@ -92,7 +92,7 @@ FILEBROWSER_HOST={tailnet_name}
 FILEBROWSER_PORT_TAILNET={port_tailnet}
 FILEBROWSER_ADMIN_USER='{admin_user}'
 FILEBROWSER_ADMIN_PASS='{admin_pass}'
-FILEBROWSER_TOTP_SECRET='{totp_secret}'
+FILEBROWSER_TOTP_SECRET='{totp_encryption_key}'
 """
 
 # Where the locker is mounted in the container
@@ -102,15 +102,15 @@ LOCKER_MOUNT_PATH = "/locker"
 MINIMUM_ADMIN_PASS_LENGTH = 12
 
 # Key sizes FileBrowser uses as given; anything else it stretches from a passphrase
-TOTP_SECRET_SIZES = [16, 24, 32]
+TOTP_KEY_SIZES = [16, 24, 32]
 
 # What the admin name may hold; it lands inside a double-quoted YAML string
 ADMIN_USER_PATTERN = re.compile(r"^[A-Za-z0-9._@-]+$")
 
-# Check a TOTP secret is a base64 key of a size FileBrowser uses as given
-def is_totp_secret(value):
+# Check a TOTP encryption key is a base64 key of a size FileBrowser uses as given
+def is_totp_encryption_key(value):
     try:
-        return len(base64.b64decode(str(value), validate = True)) in TOTP_SECRET_SIZES
+        return len(base64.b64decode(str(value), validate = True)) in TOTP_KEY_SIZES
     except binascii.Error:
         return False
 
@@ -133,7 +133,7 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
             "backups_mask": "",
             "admin_user": settings.get_value("UserData.FileBrowser", "filebrowser_admin_user"),
             "admin_pass": settings.get_value("UserData.FileBrowser", "filebrowser_admin_pass"),
-            "totp_secret": settings.get_value("UserData.FileBrowser", "filebrowser_totp_secret")
+            "totp_encryption_key": settings.get_value("UserData.FileBrowser", "filebrowser_totp_encryption_key")
         }
 
         # Templates
@@ -141,8 +141,8 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
         self.env_template = ENV_TEMPLATE
 
         # Behavior
-        self.required_settings = ["user_root", "locker_root", "admin_user", "admin_pass", "totp_secret"]
-        self.quoted_settings = ["admin_user", "admin_pass", "totp_secret"]
+        self.required_settings = ["user_root", "locker_root", "admin_user", "admin_pass", "totp_encryption_key"]
+        self.quoted_settings = ["admin_user", "admin_pass", "totp_encryption_key"]
 
         # Backup
         self.backup_label = "FileBrowser"
@@ -165,7 +165,7 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
         return posixpath.commonpath([user_root, backup_root]) == user_root
 
     # The base checks, plus a root without the backups in it, an admin user of safe
-    # characters, a long enough admin password and a valid TOTP secret
+    # characters, a long enough admin password and a valid TOTP encryption key
     def check_required_settings(self):
         if not super().check_required_settings():
             return False
@@ -178,8 +178,8 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
         if len(str(self.env_values["admin_pass"])) < MINIMUM_ADMIN_PASS_LENGTH:
             logger.log_error(f"filebrowser_admin_pass must be at least {MINIMUM_ADMIN_PASS_LENGTH} characters")
             return False
-        if not is_totp_secret(self.env_values["totp_secret"]):
-            logger.log_error("filebrowser_totp_secret must be a key from: openssl rand -base64 32")
+        if not is_totp_encryption_key(self.env_values["totp_encryption_key"]):
+            logger.log_error("filebrowser_totp_encryption_key must be a key from: openssl rand -base64 32")
             return False
         return True
 

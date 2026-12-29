@@ -1,3 +1,6 @@
+# Third-party imports
+import pytest
+
 # Local imports
 import joybox.bootstrap.installers as installers
 from joybox.bootstrap.installers import installer_fitlog
@@ -6,15 +9,6 @@ from joybox.bootstrap.installers import installer_fitlog
 ###########################################################
 # FitLog
 ###########################################################
-
-ENROLLED = "Warning: Password input may be echoed.\nCreated user 'pam'.\nKey: ABC\nexit=0"
-
-
-def with_login(isolated_settings, docker_app, **world):
-    isolated_settings.set_value("UserData.FitLog", "fitlog_user", "pam")
-    isolated_settings.set_value("UserData.FitLog", "fitlog_pass", "a long password")
-    return docker_app(installers.FitLog, **world)
-
 
 def test_the_env_carries_the_catalog_and_schedule(docker_app):
     env = docker_app(installers.FitLog).env()
@@ -51,18 +45,14 @@ def test_without_a_login_the_create_command_is_shown(docker_app, caplog):
     assert f"cd {app.app_dir} && docker compose exec fitlog fitlog user create <name>" in caplog.text
 
 
-def test_only_the_enrolment_is_shown(isolated_settings, docker_app, capsys):
-    app = with_login(isolated_settings, docker_app, command_output = {"user create": ENROLLED})
+@pytest.mark.parametrize("secret, is_accepted", [("a key", True), (" ", False)])
+def test_a_login_needs_its_authenticator_secret(isolated_settings, docker_app, secret, is_accepted):
+    isolated_settings.set_value("UserData.FitLog", "fitlog_user", "pam")
+    isolated_settings.set_value("UserData.FitLog", "fitlog_pass", "a long password")
+    isolated_settings.set_value("UserData.FitLog", "fitlog_totp_secret", secret)
 
-    assert app.installer.post_install()
-    output = capsys.readouterr().out
-    assert "Created user 'pam'.\nKey: ABC\n" in output
-    assert "echoed" not in output
-    assert "exit=0" not in output
+    assert docker_app(installers.FitLog).installer.check_required_settings() == is_accepted
 
 
-def test_the_staged_password_is_removed_after_a_failure(isolated_settings, docker_app):
-    app = with_login(isolated_settings, docker_app, command_output = {"user create": "boom\nexit=1"})
-
-    assert not app.installer.post_install()
-    assert f"{app.app_dir}/.login-password" in app.connection.removed_paths
+def test_no_authenticator_secret_is_needed_without_a_login(docker_app):
+    assert docker_app(installers.FitLog).installer.check_required_settings()

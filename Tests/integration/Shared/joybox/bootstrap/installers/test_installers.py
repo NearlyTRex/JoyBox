@@ -31,7 +31,7 @@ DOCKER_APPS = [
 REQUIRED_SETTINGS = [
     ("UserData.FileBrowser", "filebrowser_user_root", "/mnt/public"),
     ("UserData.FileBrowser", "filebrowser_admin_pass", "a long adminpass"),
-    ("UserData.FileBrowser", "filebrowser_totp_secret", base64.b64encode(bytes(range(32))).decode()),
+    ("UserData.FileBrowser", "filebrowser_totp_encryption_key", base64.b64encode(bytes(range(32))).decode()),
     ("UserData.Kanboard", "kanboard_admin_pass", "adminpass"),
     ("UserData.Backup", "backup_root", "/mnt/storage/Backups"),
 ]
