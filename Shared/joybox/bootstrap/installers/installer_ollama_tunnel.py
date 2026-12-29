@@ -6,6 +6,7 @@ from joybox.bootstrap import constants
 from joybox import runoptions
 from joybox import logger
 from joybox import settings
+from joybox.ollama import tunnel
 from . import installer
 
 # Ports on the server: ollama's API and the hardware helper beside it
@@ -22,7 +23,7 @@ class OllamaTunnel(installer.Installer):
         flags = runoptions.RunFlags(),
         options = runoptions.RunOptions()):
         super().__init__(connection, flags, options)
-        self.unit_name = "ollama-tunnel.service"
+        self.unit_name = tunnel.UNIT_NAME
         self.unit_path = os.path.join(os.path.expanduser("~"), ".config", "systemd", "user", self.unit_name)
 
     # The LLM server's ssh host from UserData.Autoinstall; empty when unset
@@ -60,7 +61,9 @@ class OllamaTunnel(installer.Installer):
         ]
         # A missing key or a taken port fails rather than hangs or runs with no
         # tunnel, and systemd retries
-        command = ["/usr/bin/ssh", "-N",
+        key_path = "%t/" + tunnel.KEY_FILE_NAME
+        has_key = tunnel.is_key_set()
+        command = ["/usr/bin/ssh", "-N"] + (tunnel.get_key_options(key_path) if has_key else []) + [
             "-o", "BatchMode=yes",
             "-o", "ExitOnForwardFailure=yes",
             "-o", "ServerAliveInterval=30",
@@ -69,6 +72,7 @@ class OllamaTunnel(installer.Installer):
             "[Unit]\n"
             "Description=SSH tunnel to the Ollama server at %s\n"
             "After=network-online.target\n"
+            "%s"
             "\n"
             "[Service]\n"
             "ExecStart=%s\n"
@@ -76,7 +80,8 @@ class OllamaTunnel(installer.Installer):
             "RestartSec=10\n"
             "\n"
             "[Install]\n"
-            "WantedBy=default.target\n" % (ssh_host, " ".join(command)))
+            "WantedBy=default.target\n" % (
+                ssh_host, "ConditionPathExists=%s\n" % key_path if has_key else "", " ".join(command)))
 
     # Write the user unit and enable it now and at login; True without doing
     # anything when no ssh host is set
@@ -103,7 +108,9 @@ class OllamaTunnel(installer.Installer):
                 return False
 
         # All done
-        logger.log_info(f"Tunnel up: point [Tools.Ollama] ollama_api_base at http://localhost:{self.get_tunnel_port()}")
+        if tunnel.is_key_set():
+            logger.log_info("The tunnel comes up when ollama_tool is first run after logging in, with the key from 1Password")
+        logger.log_info(f"Tunnel installed: point [Tools.Ollama] ollama_api_base at http://localhost:{self.get_tunnel_port()}")
         return True
 
     # Disable and stop the user unit, then delete it; False when the delete fails

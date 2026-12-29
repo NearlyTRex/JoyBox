@@ -9,6 +9,7 @@ from joybox import logger
 from joybox import webrequests
 from joybox import settings
 from joybox import runtime
+from joybox.ollama import tunnel
 
 ###########################################################
 # Ollama API
@@ -105,12 +106,23 @@ def get_server_hardware():
         hw.update(system_ram_mb = ram_mb, system_ram_available_mb = ram_mb)
     return hw
 
+# Wait up to ten seconds for Ollama to answer
+def wait_until_running():
+    for _ in range(10):
+        runtime.sleep_program(1)
+        if is_running():
+            return True
+    return False
+
 # Start Ollama serve in the background
-# A server on another machine cannot be started from here.
+# A server on another machine cannot be started from here, only the tunnel to it.
 def start_serve():
     if is_running():
         return True
     if not is_local_server():
+        if is_tunneled() and tunnel.start() and wait_until_running():
+            logger.log_info("Ollama server at %s is answering" % get_api_base())
+            return True
         logger.log_error("Ollama server at %s is not answering" % get_api_base())
         if is_tunneled():
             logger.log_info("It is reached through an SSH tunnel to %s; check it with: systemctl --user status ollama-tunnel" % get_ssh_host())
@@ -119,11 +131,9 @@ def start_serve():
     options = commandbase.create_command_options()
     options.set_is_daemon(True)
     command.run_returncode_command(["ollama", "serve"], options = options)
-    for _ in range(10):
-        runtime.sleep_program(1)
-        if is_running():
-            logger.log_info("Ollama server started")
-            return True
+    if wait_until_running():
+        logger.log_info("Ollama server started")
+        return True
     logger.log_error("Ollama server failed to start")
     return False
 

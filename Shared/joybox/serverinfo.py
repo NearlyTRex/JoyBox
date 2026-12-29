@@ -5,16 +5,13 @@
 # tools that check a server agree on what an entry contains.
 
 # Local imports
-from joybox import logger
 from joybox import settings
+from joybox import sshkeys
 from joybox import runoptions
 from joybox.connection import ConnectionLocal, ConnectionSSH, SshLogin
 
 # Section holding the server entries
 SECTION = "UserData.Servers"
-
-# How a private key starts in the format 1Password gives unless asked for OpenSSH's
-UNREADABLE_KEY_HEADER = "-----BEGIN PRIVATE"
 
 # Port assumed when an entry does not name one
 DEFAULT_PORT = 22
@@ -41,7 +38,7 @@ class ServerInfo:
             SECTION, "%s_key_filepath" % prefix, default_value = "", throw_exception = False) or None
 
         # The key itself, from 1Password, so that none has to be on this machine
-        self.key = self.read_key("%s_key" % prefix)
+        self.key = sshkeys.read_private_key(SECTION, "%s_key" % prefix)
 
         # The local test guest this entry points at, when it is one
         self.vm_name = self.read("%s_vm" % prefix)
@@ -63,14 +60,6 @@ class ServerInfo:
     def read(self, field):
         return settings.get_value(
             SECTION, field, default_value = "", throw_exception = False) or None
-
-    # Read a field holding an SSH private key; None, logged, for a format SSH does not read
-    def read_key(self, field):
-        key = self.read(field)
-        if key and key.lstrip().startswith(UNREADABLE_KEY_HEADER):
-            logger.log_error("%s is not in OpenSSH's format; end its reference with ?ssh-format=openssh" % field)
-            return None
-        return key
 
     # Which server_N entry under UserData.Servers this was read from
     def get_index(self):

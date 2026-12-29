@@ -22,6 +22,7 @@ def offered(monkeypatch, backend):
         return backend
 
     monkeypatch.setattr(llmchat, "make_backend", make_backend)
+    monkeypatch.setattr(llmchat.server, "is_running", lambda: True)
     return made
 
 
@@ -36,6 +37,15 @@ def test_a_connection_keeps_an_offered_model(offered, backend):
 
 def test_a_connection_refuses_a_model_not_offered(offered):
     assert llmchat.connect_backend(llmchat.BACKEND_OLLAMA, model = "huge") is None
+
+
+@pytest.mark.parametrize("started", [True, False])
+def test_a_tunnel_that_is_down_is_started_first(offered, backend, tunneled, monkeypatch, started):
+    monkeypatch.setattr(llmchat.server, "is_running", lambda: False)
+    monkeypatch.setattr(llmchat.server, "start_serve", lambda: started)
+
+    assert llmchat.connect_backend(llmchat.BACKEND_OLLAMA) == ((backend, "small") if started else None)
+    assert len(offered) == started
 
 
 def test_claude_takes_a_model_it_does_not_list(offered, backend):

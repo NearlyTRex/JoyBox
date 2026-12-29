@@ -9,7 +9,8 @@ target from it, and it installs without anyone at the keyboard.
 
 Everything the installer would ask comes from `[UserData.Autoinstall]` in
 `~/JoyBox.ini`: `autoinstall_version`, `autoinstall_username`, `autoinstall_realname`,
-`autoinstall_hostname`, `autoinstall_ssh_keys` (comma-separated public keys),
+`autoinstall_hostname`, `autoinstall_ssh_key` (the private key you log in with, read from
+1Password; only its public half goes into the image),
 `autoinstall_password_hash`, `autoinstall_locale`, `autoinstall_keyboard`,
 `autoinstall_timezone`, `autoinstall_packages`, `autoinstall_serial_console` and
 `autoinstall_overlay_file`. A build is refused unless there is a username the
@@ -54,7 +55,7 @@ notes = [
     "Write it to a stick with `sudo dd if=ubuntu-autoinstall.iso of=/dev/sdX bs=4M status=progress conv=fsync`.",
     "The stock image is kept next to the output as `ubuntu-server-<version>.iso` and re-checked and reused by the next build. An image given with `--source_iso` is used as it is, without any check.",
     "If gpg or the keyring is missing the build stops rather than going on unverified; `--skip_signature` builds anyway, `--skip_verify` skips both checks.",
-    "Make an SSH key with `ssh-keygen -t ed25519 -f ~/.ssh/joybox_autoinstall` and put the `.pub` contents in `autoinstall_ssh_keys`. Make a password hash with `mkpasswd --method=SHA-512` or `openssl passwd -6`; it only matters at the console.",
+    "Make an SSH Key item in 1Password for `autoinstall_ssh_key`. Make a password hash with `mkpasswd --method=SHA-512` or `openssl passwd -6`; it only matters at the console.",
     "With `--user_data` the file is used exactly as written: no account checks, and neither the overlay nor the profile's packages are applied. Only the hostname still goes into `meta-data`.",
     "Needs Gpg and XorrISO from `setup_tools`. Try the image in `boot_vm_image` before writing it to a stick.",
 ]

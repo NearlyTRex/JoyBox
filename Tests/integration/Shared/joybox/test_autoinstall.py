@@ -46,7 +46,7 @@ PROFILE = {
     "realname": "Homelab",
     "hostname": "testbox",
     "password_hash": "$6$rounds=656000$abcdefgh$ijklmnop",
-    "ssh_keys": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAItest homelab@example.test"],
+    "ssh_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAItest homelab@example.test",
     "locale": "en_GB.UTF-8",
     "keyboard": "gb",
     "timezone": "Europe/London",
@@ -300,7 +300,7 @@ def test_an_image_is_not_built_without_a_way_to_log_in(tmp_path, stock_image):
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
         stock = autoinstall.StockImage(source_file = stock_image),
-        profile = dict(PROFILE, password_hash = "", ssh_keys = [])) is False
+        profile = dict(PROFILE, password_hash = "", ssh_key = None)) is False
     assert not os.path.exists(output_file)
 
 
@@ -527,7 +527,7 @@ def test_a_supplied_seed_does_not_need_a_configured_profile(tmp_path, stock_imag
     assert autoinstall.build_autoinstall_image(
         output_file = output_file,
         stock = autoinstall.StockImage(source_file = stock_image),
-        profile = dict(PROFILE, username = "", password_hash = "", ssh_keys = []),
+        profile = dict(PROFILE, username = "", password_hash = "", ssh_key = None),
         seed = autoinstall.SeedFiles(user_data_file = str(own_seed))) is True
 
 

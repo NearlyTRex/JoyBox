@@ -16,7 +16,7 @@ def test_a_profile_with_a_password_is_complete():
 
 def test_a_profile_with_only_a_key_is_complete():
     # Password login is turned off in the seed, so a key is the usual setup.
-    profile = complete_profile(password_hash = "", ssh_keys = ["ssh-ed25519 AAAA"])
+    profile = complete_profile(password_hash = "", ssh_key = "ssh-ed25519 AAAA")
 
     assert autoinstall.is_install_profile_complete(profile) is True
 
@@ -53,7 +53,7 @@ def test_the_reserved_list_is_the_one_the_installer_uses():
 def test_a_profile_with_no_way_in_is_incomplete():
     # The installed machine would be unreachable, and nobody is at the
     # keyboard to notice.
-    profile = complete_profile(password_hash = "", ssh_keys = [])
+    profile = complete_profile(password_hash = "", ssh_key = None)
 
     assert autoinstall.is_install_profile_complete(profile) is False
     assert autoinstall.get_install_profile_problems(profile)
@@ -80,29 +80,42 @@ def test_a_complete_profile_has_nothing_to_report():
 def test_a_profile_is_read_from_settings(isolated_settings):
     isolated_settings.set_value("UserData.Autoinstall", "autoinstall_username", "homelab")
     isolated_settings.set_value("UserData.Autoinstall", "autoinstall_hostname", "testbox")
-    isolated_settings.set_value(
-        "UserData.Autoinstall", "autoinstall_ssh_keys", "ssh-ed25519 AAAA,ssh-rsa BBBB")
 
     profile = autoinstall.get_install_profile()
 
     assert profile["username"] == "homelab"
     assert profile["hostname"] == "testbox"
-    assert profile["ssh_keys"] == ["ssh-ed25519 AAAA", "ssh-rsa BBBB"]
+    assert profile["ssh_key"] is None
+
+
+def test_the_key_the_llm_tools_log_in_with_is_let_in(isolated_settings, monkeypatch):
+    isolated_settings.set_value("UserData.Autoinstall", "autoinstall_ssh_key", "the key itself")
+    monkeypatch.setattr(autoinstall.sshkeys.connection, "get_public_key_line", lambda key: "ssh-ed25519 AAAA")
+    profile = autoinstall.get_install_profile()
+
+    assert profile["ssh_key"] == "ssh-ed25519 AAAA"
+    assert profile["is_ssh_key_unread"] is False
+
+
+def test_a_key_that_cannot_be_read_stops_the_build(isolated_settings):
+    isolated_settings.set_value("UserData.Autoinstall", "autoinstall_ssh_key", "garbage")
+    profile = autoinstall.get_install_profile()
+
+    assert profile["is_ssh_key_unread"] is True
+    problems = autoinstall.get_install_profile_problems(complete_profile(is_ssh_key_unread = True))
+    assert len(problems) == 1 and "autoinstall_ssh_key" in problems[0]
 
 
 def test_spaces_after_commas_are_not_part_of_the_value(isolated_settings):
     # An ini is written by hand, so the space after a comma is expected.
-    # Carrying it through hands apt a package named " git" and puts a key with
-    # a leading space in authorized_keys, on a machine nobody is watching.
+    # Carrying it through hands apt a package named " git", on a machine nobody
+    # is watching.
     isolated_settings.set_value(
         "UserData.Autoinstall", "autoinstall_packages", "curl, git, nvtop")
-    isolated_settings.set_value(
-        "UserData.Autoinstall", "autoinstall_ssh_keys", "ssh-ed25519 AAAA, ssh-rsa BBBB")
 
     profile = autoinstall.get_install_profile()
 
     assert profile["packages"] == ["curl", "git", "nvtop"]
-    assert profile["ssh_keys"] == ["ssh-ed25519 AAAA", "ssh-rsa BBBB"]
 
 
 def test_an_empty_entry_in_a_list_is_dropped(isolated_settings):

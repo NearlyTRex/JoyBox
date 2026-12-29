@@ -13,6 +13,7 @@ from joybox import paths
 from joybox import runoptions
 from joybox import serialization
 from joybox import settings
+from joybox import sshkeys
 from joybox import ubunturelease
 
 # Get yaml, imported on first use
@@ -57,9 +58,7 @@ BIOS_BOOT_IMAGE = "boot/grub/i386-pc/eltorito.img"
 def get_profile_list(field):
     values = settings.get_list_value(
         "UserData.Autoinstall", field, default_value = [], throw_exception = False)
-    if not values:
-        return []
-    return [value.strip() for value in values if value and value.strip()]
+    return [value.strip() for value in values or [] if value and value.strip()]
 
 # Usernames the installer refuses. Taken from the reserved-usernames list
 # that ships inside the installer image, at usr/lib/user-setup/reserved-usernames
@@ -87,6 +86,8 @@ USERNAME_PATTERN = r"^[a-z_][a-z0-9_-]*[$]?$"
 # Get install profile
 # Everything the installer would have asked a person sitting at the machine.
 def get_install_profile():
+    has_key = sshkeys.is_key_set("UserData.Autoinstall", "autoinstall_ssh_key")
+    key = sshkeys.read_public_key("UserData.Autoinstall", "autoinstall_ssh_key")
     return {
         "version": settings.get_value(
             "UserData.Autoinstall", "autoinstall_version", "24.04", throw_exception = False),
@@ -98,7 +99,8 @@ def get_install_profile():
             "UserData.Autoinstall", "autoinstall_hostname", "ubuntu", throw_exception = False),
         "password_hash": settings.get_value(
             "UserData.Autoinstall", "autoinstall_password_hash", "", throw_exception = False),
-        "ssh_keys": get_profile_list("autoinstall_ssh_keys"),
+        "ssh_key": key,
+        "is_ssh_key_unread": has_key and not key,
         "locale": settings.get_value(
             "UserData.Autoinstall", "autoinstall_locale", "en_US.UTF-8", throw_exception = False),
         "keyboard": settings.get_value(
@@ -137,11 +139,15 @@ def get_install_profile_problems(profile):
             % username)
     if not profile.get("hostname"):
         problems.append("No hostname is set (autoinstall_hostname)")
-    if not profile.get("password_hash") and not profile.get("ssh_keys"):
+    if not profile.get("password_hash") and not profile.get("ssh_key"):
         problems.append(
             "No password hash or ssh key is set "
-            "(autoinstall_password_hash or autoinstall_ssh_keys); "
+            "(autoinstall_password_hash or autoinstall_ssh_key); "
             "the installed machine would have no way to log in")
+    if profile.get("is_ssh_key_unread"):
+        problems.append(
+            "The ssh key could not be read, so the installed machine would not "
+            "let it in (autoinstall_ssh_key; leave it empty to do without)")
     return problems
 
 ###########################################################
@@ -201,9 +207,8 @@ def build_user_config(profile):
         "groups": ["sudo"],
         "shell": "/bin/bash",
     }
-    ssh_keys = [key for key in profile.get("ssh_keys", []) if key]
-    if ssh_keys:
-        account["ssh_authorized_keys"] = ssh_keys
+    if profile.get("ssh_key"):
+        account["ssh_authorized_keys"] = [profile["ssh_key"]]
     return {
         "users": [account],
         "write_files": [

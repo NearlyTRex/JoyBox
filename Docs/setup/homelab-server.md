@@ -31,13 +31,13 @@ autoinstall_version = 26.04
 autoinstall_username = you
 autoinstall_realname = You
 autoinstall_hostname = llm
-autoinstall_ssh_keys = ssh-ed25519 AAAA... you@example.com
+autoinstall_ssh_key = op://Personal/JoyBox/UserData.Autoinstall/autoinstall_ssh_key
 autoinstall_timezone = America/Los_Angeles
 autoinstall_overlay_file = $HOME/Repositories/JoyBox/Scripts/autoinstall/homelab_llm.yaml
 ```
 
-No key yet? `ssh-keygen -t ed25519 -f ~/.ssh/joybox_autoinstall` and use the `.pub` file's
-contents.
+No key yet? Make an **SSH Key** item in 1Password and
+[point that field at it](../homelab-server/autoinstall.md#configure-the-machine-once).
 
 **2. Look at what the installer will be told:**
 

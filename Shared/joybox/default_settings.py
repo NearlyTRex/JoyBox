@@ -249,7 +249,8 @@ ini_defaults["UserData.Autoinstall"]["autoinstall_username"] = get_secret_refere
 ini_defaults["UserData.Autoinstall"]["autoinstall_realname"] = get_secret_reference("UserData.Autoinstall", "autoinstall_realname")
 ini_defaults["UserData.Autoinstall"]["autoinstall_hostname"] = "ubuntu"
 ini_defaults["UserData.Autoinstall"]["autoinstall_password_hash"] = ""
-ini_defaults["UserData.Autoinstall"]["autoinstall_ssh_keys"] = get_secret_reference("UserData.Autoinstall", "autoinstall_ssh_keys")
+# The key the installed machine lets in and the LLM tools log in with, kept as server_0_key is
+ini_defaults["UserData.Autoinstall"]["autoinstall_ssh_key"] = get_secret_reference("UserData.Autoinstall", "autoinstall_ssh_key")
 ini_defaults["UserData.Autoinstall"]["autoinstall_ssh_host"] = get_secret_reference("UserData.Autoinstall", "autoinstall_ssh_host")
 ini_defaults["UserData.Autoinstall"]["autoinstall_locale"] = "en_US.UTF-8"
 ini_defaults["UserData.Autoinstall"]["autoinstall_keyboard"] = "us"

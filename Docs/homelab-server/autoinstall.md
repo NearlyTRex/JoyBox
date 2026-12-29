@@ -21,7 +21,7 @@ autoinstall_version = 24.04
 autoinstall_username = homelab
 autoinstall_realname = Homelab
 autoinstall_hostname = ubuntu
-autoinstall_ssh_keys = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... you@example.com
+autoinstall_ssh_key = op://Personal/JoyBox/UserData.Autoinstall/autoinstall_ssh_key
 autoinstall_password_hash =
 autoinstall_locale = en_US.UTF-8
 autoinstall_keyboard = us
@@ -40,9 +40,11 @@ looking names like `operator` and `admin` — they are group names Ubuntu alread
 installer only refuses one after it has booted on the target machine, where it stops and waits
 at a shell, so the build refuses it here instead.
 
-Generate the key with `ssh-keygen -t ed25519 -C joybox-autoinstall -f ~/.ssh/joybox_autoinstall`
-and put the contents of the **`.pub`** file in `autoinstall_ssh_keys`. Several keys go on one
-line separated by commas.
+`autoinstall_ssh_key` is the private key you log in with, kept in 1Password: make an **SSH Key**
+item there, and put where it is in that field of the JoyBox item, as for
+[a server's key](../reference/configuration.md#a-key-that-stays-in-1password). Only its public half
+goes into the image. The build stops if the key cannot be read. The
+[LLM tools](llm-overlay.md#coding-against-it) log in with the same key.
 
 A password hash is optional and only matters at the console, since password logins over SSH are
 disabled in the seed. Make one with `mkpasswd --method=SHA-512 --rounds=656000` (from the

@@ -222,6 +222,16 @@ def test_an_api_base_without_a_host_has_no_report(monkeypatch, helper_request):
     assert helper_request["urls"] == []
 
 
+def test_a_tunnel_that_is_down_is_started(tunneled, monkeypatch, recording_command):
+    answers = [False, False, True]
+    monkeypatch.setattr(server, "is_running", lambda: answers.pop(0))
+    monkeypatch.setattr(server.runtime, "sleep_program", lambda seconds: None)
+    monkeypatch.setattr(server.tunnel, "start", lambda: True)
+
+    assert server.start_serve() is True
+    assert recording_command.ran() is False
+
+
 def test_the_listing_prints_the_server_hardware(monkeypatch):
     printed = []
     monkeypatch.setattr(server, "get_server_hardware", lambda: {
