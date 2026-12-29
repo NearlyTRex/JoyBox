@@ -9,8 +9,12 @@ file path, with `players` 1, `coop` No and `playable` Yes.
 
 If the entry is then missing any downloadable field (description, genre, coop,
 developer, publisher, players, release), the latest metadata is fetched and merged in:
-from the store for store platforms, and from GameFAQs otherwise. Entries that already
-have every downloadable field are left alone.
+from the store for store platforms, and from GameFAQs otherwise. Nothing is fetched for
+entries that already have every downloadable field.
+
+Every entry's artwork and video lines are also matched to the asset files in the Local
+locker, so a cover added by hand shows up in Pegasus. They are left alone when the
+locker's `Gaming/Assets` folder is unavailable.
 
 Only the `Roms` supercategory has metadata files; other supercategories are skipped."""
 section = "Game Collection"
@@ -24,7 +28,7 @@ see_also = [
 ]
 notes = [
     "Only games that already have a JSON file are processed; create it first with `build_game_json_files` or `build_game_store_purchases`.",
-    "An existing entry is never recreated, only filled in.",
+    "An existing entry is never recreated, only filled in and matched to its asset files.",
 ]
 examples = [
     ["Build metadata for one game", "build_game_metadata_files -c Nintendo -s \"Nintendo Switch\" -n \"Pokemon Legends Z-A (World)\""],

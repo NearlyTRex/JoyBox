@@ -53,11 +53,12 @@ def test_a_cancelled_preview_downloads_nothing(tool):
     assert tool.calls == []
 
 
-def test_a_failed_download_quits_with_an_error(tool):
+@pytest.mark.parametrize("flags, expected", [((), ["Alpha", "Beta"]), (("-x",), ["Alpha"])])
+def test_a_failed_download_stops_the_rest_only_when_asked(tool, flags, expected):
     tool.results["Alpha"] = False
 
-    assert tool.exit_code("-t", "BoxFront", "--no-preview") != 0
-    assert [name for name, _, _ in tool.calls] == ["Alpha"]
+    assert tool.exit_code("-t", "BoxFront", "--no-preview", *flags) != 0
+    assert [name for name, _, _ in tool.calls] == expected
 
 
 def test_run_goes_through_the_shared_error_handling(tool):

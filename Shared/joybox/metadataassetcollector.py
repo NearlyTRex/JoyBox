@@ -146,7 +146,10 @@ def find_metadata_asset(
     log_metadata_asset_candidates(game_platform, game_name, asset_type, search_results)
 
     # Ask them which one they want to use
-    value = prompts.prompt_for_value("Enter the index number (0-%d) of the asset to use, or paste a custom URL (or press Enter to skip)" % (len(search_results) - 1))
+    prompt = "Paste a custom URL (or press Enter to skip)"
+    if search_results:
+        prompt = "Enter the index number (0-%d) of the asset to use, or paste a custom URL (or press Enter to skip)" % (len(search_results) - 1)
+    value = prompts.prompt_for_value(prompt)
     if not value:
         return None
 

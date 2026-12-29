@@ -5,6 +5,7 @@ import pytest
 from joybox import config
 from joybox import environment
 from joybox import logger
+from joybox import runoptions
 from joybox.collection import asset
 
 
@@ -51,8 +52,8 @@ class FakeStore:
         self.url = url
         self.asked = []
 
-    def get_latest_asset_url(self, identifier, asset_type, game_name, **kwargs):
-        self.asked.append((identifier, asset_type, game_name))
+    def get_latest_asset_url(self, identifier, asset_type, **kwargs):
+        self.asked.append((identifier, asset_type))
         return self.url
 
 
@@ -73,6 +74,8 @@ def assets(monkeypatch, tmp_path):
         "made_dirs": [],
         "removed": [],
         "backups": [],
+        "synced": [],
+        "sync_ok": True,
     }
     tmp_dir = str(tmp_path / "tmp")
 
@@ -117,6 +120,12 @@ def assets(monkeypatch, tmp_path):
         return state["backup_ok"]
 
     monkeypatch.setattr(asset.locker, "backup", backup)
+
+    def sync_game_metadata_assets(game, **kwargs):
+        state["synced"].append(game)
+        return state["sync_ok"]
+
+    monkeypatch.setattr(asset, "sync_game_metadata_assets", sync_game_metadata_assets)
     monkeypatch.setattr(
         asset.fileops, "remove_directory",
         lambda src, **kwargs: state["removed"].append(src) or True)
@@ -173,7 +182,7 @@ def test_a_failed_temporary_directory_stops_the_download(assets):
 
 def test_a_store_game_asks_its_store_for_the_url(assets):
     assert download() is True
-    assert assets["store"].asked == [("220", config.AssetType.BOXFRONT, "Half-Life 2")]
+    assert assets["store"].asked == [("220", config.AssetType.BOXFRONT)]
     assert assets["searched"] == []
     assert assets["steps"][0][1]["asset_url"] == "https://store.example/boxfront.jpg"
 
@@ -224,10 +233,41 @@ def test_a_failed_step_fails_and_removes_the_temporary_directory(assets, failure
 
     assert download() is False
     assert assets["removed"] == [assets["tmp_dir"]]
+    assert assets["synced"] == []
+
+
+def test_a_downloaded_asset_is_listed_in_the_games_metadata(assets):
+    game_info = FakeGameInfo()
+
+    assert download(game_info = game_info) is True
+    assert assets["synced"] == [(
+        game_info.get_supercategory(), game_info.get_category(),
+        game_info.get_subcategory(), game_info.get_name())]
+
+
+def test_an_asset_that_cannot_be_listed_fails(assets):
+    assets["sync_ok"] = False
+
+    assert download() is False
+
+
+@pytest.mark.parametrize("asset_type", [config.AssetType.BOXFRONT, config.AssetType.VIDEO])
+def test_a_store_without_the_asset_offers_the_candidates(assets, asset_type):
+    assets["store"] = FakeStore(url = None)
+
+    assert asset.find_reachable_asset_url(FakeGameInfo(), asset_type) == "https://search.example/found.jpg"
+    assert assets["searched"] == [("Computer - Steam", "Half-Life 2", asset_type)]
+
+
+def test_a_dead_store_url_offers_the_candidates(assets, monkeypatch):
+    monkeypatch.setattr(asset.webrequests, "is_url_reachable", lambda url: "store" not in url)
+
+    assert asset.find_reachable_asset_url(FakeGameInfo(), config.AssetType.BOXFRONT) == "https://search.example/found.jpg"
 
 
 def test_no_url_found_downloads_nothing(assets):
     assets["store"] = FakeStore(url = None)
+    assets["searched_url"] = None
 
     assert download() is False
     assert assets["steps"] == []
@@ -314,10 +354,23 @@ def test_every_asset_can_be_limited_to_a_lockers_games(all_assets):
     assert all_assets["backed_up_to"] == {config.LockerType.LOCAL}
 
 
-def test_downloading_every_asset_stops_at_the_first_failure(all_assets):
+def test_downloading_every_asset_goes_on_past_failures(all_assets, monkeypatch):
+    errors = []
+    monkeypatch.setattr(logger, "log_error", errors.append)
     all_assets["ok"] = False
+    subcategory = config.subcategory_map[config.Category.COMPUTER][0]
 
     assert asset.download_all_metadata_assets() is False
+    subcategories = len(config.subcategory_map[config.Category.COMPUTER])
+    assert len(all_assets["downloaded"]) == len(config.AssetMinType.members()) * subcategories
+    assert len(errors) == subcategories + 1
+    assert "  %s - Half-Life 2" % subcategory in errors
+
+
+def test_downloading_every_asset_can_stop_at_the_first_failure(all_assets):
+    all_assets["ok"] = False
+
+    assert asset.download_all_metadata_assets(flags = runoptions.CallFlags(exit_on_failure = True)) is False
     assert len(all_assets["downloaded"]) == 1
 
 
@@ -327,8 +380,9 @@ def test_one_game_gets_every_minimum_asset_in_its_locker(all_assets):
     assert all_assets["backed_up_to"] == {config.LockerType.LOCAL}
 
 
-def test_one_games_assets_stop_at_the_first_failure(all_assets):
+@pytest.mark.parametrize("exit_on_failure, expected", [(False, len(config.AssetMinType.members())), (True, 1)])
+def test_one_games_assets_stop_at_a_failure_only_when_asked(all_assets, exit_on_failure, expected):
     all_assets["ok"] = False
 
-    assert asset.download_game_assets(FakeGameInfo()) is False
-    assert len(all_assets["downloaded"]) == 1
+    assert asset.download_game_assets(FakeGameInfo(), flags = runoptions.CallFlags(exit_on_failure = exit_on_failure)) is False
+    assert len(all_assets["downloaded"]) == expected
