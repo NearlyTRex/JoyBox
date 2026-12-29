@@ -5,6 +5,7 @@ import json
 import runpy
 import subprocess
 import urllib.error
+import urllib.parse
 
 # Third-party imports
 import pytest
@@ -129,11 +130,13 @@ class Server:
         return subprocess.CompletedProcess(command, 0, output + "\n", "")
 
     def fetch(self, url, accept = "*/*"):
-        if "api.github.com" in url:
+        address = urllib.parse.urlsplit(url)
+        if address.hostname == "api.github.com":
             return b"abc123\n"
-        if url.startswith("http://127.0.0.1"):
+        if address.hostname == "127.0.0.1":
             return b""
-        assert "/NearlyTRex/JoyBox/abc123/" in url
+        assert address.hostname == "raw.githubusercontent.com"
+        assert address.path.startswith("/NearlyTRex/JoyBox/abc123/")
         if url.endswith("images.py"):
             return "".join(f'    "{name}": "{pin}",\n' for name, pin in self.pins.items()).encode()
         return self.source
@@ -278,7 +281,7 @@ def test_an_app_that_keeps_restarting_does_not_count_as_working(server, monkeypa
 
 def test_an_app_whose_page_does_not_answer_does_not_count_as_working(server, monkeypatch):
     def fetch(url, accept = "*/*"):
-        if "127.0.0.1" in url and server.running == "id-1.1.0":
+        if urllib.parse.urlsplit(url).hostname == "127.0.0.1" and server.running == "id-1.1.0":
             raise serverupdates.UpdateError("no answer")
         return server.fetch(url, accept)
     monkeypatch.setattr(serverupdates, "fetch", fetch)
