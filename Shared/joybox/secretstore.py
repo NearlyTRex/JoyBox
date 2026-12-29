@@ -161,8 +161,19 @@ def resolve_secret_reference(reference, flags = runoptions.CallFlags()):
     if _no_account["seen"]:
         return None
     value = fetch_secret_reference(reference, flags = flags)
+    if is_secret_reference(value):
+        value = follow_secret_reference(reference, value, flags = flags)
     if value:
         _resolved[reference] = value
+    return value
+
+# The secret at a reference that was itself read from a field, such as an SSH key's, which
+# has an item of its own; None, logged, when that leads to yet another reference
+def follow_secret_reference(reference, target, flags = runoptions.CallFlags()):
+    value = fetch_secret_reference(target.strip(), flags = flags)
+    if is_secret_reference(value):
+        logger.log_error("%s leads to a reference that leads to another one" % reference)
+        return None
     return value
 
 # Ask the tool for one stripped reference, uncached; None, logged, when the tool is

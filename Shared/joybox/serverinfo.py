@@ -5,12 +5,16 @@
 # tools that check a server agree on what an entry contains.
 
 # Local imports
+from joybox import logger
 from joybox import settings
 from joybox import runoptions
 from joybox.connection import ConnectionLocal, ConnectionSSH, SshLogin
 
 # Section holding the server entries
 SECTION = "UserData.Servers"
+
+# How a private key starts in the format 1Password gives unless asked for OpenSSH's
+UNREADABLE_KEY_HEADER = "-----BEGIN PRIVATE"
 
 # Port assumed when an entry does not name one
 DEFAULT_PORT = 22
@@ -36,6 +40,9 @@ class ServerInfo:
         self.key_filepath = settings.get_path_value(
             SECTION, "%s_key_filepath" % prefix, default_value = "", throw_exception = False) or None
 
+        # The key itself, from 1Password, so that none has to be on this machine
+        self.key = self.read_key("%s_key" % prefix)
+
         # The local test guest this entry points at, when it is one
         self.vm_name = self.read("%s_vm" % prefix)
 
@@ -56,6 +63,14 @@ class ServerInfo:
     def read(self, field):
         return settings.get_value(
             SECTION, field, default_value = "", throw_exception = False) or None
+
+    # Read a field holding an SSH private key; None, logged, for a format SSH does not read
+    def read_key(self, field):
+        key = self.read(field)
+        if key and key.lstrip().startswith(UNREADABLE_KEY_HEADER):
+            logger.log_error("%s is not in OpenSSH's format; end its reference with ?ssh-format=openssh" % field)
+            return None
+        return key
 
     # Which server_N entry under UserData.Servers this was read from
     def get_index(self):
@@ -80,6 +95,14 @@ class ServerInfo:
     # SSH private key file for key auth; None for entries without one
     def get_key_filepath(self):
         return self.key_filepath
+
+    # SSH private key itself, which is used before the file; None for entries without one
+    def get_key(self):
+        return self.key
+
+    # What the key goes by in a message: the setting that holds it, or its file
+    def get_key_name(self):
+        return "server_%s_key" % self.server_index if self.key else self.key_filepath
 
     # Local test guest this entry points at; None for a real server
     def get_vm_name(self):
@@ -155,7 +178,8 @@ class ServerInfo:
             port = self.port,
             user = self.user,
             password = self.password,
-            key_filepath = self.key_filepath)
+            key_filepath = self.key_filepath,
+            key_str = self.key)
 
 # Build a connection to a server entry, or to this machine when none is named
 def get_connection(server_index = None, flags = None, options = None):

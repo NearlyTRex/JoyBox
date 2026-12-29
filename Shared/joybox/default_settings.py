@@ -205,6 +205,9 @@ ini_defaults["UserData.Servers"]["server_0_port"] = get_secret_reference("UserDa
 ini_defaults["UserData.Servers"]["server_0_user"] = get_secret_reference("UserData.Servers", "server_0_user")
 ini_defaults["UserData.Servers"]["server_0_pass"] = get_secret_reference("UserData.Servers", "server_0_pass")
 ini_defaults["UserData.Servers"]["server_0_key_filepath"] = ""
+# The SSH key itself, used before the file. The field holds a reference to the key's own
+# 1Password item: op://<vault>/<item id>/private key?ssh-format=openssh
+ini_defaults["UserData.Servers"]["server_0_key"] = get_secret_reference("UserData.Servers", "server_0_key")
 # Local test guest this entry points at (testvm's name, e.g. joybox-test); empty for a real host
 ini_defaults["UserData.Servers"]["server_0_vm"] = ""
 # Storage Box mounted at /mnt/storage; make these and the files fields empty to use local storage instead
@@ -222,10 +225,8 @@ ini_defaults["UserData.Servers"]["server_1_host"] = "192.168.122.10"
 ini_defaults["UserData.Servers"]["server_1_port"] = "22"
 ini_defaults["UserData.Servers"]["server_1_user"] = get_secret_reference("UserData.Servers", "server_1_user")
 ini_defaults["UserData.Servers"]["server_1_pass"] = get_secret_reference("UserData.Servers", "server_1_pass")
-if platform_info.is_windows_platform():
-    ini_defaults["UserData.Servers"]["server_1_key_filepath"] = "%USERPROFILE%\\.ssh\\id_ed25519"
-else:
-    ini_defaults["UserData.Servers"]["server_1_key_filepath"] = "$HOME/.ssh/id_ed25519"
+ini_defaults["UserData.Servers"]["server_1_key_filepath"] = ""
+ini_defaults["UserData.Servers"]["server_1_key"] = get_secret_reference("UserData.Servers", "server_1_key")
 ini_defaults["UserData.Servers"]["server_1_vm"] = "joybox-test"
 ini_defaults["UserData.Servers"]["server_1_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "server_1_tailscale_auth_key")
 

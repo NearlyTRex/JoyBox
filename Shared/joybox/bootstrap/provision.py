@@ -29,7 +29,7 @@ from joybox import serverinfo
 from joybox import terminal
 from joybox import virtualmachine
 from joybox import runoptions
-from joybox.connection import ConnectionSSH, SshLogin
+from joybox.connection import ConnectionSSH, get_public_key_line, SshLogin
 
 # Stages, in the order they run
 STAGES = ["vm", "login", "day0", "deploy", "sshd", "verify"]
@@ -121,7 +121,7 @@ def get_missing_settings(server, stages, components = None):
     prefix = "server_%s" % server.get_index()
     missing = []
     for field, value in [("host", server.get_host()), ("user", server.get_user()),
-                         ("key_filepath", server.get_key_filepath())]:
+                         ("key", server.get_key_name())]:
         if not value:
             missing.append("%s_%s" % (prefix, field))
     if "day0" in stages:
@@ -175,7 +175,8 @@ class Provisioner:
                 host = self.server.get_host(),
                 port = self.server.get_port(),
                 user = username,
-                key_filepath = self.server.get_key_filepath()),
+                key_filepath = self.server.get_key_filepath(),
+                key_str = self.server.get_key()),
             flags = flags,
             options = runoptions.RunOptions())
 
@@ -321,13 +322,26 @@ class Provisioner:
         virtualmachine.start_vm(name, flags = flags.having(pretend_run = False))
         return True
 
-    # Build the guest at its address, authorizing the entry's public key when one sits beside it
-    def _create_vm(self, name, address, flags):
+    # Who a new guest lets in: the public half of the entry's key, or of its key file when one
+    # sits beside it
+    def _get_guest_access(self):
+        key = self.server.get_key()
+        if key:
+            return virtualmachine.GuestAccess(ssh_key = get_public_key_line(key))
         key_file = self.server.get_key_filepath()
         public_key = key_file + ".pub" if key_file and os.path.isfile(key_file + ".pub") else None
+        return virtualmachine.GuestAccess(ssh_key_file = public_key)
+
+    # Build the guest at its address
+    def _create_vm(self, name, address, flags):
+        try:
+            access = self._get_guest_access()
+        except ValueError:
+            logger.log_error("%s does not hold a private key" % self.server.get_key_name())
+            return False
         return virtualmachine.create_vm(
             vm_name = name,
-            access = virtualmachine.GuestAccess(ssh_key_file = public_key),
+            access = access,
             network = virtualmachine.GuestNetwork(address = address),
             flags = runoptions.CallFlags(verbose = flags.verbose))
 
@@ -344,11 +358,11 @@ class Provisioner:
     # before cloud-init has written root's key, so the first logins can be refused.
     def _finish_first_boot(self, name, deadline, flags):
         if not self.wait_for_login("root", deadline):
-            logger.log_error("root cannot log in to the new guest with %s" % self.server.get_key_filepath())
+            logger.log_error("root cannot log in to the new guest with %s" % self.server.get_key_name())
             return False
         with self.session("root") as connection:
             if not connection:
-                logger.log_error("root cannot log in to the new guest with %s" % self.server.get_key_filepath())
+                logger.log_error("root cannot log in to the new guest with %s" % self.server.get_key_name())
                 return False
             connection.run_blocking(["cloud-init", "status", "--wait"])
         virtualmachine.snapshot_vm(name, SNAPSHOT_FRESH, flags = runoptions.CallFlags(verbose = flags.verbose))
@@ -362,7 +376,7 @@ class Provisioner:
             return True
         with self.session("root") as connection:
             if not connection:
-                logger.log_error("Neither %s nor root can log in with %s" % (user, self.server.get_key_filepath()))
+                logger.log_error("Neither %s nor root can log in with %s" % (user, self.server.get_key_name()))
                 return False
             if not self._create_account(connection, user):
                 return False

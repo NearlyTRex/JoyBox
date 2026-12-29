@@ -406,7 +406,7 @@ def test_the_base_image_is_downloaded_through_sudo(monkeypatch, tmp_path):
 
 def test_an_existing_base_image_is_not_downloaded_again(monkeypatch, tmp_path):
     connection = fake_connection(monkeypatch)
-    (tmp_path / "noble-server-cloudimg-amd64.img").write_text("")
+    (tmp_path / "resolute-server-cloudimg-amd64.img").write_text("")
     virtualmachine.fetch_base_image(image_dir = str(tmp_path))
 
     assert connection.calls == []

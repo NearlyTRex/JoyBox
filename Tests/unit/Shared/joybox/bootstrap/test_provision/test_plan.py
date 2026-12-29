@@ -88,7 +88,10 @@ def test_secrets_are_not_needed_for_stages_that_do_not_use_them(entry):
 def test_the_key_is_always_needed(entry):
     entry.set_value(SECTION, "server_1_key_filepath", "")
 
-    assert "server_1_key_filepath" in provision.get_missing_settings(server(), ["verify"])
+    assert "server_1_key" in provision.get_missing_settings(server(), ["verify"])
+
+    entry.set_value(SECTION, "server_1_key", "the key itself")
+    assert provision.get_missing_settings(server(), ["verify"]) == []
 
 
 ###########################################################

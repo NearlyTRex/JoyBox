@@ -35,6 +35,7 @@ def test_a_refused_port_is_closed(monkeypatch):
 
 def test_a_connection_never_exits_the_process(entry, monkeypatch):
     built = []
+    entry.set_value("UserData.Servers", "server_1_key", "the key itself")
     monkeypatch.setattr(provision, "ConnectionSSH", lambda **kwargs: built.append(kwargs) or kwargs)
     flags = provision.runoptions.RunFlags(exit_on_failure = True)
     provisioner = provision.Provisioner(server = server(), flags = flags)
@@ -45,6 +46,7 @@ def test_a_connection_never_exits_the_process(entry, monkeypatch):
     assert built[0]["login"].port == 22
     assert built[0]["login"].user == "deploy"
     assert built[0]["login"].key_filepath == "/home/deploy/.ssh/id_ed25519"
+    assert built[0]["login"].key_str == "the key itself"
     assert built[0]["flags"].exit_on_failure is False
     assert flags.exit_on_failure is True
 

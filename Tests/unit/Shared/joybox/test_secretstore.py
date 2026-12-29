@@ -149,6 +149,44 @@ def test_two_references_are_kept_apart(store):
 
 
 ###########################################################
+# References that lead to another item
+###########################################################
+
+KEY_REFERENCE = "op://Personal/abc123/private key?ssh-format=openssh"
+
+
+def hold(monkeypatch, fields):
+    asked = []
+
+    def run(cmd, **kwargs):
+        asked.append(cmd[-1])
+        return FakeResult(stdout = fields[cmd[-1]]) if cmd[-1] in fields else FakeResult(returncode = 1)
+    monkeypatch.setattr(secretstore, "get_secret_tool", lambda: "/usr/bin/op")
+    monkeypatch.setattr(secretstore.subprocess, "run", run)
+    return asked
+
+
+def test_a_field_can_hold_where_the_secret_is(monkeypatch):
+    asked = hold(monkeypatch, {REFERENCE: KEY_REFERENCE + "\n", KEY_REFERENCE: RESOLVED_SECRET})
+
+    assert secretstore.resolve_value(REFERENCE) == RESOLVED_SECRET
+    assert secretstore.resolve_value(REFERENCE) == RESOLVED_SECRET
+    assert asked == [REFERENCE, KEY_REFERENCE]
+
+
+@pytest.mark.parametrize("fields", [
+    {REFERENCE: KEY_REFERENCE},
+    {REFERENCE: KEY_REFERENCE, KEY_REFERENCE: REFERENCE},
+    {REFERENCE: REFERENCE},
+], ids = ["nothing there", "a circle", "itself"])
+def test_a_field_that_leads_nowhere_gets_nothing(monkeypatch, recorded_logs, fields):
+    asked = hold(monkeypatch, fields)
+
+    assert secretstore.resolve_value(REFERENCE) is None
+    assert len(asked) == 2
+
+
+###########################################################
 # When it cannot be resolved
 #
 # Every one of these has to end as nothing rather than as the reference

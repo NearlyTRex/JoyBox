@@ -65,10 +65,12 @@ def test_a_remote_environment_connects_to_the_server_entry(isolated_settings, bu
 def test_an_explicit_key_wins_over_the_server_entry(isolated_settings, built):
     configure_server(isolated_settings, 1)
     isolated_settings.set_value("UserData.Servers", "server_1_key_filepath", "/keys/entry")
+    isolated_settings.set_value("UserData.Servers", "server_1_key", "the key itself")
     runner.create_environment(
         constants.EnvironmentType.REMOTE_UBUNTU, server_index = 1, ssh_key_filepath = "/keys/explicit")
 
     assert built[0].kwargs["login"].key_filepath == "/keys/explicit"
+    assert built[0].kwargs["login"].key_str is None
 
 
 def test_a_remote_environment_without_a_server_index_uses_no_entry(isolated_settings, built):

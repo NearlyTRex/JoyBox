@@ -37,7 +37,7 @@ def creatable(monkeypatch, tmp_path):
     key.write_text(KEY + "\n")
     images = tmp_path / "images"
     images.mkdir()
-    (images / "noble-server-cloudimg-amd64.img").write_text("")
+    (images / "resolute-server-cloudimg-amd64.img").write_text("")
     seed_dir = tmp_path / "seed"
     monkeypatch.setattr(
         virtualmachine.fileops, "create_temporary_directory",
@@ -83,6 +83,14 @@ def test_the_seed_carries_the_key_and_the_name(creatable):
     assert KEY in (creatable.seed_dir / "user-data").read_text()
     assert "instance-id: %s" % NAME in (creatable.seed_dir / "meta-data").read_text()
     assert creatable.removed == [str(creatable.seed_dir)]
+
+
+def test_a_key_given_as_text_needs_no_file(creatable, monkeypatch):
+    monkeypatch.setattr(virtualmachine, "resolve_ssh_public_key", lambda key_file: pytest.fail("looked for a file"))
+
+    assert virtualmachine.create_vm(
+        NAME, access = virtualmachine.GuestAccess(ssh_key = "ssh-ed25519 AAAAtext"), image_dir = creatable.images)
+    assert "ssh-ed25519 AAAAtext" in (creatable.seed_dir / "user-data").read_text()
 
 
 def test_the_seed_holds_the_console_password_only_as_its_hash(creatable, monkeypatch):
@@ -227,7 +235,7 @@ def test_a_download_names_the_image_it_fetched(monkeypatch, tmp_path):
 
     assert virtualmachine.fetch_base_image(image_dir = str(tmp_path)) == virtualmachine.get_base_image(
         image_dir = str(tmp_path))
-    assert connection.ran("curl", "--proto =https", "https://cloud-images.ubuntu.com/noble/")
+    assert connection.ran("curl", "--proto =https", "https://cloud-images.ubuntu.com/resolute/")
 
 
 def test_the_local_connection_carries_the_flags():

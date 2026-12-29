@@ -102,6 +102,26 @@ def test_a_new_guest_gets_the_public_key_beside_the_entrys_key(guest, entry, mon
     assert created[0]["access"].ssh_key_file == str(key) + ".pub"
 
 
+def test_a_new_guest_gets_the_public_half_of_a_key_held_in_1password(guest, entry, monkeypatch):
+    entry.set_value(SECTION, "server_1_key", "the key itself")
+    monkeypatch.setattr(provision, "get_public_key_line", lambda key: "public half of " + key)
+    monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
+
+    assert build(World({"root": True})).run_vm() is True
+    created = [event[1] for event in guest if event[0] == "create"]
+    assert created[0]["access"].ssh_key == "public half of the key itself"
+
+
+def test_a_guest_is_not_built_for_a_key_that_is_not_one(guest, entry, monkeypatch, caplog):
+    entry.set_value(SECTION, "server_1_key", "garbage")
+    monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
+
+    assert build(World({})).run_vm() is False
+    assert guest == []
+    assert "server_1_key does not hold a private key" in caplog.text
+    assert "garbage" not in caplog.text
+
+
 def test_a_guest_that_never_answers_fails(guest, monkeypatch):
     clock = itertools.count(0, provision.BOOT_TIMEOUT_SECONDS + 1)
     monkeypatch.setattr(provision.time, "monotonic", lambda: next(clock))
