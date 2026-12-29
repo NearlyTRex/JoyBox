@@ -18,7 +18,7 @@ def test_a_key_only_account_is_locked_rather_than_passwordless():
     # An empty password field is not a login nobody can use, it is a login
     # that takes no password at all, which is a console anyone in the room
     # can walk up to.
-    _, seed = seed_for(password_hash = "", ssh_keys = ["ssh-ed25519 AAAA"])
+    _, seed = seed_for(password_hash = "", ssh_key = "ssh-ed25519 AAAA")
 
     assert seed["autoinstall"]["identity"]["password"] == autoinstall.LOCKED_PASSWORD
 
@@ -59,14 +59,14 @@ def test_the_password_hash_survives_unchanged():
 
 
 def test_an_ssh_key_reaches_the_account():
-    _, data = seed_for(ssh_keys = ["ssh-ed25519 AAAA homelab@example.test"])
+    _, data = seed_for(ssh_key = "ssh-ed25519 AAAA homelab@example.test")
     account = data["autoinstall"]["user-data"]["users"][0]
 
     assert account["ssh_authorized_keys"] == ["ssh-ed25519 AAAA homelab@example.test"]
 
 
 def test_an_account_without_a_key_declares_none():
-    _, data = seed_for(ssh_keys = [])
+    _, data = seed_for(ssh_key = None)
     account = data["autoinstall"]["user-data"]["users"][0]
 
     assert "ssh_authorized_keys" not in account

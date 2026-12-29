@@ -597,9 +597,15 @@ def _apply_coding_preset(backend, seed, reply):
         seed,
         dataclasses.replace(reply, num_ctx = reply.num_ctx or CODING_CONTEXT_TOKENS))
 
+# Bring up the tunnel to the configured Ollama server when it is what is down
+def _is_tunnel_ready():
+    return server.is_running() or not server.is_tunneled() or server.start_serve()
+
 # (backend, model) connected to the chosen service, the model defaulting to the first it offers;
 # None, logged, when it cannot connect, offers no models or does not offer the model
 def connect_backend(backend_kind, endpoint = None, api_key = "", model = None):
+    if backend_kind == BACKEND_OLLAMA and not endpoint and not _is_tunnel_ready():
+        return None
     backend = make_backend(backend_kind, endpoint, api_key, model)
     if not backend:
         return None

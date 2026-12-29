@@ -10,6 +10,7 @@ from joybox import hardware
 from joybox import logger
 from joybox import webrequests
 from joybox.ollama import server
+from joybox.ollama import tunnel
 from joybox.ollama import agents
 from joybox.ollama import catalog
 from joybox import prompts
@@ -383,9 +384,12 @@ def action_update():
     if not host:
         logger.log_error("Updating needs the server's SSH destination in [UserData.Autoinstall] autoinstall_ssh_host")
         return False
+    ssh_command = tunnel.get_ssh_command(host)
+    if not ssh_command:
+        return False
     before = get_server_version()
     logger.log_info("Updating ollama on %s (now %s)" % (host, before or "not answering"))
-    if command.run_returncode_command(["ssh", host, OLLAMA_INSTALL_COMMAND]) != 0:
+    if command.run_returncode_command(ssh_command + [OLLAMA_INSTALL_COMMAND]) != 0:
         logger.log_error("The ollama installer failed on %s" % host)
         return False
     for _ in range(30):

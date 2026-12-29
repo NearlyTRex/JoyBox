@@ -26,6 +26,20 @@ def test_update_reruns_the_installer_on_the_server(updating, recording_command):
     assert recording_command.only() == ["ssh", "testuser@llm", actions.OLLAMA_INSTALL_COMMAND]
 
 
+def test_update_logs_in_with_the_key_from_the_settings(updating, recording_command, monkeypatch):
+    monkeypatch.setattr(actions.tunnel, "get_ssh_command", lambda host: ["ssh", "-i", "key", host])
+
+    assert actions.action_update() is True
+    assert recording_command.only() == ["ssh", "-i", "key", "testuser@llm", actions.OLLAMA_INSTALL_COMMAND]
+
+
+def test_update_without_its_key_touches_nothing(updating, recording_command, monkeypatch):
+    monkeypatch.setattr(actions.tunnel, "get_ssh_command", lambda host: None)
+
+    assert actions.action_update() is False
+    assert recording_command.ran() is False
+
+
 def test_update_waits_for_the_server_to_answer_again(updating, recording_command):
     actions.action_update()
 

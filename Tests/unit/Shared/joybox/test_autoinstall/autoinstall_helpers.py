@@ -10,7 +10,7 @@ def complete_profile(**overrides):
         "username": "homelab",
         "hostname": "testbox",
         "password_hash": PASSWORD_HASH,
-        "ssh_keys": [],
+        "ssh_key": None,
     }
     profile.update(overrides)
     return profile

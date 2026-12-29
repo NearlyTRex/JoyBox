@@ -14,7 +14,11 @@ through an SSH tunnel: set `[UserData.Autoinstall] autoinstall_ssh_host` to its 
 destination (such as `user@192.168.1.15`), install the bootstrap's `ollama_tunnel` component, and
 point `ollama_api_base` at the tunnel's end, `http://localhost:11444` by default
 (`ollama_tunnel_port`). With an SSH host set, a `localhost` base is never taken for
-a local server, so nothing is started here when the tunnel is down.
+a local server, so no local ollama is started when the tunnel is down.
+
+With `[UserData.Autoinstall] autoinstall_ssh_key` set, a tunnel that is down is started: the
+server's key is read from 1Password into the login session's runtime directory, which is held in
+memory and emptied at logout. The first run after logging in therefore asks for 1Password.
 
 It detects GPU VRAM and system RAM (NVIDIA through `nvidia-smi`, then AMD and Intel
 Arc through the Linux DRM sysfs files, then `rocm-smi`; the card with the most VRAM

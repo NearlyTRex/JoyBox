@@ -27,7 +27,8 @@ you know it finished. The image would otherwise boot again and start the install
 boot_vm_image -n llm
 ```
 
-**3. Log in**, from another terminal:
+**3. Log in**, from another terminal, leaving out `-i` here and below if your key is in 1Password
+and its [SSH agent](../reference/configuration.md#a-key-that-stays-in-1password) is on:
 
 ```bash
 ssh -i ~/.ssh/joybox_autoinstall -p 2222 you@localhost

@@ -66,6 +66,26 @@ def test_the_tunnel_fails_rather_than_hangs_or_runs_without_forwards(isolated_se
     assert cmd[-1] == HOST
 
 
+def test_a_key_from_the_settings_is_waited_for_and_used_alone(isolated_settings):
+    tunnel, _ = make(isolated_settings)
+    isolated_settings.set_value("UserData.Autoinstall", "autoinstall_ssh_key", "the key itself")
+    unit = tunnel.build_unit()
+    cmd = exec_start(tunnel)
+
+    assert "ConditionPathExists=%t/joybox-llm-key\n" in unit
+    assert cmd[2:4] == ["-i", "%t/joybox-llm-key"]
+    assert "IdentitiesOnly=yes" in cmd and "IdentityAgent=none" in cmd
+    assert "the key itself" not in unit
+    assert tunnel.install()
+
+
+def test_without_one_ssh_picks_the_key(isolated_settings):
+    tunnel, _ = make(isolated_settings)
+
+    assert "ConditionPathExists" not in tunnel.build_unit()
+    assert "-i" not in exec_start(tunnel)
+
+
 def test_systemd_brings_the_tunnel_back(isolated_settings):
     unit = make(isolated_settings)[0].build_unit()
 

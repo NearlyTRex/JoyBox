@@ -1,10 +1,12 @@
 # Imports
+import io
 import os
 import pkgutil
 import subprocess
 import sys
 
 # Third-party imports
+import paramiko
 import pytest
 
 # Local imports
@@ -90,7 +92,7 @@ SEED_TIMEOUT_SECONDS = 60
 INI = """[UserData.Autoinstall]
 autoinstall_username = homelab
 autoinstall_hostname = llm
-autoinstall_ssh_keys = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA homelab@example.com
+autoinstall_ssh_key = %s
 autoinstall_packages = curl, git
 """
 
@@ -126,14 +128,21 @@ def incomplete_env(hermetic_env, tmp_path):
 
 
 @pytest.fixture
-def configured_env(hermetic_env, tmp_path):
+def key():
+    return paramiko.ECDSAKey.generate()
+
+
+@pytest.fixture
+def configured_env(hermetic_env, tmp_path, key):
+    text = io.StringIO()
+    key.write_private_key(text)
     with open(os.path.join(str(tmp_path), "JoyBox.ini"), "w", encoding = "utf-8") as handle:
-        handle.write(INI)
+        handle.write(INI % text.getvalue().strip().replace("\n", "\n    "))
     return env_with_home(hermetic_env, tmp_path)
 
 
 @pytest.mark.slow
-def test_a_seed_can_be_previewed_without_downloading_anything(repo_root, configured_env):
+def test_a_seed_can_be_previewed_without_downloading_anything(repo_root, configured_env, key):
     result = run_show_seed(repo_root, configured_env)
 
     assert result.returncode == 0
@@ -141,6 +150,9 @@ def test_a_seed_can_be_previewed_without_downloading_anything(repo_root, configu
     assert "homelab" in result.stdout
     assert "local-hostname: llm" in result.stdout
     assert "'%s'" % " git" not in result.stdout
+    assert "ecdsa-sha2-nistp256 " in result.stdout
+    assert key.get_base64() in "".join(result.stdout.split())
+    assert "PRIVATE" not in result.stdout + result.stderr
 
 
 @pytest.mark.slow

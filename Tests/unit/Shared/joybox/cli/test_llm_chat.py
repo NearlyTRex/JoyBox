@@ -51,6 +51,7 @@ class FakeStdin(io.StringIO):
 
 @pytest.fixture
 def tool(monkeypatch):
+    monkeypatch.setattr(llmchat.server, "is_running", lambda: True)
     state = {"backend": FakeBackend(), "errors": [], "made": [], "lines": [],
              "commands": []}
     monkeypatch.setattr(llm_chat.setup, "check_requirements", lambda: None)

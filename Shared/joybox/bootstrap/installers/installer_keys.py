@@ -89,8 +89,7 @@ class Keys(installer.Installer):
             logger.log_error(f"Failed to generate {path}")
             return False
         logger.log_info(
-            f"Add {path}.pub to [UserData.Autoinstall] autoinstall_ssh_keys and to each server's "
-            "authorized_keys so this machine can log in")
+            f"Add {path}.pub to each server's authorized_keys so this machine can log in")
         return True
 
     # Write or generate each missing key, leaving existing ones alone; False at the first failure

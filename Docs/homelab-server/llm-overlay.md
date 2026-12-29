@@ -73,6 +73,11 @@ after a dropped connection or a reboot:
 python3 bootstrap.py -a setup -t local_ubuntu --components ollama_tunnel
 ```
 
+With the server's key in 1Password ([`autoinstall_ssh_key`](autoinstall.md)), the tunnel waits
+after each login until `ollama_tool` or `llm_chat` is first run. That reads the key into your
+session's runtime directory, which is held in memory and emptied at logout, and starts the tunnel.
+Without that setting, `ssh` picks the key itself, so it needs one that works unattended.
+
 The API arrives on port 11444 here (`ollama_tunnel_port`; 11434 is left for a local ollama) and the
 helper on 11435. Then, in the project you are working on:
 
