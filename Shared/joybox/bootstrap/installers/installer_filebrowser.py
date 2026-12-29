@@ -13,7 +13,8 @@ from . import installer_dockerapp
 # Docker compose template
 #
 # Login throttling is keyed by client IP, read from X-Forwarded-For, which Tailscale
-# always overwrites.
+# always overwrites. It arrives through Docker's own gateway, an address in the ranges
+# Docker gives its networks.
 #
 # Public is the one place it can write. The rest of the locker is there to look
 # at and download from: mounted read-only, with an empty directory over the
@@ -50,8 +51,6 @@ configs:
   config:
     content: |
       server:
-        port: 80
-        externalUrl: "https://${FILEBROWSER_HOST}:${FILEBROWSER_PORT_TAILNET}"
         disableUpdateCheck: true
         sources:
           - path: /srv
@@ -68,13 +67,17 @@ configs:
                 - folderPath: "/"
                   viewable: true
       http:
-        trustedHeaders:
-          - X-Forwarded-For
+        port: 80
+        externalUrl: "https://${FILEBROWSER_HOST}:${FILEBROWSER_PORT_TAILNET}"
+        trustProxyHeaders: true
+        trustedProxies:
+          - 172.16.0.0/12
+          - 192.168.0.0/16
       auth:
-        adminUsername: "${FILEBROWSER_ADMIN_USER}"
         methods:
           password:
             enabled: true
+            adminUsername: "${FILEBROWSER_ADMIN_USER}"
             minLength: 12
             signup: false
             enforcedOtp: true

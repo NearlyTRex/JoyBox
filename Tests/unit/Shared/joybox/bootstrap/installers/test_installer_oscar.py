@@ -45,6 +45,10 @@ def compose():
     return yaml.safe_load(installer_oscar.DOCKER_COMPOSE_TEMPLATE)
 
 
+def test_the_web_api_is_off():
+    assert compose()["services"]["oscar"]["environment"]["WEBAPI_ENABLED"] == "false"
+
+
 def test_clients_are_sent_to_the_tailnet_name(isolated_settings):
     connection = RecordingConnection(command_output = {"tailscale status": TAILNET_STATUS, "-X POST": "201"})
     oscar = build_oscar(connection)

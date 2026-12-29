@@ -103,7 +103,7 @@ class FitLog(installer_dockerapp.DockerAppInstaller):
             return False
         if self.login_user and self.login_pass and not self.login_totp_secret:
             logger.log_error("fitlog_totp_secret is missing; FitLog asks for an authenticator code at every login")
-            logger.log_error("Make one as Docs/remote-server/services.md#fitlog explains, and re-run")
+            logger.log_error(f"Set it in {settings.get_settings_file()} as Docs/remote-server/services.md#fitlog explains, and re-run")
             return False
         return True
 

@@ -26,19 +26,19 @@ docker_images = {}
 # "userns-remap" those files are owned by an offset uid the SSH user cannot
 # read, so archiving has to happen inside a container.
 docker_images["_backup"] = {
-    "BACKUP_HELPER_IMAGE": "alpine:3.22"
+    "BACKUP_HELPER_IMAGE": "alpine:3.25"
 }
 
 # Audiobookshelf
 docker_images["audiobookshelf"] = {
-    "AUDIOBOOKSHELF_IMAGE": "advplyr/audiobookshelf:2.36.0"
+    "AUDIOBOOKSHELF_IMAGE": "advplyr/audiobookshelf:3.0.1"
 }
 
 # FileBrowser
 # FileBrowser Quantum, the maintained fork; the original was archived in 2026.
 # The full image rather than -slim, for its ffmpeg and PDF thumbnails.
 docker_images["filebrowser"] = {
-    "FILEBROWSER_IMAGE": "gtstef/filebrowser:1.5.8-stable"
+    "FILEBROWSER_IMAGE": "gtstef/filebrowser:2.1.1-stable"
 }
 
 # FitLog
@@ -49,20 +49,20 @@ docker_images["fitlog"] = {
 
 # Kanboard
 docker_images["kanboard"] = {
-    "KANBOARD_IMAGE": "kanboard/kanboard:v1.2.54"
+    "KANBOARD_IMAGE": "kanboard/kanboard:v1.2.60"
 }
 
 # Open OSCAR Server
 # Built from source: upstream publishes no container image. OSCAR_VERSION is the
 # git tag to build, so it is the pin that actually matters here.
 docker_images["oscar"] = {
-    "OSCAR_VERSION": "v0.24.0",
-    "OSCAR_BUILDER_IMAGE": "golang:1.26.2-alpine",
-    "OSCAR_RUNTIME_IMAGE": "alpine:3.22",
+    "OSCAR_VERSION": "v0.25.0",
+    "OSCAR_BUILDER_IMAGE": "golang:1.27-alpine",
+    "OSCAR_RUNTIME_IMAGE": "alpine:3.25",
     "OSCAR_ECHO_IMAGE": "python:3.14-alpine"
 }
 
 # Navidrome
 docker_images["navidrome"] = {
-    "NAVIDROME_IMAGE": "deluan/navidrome:0.64.0"
+    "NAVIDROME_IMAGE": "navidrome/navidrome:0.66.0"
 }
