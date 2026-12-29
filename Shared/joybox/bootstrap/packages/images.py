@@ -59,7 +59,7 @@ docker_images["oscar"] = {
     "OSCAR_VERSION": "v0.25.0",
     "OSCAR_BUILDER_IMAGE": "golang:1.27-alpine",
     "OSCAR_RUNTIME_IMAGE": "alpine:3.25",
-    "OSCAR_ECHO_IMAGE": "python:3.14-alpine"
+    "OSCAR_ECHO_IMAGE": "python:3.15-alpine"
 }
 
 # Navidrome
