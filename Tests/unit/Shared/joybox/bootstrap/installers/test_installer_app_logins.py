@@ -92,7 +92,7 @@ SHORT_ADMIN_PASS = "elevenchars"
 def set_filebrowser_admin(isolated_settings, user = "admin", admin_pass = ADMIN_PASS, totp_secret = TOTP_SECRET):
     isolated_settings.set_value("UserData.FileBrowser", "filebrowser_admin_user", user)
     isolated_settings.set_value("UserData.FileBrowser", "filebrowser_admin_pass", admin_pass)
-    isolated_settings.set_value("UserData.FileBrowser", "filebrowser_totp_secret", totp_secret)
+    isolated_settings.set_value("UserData.FileBrowser", "filebrowser_totp_encryption_key", totp_secret)
 
 
 def test_filebrowser_takes_its_admin_from_the_ini(isolated_settings):
@@ -130,7 +130,7 @@ def test_filebrowser_needs_a_full_size_totp_key(isolated_settings, secret):
 
 @pytest.mark.parametrize("size", [16, 24, 32])
 def test_filebrowser_takes_each_key_size_it_uses_as_given(size):
-    assert installer_filebrowser.is_totp_secret(base64.b64encode(b"x" * size).decode())
+    assert installer_filebrowser.is_totp_encryption_key(base64.b64encode(b"x" * size).decode())
 
 
 @pytest.mark.parametrize("user", ['ad"min', "ad min", "ad\\min", "admin:"])
@@ -206,7 +206,17 @@ def test_kanboard_waits_for_a_healthy_container(isolated_settings):
 # FitLog
 ###########################################################
 
-CREATED = "Warning: Password input may be echoed.\nCreated user 'pam'.\nOr enter this key manually: ABC\nexit=0"
+CREATED = "Warning: Password input may be echoed.\nCreated user 'pam'.\nexit=0"
+EXISTS = "error: A user already exists; use reset-password\nexit=1"
+FITLOG_SECRET = base64.b32encode(bytes(range(20))).decode()
+FITLOG_ANSWERS = f"{app_dir('fitlog')}/.login-answers"
+
+
+@pytest.fixture
+def fitlog_login(isolated_settings):
+    isolated_settings.set_value("UserData.FitLog", "fitlog_user", "pam")
+    isolated_settings.set_value("UserData.FitLog", "fitlog_pass", "a long password")
+    isolated_settings.set_value("UserData.FitLog", "fitlog_totp_secret", FITLOG_SECRET)
 
 
 def test_fitlog_without_a_login_only_explains(isolated_settings):
@@ -215,51 +225,47 @@ def test_fitlog_without_a_login_only_explains(isolated_settings):
     assert not connection.ran("docker exec")
 
 
-def test_fitlog_creates_the_login_from_a_private_file(isolated_settings, capsys):
-    isolated_settings.set_value("UserData.FitLog", "fitlog_user", "pam")
-    isolated_settings.set_value("UserData.FitLog", "fitlog_pass", "a long password")
-    fitlog, connection = make(installers.FitLog, command_output = {"user create": CREATED})
-    password_path = f"{app_dir('fitlog')}/.login-password"
+def test_fitlog_creates_the_login_from_a_private_file(fitlog_login):
+    fitlog, connection = make(installers.FitLog, command_output = {"sh create pam": CREATED})
 
     assert fitlog.post_install()
-    assert connection.written(password_path) == "a long password\na long password\n"
-    assert connection.ran("docker exec -i fitlog fitlog user create", "pam", password_path)
-    assert password_path in connection.removed_paths
-    assert "enter this key manually: ABC" in capsys.readouterr().out
+    assert connection.written(FITLOG_ANSWERS) == f"a long password\na long password\n{FITLOG_SECRET}\n"
+    assert connection.ran("docker exec -i fitlog fitlog user", "--totp-secret", f"sh create pam {FITLOG_ANSWERS}")
+    assert FITLOG_ANSWERS in connection.removed_paths
+    assert not connection.ran("reset-totp")
 
 
-def test_fitlog_leaves_an_existing_login_alone(isolated_settings):
-    isolated_settings.set_value("UserData.FitLog", "fitlog_user", "pam")
-    isolated_settings.set_value("UserData.FitLog", "fitlog_pass", "a long password")
-    fitlog, _ = make(installers.FitLog, command_output = {
-        "user create": "error: A user already exists; use reset-password\nexit=1"})
+def test_fitlog_gives_an_existing_login_the_configured_secret(fitlog_login):
+    fitlog, connection = make(installers.FitLog, command_output = {
+        "sh create pam": EXISTS, "sh reset-totp pam": "Authenticator changed\nexit=0"})
+
     assert fitlog.post_install()
+    assert [contents for path, contents in connection.write_log if path == FITLOG_ANSWERS][-1] == f"{FITLOG_SECRET}\n"
 
 
-def test_fitlog_reports_a_failed_login(isolated_settings):
-    isolated_settings.set_value("UserData.FitLog", "fitlog_user", "pam")
-    isolated_settings.set_value("UserData.FitLog", "fitlog_pass", "short")
-    fitlog, _ = make(installers.FitLog, command_output = {
-        "user create": "error: Password must be at least 12 characters\nexit=1"})
+@pytest.mark.parametrize("output", [
+    {"sh create pam": "error: Password must be at least 12 characters\nexit=1"},
+    {"sh create pam": EXISTS, "sh reset-totp pam": "error: No user named 'pam'\nexit=1"},
+])
+def test_fitlog_reports_a_failed_login(fitlog_login, output, caplog):
+    fitlog, connection = make(installers.FitLog, command_output = output)
+
     assert not fitlog.post_install()
-
-
-@pytest.fixture
-def fitlog_login(isolated_settings):
-    isolated_settings.set_value("UserData.FitLog", "fitlog_user", "pam")
-    isolated_settings.set_value("UserData.FitLog", "fitlog_pass", "a long password")
+    assert "error: " in caplog.text
+    assert FITLOG_SECRET not in caplog.text
+    assert FITLOG_ANSWERS in connection.removed_paths
 
 
 def test_fitlog_waits_for_a_healthy_container(fitlog_login):
     fitlog, connection = make(installers.FitLog, return_codes = {"sh -c": 1})
     assert not fitlog.post_install()
-    assert not connection.ran("user create")
+    assert not connection.ran("fitlog user")
 
 
-def test_fitlog_reports_an_unstaged_password(fitlog_login):
+def test_fitlog_reports_unstaged_answers(fitlog_login):
     fitlog, connection = make(installers.FitLog, return_codes = {"install -m 600": 1})
     assert not fitlog.post_install()
-    assert not connection.ran("user create")
+    assert not connection.ran("fitlog user")
 
 
 ###########################################################

@@ -105,7 +105,7 @@ ini_defaults["UserData.FileBrowser"]["filebrowser_user_root"] = "/mnt/public"
 ini_defaults["UserData.FileBrowser"]["filebrowser_locker_root"] = "/mnt/storage"
 ini_defaults["UserData.FileBrowser"]["filebrowser_admin_user"] = get_secret_reference("UserData.FileBrowser", "filebrowser_admin_user")
 ini_defaults["UserData.FileBrowser"]["filebrowser_admin_pass"] = get_secret_reference("UserData.FileBrowser", "filebrowser_admin_pass")
-ini_defaults["UserData.FileBrowser"]["filebrowser_totp_secret"] = get_secret_reference("UserData.FileBrowser", "filebrowser_totp_secret")
+ini_defaults["UserData.FileBrowser"]["filebrowser_totp_encryption_key"] = get_secret_reference("UserData.FileBrowser", "filebrowser_totp_encryption_key")
 
 # UserData.Streaming
 ini_defaults["UserData.Streaming"] = {}
@@ -128,6 +128,7 @@ ini_defaults["UserData.FitLog"]["fitlog_pull_minutes"] = "10"
 ini_defaults["UserData.FitLog"]["fitlog_catalog_branch"] = "main"
 ini_defaults["UserData.FitLog"]["fitlog_user"] = get_secret_reference("UserData.FitLog", "fitlog_user")
 ini_defaults["UserData.FitLog"]["fitlog_pass"] = get_secret_reference("UserData.FitLog", "fitlog_pass")
+ini_defaults["UserData.FitLog"]["fitlog_totp_secret"] = get_secret_reference("UserData.FitLog", "fitlog_totp_secret")
 
 # UserData.Nightly
 # The jobs bootstrap's nightly component runs on this computer; empty genres skip the downloads

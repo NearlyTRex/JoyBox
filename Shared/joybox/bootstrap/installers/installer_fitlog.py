@@ -73,6 +73,10 @@ class FitLog(installer_dockerapp.DockerAppInstaller):
             default_value = "", throw_exception = False)
         self.login_pass = settings.get_value("UserData.FitLog", "fitlog_pass",
             default_value = "", throw_exception = False)
+        self.login_totp_secret = ""
+        if self.login_user and self.login_pass:
+            self.login_totp_secret = (settings.get_value("UserData.FitLog", "fitlog_totp_secret",
+                throw_exception = False) or "").strip()
 
         # Backup
         # The SQLite database: food log, workout plans, settings and the login.
@@ -93,8 +97,18 @@ class FitLog(installer_dockerapp.DockerAppInstaller):
                 default_value = "10", throw_exception = False)
         }
 
+    # The base checks, plus an authenticator secret for a configured login
+    def check_required_settings(self):
+        if not super().check_required_settings():
+            return False
+        if self.login_user and self.login_pass and not self.login_totp_secret:
+            logger.log_error("fitlog_totp_secret is missing; FitLog asks for an authenticator code at every login")
+            logger.log_error("Make one as Docs/remote-server/services.md#fitlog explains, and re-run")
+            return False
+        return True
+
     # Create the configured FitLog login through the app's CLI once it is healthy;
-    # skipped when no login is set, and kept when one already exists
+    # skipped when no login is set
     def post_install(self):
 
         # Without a login in the ini, it is created by hand
@@ -110,31 +124,29 @@ class FitLog(installer_dockerapp.DockerAppInstaller):
             return False
         return self._create_login()
 
-    # Run the app's user-create CLI with the configured login and report the
-    # outcome; an existing login is kept
+    # Create the configured login; an existing one keeps its password and takes the
+    # configured authenticator secret
     def _create_login(self):
-
-        # The CLI reads the password and its confirmation from stdin
         logger.log_info(f"Creating the FitLog login for {self.login_user}")
-        password_path = f"{self.get_app_dir()}/.login-password"
-        if not self.write_secret_file(password_path, f"{self.login_pass}\n{self.login_pass}\n"):
-            logger.log_error("Unable to stage the FitLog password")
-            return False
-        output = self.connection.run_output(["sh", "-c",
-            'docker exec -i fitlog fitlog user create "$1" < "$2" 2>&1; echo "exit=$?"',
-            "sh", self.login_user, password_path])
-        self.connection.remove_file_or_directory(password_path)
-
-        # Only one login exists, and its password is not reset on later deploys
+        output = self._run_user_command("create", [self.login_pass, self.login_pass, self.login_totp_secret])
         if "A user already exists" in output:
-            logger.log_info("FitLog already has its login; change it with fitlog user reset-password")
-            return True
-        if "Created user" not in output:
-            logger.log_error("Unable to create the FitLog login:")
+            logger.log_info("FitLog already has its login; change its password with fitlog user reset-password")
+            output = self._run_user_command("reset-totp", [self.login_totp_secret])
+        if "exit=0" not in output:
+            logger.log_error("Unable to set up the FitLog login:")
             logger.log_error(output)
             return False
-
-        # The authenticator secret goes to the console only, never the log files
-        logger.log_info("FitLog login created. Enroll it in an authenticator app now; it is shown once:")
-        logger.log_output(output[output.index("Created user"):output.rindex("exit=")] + "\n")
+        logger.log_info("FitLog login is ready, with the authenticator secret from fitlog_totp_secret")
         return True
+
+    # Run one of the app's user commands with the answers to its prompts, which it reads
+    # from stdin; its output, ending in its exit code
+    def _run_user_command(self, action, answers):
+        answers_path = f"{self.get_app_dir()}/.login-answers"
+        if not self.write_secret_file(answers_path, "".join(f"{answer}\n" for answer in answers)):
+            return "Unable to stage the answers"
+        output = self.connection.run_output(["sh", "-c",
+            'docker exec -i fitlog fitlog user "$1" "$2" --totp-secret < "$3" 2>&1; echo "exit=$?"',
+            "sh", action, self.login_user, answers_path])
+        self.connection.remove_file_or_directory(answers_path)
+        return output or ""
