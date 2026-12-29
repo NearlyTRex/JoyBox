@@ -1,7 +1,9 @@
 # Imports
 import dataclasses
+import io
 
 # Third-party imports
+import paramiko
 import pytest
 
 # Local imports
@@ -173,6 +175,16 @@ def test_key_text_is_loaded_without_a_file(monkeypatch):
     key_module(monkeypatch, "RSAKey", from_path = lambda path: ("sniffed", path))
 
     assert sshsession._load_private_key(key_str = "PEM") == ("RSAKey", "PEM")
+
+
+def test_the_public_half_comes_from_the_private_key():
+    key = paramiko.ECDSAKey.generate()
+    text = io.StringIO()
+    key.write_private_key(text)
+
+    line = sshsession.get_public_key_line(text.getvalue().strip())
+
+    assert line == "ecdsa-sha2-nistp256 " + key.get_base64()
 
 
 def test_an_unreadable_key_names_every_attempt(monkeypatch):

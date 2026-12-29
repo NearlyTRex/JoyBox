@@ -37,7 +37,7 @@ DEFAULT_NAME = "joybox-test"
 DEFAULT_MEMORY = 4096
 DEFAULT_VCPUS = 2
 DEFAULT_DISK_SIZE = 20
-DEFAULT_RELEASE = "noble"
+DEFAULT_RELEASE = "resolute"
 DEFAULT_OS_VARIANT = "ubuntu22.04"
 DEFAULT_NETWORK = "default"
 
@@ -57,11 +57,13 @@ class GuestShape:
     release: str = DEFAULT_RELEASE
     os_variant: str = DEFAULT_OS_VARIANT
 
-# Who gets into a new guest: the public key to authorise for root, found when None, and the console password
+# Who gets into a new guest: the public key to authorise for root, as text or a file, looked
+# for when neither is given, and the console password
 @dataclasses.dataclass(frozen = True)
 class GuestAccess:
     ssh_key_file: str | None = None
     console_password: str = dataclasses.field(default = "joybox", repr = False)
+    ssh_key: str | None = None
 
 # The libvirt network a guest joins, and the address reserved for it there, if any
 @dataclasses.dataclass(frozen = True)
@@ -480,23 +482,22 @@ def can_create_vm(vm_name, flags = runoptions.CallFlags()):
 
 # The SSH public key to authorise and the console password hash; (None, None) when either is unavailable
 def _read_guest_credentials(access, flags):
-
-    # Find the key to authorise
-    ssh_public_key_file = resolve_ssh_public_key(access.ssh_key_file)
-    if not ssh_public_key_file:
-        logger.log_error("No SSH public key found")
-        logger.log_error("Generate one with: ssh-keygen -t ed25519")
-        return None, None
-    ssh_public_key = serialization.read_text_file(
-        src = ssh_public_key_file,
-        flags = flags)
+    ssh_public_key = access.ssh_key or _read_ssh_public_key(access.ssh_key_file, flags)
     if not ssh_public_key:
         return None, None
-    ssh_public_key = ssh_public_key.strip()
     console_password_hash = hash_console_password(access.console_password, flags = flags)
     if not console_password_hash:
         return None, None
     return ssh_public_key, console_password_hash
+
+# The public key in a file, or in the usual one when None; None, logged, when there is none
+def _read_ssh_public_key(key_file, flags):
+    ssh_public_key_file = resolve_ssh_public_key(key_file)
+    if not ssh_public_key_file:
+        logger.log_error("No SSH public key found")
+        logger.log_error("Generate one with: ssh-keygen -t ed25519")
+        return None
+    return (serialization.read_text_file(src = ssh_public_key_file, flags = flags) or "").strip()
 
 # Write the cloud-init user-data and meta-data into seed_dir; their paths, or None when one cannot be written
 def _write_seed_files(seed_dir, vm_name, ssh_public_key, console_password_hash, flags):

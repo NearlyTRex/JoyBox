@@ -140,6 +140,9 @@ A secret is fetched the first time its field is read and kept in memory for that
 field read in a loop prompts once rather than every time. Fields that are never read are never
 fetched, so one command does not unlock the whole file.
 
+A field can hold a reference to another item instead of the secret, and JoyBox follows it, once.
+That is how [a server's SSH key](configuration.md#a-key-that-stays-in-1password) is found.
+
 A reference that cannot be resolved — tool missing, vault locked, item renamed — reads as
 **nothing**, with an error naming the reference. It deliberately does not fall back to the
 reference string: a passphrase of `op://...` would encrypt an archive to a value nobody knows

@@ -36,7 +36,7 @@ def create_environment(
 
         # An explicit key wins over whatever the server entry carries
         if ssh_key_filepath:
-            login = dataclasses.replace(login, key_filepath = ssh_key_filepath)
+            login = dataclasses.replace(login, key_filepath = ssh_key_filepath, key_str = None)
         environment_options["login"] = login
 
     # Environment

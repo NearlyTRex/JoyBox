@@ -78,7 +78,8 @@ server_0_storage_host = op://Personal/JoyBox/UserData.Servers/server_0_storage_h
 server_0_storage_pass = op://Personal/JoyBox/UserData.Servers/server_0_storage_pass
 ```
 
-Order the server with `~/.ssh/id_ed25519.pub` as its root key. If you have no
+Order the server with `~/.ssh/id_ed25519.pub` as its root key, or use a
+[key that stays in 1Password](../reference/configuration.md#a-key-that-stays-in-1password). If you have no
 Storage Box, make the `storage` and `files` fields empty. The fields are described in
 [Configuration](../reference/configuration.md#provisioning); keep the passwords in 1Password with
 [Secrets](../reference/secrets.md).

@@ -34,13 +34,16 @@ Add the guest as its own server entry next to the real one:
 server_1_host = 192.168.122.10
 server_1_port = 22
 server_1_user = <you>
-server_1_key_filepath = $HOME/.ssh/id_ed25519
+server_1_key = op://Personal/JoyBox/UserData.Servers/server_1_key
 server_1_vm = joybox-test
 server_1_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_1_tailscale_auth_key
 ```
 
 - `server_1_vm` is what makes this entry a test guest: the `vm` stage builds or starts
   `joybox-test`.
+- `server_1_key` is a [key that stays in 1Password](../reference/configuration.md#a-key-that-stays-in-1password);
+  a new guest is given its public half. To use a file instead, leave it empty and set
+  `server_1_key_filepath`.
 - `192.168.122.10` is reserved for the guest's fixed MAC on libvirt's default network, so
   it survives rebuilds and reverts and the entry never needs editing.
 - The guest joins the tailnet as `joybox-test`, beside the real server rather than in place of it, so
@@ -98,7 +101,7 @@ lists yours). If it is missing, add it and log in again:
 sudo usermod -aG libvirt "$USER"
 ```
 
-You also need an SSH keypair. If `~/.ssh/id_ed25519` does not exist:
+Without a `server_1_key`, you also need an SSH keypair. If `~/.ssh/id_ed25519` does not exist:
 
 ```bash
 ssh-keygen -t ed25519

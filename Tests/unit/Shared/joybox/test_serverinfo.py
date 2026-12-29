@@ -142,6 +142,35 @@ def test_the_ssh_login_carries_every_field(server):
 
 
 ###########################################################
+# A key kept off this machine
+###########################################################
+
+def build_key(kind):
+    return f"-----BEGIN {kind}-----\nnot a key\n-----END {kind}-----"
+
+
+def test_a_key_in_the_entry_goes_into_the_login(server):
+    key = build_key("OPENSSH PRIVATE " + "KEY")
+    server.set_value(SECTION, "server_0_key", key)
+    info = serverinfo.ServerInfo(0)
+
+    assert info.get_ssh_login().key_str == info.get_key() == key
+    assert info.get_key_name() == "server_0_key"
+
+
+def test_a_key_file_goes_by_its_path(server):
+    assert serverinfo.ServerInfo(0).get_key_name() == "/home/deploy/.ssh/id_ed25519"
+
+
+def test_a_key_in_a_format_ssh_does_not_read_says_how_to_ask_for_another(server, caplog):
+    server.set_value(SECTION, "server_0_key", build_key("PRIVATE " + "KEY"))
+
+    assert serverinfo.ServerInfo(0).get_key() is None
+    assert "?ssh-format=openssh" in caplog.text
+    assert "not a key" not in caplog.text
+
+
+###########################################################
 # Building a connection
 ###########################################################
 

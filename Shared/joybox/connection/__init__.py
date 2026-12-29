@@ -10,6 +10,7 @@ from joybox.connection.sshlibrary import (
     get_paramiko,
     get_ssh_errors)
 from joybox.connection.sshsession import (
+    get_public_key_line,
     RememberNewHostKeyPolicy,
     SharedClient,
     SshLogin,
@@ -26,6 +27,7 @@ __all__ = [
     "ConnectionSession",
     "ConnectionSSH",
     "get_paramiko",
+    "get_public_key_line",
     "get_ssh_errors",
     "HostOperations",
     "RememberNewHostKeyPolicy",

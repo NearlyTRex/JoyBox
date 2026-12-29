@@ -27,6 +27,11 @@ def _load_private_key(filepath = None, key_str = None):
             attempts.append("%s: %s" % (key_class.__name__, e))
     raise ValueError("Could not load SSH private key (%s)" % "; ".join(attempts))
 
+# The public half of a private key given as text, as a line for authorized_keys
+def get_public_key_line(key_str):
+    key = _load_private_key(key_str = key_str)
+    return "%s %s" % (key.get_name(), key.get_base64())
+
 # Trust and remember a server's key the first time, as StrictHostKeyChecking=
 # accept-new does; paramiko refuses a later different key, since the known
 # keys are loaded before connecting

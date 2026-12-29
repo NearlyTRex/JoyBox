@@ -56,7 +56,7 @@ Actions:
 |--------|-------------|
 | `-a, --address <address>` | `create`: address reserved for the guest on the libvirt network. Default: `192.168.122.10`. |
 | `-k, --ssh_key <ssh_key>` | `create`: SSH public key file to authorise for root; `~/.ssh/id_ed25519.pub` or `id_rsa.pub` when omitted. |
-| `--release <release>` | `create`: Ubuntu release codename of the cloud image, e.g. `noble`. Default: `noble`. |
+| `--release <release>` | `create`: Ubuntu release codename of the cloud image, e.g. `resolute`. Default: `resolute`. |
 | `--memory <memory>` | `create`: memory in MB. Default: `4096`. |
 | `--vcpus <vcpus>` | `create`: processor count. Default: `2`. |
 | `--disk_size <disk_size>` | `create`: disk size in GB. Default: `20`. |

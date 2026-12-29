@@ -68,6 +68,41 @@ server_0_key_filepath = /home/you/.ssh/id_ed25519
 deploy connects **before** running `init_sshd.sh`, which disables password auth.
 Any key type works — ed25519, ECDSA or RSA. `-k` overrides it for a single run.
 
+### A key that stays in 1Password
+
+`server_N_key` is the key itself rather than a path, and is used before the file, so no copy of the
+key has to be on your computer. JoyBox reads it into memory for each run, once 1Password is
+unlocked. The line is the same on every machine:
+
+```ini
+server_0_key_filepath =
+server_0_key = op://Personal/JoyBox/UserData.Servers/server_0_key
+```
+
+1Password keeps SSH keys in **SSH Key** items of their own, so that field of the JoyBox item holds
+where the key is instead:
+
+```text
+op://Personal/<item id>/private key?ssh-format=openssh
+```
+
+`op item list --categories "SSH Key"` shows the id. The ending matters: without it 1Password gives a
+format that SSH does not read. To change keys, change that one field. If you use a key file, make
+`server_0_key` empty.
+
+For `ssh` in a terminal, turn on **1Password → Settings → Developer → Use the SSH agent**. The key
+then never leaves the app, which asks you before each use. Save the *public* key to a file, which
+picks the key to use, and name both in `~/.ssh/config`:
+
+```text
+Host joybox-server
+    HostName 203.0.113.10
+    User deploy
+    IdentityFile ~/.ssh/joybox_server.pub
+    IdentitiesOnly yes
+    IdentityAgent ~/.1password/agent.sock
+```
+
 ## Provisioning
 
 ```ini
