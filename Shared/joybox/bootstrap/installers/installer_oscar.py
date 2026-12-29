@@ -19,9 +19,9 @@ PASSWORD_LENGTHS = range(4, 17)
 # git tag. The sqlite driver is pure Go (modernc.org/sqlite), so the binary can
 # be built without cgo and shipped on a bare runtime image.
 DOCKERFILE_TEMPLATE = """
-ARG OSCAR_BUILDER_IMAGE=golang:1.27-alpine
-ARG OSCAR_RUNTIME_IMAGE=alpine:3.25
-ARG OSCAR_ECHO_IMAGE=python:3.14-alpine
+ARG OSCAR_BUILDER_IMAGE
+ARG OSCAR_RUNTIME_IMAGE
+ARG OSCAR_ECHO_IMAGE
 
 FROM ${OSCAR_BUILDER_IMAGE} AS builder
 ARG OSCAR_VERSION
@@ -57,8 +57,11 @@ services:
       context: .
       dockerfile: Dockerfile
       target: server
-      args:
+
+      # Each target needs every image named, even those it does not use
+      args: &images
         OSCAR_BUILDER_IMAGE: ${OSCAR_BUILDER_IMAGE}
+        OSCAR_ECHO_IMAGE: ${OSCAR_ECHO_IMAGE}
         OSCAR_RUNTIME_IMAGE: ${OSCAR_RUNTIME_IMAGE}
         OSCAR_VERSION: ${OSCAR_VERSION}
     container_name: oscar
@@ -113,8 +116,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: echo
-      args:
-        OSCAR_ECHO_IMAGE: ${OSCAR_ECHO_IMAGE}
+      args: *images
     container_name: oscar_echo
     restart: always
 

@@ -14,15 +14,15 @@ concurrency:
 jobs:
   python:
     name: Python
-    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@4bcb85e6203f80865d6c513e006b60c9c70c86a1 # v0.2.38
+    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@035ac3ccfb60957cd1ae5ed8185d054a904dbdc5 # v0.2.43
     permissions:
       contents: read
     with:
       # The suite's pytest.ini lives in Tests/, but the rootdir must stay the
       # repository for the shell plugins; integration tests need programs
-      # outside the process and stay local. A file's tests share a worker, so
-      # its module fixtures are built once. Every Lua statement is run by the
-      # tests, in lupa runtimes standing in for WirePlumber
+      # outside the process and stay local, but for the server apps below. A
+      # file's tests share a worker, so its module fixtures are built once. Every
+      # Lua statement is run by the tests, in lupa runtimes standing in for WirePlumber
       test-command: >-
         pytest -q -c Tests/pytest.ini --rootdir=. -n auto --dist loadfile Tests/unit
         --lua-cov-source Bootstrap/wireplumber --lua-cov-fail-under 100
@@ -33,10 +33,21 @@ jobs:
       shell-coverage-fail-under: "100"
       shell-coverage-branch: true
       shell-sandbox: true
+      # Installs and starts every server app, creating its logins, when a change touches one
+      integration-command: >-
+        JOYBOX_START_APPS=1 pytest -q -c Tests/pytest.ini --rootdir=. -n 3
+        Tests/integration/Shared/joybox/bootstrap/installers -k installs_and_answers
+      integration-paths: |
+        .github/workflows/ci.yml
+        requirements-dev.txt
+        Shared/joybox/aimecho.py
+        Shared/joybox/bootstrap/installers/
+        Shared/joybox/bootstrap/packages/images.py
+        Tests/integration/Shared/joybox/bootstrap/installers/
 
   lint:
     name: Lint
-    uses: NearlyTRex/Workflows/.github/workflows/lint.yml@4bcb85e6203f80865d6c513e006b60c9c70c86a1 # v0.2.38
+    uses: NearlyTRex/Workflows/.github/workflows/lint.yml@035ac3ccfb60957cd1ae5ed8185d054a904dbdc5 # v0.2.43
     permissions:
       contents: read
     with:
@@ -47,7 +58,7 @@ jobs:
     name: CI Passed
     needs: [python, lint]
     if: always()
-    uses: NearlyTRex/Workflows/.github/workflows/checks-passed.yml@4bcb85e6203f80865d6c513e006b60c9c70c86a1 # v0.2.38
+    uses: NearlyTRex/Workflows/.github/workflows/checks-passed.yml@035ac3ccfb60957cd1ae5ed8185d054a904dbdc5 # v0.2.43
     permissions:
       contents: read
     with:

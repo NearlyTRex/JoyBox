@@ -112,7 +112,8 @@ Things worth knowing:
 - **Never write an image tag into the compose template.** Add the pin to
   `packages/images.py` under the app name and reference it as `${MYAPP_IMAGE}`; the base class
   appends it to the app's `.env`. The compose template is written verbatim, so the only
-  substitution mechanism is the env file.
+  substitution mechanism is the env file. Say where its new versions are listed in
+  `imageupdates.py`, so the weekly update finds them.
 - **Ports**: publish on `127.0.0.1` only. `port_local` is that port, and `port_tailnet` the one
   Tailscale serves it on; both are required. `tailnet_protocol = "tcp"` serves something that is not
   HTTP. Pick a tailnet port no other service uses, and allow it in the

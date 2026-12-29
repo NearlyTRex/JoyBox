@@ -272,6 +272,18 @@ def test_images_show_their_pins_and_overrides(isolated_settings, created, logged
     assert created == []
 
 
+@pytest.mark.parametrize("args, report_path", [([], ""), (["notes.md"], "notes.md")])
+def test_images_are_updated_without_a_config_or_an_action(created, tmp_path, monkeypatch, args, report_path):
+    report_paths = []
+    monkeypatch.setattr(cli.imageupdates, "update_images", report_paths.append)
+
+    cli.main(["-t", "remote_ubuntu", "-c", str(tmp_path / "absent.ini"), "--update-images", *args])
+
+    assert report_paths == [report_path]
+    assert not (tmp_path / "absent.ini").exists()
+    assert created == []
+
+
 ###########################################################
 # Components and actions
 ###########################################################
