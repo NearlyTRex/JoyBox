@@ -302,7 +302,7 @@ def test_the_results_are_reported_in_check_order():
             seen.append(result.section)
 
     assert seen[0] == "Container port bindings"
-    assert seen[-1] == "Backups"
+    assert seen[-1] == "App updates"
 
 
 def test_the_report_groups_by_section():
@@ -333,3 +333,21 @@ def test_a_failed_nightly_backup_is_reported(output, outcome):
     server = hardened_server().install("systemctl", output)
 
     assert [result.outcome for result in hardening.check_backups(server)] == [outcome]
+
+
+@pytest.mark.parametrize("output, outcome", [
+    ("Result=success\nLoadState=not-found\n", hardening.SKIP),
+    ("Result=success\nLoadState=loaded\n", hardening.PASS),
+    ("Result=exit-code\nLoadState=loaded\n", hardening.FAIL),
+])
+def test_failed_nightly_app_updates_are_reported(output, outcome):
+    server = hardened_server().install("systemctl", output)
+
+    assert [result.outcome for result in hardening.check_app_updates(server)] == [outcome]
+
+
+def test_app_updates_that_wait_are_listed():
+    server = hardened_server().install("systemctl", "LoadState=loaded\nResult=success\n")
+    server.install("sh", "kanboard: v2.0.0: it is a new major version\n")
+
+    assert hardening.check_app_updates(server)[0].detail == ["kanboard: v2.0.0: it is a new major version"]

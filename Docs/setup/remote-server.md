@@ -217,6 +217,7 @@ They need root, so `provision_server` runs them rather than `bootstrap.py`.
   service.
 - Everyday commands: [Bootstrap commands](../reference/bootstrap-commands.md).
 - Backups and restores: [Backup and Restore](../remote-server/backup-restore.md).
+- Nightly app updates: [App Updates](../remote-server/app-updates.md).
 
 ## Moving a server that had public sites
 

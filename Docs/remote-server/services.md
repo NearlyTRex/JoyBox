@@ -52,6 +52,7 @@ A public website does not belong on this server. A static one can live on
 | `kanboard` | Project management |
 | `fitlog` | FitLog — personal food and exercise tracker |
 | `backups` | The nightly backup of every service that keeps data; see [Backup and Restore](backup-restore.md) |
+| `updates` | The nightly update of every service to its merged version; see [App Updates](app-updates.md) |
 | `oscar` | Open OSCAR Server — self-hosted AIM/ICQ |
 
 ## Logins

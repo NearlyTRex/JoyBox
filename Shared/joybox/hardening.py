@@ -15,6 +15,7 @@ import re
 from joybox import logger
 from joybox import runoptions
 from joybox import serialization
+from joybox import serverupdates
 
 # What a single check concluded
 PASS = "PASS"
@@ -318,6 +319,21 @@ def check_backups(connection):
             detail = ["see: journalctl --user -u joybox-backup"])]
     return [CheckResult(section, PASS, "the nightly backups are set up and the last run did not fail")]
 
+# An app that could not be updated misses the fixes of the version it was to move to
+def check_app_updates(connection):
+    section = "App updates"
+    state = parse_properties(read_output(connection, [
+        "systemctl", "--user", "show", "joybox-update.service", "--property=LoadState", "--property=Result"]))
+    if state.get("LoadState") != "loaded":
+        return [CheckResult(section, SKIP, "no nightly app updates are set up")]
+    waiting = read_output(connection, ["sh", "-c", 'cat "$HOME/%s" 2>/dev/null' % serverupdates.WAITING_FILE]).splitlines()
+    if state.get("Result") != "success":
+        return [CheckResult(
+            section, FAIL, "the last nightly app updates failed",
+            detail = [*waiting, "see: journalctl --user -u joybox-update"])]
+    return [CheckResult(
+        section, PASS, "the nightly app updates are set up and the last run did not fail", detail = waiting)]
+
 ###########################################################
 # Running them all
 ###########################################################
@@ -331,6 +347,7 @@ CHECKS = [
     check_docker_hardening,
     check_unattended_upgrades,
     check_backups,
+    check_app_updates,
 ]
 
 # Run every check against a connection

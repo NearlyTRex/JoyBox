@@ -1,10 +1,16 @@
 # Imports
 import datetime
+import hashlib
+import inspect
 import json
+import os
 
 # Local imports
+import joybox
 from joybox.bootstrap import constants
 from joybox.bootstrap import packages
+from joybox import serverupdates
+from joybox import serialization
 from joybox import settings
 from joybox import runoptions
 from joybox import logger
@@ -38,6 +44,9 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         self.tailnet_name = ""
         self.required_settings = []
         self.quoted_settings = []
+
+        # The files the app is set up from; its installer is always one
+        self.source_files = [inspect.getfile(type(self))]
 
     # Stop the compose project, deleting its volumes only with --purge-data
     def compose_down(self):
@@ -105,15 +114,46 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
 
         # Central pins from packages/images.py, optionally overridden
         # per-server by the same name lowercased under [UserData.Images].
-        images = {}
-        for env_name, pinned_image in packages.docker_images.get(self.app_name, {}).items():
-            override = settings.get_value("UserData.Images", env_name.lower(),
-                default_value = "", throw_exception = False)
-            if override and override.strip():
-                images[env_name] = override.strip()
-            else:
-                images[env_name] = pinned_image
-        return images
+        pins = packages.docker_images.get(self.app_name, {})
+        return {env_name: self.get_image_override(env_name) or pin for env_name, pin in pins.items()}
+
+    # The [UserData.Images] setting that replaces a pin; empty without one
+    def get_image_override(self, env_name):
+        return settings.get_optional_text("UserData.Images", env_name.lower())
+
+    # Whether the server runs a later version than this checkout would put on it, whose data
+    # the older one may not read; logs it. A version chosen in the settings is taken as meant.
+    def is_downgrade(self):
+        env_path = f"{self.get_app_dir()}/.env"
+        if not self.connection.does_file_or_directory_exist(env_path):
+            return False
+        current = serverupdates.parse_env(self.connection.read_file(env_path) or "")
+        newer = [current[env_name] for env_name, pin in self.get_app_images().items()
+            if serverupdates.is_newer(current.get(env_name, ""), pin) and not self.get_image_override(env_name)]
+        if newer:
+            logger.log_error(f"The server already runs a later version of {self.app_name}: {', '.join(newer)}")
+            logger.log_error("Update this checkout of JoyBox with git pull, and re-run")
+        return bool(newer)
+
+    # A page on the server itself that answers when the app works
+    def get_health_url(self):
+        return f"http://127.0.0.1:{self.port_local}/"
+
+    # What the server's nightly updates go by: the pins they may move, the files a merged
+    # version must not come with changes to, the volumes to keep a copy of, and the health page
+    def get_update_manifest(self):
+        root = os.path.dirname(os.path.dirname(joybox.__file__))
+        sources = {}
+        for source_file in self.source_files:
+            path = "Shared/" + os.path.relpath(source_file, root).replace(os.sep, "/")
+            sources[path] = hashlib.sha256(serialization.read_binary_file(source_file) or b"").hexdigest()
+        return {
+            "pins": [env_name for env_name in self.get_app_images() if not self.get_image_override(env_name)],
+            "sources": sources,
+            "volumes": [f"{self.app_name}_{volume}" for volume in self.backup_volumes],
+            "helper": self.get_helper_image(),
+            "url": self.get_health_url(),
+        }
 
     # The image pins as NAME=ref lines to append to the .env file
     def get_image_env_lines(self):
@@ -154,7 +194,7 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
 
         # Check required settings
         logger.log_info("Checking settings")
-        if not self.check_required_settings():
+        if not self.check_required_settings() or self.is_downgrade():
             return False
         self.tailnet_name = self.get_tailnet_name()
         if not self.tailnet_name:
@@ -183,11 +223,16 @@ class DockerAppInstaller(backup.DockerBackupInstaller):
         # Finish up
         return self.post_install() and self._publish()
 
-    # Add the running app to the nightly backup and the tailnet, then write the install marker
+    # Add the running app to the nightly backup and updates and to the tailnet, then write the
+    # install marker
     def _publish(self):
 
-        # Include it in the nightly backup
+        # Include it in the nightly backup and updates
         if not self.write_nightly_script():
+            return False
+        manifest_path = f"{self.get_app_dir()}/{serverupdates.MANIFEST_NAME}"
+        if not self.connection.write_file(manifest_path, json.dumps(self.get_update_manifest(), indent = 4) + "\n"):
+            logger.log_error(f"Unable to write {manifest_path}")
             return False
 
         # Publish last, so nobody meets an app before its login is set
@@ -289,10 +334,10 @@ exit 1
         logger.log_info("Removing it from the tailnet")
         self.unserve_from_tailnet(self.port_tailnet, self.tailnet_protocol)
 
-        # Take it out of the nightly backup
-        script = self.get_nightly_script_path()
-        if self.connection.does_file_or_directory_exist(script):
-            self.connection.remove_file_or_directory(script)
+        # Take it out of the nightly backup and updates
+        for path in [self.get_nightly_script_path(), f"{self.get_app_dir()}/{serverupdates.MANIFEST_NAME}"]:
+            if self.connection.does_file_or_directory_exist(path):
+                self.connection.remove_file_or_directory(path)
 
         # Stop docker
         logger.log_info("Stopping docker")

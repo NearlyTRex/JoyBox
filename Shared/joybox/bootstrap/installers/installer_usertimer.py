@@ -118,12 +118,15 @@ class UserTimer(installer.Installer, ABC):
             and self.run_logged(["systemctl", "--user", "enable", timer])
             and self.run_logged(["systemctl", "--user", "restart", timer]))
 
-    # Stop the timer and delete the units; a run already going is left to finish
+    # Every file the job needs besides its units
+    def get_job_paths(self):
+        return []
+
+    # Stop the timer and delete its files; a run already going is left to finish
     def uninstall(self):
         logger.log_info(f"Removing {self.description}")
         self.run_logged(["systemctl", "--user", "disable", "--now", f"{self.unit_name}.timer"])
-        for suffix in ["timer", "service"]:
-            path = self.get_unit_path(suffix)
+        for path in [self.get_unit_path("timer"), self.get_unit_path("service"), *self.get_job_paths()]:
             if self.connection.does_file_or_directory_exist(path) and not self.connection.remove_file_or_directory(path):
                 logger.log_error(f"Failed to remove {path}")
                 return False
