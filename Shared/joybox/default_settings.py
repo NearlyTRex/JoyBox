@@ -185,6 +185,8 @@ ini_defaults["UserData.Oscar"]["oscar_port_tailnet"] = "5190"
 ini_defaults["UserData.Oscar"]["oscar_port_bos"] = "15190"
 ini_defaults["UserData.Oscar"]["oscar_port_api"] = "18080"
 ini_defaults["UserData.Oscar"]["oscar_log_level"] = "info"
+# Screen name that sends every message back, for testing
+ini_defaults["UserData.Oscar"]["oscar_echo_user"] = "EchoBot"
 ini_defaults["UserData.Oscar"]["oscar_user"] = get_secret_reference("UserData.Oscar", "oscar_user")
 ini_defaults["UserData.Oscar"]["oscar_pass"] = get_secret_reference("UserData.Oscar", "oscar_pass")
 

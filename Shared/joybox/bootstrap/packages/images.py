@@ -58,7 +58,8 @@ docker_images["kanboard"] = {
 docker_images["oscar"] = {
     "OSCAR_VERSION": "v0.24.0",
     "OSCAR_BUILDER_IMAGE": "golang:1.26.2-alpine",
-    "OSCAR_RUNTIME_IMAGE": "alpine:3.22"
+    "OSCAR_RUNTIME_IMAGE": "alpine:3.22",
+    "OSCAR_ECHO_IMAGE": "python:3.14-alpine"
 }
 
 # Navidrome
