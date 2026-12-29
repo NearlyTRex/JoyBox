@@ -189,6 +189,7 @@ class Oscar(installer_dockerapp.DockerAppInstaller):
 
         # Behavior
         self.required_settings = ["port_bos", "port_api", "echo_user"]
+        self.source_files.append(aimecho.__file__)
 
         # Backup
         # A single SQLite file holding accounts, buddy lists and offline messages.
@@ -209,6 +210,10 @@ class Oscar(installer_dockerapp.DockerAppInstaller):
             # Nobody else signs in as the echo user, so each deploy gives it a new password
             "echo_pass": secrets.token_hex(8)
         }
+
+    # The echo user's session, which is there while it is signed in
+    def get_health_url(self):
+        return f"{self.api_url}/session/{urllib.parse.quote(str(self.echo_user))}"
 
     # An install made before the echo user, or with another one, is out of date
     def get_marker_contents(self):
@@ -285,8 +290,7 @@ class Oscar(installer_dockerapp.DockerAppInstaller):
     # Whether the echo user signs in within a minute
     def _wait_for_echo_user(self):
         logger.log_info(f"Waiting for {self.echo_user} to sign in")
-        url = f"{self.api_url}/session/{urllib.parse.quote(str(self.echo_user))}"
-        script = f"for i in $(seq 1 60); do curl -sf -o /dev/null {url} && exit 0; sleep 1; done; exit 1"
+        script = f"for i in $(seq 1 60); do curl -sf -o /dev/null {self.get_health_url()} && exit 0; sleep 1; done; exit 1"
         if self.connection.run_return_code(["sh", "-c", script]) != 0:
             logger.log_error(f"{self.echo_user} did not sign in; see 'docker logs oscar_echo' on the server")
             return False

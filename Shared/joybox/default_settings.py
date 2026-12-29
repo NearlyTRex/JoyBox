@@ -158,6 +158,12 @@ else:
 # same one; the bootstrap's keys component writes it to backup_age_identity.
 ini_defaults["UserData.Backup"]["backup_age_identity_key"] = get_secret_reference("UserData.Backup", "backup_age_identity_key")
 
+# UserData.Updates
+# When the server moves its apps to the versions merged into JoyBox, in its own time
+# zone: after the backup and the 04:00 reboot for system updates.
+ini_defaults["UserData.Updates"] = {}
+ini_defaults["UserData.Updates"]["update_time"] = "05:00"
+
 # UserData.VM
 # Local machines used to rehearse an install before it is run on hardware.
 ini_defaults["UserData.VM"] = {}

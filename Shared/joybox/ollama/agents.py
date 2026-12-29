@@ -2,7 +2,6 @@
 # and preparing a coding model that fits it.
 
 # Imports
-import json
 import os
 import re
 import shutil
@@ -31,7 +30,7 @@ def build_opencode_config(api_base, model_name, context_tokens = None):
     model = {"name": model_name, "tools": True}
     if context_tokens:
         model["limit"] = {"context": context_tokens, "output": 8192}
-    return json.dumps({
+    return serialization.format_json_string({
         "$schema": "https://opencode.ai/config.json",
         "provider": {"ollama": {
             "npm": "@ai-sdk/openai-compatible",

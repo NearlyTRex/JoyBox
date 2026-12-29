@@ -1,10 +1,13 @@
 # Imports
+import hashlib
+import json
 
 # Third-party imports
 import pytest
 
 # Local imports
 import joybox.bootstrap.constants as constants
+import joybox.bootstrap.installers as installers
 import joybox.bootstrap.packages as packages
 from fakes import RecordingConnection, TAILNET_STATUS
 from dockerapp_helpers import FailingWrites, REMOTE_HOME, build_demo, docker_app
@@ -269,3 +272,79 @@ def test_the_retired_directory_name_is_timestamped():
     stamp = destination.rsplit(".removed-", 1)[1]
 
     assert len(stamp) == 15 and stamp[8] == "_"
+
+
+###########################################################
+# Nightly updates
+###########################################################
+
+PINS = {"DEMO_IMAGE": "demo:1.2.0", "DEMO_DB_IMAGE": "db:1.0"}
+
+
+def build_pinned(monkeypatch, env = None):
+    monkeypatch.setitem(packages.docker_images, "demo", PINS)
+    app = build_demo(backup_volumes = ["data"])
+    if env is not None:
+        app.connection.existing_paths.add(f"{app.get_app_dir()}/.env")
+        app.connection.file_contents[f"{app.get_app_dir()}/.env"] = env
+    return app
+
+
+def test_an_install_says_what_nightly_updates_may_move(isolated_settings, monkeypatch):
+    isolated_settings.set_value("UserData.Images", "demo_db_image", "db:0.9")
+    app = build_pinned(monkeypatch)
+
+    assert app.install()
+    manifest = json.loads(app.connection.written_files[f"{app.get_app_dir()}/.joybox-update.json"])
+    assert manifest["pins"] == ["DEMO_IMAGE"]
+    assert manifest["volumes"] == ["demo_data"]
+    assert manifest["url"] == "http://127.0.0.1:8080/"
+
+
+@pytest.mark.parametrize("name, sources", [
+    ("Kanboard", ["installer_kanboard.py"]),
+    ("Oscar", ["installer_oscar.py", "aimecho.py"]),
+])
+def test_the_files_an_app_is_set_up_from_are_named_as_in_the_repository(isolated_settings, repo_root, name, sources):
+    manifest = getattr(installers, name)(RecordingConnection()).get_update_manifest()
+
+    assert [path.rsplit("/", 1)[1] for path in manifest["sources"]] == sources
+    for path, checksum in manifest["sources"].items():
+        with open(f"{repo_root}/{path}", "rb") as file:
+            assert hashlib.sha256(file.read()).hexdigest() == checksum
+
+
+def test_an_install_without_its_manifest_is_not_finished(isolated_settings):
+    connection = FailingWrites(".joybox-update.json", command_output = {"tailscale status": TAILNET_STATUS})
+    app = build_demo(connection)
+
+    assert not app.install()
+    assert app.get_install_marker() not in connection.written_files
+
+
+def test_a_checkout_behind_the_server_does_not_take_an_app_back(isolated_settings, monkeypatch, caplog):
+    app = build_pinned(monkeypatch, env = "DEMO_IMAGE=demo:1.3.0\n")
+
+    assert not app.install()
+    assert "demo:1.3.0" in caplog.text
+    assert not app.connection.ran("up", "-d")
+
+
+@pytest.mark.parametrize("env, override", [
+    ("DEMO_IMAGE=demo:1.1.0\nDEMO_DB_IMAGE=db:1.0\n", ""),
+    ("DEMO_IMAGE=demo:1.3.0\n", "demo:1.2.5"),
+    ("DOMAIN=joybox.test\n", ""),
+])
+def test_an_app_moves_forward_or_to_a_version_that_was_asked_for(isolated_settings, monkeypatch, env, override):
+    isolated_settings.set_value("UserData.Images", "demo_image", override)
+
+    assert build_pinned(monkeypatch, env = env).install()
+
+
+def test_an_uninstalled_app_is_no_longer_updated(isolated_settings):
+    app = build_demo()
+    manifest = f"{app.get_app_dir()}/.joybox-update.json"
+    app.connection.existing_paths.add(manifest)
+
+    assert app.uninstall()
+    assert manifest in app.connection.removed_paths

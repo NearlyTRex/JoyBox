@@ -1,6 +1,5 @@
 # Imports
 import os
-import json
 import string
 import secrets
 import hashlib
@@ -34,7 +33,7 @@ def build_apps(platform):
         if "image" in streaming_app:
             app["image-path"] = streaming_app["image"]
         apps.append(app)
-    return json.dumps({
+    return serialization.format_json_string({
         "env": {"HOME": os.path.expanduser("~")} if platform == "linux" else {},
         "apps": apps
     }, indent = 4)
@@ -74,7 +73,7 @@ def write_login(state_file, username, password, flags = runoptions.CallFlags()):
     state.update({"username": username, "salt": salt, "password": hash_password(password, salt)})
     return fileops.touch_file(
         src = state_file,
-        contents = json.dumps(state, indent = 4),
+        contents = serialization.format_json_string(state, indent = 4),
         private = True,
         flags = flags)
 

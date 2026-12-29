@@ -19,6 +19,7 @@ Which VM tool is for which server: [Testing](testing/README.md).
 | [Services](remote-server/services.md) | Every component, where it is served, and the AIM/OSCAR server |
 | [Private Files](remote-server/private-files.md) | A Google Drive-style web page for your files, on your own devices only |
 | [Hardening](remote-server/hardening.md) | Loopback-only containers, key-only SSH, encrypted backups |
+| [App Updates](remote-server/app-updates.md) | How merged app versions reach the server each night, and which wait for a deploy |
 | [Backup and Restore](remote-server/backup-restore.md) | Backing up and restoring app data to the Storage Box |
 
 ## Homelab server

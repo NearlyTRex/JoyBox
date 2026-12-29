@@ -195,6 +195,8 @@ wrapper_modules = [
     "Shared/joybox/secretstore.py",
     # Runs on the LLM server, where JoyBox is not installed
     "Scripts/autoinstall/ollama_helper.py",
+    # Runs on the server, where JoyBox is not installed
+    "Shared/joybox/serverupdates.py",
 ]
 
 [tool.testrex.wrappers]
@@ -215,6 +217,7 @@ wrapper_modules = [
 "json.load" = "joybox.serialization.read_json_file"
 "json.dump" = "joybox.serialization.write_json_file"
 "json.loads" = "joybox.serialization.parse_json_string"
+"json.dumps" = "joybox.serialization.format_json_string"
 "subprocess.run" = "joybox.command"
 "subprocess.Popen" = "joybox.command"
 "subprocess.check_output" = "joybox.command"

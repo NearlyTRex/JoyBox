@@ -201,6 +201,11 @@ def parse_json_or_none(string):
     except (TypeError, ValueError):
         return None
 
+# Data as a JSON string, on one line unless indented; TypeError for data JSON has no form
+# for, so that nothing sends or stores an empty string in its place
+def format_json_string(json_data, indent = None):
+    return json.dumps(json_data, indent = indent)
+
 # Decoded contents of a .json file; an empty dict for other extensions or on failure
 def read_json_file(src, flags = runoptions.CallFlags()):
     try:

@@ -103,6 +103,8 @@ from joybox.bootstrap.installers.installer_udev import (
     Udev)
 from joybox.bootstrap.installers.installer_ufw import (
     Ufw)
+from joybox.bootstrap.installers.installer_updates import (
+    ServerUpdates)
 from joybox.bootstrap.installers.installer_usertimer import (
     UserTimer)
 from joybox.bootstrap.installers.installer_vale import (
@@ -185,6 +187,7 @@ __all__ = [
     "Rust",
     "Sdl3",
     "ServerBackups",
+    "ServerUpdates",
     "Steam",
     "Swapfile",
     "Sysctl",

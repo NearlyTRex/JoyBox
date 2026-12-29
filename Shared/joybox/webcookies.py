@@ -3,7 +3,6 @@
 
 # Imports
 import dataclasses
-import json
 import time
 
 # Local imports
@@ -59,7 +58,7 @@ def write_cookie_file(path, cookies, flags = runoptions.CallFlags()):
         return False
     success = fileops.touch_file(
         src = path,
-        contents = json.dumps(cookies),
+        contents = serialization.format_json_string(cookies),
         private = True,
         flags = flags)
     if success and flags.verbose:

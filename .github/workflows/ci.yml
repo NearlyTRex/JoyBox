@@ -33,17 +33,22 @@ jobs:
       shell-coverage-fail-under: "100"
       shell-coverage-branch: true
       shell-sandbox: true
-      # Installs and starts every server app, creating its logins, when a change touches one
+      # Installs and starts every server app, creating its logins, and updates a small one,
+      # when a change touches them
       integration-command: >-
         JOYBOX_START_APPS=1 pytest -q -c Tests/pytest.ini --rootdir=. -n 3
-        Tests/integration/Shared/joybox/bootstrap/installers -k installs_and_answers
+        Tests/integration/Shared/joybox/bootstrap/installers
+        Tests/integration/Shared/joybox/test_serverupdates.py
+        -k "installs_and_answers or real_app"
       integration-paths: |
         .github/workflows/ci.yml
         requirements-dev.txt
         Shared/joybox/aimecho.py
         Shared/joybox/bootstrap/installers/
         Shared/joybox/bootstrap/packages/images.py
+        Shared/joybox/serverupdates.py
         Tests/integration/Shared/joybox/bootstrap/installers/
+        Tests/integration/Shared/joybox/test_serverupdates.py
 
   lint:
     name: Lint

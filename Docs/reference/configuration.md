@@ -125,11 +125,22 @@ backups to retain per app; older ones are pruned. `backup_time` is when the serv
 each day, in its own time zone. Deploy again after changing any of these. See
 [Backup and Restore](../remote-server/backup-restore.md).
 
+## App updates
+
+```ini
+[UserData.Updates]
+update_time = 05:00
+```
+
+When the server moves its apps to the versions merged into JoyBox each day, in its own time zone.
+Keep it clear of `backup_time`, and of the 04:00 reboot for system updates. Deploy again after
+changing it. See [App Updates](../remote-server/app-updates.md).
+
 ## Container image pins
 
 Image versions are pinned centrally in `Shared/joybox/bootstrap/packages/images.py` — that is the
 file to edit to move an app to a new version. `[UserData.Images]` exists only to override a pin on
-one server, for example while migrating:
+one server, for example while migrating. A pin set there is left alone by the nightly updates:
 
 ```ini
 [UserData.Images]
@@ -141,14 +152,15 @@ Run `python3 bootstrap.py -t remote_ubuntu --list-images` to see every pin and a
 New versions come to you. Every Monday the **Update Apps** workflow on GitHub looks for newer
 releases, installs and starts every app at them, and opens one pull request with the changes, links
 to the release notes and whether the apps started. GitHub holds the rest of its checks until you
-choose **Approve workflows to run** on it. Merge it when you are happy with it, then run `setup` to
-put the new versions on the server.
+choose **Approve workflows to run** on it. Merge it when you are happy with it, and the server
+moves to the new versions that night; see [App Updates](../remote-server/app-updates.md).
 
 - A release has to be a week old first, so one that is broken or compromised can be caught. FitLog
   is your own, so it does not wait.
 - Betas are left out, and a new major version is marked, since it may need changes here as well.
+  The server leaves those for you to deploy.
 - The trial starts from empty. It shows that a version works with JoyBox's setup, not that it
-  upgrades your existing data, so keep the nightly backup on.
+  upgrades your existing data, so the server keeps a copy to go back to.
 - To look right away, start the workflow from the repository's **Actions** tab, or run
   `python3 bootstrap.py -t remote_ubuntu --update-images`, which changes the pins in your checkout.
 

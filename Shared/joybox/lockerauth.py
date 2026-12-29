@@ -1,6 +1,5 @@
 # Imports
 import dataclasses
-import json
 import re
 
 # Local imports
@@ -159,7 +158,7 @@ def sign_in_locker(
     # Every rclone command reads the locker's options from the settings, so
     # setting them in memory has the check use the new ones
     new_options = details.with_token(token)
-    settings.set_value(SHARE_SECTION, get_locker_key(locker_type) + "_config", json.dumps(new_options))
+    settings.set_value(SHARE_SECTION, get_locker_key(locker_type) + "_config", serialization.format_json_string(new_options))
     entries = syncremotes.count_remote_entries(
         remote = sync.Remote(remote_name, remote_type, remote_path),
         flags = runoptions.CallFlags(verbose = flags.verbose))
@@ -167,7 +166,7 @@ def sign_in_locker(
         logger.log_error("The new token cannot list %s:%s; nothing was stored" % (remote_name, remote_path))
         return False
     logger.log_info("Signed in; %s:%s has %d entries at its top level" % (remote_name, remote_path, entries))
-    if not secretstore.store_secret_reference(reference, json.dumps(new_options), flags = flags):
+    if not secretstore.store_secret_reference(reference, serialization.format_json_string(new_options), flags = flags):
         return False
     logger.log_info("Stored the options in %s" % reference)
     return True
