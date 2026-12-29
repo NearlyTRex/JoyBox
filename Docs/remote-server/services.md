@@ -250,7 +250,7 @@ than deleted. Pass `--purge-data` to actually destroy it.
 
 - Server components use Docker Compose (v2) for isolation.
 - Container image versions are pinned in `Shared/joybox/bootstrap/packages/images.py`;
-  `--list-images` shows them. See
+  `--list-images` shows them, and a weekly pull request brings newer ones. See
   [Configuration](../reference/configuration.md#container-image-pins).
 - See [Configuration](../reference/configuration.md) for the `[UserData.Servers]` and per-service
   keys these commands read.

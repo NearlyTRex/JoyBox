@@ -4,18 +4,18 @@
 # Central pin list for every container image JoyBox deploys. This is the one
 # place to look at, or bump, a version.
 #
-# Pins are minor-line tags rather than exact patch releases: the major/minor
-# stays deterministic so a rebuild months later cannot silently jump a major
-# version, while patch-level security fixes still flow on a rebuild. Never
-# use "latest" here.
+# Apps are pinned to an exact release, and base images to a minor version, which
+# picks up its fixes on a rebuild. Never use "latest" here. A weekly GitHub job
+# opens a pull request with newer versions, found as imageupdates.py describes;
+# a new pin needs an entry there too.
 #
 # Each app maps an env var name to a pin. The Docker app installer appends
 # those env vars to the app's .env file, and the compose template refers to
 # them as ${VAR}. Any pin can be overridden per-server by setting the same
 # name, lowercased, under [UserData.Images] in JoyBox.ini.
 #
-# To roll an app forward:
-#   1. bump the tag here
+# To roll an app forward by hand:
+#   1. bump the tag here, or run bootstrap.py -t remote_ubuntu --update-images
 #   2. python3 bootstrap.py -t remote_ubuntu --list-images     (confirm)
 #   3. python3 bootstrap.py -a setup -t remote_ubuntu -s 0 --components <app> -f
 ###########################################################

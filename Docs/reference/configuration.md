@@ -138,6 +138,20 @@ kanboard_image = kanboard/kanboard:v1.2.59
 
 Run `python3 bootstrap.py -t remote_ubuntu --list-images` to see every pin and any override.
 
+New versions come to you. Every Monday the **Update Apps** workflow on GitHub looks for newer
+releases, installs and starts every app at them, and opens one pull request with the changes, links
+to the release notes and whether the apps started. GitHub holds the rest of its checks until you
+choose **Approve workflows to run** on it. Merge it when you are happy with it, then run `setup` to
+put the new versions on the server.
+
+- A release has to be a week old first, so one that is broken or compromised can be caught. FitLog
+  is your own, so it does not wait.
+- Betas are left out, and a new major version is marked, since it may need changes here as well.
+- The trial starts from empty. It shows that a version works with JoyBox's setup, not that it
+  upgrades your existing data, so keep the nightly backup on.
+- To look right away, start the workflow from the repository's **Actions** tab, or run
+  `python3 bootstrap.py -t remote_ubuntu --update-images`, which changes the pins in your checkout.
+
 ## Nightly jobs
 
 ```ini

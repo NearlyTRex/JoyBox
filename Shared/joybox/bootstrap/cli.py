@@ -9,6 +9,7 @@ from joybox import logger
 from joybox import runtime
 from joybox import settings
 from joybox.bootstrap import constants
+from joybox.bootstrap import imageupdates
 from joybox.bootstrap import packages
 from joybox.bootstrap import runner
 from joybox.bootstrap import picker
@@ -74,6 +75,7 @@ def _add_run_flag_options(parser):
 # Image listing, backup restore selection and config rebuilding
 def _add_data_options(parser):
     parser.add_argument("--list-images", dest = "list_images", action = "store_true", help = "List the pinned container image for each docker component and exit")
+    parser.add_argument("--update-images", dest = "update_images", nargs = "?", const = "", metavar = "REPORT", help = "Move each pinned image to its newest version at least a week old and exit, writing what changed to REPORT as Markdown")
     parser.add_argument("--backup-id", dest = "backup_id", help = "Backup timestamp to restore, or 'latest'")
     parser.add_argument("--confirm", dest = "confirm", help = "Type 'restore' to confirm a destructive restore")
     parser.add_argument("--recreate-config", dest = "recreate_config", action = "store_true", help = "Rebuild the config file from the current defaults, keeping the values it sets and backing it up first, then exit")
@@ -85,7 +87,7 @@ def main(argv = None):
     # Parse arguments
     parser = build_parser()
     args, _ = parser.parse_known_args(argv)
-    is_info_only = args.list_components or args.list_images
+    is_info_only = args.list_components or args.list_images or args.update_images is not None
     is_server_index = _check_arguments(parser, args, is_info_only)
 
     # Setup logging
@@ -107,6 +109,11 @@ def main(argv = None):
     # Handle list images request
     if args.list_images:
         _list_images()
+        return
+
+    # Handle update images request
+    if args.update_images is not None:
+        imageupdates.update_images(args.update_images)
         return
 
     # Act on the environment's components

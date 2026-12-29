@@ -53,6 +53,7 @@ python3 bootstrap.py -a setup -t local_ubuntu -v
 | `-i`, `--interactive` | Choose the components for `setup` or `teardown` from a menu |
 | `--list-components` | List available components for the type and exit |
 | `--list-images` | List the pinned container image for each docker component and exit |
+| `--update-images` | Move each pinned image to its newest version at least a week old and exit. Give a file name to also write what changed there, as Markdown |
 | `--backup-id` | Which backup to restore — a timestamp, or `latest` |
 | `--confirm` | Type `restore` to confirm a destructive restore |
 | `--recreate-config` | Rebuild the config file from the current defaults, keeping every value it sets and backing it up first, then exit. Needs no `-a` |
