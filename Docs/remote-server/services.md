@@ -79,6 +79,10 @@ after 8 failed attempts on one account. `filebrowser_totp_encryption_key` encryp
 authenticator seeds in its database; generate it with `openssl rand -base64 32` and keep it, since
 changing it breaks every enrolled code. AIM clients sign in with the screen name.
 
+1Password may not read FileBrowser's QR code, whose address has unencoded spaces. Copy the key
+after `secret=` in the line above the code into a one-time password field instead, and use a code
+from it within 5 minutes. Every sign-in shows a new key until one is confirmed.
+
 ## AIM / OSCAR server
 
 The `oscar` component builds [Open OSCAR Server](https://github.com/mk6i/open-oscar-server) from
@@ -212,8 +216,9 @@ python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(2
 ```
 
 In 1Password, save it as a one-time password field named `fitlog_totp_secret`, beside
-`fitlog_pass`, and 1Password shows the codes. Later deploys keep the password and set the
-authenticator to `fitlog_totp_secret`; a changed secret signs out every session.
+`fitlog_pass`, point the setting at it, and 1Password shows the codes. Later deploys keep the
+password and set the authenticator to `fitlog_totp_secret`; a changed secret signs out every
+session.
 
 Without a login in the settings, create it by hand after the first deploy. The command prompts for
 a password and shows a QR code for an authenticator app:

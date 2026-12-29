@@ -150,10 +150,9 @@ def filebrowser_config():
 
 
 def test_filebrowser_logs_in_with_its_own_accounts():
-    auth = filebrowser_config()["auth"]
-
-    assert auth["methods"] == {"password": {"enabled": True, "minLength": 12, "signup": False, "enforcedOtp": True}}
-    assert auth["adminUsername"] == "${FILEBROWSER_ADMIN_USER}"
+    assert filebrowser_config()["auth"]["methods"] == {"password": {
+        "enabled": True, "adminUsername": "${FILEBROWSER_ADMIN_USER}", "minLength": 12, "signup": False,
+        "enforcedOtp": True}}
 
 
 def test_filebrowser_takes_its_secrets_from_the_environment():
@@ -166,7 +165,10 @@ def test_filebrowser_takes_its_secrets_from_the_environment():
 
 
 def test_filebrowser_throttles_logins_by_the_address_tailscale_saw():
-    assert filebrowser_config()["http"]["trustedHeaders"] == ["X-Forwarded-For"]
+    http = filebrowser_config()["http"]
+
+    assert http["trustProxyHeaders"]
+    assert http["trustedProxies"] == ["172.16.0.0/12", "192.168.0.0/16"]
 
 
 ###########################################################

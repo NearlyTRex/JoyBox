@@ -133,7 +133,7 @@ one server, for example while migrating:
 
 ```ini
 [UserData.Images]
-kanboard_image = kanboard/kanboard:v1.2.54
+kanboard_image = kanboard/kanboard:v1.2.59
 ```
 
 Run `python3 bootstrap.py -t remote_ubuntu --list-images` to see every pin and any override.

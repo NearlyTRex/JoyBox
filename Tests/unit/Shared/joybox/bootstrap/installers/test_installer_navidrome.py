@@ -15,7 +15,7 @@ def test_the_env_carries_the_port_library_and_pinned_image(docker_app):
 
     assert "NAVIDROME_PORT_HTTP=8085" in env
     assert "NAVIDROME_MUSIC_DIR=/mnt/storage/Music" in env
-    assert "NAVIDROME_IMAGE=deluan/navidrome:" in env
+    assert "NAVIDROME_IMAGE=navidrome/navidrome:" in env
 
 
 def test_the_music_is_mounted_read_only():

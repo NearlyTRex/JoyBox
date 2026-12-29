@@ -19,8 +19,8 @@ PASSWORD_LENGTHS = range(4, 17)
 # git tag. The sqlite driver is pure Go (modernc.org/sqlite), so the binary can
 # be built without cgo and shipped on a bare runtime image.
 DOCKERFILE_TEMPLATE = """
-ARG OSCAR_BUILDER_IMAGE=golang:1.26.2-alpine
-ARG OSCAR_RUNTIME_IMAGE=alpine:3.22
+ARG OSCAR_BUILDER_IMAGE=golang:1.27-alpine
+ARG OSCAR_RUNTIME_IMAGE=alpine:3.25
 ARG OSCAR_ECHO_IMAGE=python:3.14-alpine
 
 FROM ${OSCAR_BUILDER_IMAGE} AS builder
@@ -90,7 +90,7 @@ services:
       API_LISTENER: 0.0.0.0:8080
 
       # Unused protocols
-      WEBAPI_LISTENERS: ""
+      WEBAPI_ENABLED: "false"
       ICQ_LEGACY_ENABLED: "false"
 
       DB_PATH: /data/oscar.sqlite
