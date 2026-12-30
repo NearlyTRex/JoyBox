@@ -65,6 +65,22 @@ locker_rename_tool -s "Documents/Taxes/2024 Draft" -d Documents/Taxes/2024 -p -v
 
 Reference: [`locker_rename_tool`](../reference/man/locker_rename_tool.md).
 
+## Encrypting what is already stored
+
+Marking a locker `encrypted` covers new uploads. Files that were there before stay as they are, and
+a sync takes them for up to date, so list and convert them:
+
+```bash
+locker_list_tool -l Hetzner -u -r unencrypted.txt        # what is still stored unencrypted
+locker_crypt_tool -l Hetzner --path Documents -e -p      # preview, then drop -p
+```
+
+Each old copy goes to the locker's `.recycle_bin` once its encrypted copy is uploaded and checked.
+The bin and any snapshots keep the unencrypted versions until you delete them.
+
+References: [`locker_list_tool`](../reference/man/locker_list_tool.md) ·
+[`locker_crypt_tool`](../reference/man/locker_crypt_tool.md).
+
 ## Open-weight models
 
 `model_archive_tool` archives open-weight models from Hugging Face, so a copy survives if they are
@@ -108,6 +124,8 @@ Reference: [`model_archive_tool`](../reference/man/model_archive_tool.md).
 - [`model_archive_tool`](../reference/man/model_archive_tool.md)
 - [`locker_sync_tool`](../reference/man/locker_sync_tool.md)
 - [`locker_rename_tool`](../reference/man/locker_rename_tool.md)
+- [`locker_list_tool`](../reference/man/locker_list_tool.md)
+- [`locker_crypt_tool`](../reference/man/locker_crypt_tool.md)
 - [`rebuild_hash_sidecars`](../reference/man/rebuild_hash_sidecars.md)
 - [`find_missing_hash_sidecars`](../reference/man/find_missing_hash_sidecars.md)
 - [`sync_tool`](../reference/man/sync_tool.md)

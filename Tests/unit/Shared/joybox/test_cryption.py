@@ -228,6 +228,24 @@ def test_reading_the_embedded_name_lists_packets(gpg, monkeypatch):
     assert "--list-packets" in recorder.only()
 
 
+@pytest.mark.parametrize("listed, name", [
+    (r"caf\xc3\xa9 #1.txt", "caf\u00e9 #1.txt"),
+    (r"\xe6\x97\xa5\xe6\x9c\xac.txt", "\u65e5\u672c.txt"),
+    ('5" disk.img', '5" disk.img'),
+])
+def test_the_embedded_name_comes_back_as_it_was(gpg, monkeypatch, listed, name):
+    from fakes import RecordingCommand
+    RecordingCommand(monkeypatch, output = '\tmode b (62), created 1, name="%s",\n\traw data: 3 bytes\n' % listed)
+
+    assert cryption.get_embedded_filename(src = "/in/stored.enc", passphrase = PASSPHRASE) == name
+
+
+def test_a_file_can_be_encrypted_under_another_real_name(gpg, recording_command, plain_source, tmp_path):
+    cryption.encrypt_file(plain_source, PASSPHRASE, output_file = str(tmp_path / "out.enc"), real_name = "Real.dat")
+
+    assert recording_command.value_after("--set-filename") == "Real.dat"
+
+
 def test_an_unreadable_packet_listing_yields_no_name(gpg, monkeypatch):
     from fakes import RecordingCommand
     RecordingCommand(monkeypatch, output = "gpg: decryption failed: Bad session key")

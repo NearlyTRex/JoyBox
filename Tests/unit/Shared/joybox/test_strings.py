@@ -316,3 +316,8 @@ def test_a_missing_or_bad_timestamp_is_zero(value):
 
 def test_url_encoding_can_use_plus_for_spaces():
     assert strings.encode_url_string("a b", use_plus = True) == "a+b"
+
+
+@pytest.mark.parametrize("size, shown", [(0, "0 B"), (999, "999 B"), (1500, "1.5 KB"), (2 * 10 ** 9, "2.0 GB"), (3930 * 10 ** 9, "3.9 TB")])
+def test_a_size_is_shown_in_the_largest_unit_it_fills(size, shown):
+    assert strings.format_size(size) == shown

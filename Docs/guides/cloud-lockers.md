@@ -130,3 +130,5 @@ If the source and destinations resolve, you're configured. Continue to [Locker B
 - [`locker_sync_tool`](../reference/man/locker_sync_tool.md) — sync a primary locker to secondaries
 - [`rebuild_hash_sidecars`](../reference/man/rebuild_hash_sidecars.md) — rebuild a remote's hash sidecar
 - [`find_missing_hash_sidecars`](../reference/man/find_missing_hash_sidecars.md) — find files missing from the sidecar
+- [`locker_list_tool`](../reference/man/locker_list_tool.md) — list a locker's files and how each is stored
+- [`locker_crypt_tool`](../reference/man/locker_crypt_tool.md) — encrypt or decrypt files already in a locker

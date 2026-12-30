@@ -226,6 +226,13 @@ def join_strings_as_url(string1, string2, allow_fragments = True):
 def strip_string_query_params(string: str) -> str:
     return urllib.parse.urlunparse(urllib.parse.urlparse(string)._replace(query=""))
 
+# A size in bytes as text, in the largest decimal unit it fills
+def format_size(size):
+    for unit, divisor in (("TB", 10 ** 12), ("GB", 10 ** 9), ("MB", 10 ** 6), ("KB", 10 ** 3)):
+        if size >= divisor:
+            return "%.1f %s" % (size / divisor, unit)
+    return "%d B" % size
+
 # Lowercase identifier from text: spaces to underscores, only a-z, 0-9 and single underscores kept
 def get_slug_string(string):
     string = string.strip().lower()

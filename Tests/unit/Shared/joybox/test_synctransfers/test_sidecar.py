@@ -192,6 +192,24 @@ def test_renaming_fails_when_the_database_cannot_be_fetched(remote, temp_dirs, q
     assert remote.uploads == []
 
 
+def test_replacing_entries_drops_the_removed_and_adds_the_new(remote, temp_dirs):
+    make_database(remote.store, [
+        {"file_path": "a.enc", "hash": "a", "size": 1, "mtime": 1.0},
+        {"file_path": "other", "hash": "o", "size": 1, "mtime": 1.0}])
+
+    assert synctransfers.replace_hash_sidecar_entries(
+        LOCATION, ["a.enc"], [{"file_path": "a", "hash": "p", "size": 2, "mtime": 2.0}]) is True
+    assert sorted(read_database(remote.store)) == ["a", "other"]
+
+
+def test_replacing_entries_needs_a_readable_database(remote, temp_dirs, quiet):
+    assert synctransfers.replace_hash_sidecar_entries(LOCATION, ["a"], []) is True
+    make_database(remote.store, [])
+    remote.download_result = False
+    assert synctransfers.replace_hash_sidecar_entries(LOCATION, ["a"], []) is False
+    assert remote.uploads == []
+
+
 ###########################################################
 # Hashing local files
 ###########################################################

@@ -266,6 +266,7 @@ def _copy_encrypted_to_locker(
             src = src,
             passphrase = passphrase,
             output_file = encrypted_file,
+            real_name = paths.get_filename_file(dest_rel_path),
             flags = flags)
         if not success:
             logger.log_error("Failed to encrypt file %s" % src)

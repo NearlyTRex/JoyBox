@@ -346,8 +346,8 @@ def encryption(monkeypatch, tmp_path):
         locker.fileops, "remove_directory",
         lambda src, **kwargs: state["removed"].append(src))
 
-    def encrypt_file(src, passphrase, output_file, **kwargs):
-        state["encrypted"].append({"src": src, "passphrase": passphrase, "out": output_file})
+    def encrypt_file(src, passphrase, output_file, real_name, **kwargs):
+        state["encrypted"].append({"src": src, "passphrase": passphrase, "out": output_file, "real_name": real_name})
         if state["result"]:
             with open(output_file, "w", encoding = "utf-8") as handle:
                 handle.write("encrypted")
@@ -382,6 +382,15 @@ def test_an_encrypted_upload_is_named_as_encrypted(backends, encryption, tmp_pat
     expected = "Games/%s.enc" % hashutil.calculate_string_md5("Renamed.zip")
     assert remote_backend(backends).copied[0]["dest"] == expected
     assert remote_backend(backends).copied[0]["dest"] == cryption.generate_encrypted_path("Games/Renamed.zip")
+
+
+def test_an_encrypted_upload_keeps_the_name_it_is_stored_for(backends, encryption, tmp_path):
+    source = tmp_path / "tmp_download.mp4"
+    source.write_text("data")
+
+    locker.copy_to_locker_encrypted(str(source), "Videos/Game (USA).mp4", REMOTE)
+
+    assert encryption["encrypted"][0]["real_name"] == "Game (USA).mp4"
 
 
 def test_the_staged_encrypted_file_is_cleaned_up(backends, encryption, tmp_path):
