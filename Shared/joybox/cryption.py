@@ -1,7 +1,9 @@
 # Imports
 import dataclasses
+import functools
 import os
 import os.path
+import re
 import typing
 
 # Local imports
@@ -12,7 +14,6 @@ from joybox import command
 from joybox import commandbase
 from joybox import programs
 from joybox import runoptions
-from joybox import text
 from joybox import validation
 from joybox import logger
 from joybox import settings
@@ -41,6 +42,10 @@ def generate_encrypted_path(source_path):
     output_dir = paths.get_filename_directory(source_path)
     output_name = generate_encrypted_filename(paths.get_filename_file(source_path))
     return paths.join_paths(output_dir, output_name)
+
+# The name in gpg's packet listing, which prints every byte outside ASCII as \xNN
+EMBEDDED_NAME = re.compile(r'\bname="(.*)",?\s*$', re.MULTILINE)
+ESCAPED_BYTES = re.compile(r"(?:\\x[0-9a-f]{2})+")
 
 # The original name gpg stored inside an encrypted file, read from its packet listing
 # even in pretend mode; None when gpg is missing or no name is found
@@ -77,9 +82,11 @@ def get_embedded_filename(
     # Get embedded name
     if isinstance(info_output, bytes):
         info_output = info_output.decode()
-    for possible_name in text.find_enclosed_substrings(info_output, "\"", "\""):
-        return text.clean_rich_text(possible_name)
-    return None
+    match = EMBEDDED_NAME.search(info_output or "")
+    if not match:
+        return None
+    return ESCAPED_BYTES.sub(
+        lambda escaped: bytes.fromhex(escaped.group().replace("\\x", "")).decode("utf-8", "replace"), match.group(1))
 
 # Get the info of an encrypted file from its decrypted copy: the name it embeds, its hash when
 # given a hasher, its size and the encrypted file's modification time
@@ -211,15 +218,16 @@ def _run_gpg_to_output(action, src, output_file, passphrase, delete_original, fl
         return False
     return _finish_gpg_output(src, output_file, action.name, delete_original, flags)
 
-# The gpg command encrypting src with AES256 to the output, keeping its file name inside
-def _build_encrypt_command(gpg_tool, src, output_file):
+# The gpg command encrypting src with AES256 to the output, keeping the name given, or else its
+# own file name, inside
+def _build_encrypt_command(gpg_tool, src, output_file, real_name = None):
     return [
         gpg_tool,
         "--symmetric",
         "--cipher-algo", "AES256",
         "--passphrase-fd", "0",
         "--compress-algo", "none",
-        "--set-filename", paths.get_filename_file(src),
+        "--set-filename", real_name or paths.get_filename_file(src),
         "--quiet",
         "--batch",
         "--output", output_file,
@@ -239,17 +247,18 @@ def _build_decrypt_command(gpg_tool, src, output_file):
         src
     ]
 
-# The gpg actions
-ENCRYPT_ACTION = GpgAction("encrypt", _build_encrypt_command)
+# The gpg action that decrypts
 DECRYPT_ACTION = GpgAction("decrypt", _build_decrypt_command)
 
 # Encrypt with gpg AES256 under the passphrase, to the hashed .enc path unless given one;
-# copies already-encrypted files, keeps an existing output, and can delete the original
+# copies already-encrypted files, keeps an existing output, and can delete the original.
+# The real name is the one decrypting restores, the source's own unless given
 def encrypt_file(
     src,
     passphrase,
     output_file = None,
     delete_original = False,
+    real_name = None,
     flags = runoptions.CallFlags()):
 
     # Check passphrase
@@ -272,7 +281,8 @@ def encrypt_file(
         return _copy_unchanged(src, output_file, flags)
 
     # Run encrypt command
-    return _run_gpg_to_output(ENCRYPT_ACTION, src, output_file, passphrase, delete_original, flags)
+    action = GpgAction("encrypt", functools.partial(_build_encrypt_command, real_name = real_name))
+    return _run_gpg_to_output(action, src, output_file, passphrase, delete_original, flags)
 
 # Decrypt with gpg to the embedded name unless given an output; copies unencrypted files,
 # keeps an existing output, and can delete the original
@@ -386,6 +396,7 @@ def stage_encrypted_batch(batch, src_root, staging, passphrase, flags = runoptio
             src = paths.join_paths(src_root, src_rel),
             passphrase = passphrase,
             output_file = paths.join_paths(staged_dir, generate_encrypted_filename(paths.get_filename_file(dest_rel))),
+            real_name = paths.get_filename_file(dest_rel),
             flags = flags):
             staged.append(dest_rel)
         else:

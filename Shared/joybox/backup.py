@@ -118,9 +118,10 @@ def copy_files_normally(tree, transfer_options = fileops.TransferOptions(), flag
     # Should be successful
     return True
 
-# Check an encrypted file decrypts to the same content as a plain one
-def does_encrypted_file_match(encrypted_file, plain_file, passphrase, flags = runoptions.CallFlags()):
-    with fileops.temporary_directory(flags = flags.having(pretend_run = False)) as tmp_dir:
+# Check an encrypted file decrypts to the same content as a plain one, by way of a copy in
+# temp_parent when the usual temporary folder may be too small
+def does_encrypted_file_match(encrypted_file, plain_file, passphrase, temp_parent = None, flags = runoptions.CallFlags()):
+    with fileops.temporary_directory(directory = temp_parent, flags = flags.having(pretend_run = False)) as tmp_dir:
         if not tmp_dir:
             return False
         tmp_decrypted = paths.join_paths(tmp_dir, paths.get_filename_file(plain_file))

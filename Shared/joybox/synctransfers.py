@@ -320,6 +320,20 @@ def rename_hash_sidecar_entries(
             renamed = [dict(entry, file_path = dest_subpath + entry["file_path"][len(src_subpath):]) for entry in entries]
         return store_hash_database(remote.at(remote_db_path), temp_db_path, renamed, flags)
 
+# Drop the removed paths from the remote's hash database and add the entries given, uploading
+# it back; nothing to do without a database
+def replace_hash_sidecar_entries(remote, removed, entries, flags = runoptions.CallFlags()):
+    database = remote.at(get_hash_database_path(remote.path))
+    with temporary_hash_database(flags = flags) as temp_db_path:
+        if not temp_db_path or not fetch_existing_hash_database(database, temp_db_path, flags):
+            return False
+        if not paths.is_path_file(temp_db_path):
+            return True
+        with opened_hash_database(temp_db_path) as hash_db:
+            for file_path in removed:
+                hash_db.delete_hash(file_path)
+        return store_hash_database(database, temp_db_path, entries, flags)
+
 # Download the existing hash database before adding to it. Carrying on without it would
 # upload a database holding only the new files over the full one.
 def fetch_existing_hash_database(remote, temp_db_path, flags):
