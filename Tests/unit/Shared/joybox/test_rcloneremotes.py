@@ -73,9 +73,16 @@ def test_a_plain_value_is_not_taken_for_an_obscured_one(value):
     assert rcloneremotes.reveal_value(value) is None
 
 
-def test_ensuring_obscured_leaves_an_obscured_value_and_obscures_a_plain_one():
-    assert rcloneremotes.ensure_obscured(OBSCURED_BY_RCLONE) == OBSCURED_BY_RCLONE
-    assert rcloneremotes.reveal_value(rcloneremotes.ensure_obscured(PLAIN)) == PLAIN
+@pytest.mark.parametrize("value, looks", [
+    (OBSCURED_BY_RCLONE, True),
+    (rcloneremotes.obscure_value("sevench", bytes(16)), False),
+    (rcloneremotes.obscure_value("line\nbreaks", bytes(16)), False),
+    (rcloneremotes.obscure_value("caf\u00e9 au lait", bytes(16)), False),
+    ("A" * 22, False),
+    (PLAIN, False),
+])
+def test_only_a_value_hiding_a_readable_password_looks_obscured(value, looks):
+    assert rcloneremotes.looks_obscured(value) is looks
 
 
 ###########################################################
@@ -146,10 +153,45 @@ def test_a_remote_is_found_whatever_the_case_of_its_name(lockers):
     assert rcloneremotes.get_remote_options("hetznerbox")["host"] == "box.example"
 
 
-def test_an_obscured_password_is_passed_as_it_is(lockers):
+@pytest.mark.parametrize("mark", [True, "True"])
+def test_a_password_marked_obscured_is_passed_as_it_is(lockers, mark):
+    lockers("hetzner", "HetznerBox", "SFTP", dict(HETZNER_CONFIG, obscured = mark, **{"pass": OBSCURED_BY_RCLONE}))
+
+    options = rcloneremotes.get_remote_options("HetznerBox")
+
+    assert options["pass"] == OBSCURED_BY_RCLONE
+    assert "obscured" not in options
+
+
+# 22 letters and digits are the base64 of an IV hiding nothing, which rclone
+# itself takes for an obscured empty password
+@pytest.mark.parametrize("password", ["A" * 22, "abcdefghijklmnopqrstuv", "hunter2", "p!ain"])
+def test_a_plain_password_is_obscured_even_when_it_is_valid_base64(lockers, password):
+    lockers("hetzner", "HetznerBox", "SFTP", dict(HETZNER_CONFIG, **{"pass": password}))
+
+    assert rcloneremotes.reveal_value(rcloneremotes.get_remote_options("HetznerBox")["pass"]) == password
+
+
+def test_an_unmarked_password_that_looks_obscured_is_refused(lockers, caplog):
     lockers("hetzner", "HetznerBox", "SFTP", dict(HETZNER_CONFIG, **{"pass": OBSCURED_BY_RCLONE}))
 
-    assert rcloneremotes.get_remote_options("HetznerBox")["pass"] == OBSCURED_BY_RCLONE
+    assert rcloneremotes.get_remote_options("HetznerBox") is None
+    assert "looks obscured" in caplog.text
+    assert OBSCURED_BY_RCLONE not in caplog.text
+
+
+def test_a_password_marked_plain_is_obscured_whatever_it_looks_like(lockers):
+    lockers("hetzner", "HetznerBox", "SFTP", dict(HETZNER_CONFIG, obscured = False, **{"pass": OBSCURED_BY_RCLONE}))
+
+    assert rcloneremotes.reveal_value(rcloneremotes.get_remote_options("HetznerBox")["pass"]) == OBSCURED_BY_RCLONE
+
+
+def test_a_plain_password_marked_obscured_is_refused(lockers, caplog):
+    lockers("hetzner", "HetznerBox", "SFTP", dict(HETZNER_CONFIG, obscured = True))
+
+    assert rcloneremotes.get_remote_options("HetznerBox") is None
+    assert "is marked obscured, but its pass is not" in caplog.text
+    assert PLAIN not in caplog.text
 
 
 def test_a_config_value_overrides_a_type_default_and_a_flag_becomes_rclones_spelling(lockers):
@@ -224,6 +266,13 @@ def test_a_remote_rclone_cannot_name_in_its_environment_is_refused(lockers, capl
 
     assert rcloneremotes.get_remote_environment(["Hetzner-Box"]) == {}
     assert "letters, digits and _ only" in caplog.text
+
+
+def test_a_remote_whose_password_is_refused_is_not_given_to_rclone(lockers):
+    lockers("hetzner", "HetznerBox", "SFTP", dict(HETZNER_CONFIG, obscured = True))
+
+    assert rcloneremotes.get_remote_environment(["HetznerBox"]) == {}
+    assert lockers.scanned == []
 
 
 def test_rclone_options_add_the_remotes_to_the_callers_environment(lockers):
