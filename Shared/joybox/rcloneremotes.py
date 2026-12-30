@@ -43,6 +43,12 @@ TYPE_OPTIONS = {
 # Options rclone only accepts obscured
 OBSCURED_OPTIONS = {"pass", "password", "password2", "key_file_pass"}
 
+# The config key saying whether its passwords are already obscured; it is not an rclone option
+OBSCURED_KEY = "obscured"
+
+# The shortest text an unmarked value must reveal to be taken for an obscured password
+MIN_REVEALED_SIZE = 8
+
 # What each remote type cannot sign in without: one option from every group
 SIGN_IN_OPTIONS = {
     config.RemoteType.DRIVE: [("token", "service_account_file", "service_account_credentials")],
@@ -94,9 +100,28 @@ def reveal_value(value):
     except UnicodeDecodeError:
         return None
 
-# Obscure a value unless it already is, as `rclone config create` decides
-def ensure_obscured(value):
-    return value if reveal_value(value) is not None else obscure_value(value)
+# Whether a value reveals readable text long enough to be a password, which a plain one hardly ever does
+def looks_obscured(value):
+    revealed = reveal_value(value) or ""
+    return len(revealed) >= MIN_REVEALED_SIZE and revealed.isascii() and revealed.isprintable()
+
+# Obscure a config's passwords, plain unless the config marks them obscured. One that contradicts
+# the mark, or seems to need it, is refused: a server may block an address that sends a wrong password.
+def obscure_passwords(locker_type, options):
+    marked = options.pop(OBSCURED_KEY, "").lower()
+    for option in sorted(OBSCURED_OPTIONS & set(options)):
+        if marked == "true":
+            if reveal_value(options[option]) is None:
+                logger.log_error("Locker %s config is marked obscured, but its %s is not" % (locker_type, option))
+                return False
+            continue
+        if not marked and looks_obscured(options[option]):
+            logger.log_error(
+                "Locker %s config has a %s that looks obscured; use the plain one, or add \"%s\": true (false if it is plain)"
+                % (locker_type, option, OBSCURED_KEY))
+            return False
+        options[option] = obscure_value(options[option])
+    return True
 
 ###########################################################
 # Settings
@@ -157,9 +182,7 @@ def get_remote_options(remote_name):
     # names its own file
     if config.RemoteType.from_string(remote_type) == config.RemoteType.SFTP:
         options.setdefault("known_hosts_file", knownhosts.get_known_hosts_path())
-    for option in OBSCURED_OPTIONS & set(options):
-        options[option] = ensure_obscured(options[option])
-    return options
+    return options if obscure_passwords(locker_type, options) else None
 
 # Whether a remote's settings hold what its type needs to sign in. A remote is
 # defined from its settings alone, so rclone lists it either way, and one that

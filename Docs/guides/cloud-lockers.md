@@ -22,13 +22,14 @@ The remote's options go in `locker_<name>_config` as a JSON object, kept in 1Pas
 [secret reference](../reference/secrets.md):
 
 - **Hetzner / any SFTP** — `{"host": "u123456.your-storagebox.de", "user": "u123456", "pass": "..."}`.
-  The password may be plain or already obscured with `rclone obscure`; JoyBox obscures a plain one
-  the way `rclone config create` would. `shell_type = unix` and `disable_hashcheck = true` are
-  added for you: SFTP shells have no usable `md5sum`, so without it transfers fail with false
-  "corrupted on transfer" errors. The server's host key is checked against `~/.ssh/known_hosts`
-  (`known_hosts_file`): the first time a machine uses the locker its key is recorded there, and
-  after that a different key is refused, so nothing can pose as the server. Set
-  `known_hosts_file` in the config to use a file of your own instead.
+  Give the password as it is, writing any `"` or `\` in it as `\"` or `\\`; JoyBox obscures it for
+  rclone. To store the output of `rclone obscure` instead, add `"obscured": true`. JoyBox refuses
+  an unmarked password that looks obscured; if it really is plain, add `"obscured": false`.
+  `shell_type = unix` and `disable_hashcheck = true` are added for you: SFTP shells have no usable
+  `md5sum`, so without it transfers fail with false "corrupted on transfer" errors. The server's
+  host key is checked against `~/.ssh/known_hosts` (`known_hosts_file`): the first time a machine
+  uses the locker its key is recorded there, and after that a different key is refused, so nothing
+  can pose as the server. Set `known_hosts_file` in the config to use a file of your own instead.
 
 - **Google Drive** — an OAuth token from your own Google account and your own OAuth client:
 
