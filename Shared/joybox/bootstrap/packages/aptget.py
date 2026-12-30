@@ -35,6 +35,7 @@ aptget[constants.EnvironmentType.LOCAL_UBUNTU] += [
     {"id": "unar", "name": "unar", "description": "Extract StuffIt archives", "category": "Admin"},
     {"id": "unrar", "name": "unrar", "description": "Extract RAR archives", "category": "Admin"},
     {"id": "unzip", "name": "unzip", "description": "Extract ZIP archives", "category": "Admin"},
+    {"id": "xclip", "name": "xclip", "description": "Command line clipboard access", "category": "Admin"},
     {"id": "zip", "name": "zip", "description": "Create ZIP archives", "category": "Admin"},
     {"id": "zsh", "name": "Zsh", "description": "Z shell", "category": "Admin"},
 

@@ -17,7 +17,7 @@ PIN = config.PasswordProfileType.PIN
 def test_a_password_follows_its_profiles_rules(profile):
     rules = passwords.PASSWORD_RULES[profile]
 
-    made = passwords.generate_passwords(profile, count = 50)
+    made = [passwords.generate_password(profile) for _ in range(50)]
 
     assert [len(password) for password in made] == [rules.length] * 50
     assert set("".join(made)) <= set(rules.get_alphabet())
@@ -38,16 +38,11 @@ def test_a_simple_password_has_no_lookalikes():
 
 
 def test_each_password_is_new():
-    assert len(set(passwords.generate_passwords(HETZNER, count = 20))) == 20
+    assert len({passwords.generate_password(HETZNER) for _ in range(20)}) == 20
 
 
 def test_a_length_can_be_given_within_the_profiles_limits(caplog):
-    assert [len(password) for password in passwords.generate_passwords(HETZNER, length = 128)] == [128]
-    assert passwords.generate_passwords(HETZNER, length = 129) is None
-    assert passwords.generate_passwords(PIN, length = 0) is None
+    assert len(passwords.generate_password(HETZNER, length = 128)) == 128
+    assert passwords.generate_password(HETZNER, length = 129) is None
+    assert passwords.generate_password(PIN, length = 0) is None
     assert "A Hetzner password has 12 to 128 characters, not 129" in caplog.text
-
-
-def test_at_least_one_password_has_to_be_asked_for(caplog):
-    assert passwords.generate_passwords(PIN, count = 0) is None
-    assert "at least one" in caplog.text

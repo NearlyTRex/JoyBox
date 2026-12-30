@@ -50,22 +50,19 @@ PASSWORD_RULES = {
 
 # One password by a profile's rules, starting with a letter or digit so that no program takes it for an
 # option. Drawn again until every kind is in it, which keeps each allowed password equally likely.
-def generate_password(rules, length):
+def draw_password(rules, length):
     alphabet = rules.get_alphabet()
     while True:
         password = "".join(secrets.choice(alphabet) for _ in range(length))
         if password[0].isalnum() and all(any(character in kind for character in password) for kind in rules.kinds):
             return password
 
-# Passwords for a profile, at its usual length unless given one; None, logged, for a length
-# the profile does not allow or a count below one
-def generate_passwords(profile, length = None, count = 1):
+# A new password for a profile, at its usual length unless given one; None, logged, for a length
+# the profile does not allow
+def generate_password(profile, length = None):
     rules = PASSWORD_RULES[profile]
     length = rules.length if length is None else length
     if not rules.min_length <= length <= rules.max_length:
         logger.log_error("A %s password has %d to %d characters, not %d" % (profile, rules.min_length, rules.max_length, length))
         return None
-    if count < 1:
-        logger.log_error("Ask for at least one password")
-        return None
-    return [generate_password(rules, length) for _ in range(count)]
+    return draw_password(rules, length)

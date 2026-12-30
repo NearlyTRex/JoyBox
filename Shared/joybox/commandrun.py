@@ -166,6 +166,7 @@ def _run_passthrough_command(cmd, options):
 
 # Run a command with its output discarded, then wait for what it blocks on
 def _run_suppressed_command(cmd, options):
+    stdin_input = options.get_stdin_input()
     with subprocess.Popen(
         cmd,
         shell = options.is_shell(),
@@ -173,7 +174,11 @@ def _run_suppressed_command(cmd, options):
         env = options.get_env(),
         creationflags = options.get_creationflags(),
         stdout = subprocess.DEVNULL,
-        stderr = subprocess.DEVNULL) as proc:
+        stderr = subprocess.DEVNULL,
+        stdin = subprocess.PIPE if stdin_input is not None else None,
+        text = True) as proc:
+        if stdin_input is not None:
+            _write_stdin_input(proc, stdin_input)
         wait_for_command(proc, options.get_timeout())
     wait_for_blocking_processes(options)
     return ("", proc.returncode)

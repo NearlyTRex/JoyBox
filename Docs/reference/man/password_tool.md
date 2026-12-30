@@ -4,7 +4,7 @@
 
 [← Command index](README.md)
 
-Make random passwords that suit where they will be used.
+Copy a new random password to the clipboard, suited to where it will be used.
 
 ## Synopsis
 
@@ -14,7 +14,7 @@ password_tool [options]
 
 ## Description
 
-Prints one password to a line and nothing else. Each profile is a set of rules:
+The password goes straight to the clipboard and is never shown. Each profile is a set of rules:
 
 - `Strong`: 24 letters, digits and common symbols. For most accounts.
 - `Maximum`: 64 characters with every ASCII symbol. For a password you will only paste.
@@ -33,7 +33,6 @@ Every password has at least one character of each kind its profile lists.
 |--------|-------------|
 | `-t, --profile <profile>` | Rules the password follows. Default: `Strong`. Allowed: `Strong`, `Maximum`, `Hetzner`, `Simple`, `Pin`. |
 | `-l, --length <length>` | Number of characters; the profile's usual length when not given. |
-| `-n, --count <count>` | Number of passwords to make. Default: `1`. |
 
 ## Examples
 
@@ -43,10 +42,10 @@ Every password has at least one character of each kind its profile lists.
 password_tool -t Hetzner
 ```
 
-### Choose from five that are easy to type
+### Make one that is easy to type
 
 ```bash
-password_tool -t Simple -n 5
+password_tool -t Simple
 ```
 
 ### Make a longer one
@@ -57,9 +56,11 @@ password_tool -l 32
 
 ## Notes
 
-- The password is only printed, never logged or saved. It does stay in the terminal's scrollback.
-- When you save it in 1Password, paste it without a line break after it. JoyBox refuses a secret
-  that has one.
+- The password is not printed, logged or saved. Paste it into 1Password first: it is gone once you
+  copy something else.
+- A clipboard history app may keep a copy of it.
+- It needs `xclip`, or `wl-clipboard` on a Wayland desktop; Windows has its own. It works only from
+  a desktop, not over SSH.
 
 ## See also
 

@@ -7,27 +7,34 @@ from joybox.cli import password_tool
 
 
 ###########################################################
-# Printing new passwords
+# Copying a new password
 ###########################################################
 
 @pytest.fixture
 def tool(monkeypatch):
-    return CommandHarness(monkeypatch, password_tool)
+    harness = CommandHarness(monkeypatch, password_tool)
+    harness.copied = []
+    harness.can_copy = True
+    monkeypatch.setattr(password_tool.clipboard, "copy_text", lambda text: harness.copied.append(text) or harness.can_copy)
+    return harness
 
 
-def test_passwords_are_printed_and_never_logged(tool, capsys, caplog):
-    tool.run("-t", "Pin", "-l", "6", "-n", "3")
+def test_a_password_is_copied_and_never_shown(tool, capsys, caplog):
+    tool.run("-t", "Hetzner")
 
-    lines = capsys.readouterr().out.splitlines()
-    assert [len(line) for line in lines] == [6, 6, 6]
-    assert not any(line in caplog.text for line in lines)
+    assert [len(text) for text in tool.copied] == [40]
+    assert tool.copied[0] not in capsys.readouterr().out + caplog.text
 
 
-def test_a_length_the_profile_refuses_fails(tool, capsys):
-    with pytest.raises(SystemExit) as stopped:
-        tool.run("-t", "Hetzner", "-l", "8")
+def test_a_length_the_profile_refuses_fails(tool):
+    assert tool.exit_code("-t", "Hetzner", "-l", "8") == 1
+    assert tool.copied == []
 
-    assert stopped.value.code == 1
+
+def test_a_password_that_was_not_copied_fails(tool):
+    tool.can_copy = False
+
+    assert tool.exit_code() == 1
 
 
 def test_the_entry_points_run_main(monkeypatch):
