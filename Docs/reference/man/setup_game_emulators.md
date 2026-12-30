@@ -110,4 +110,4 @@ setup_game_emulators -p -v
 - [setup_tools](setup_tools.md) — Install, update, or rebuild the third-party tools JoyBox depends
   on
 - [setup_game_assets](setup_game_assets.md) — Link the Pegasus frontend's asset folders to the
-  artwork in the locker
+  artwork in the locker and create missing platform logos

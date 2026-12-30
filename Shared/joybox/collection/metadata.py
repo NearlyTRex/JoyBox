@@ -107,38 +107,43 @@ def create_game_metadata_entry(
         flags = flags)
     return True
 
-# The metadata file path, Metadata, json data and entry of a listed game that needs updating; None when it does not
-def _find_game_entry_to_update(
+# The metadata file path, Metadata and entry of a listed game; None when it is not listed or keeps no metadata
+def _load_listed_game_entry(
     game,
-    keys = None,
-    force = False,
     flags = runoptions.CallFlags()):
-
-    # Check keys
-    if not isinstance(keys, list) or len(keys) == 0:
-        keys = config.metadata_keys_downloadable
-
-    # Check categories
     if not are_game_metadata_file_possible(game.supercategory):
         return None
-
-    # Load metadata file
     game_platform = gamenaming.derive_game_platform_from_categories(game.subcategory)
     metadata_file_path = environment.get_game_metadata_file(game.category, game.subcategory)
     metadata_obj = load_metadata_file(metadata_file_path, flags = flags)
-    if not metadata_obj.has_game(game_platform, game.name):
-        return None
-
-    # Get json data
-    json_obj = read_game_json_data(
-        game = game,
-        flags = flags)
-
-    # Determine if update is needed
     game_entry = metadata_obj.get_game(game_platform, game.name)
-    if not game_entry or (not force and not game_entry.is_missing_data(keys)):
+    if not game_entry:
         return None
-    return metadata_file_path, metadata_obj, json_obj, game_entry
+    return metadata_file_path, metadata_obj, game_entry
+
+# Match the entry's asset paths to the local locker, leaving them alone when its assets folder is
+# unavailable; True when the entry's written form changed
+def _sync_game_entry_assets(game_entry):
+    if not paths.is_path_directory(environment.get_locker_gaming_assets_root_dir()):
+        return False
+    previous = metadata.format_pegasus_entry(game_entry)
+    game_entry.sync_assets()
+    return metadata.format_pegasus_entry(game_entry) != previous
+
+# Match a listed game's asset paths to the local locker, rewriting the metadata file only when they changed
+def sync_game_metadata_assets(
+    game,
+    flags = runoptions.CallFlags()):
+    found = _load_listed_game_entry(game, flags)
+    if not found:
+        return True
+    metadata_file_path, metadata_obj, game_entry = found
+    if not _sync_game_entry_assets(game_entry):
+        return True
+    return write_metadata_file(
+        metadata_obj = metadata_obj,
+        metadata_file_path = metadata_file_path,
+        flags = flags)
 
 # Latest metadata from the game's store by its json identifier, or from the metadata collectors when
 # there is no store or the json has no valid identifier for it
@@ -167,7 +172,8 @@ def fetch_latest_game_metadata(
         stats = stats,
         flags = flags)
 
-# Fill the listed game's missing keys, or all keys when forced, from its store or the metadata collectors and rewrite the metadata file
+# Fill the listed game's missing keys, or all keys when forced, from its store or the metadata collectors,
+# match its asset paths to the local locker, and rewrite the metadata file when either applied
 def update_game_metadata_entry(
     game,
     keys = None,
@@ -175,39 +181,46 @@ def update_game_metadata_entry(
     stats = None,
     flags = runoptions.CallFlags()):
 
-    # Find game entry to update
-    found = _find_game_entry_to_update(game, keys, force, flags)
+    # Check keys
+    if not isinstance(keys, list) or len(keys) == 0:
+        keys = config.metadata_keys_downloadable
+
+    # Find game entry
+    found = _load_listed_game_entry(game, flags)
     if not found:
         return True
-    metadata_file_path, metadata_obj, json_obj, game_entry = found
-    _refresh_game_metadata_entry(
-        metadata_obj, json_obj, game_entry, game,
-        stats = stats,
-        flags = flags)
-    write_metadata_file(
+    metadata_file_path, metadata_obj, game_entry = found
+
+    # Fetch missing details
+    needs_details = force or game_entry.is_missing_data(keys)
+    if needs_details:
+        _refresh_game_metadata_entry(
+            game_entry, game,
+            stats = stats,
+            flags = flags)
+
+    # Sync assets
+    assets_changed = _sync_game_entry_assets(game_entry)
+    if not needs_details and not assets_changed:
+        return True
+    return write_metadata_file(
         metadata_obj = metadata_obj,
         metadata_file_path = metadata_file_path,
         flags = flags)
-    return True
 
-# Merge the latest store or collector metadata into the game entry, and set it in the Metadata
+# Merge the latest store or collector metadata into the game entry
 def _refresh_game_metadata_entry(
-    metadata_obj,
-    json_obj,
     game_entry,
     game,
     stats = None,
     flags = runoptions.CallFlags()):
-
-    # Merge latest data
+    json_obj = read_game_json_data(
+        game = game,
+        flags = flags)
     game_platform = gamenaming.derive_game_platform_from_categories(game.subcategory)
     latest_metadata = fetch_latest_game_metadata(json_obj, game_platform, game.name, stats, flags)
     if latest_metadata:
         game_entry.merge(latest_metadata)
-        game_entry.sync_assets()
-
-    # Update game entry
-    metadata_obj.set_game(game_platform, game.name, game_entry)
 
 ############################################################
 

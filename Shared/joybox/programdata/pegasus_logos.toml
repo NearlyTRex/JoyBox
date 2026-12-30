@@ -1,0 +1,105 @@
+# The logo each platform's Pegasus card shows, read by joybox/pegasuslogos.py.
+# Each platform gives the name of one of the theme's own logos, a caption, or both, which
+# puts the caption under the logo. A platform left out gets its name as a caption.
+
+"Computer - Amazon Games" = { caption = "Amazon Games" }
+"Computer - Disc" = { caption = "PC Disc" }
+"Computer - Epic Games" = { caption = "Epic Games" }
+"Computer - GOG" = { logo = "gog" }
+"Computer - Humble Bundle" = { caption = "Humble Bundle" }
+"Computer - Itchio" = { caption = "itch.io" }
+"Computer - Legacy Games" = { caption = "Legacy Games" }
+"Computer - Puppet Combo" = { caption = "Puppet Combo" }
+"Computer - Red Candle" = { caption = "Red Candle" }
+"Computer - Square Enix" = { caption = "Square Enix" }
+"Computer - Steam" = { logo = "steam" }
+"Computer - Zoom" = { caption = "Zoom" }
+
+"Microsoft MSX" = { logo = "msx" }
+"Microsoft Xbox" = { logo = "xbox" }
+"Microsoft Xbox 360" = { logo = "x360" }
+"Microsoft Xbox 360 GOD" = { logo = "x360", caption = "Games on Demand" }
+"Microsoft Xbox 360 XBLA" = { logo = "x360", caption = "Live Arcade" }
+"Microsoft Xbox 360 XIG" = { logo = "x360", caption = "Indie Games" }
+"Microsoft Xbox One" = { logo = "xbox", caption = "One" }
+"Microsoft Xbox One GOD" = { logo = "xbox", caption = "One Games on Demand" }
+
+"Nintendo 3DS" = { logo = "3ds" }
+"Nintendo 3DS Apps" = { logo = "3ds", caption = "Apps" }
+"Nintendo 3DS eShop" = { logo = "3ds", caption = "eShop" }
+"Nintendo 64" = { logo = "n64" }
+"Nintendo Amiibo" = { caption = "amiibo" }
+"Nintendo DS" = { logo = "nds" }
+"Nintendo DSi" = { caption = "Nintendo DSi" }
+"Nintendo Famicom" = { caption = "Famicom" }
+"Nintendo Game Boy" = { logo = "gb" }
+"Nintendo Game Boy Advance" = { logo = "gba" }
+"Nintendo Game Boy Advance e-Reader" = { logo = "gba", caption = "e-Reader" }
+"Nintendo Game Boy Color" = { logo = "gbc" }
+"Nintendo Gamecube" = { logo = "gc" }
+"Nintendo NES" = { logo = "nes" }
+"Nintendo SNES" = { logo = "snes" }
+"Nintendo SNES MSU-1" = { logo = "snes", caption = "MSU-1" }
+"Nintendo Super Famicom" = { caption = "Super Famicom" }
+"Nintendo Super Game Boy" = { logo = "gb", caption = "Super Game Boy" }
+"Nintendo Super Game Boy Color" = { logo = "gbc", caption = "Super Game Boy" }
+"Nintendo Switch" = { logo = "switch" }
+"Nintendo Switch eShop" = { logo = "switch", caption = "eShop" }
+"Nintendo Virtual Boy" = { logo = "virtualboy" }
+"Nintendo Wii" = { logo = "wii" }
+"Nintendo Wii U" = { logo = "wiiu" }
+"Nintendo Wii U eShop" = { logo = "wiiu", caption = "eShop" }
+"Nintendo WiiWare" = { logo = "wii", caption = "WiiWare" }
+
+"Apple iOS" = { caption = "Apple iOS" }
+"Apple MacOS 8" = { logo = "macintosh" }
+"Arcade" = { logo = "arcade" }
+"Atari 800" = { logo = "atari800" }
+"Atari 2600" = { logo = "atari2600" }
+"Atari 5200" = { logo = "atari5200" }
+"Atari 7800" = { logo = "atari7800" }
+"Atari Jaguar" = { logo = "atarijaguar" }
+"Atari Jaguar CD" = { logo = "atarijaguarcd" }
+"Atari Lynx" = { logo = "atarilynx" }
+"Bandai WonderSwan" = { logo = "wonderswan" }
+"Bandai WonderSwan Color" = { logo = "wonderswancolor" }
+"Coleco ColecoVision" = { logo = "colecovision" }
+"Commodore 64" = { logo = "c64", caption = "64" }
+"Commodore Amiga" = { logo = "amiga" }
+"Google Android" = { logo = "android" }
+"Jakks Pacific TV Games System" = { caption = "Jakks TV Games" }
+"Magnavox Odyssey 2" = { logo = "odyssey2" }
+"Mattel Intellivision" = { logo = "intellivision" }
+"NEC PC-Engine" = { logo = "pcengine" }
+"NEC PC-Engine CD" = { logo = "pcengine-cd" }
+"NEC SuperGrafx" = { caption = "SuperGrafx" }
+"NEC TurboGrafx-16" = { logo = "turbografx16" }
+"NEC TurboGrafx CD" = { caption = "TurboGrafx CD" }
+"Nokia N-Gage" = { caption = "N-Gage" }
+"Panasonic 3DO" = { logo = "3do" }
+"Philips CDi" = { caption = "Philips CD-i" }
+"SNK Neo Geo Pocket Color" = { logo = "ngpc" }
+"Sega 32X" = { logo = "sega32x" }
+"Sega CD" = { logo = "segacd" }
+"Sega CD 32X" = { logo = "segacd", caption = "32X" }
+"Sega Dreamcast" = { logo = "dreamcast" }
+"Sega Game Gear" = { logo = "gamegear" }
+"Sega Genesis" = { logo = "genesis" }
+"Sega Master System" = { logo = "mastersystem" }
+"Sega Saturn" = { logo = "saturn" }
+"Sinclair ZX Spectrum" = { logo = "zxspectrum" }
+"Texas Instruments TI-99-4A" = { caption = "TI-99/4A" }
+"Tiger Game.com" = { caption = "Game.com" }
+
+"Sony PlayStation" = { logo = "psx" }
+"Sony PlayStation 2" = { logo = "ps2" }
+"Sony PlayStation 3" = { logo = "ps3" }
+"Sony PlayStation 4" = { logo = "psx", caption = "4" }
+"Sony PlayStation Network - PlayStation 3" = { logo = "ps3", caption = "Network" }
+"Sony PlayStation Network - PlayStation 4" = { logo = "psx", caption = "4 Network" }
+"Sony PlayStation Network - PlayStation Portable" = { logo = "psp", caption = "Network" }
+"Sony PlayStation Network - PlayStation Portable Minis" = { logo = "psp", caption = "Minis" }
+"Sony PlayStation Network - PlayStation Vita" = { logo = "psx", caption = "Vita Network" }
+"Sony PlayStation Portable" = { logo = "psp" }
+"Sony PlayStation Portable Video" = { logo = "psp", caption = "Video" }
+"Sony PlayStation Vita" = { logo = "psx", caption = "Vita" }

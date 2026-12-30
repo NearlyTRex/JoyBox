@@ -9,6 +9,7 @@ from joybox import runoptions
 from joybox import symlinks
 from joybox import environment
 from joybox import fileops
+from joybox import pegasuslogos
 
 
 ###########################################################
@@ -30,6 +31,7 @@ def asset_dirs(monkeypatch, tmp_path):
         lambda *levels: asset_path(locker, *levels))
     monkeypatch.setattr(environment, "get_game_pegasus_metadata_asset_dir",
         lambda *levels: asset_path(pegasus, *levels))
+    monkeypatch.setattr(pegasuslogos, "setup_logos", lambda **kwargs: True)
     return locker, pegasus
 
 
@@ -79,6 +81,17 @@ def test_assets_keep_an_existing_locker_dir(asset_dirs, monkeypatch):
 
     assert existing not in made
     assert os.path.exists(keep)
+
+
+@pytest.mark.parametrize("created", [True, False])
+def test_missing_logos_are_created_after_the_links(asset_dirs, monkeypatch, created):
+    flags = runoptions.CallFlags(verbose = True)
+    calls = []
+    monkeypatch.setattr(symlinks, "create_symlink", lambda **kwargs: True)
+    monkeypatch.setattr(pegasuslogos, "setup_logos", lambda **kwargs: calls.append(kwargs) or created)
+
+    assert assetsetup.setup_assets(flags = flags) is created
+    assert calls == [{"flags": flags}]
 
 
 def test_assets_stop_at_the_first_failed_link(asset_dirs, monkeypatch):

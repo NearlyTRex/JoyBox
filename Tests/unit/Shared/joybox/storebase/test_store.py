@@ -628,15 +628,9 @@ def test_an_invalid_asset_identifier_has_no_asset_url():
     assert SampleStore().get_latest_asset_url("", "boxfront") is None
 
 
-@pytest.mark.parametrize("game_name,expected", [(None, "acme_id"), ("Acme", "Acme")])
-def test_an_asset_is_looked_up_by_game_name_or_identifier(monkeypatch, game_name, expected):
-    import joybox.metadataassetcollector as metadataassetcollector
-    calls = []
-    monkeypatch.setattr(metadataassetcollector, "find_metadata_asset", lambda **kwargs: calls.append(kwargs) or "url")
-
-    assert SampleStore().get_latest_asset_url("acme_id", "boxfront", game_name = game_name) == "url"
-    assert calls[0]["game_name"] == expected
-    assert calls[0]["asset_type"] == "boxfront"
+@pytest.mark.parametrize("asset_type", [config.AssetType.BOXFRONT, config.AssetType.VIDEO])
+def test_a_store_serves_no_assets_of_its_own_by_default(asset_type):
+    assert SampleStore().get_latest_asset_url("acme_id", asset_type) is None
 
 
 def test_a_failed_store_lookup_has_no_jsondata(monkeypatch):
@@ -653,15 +647,13 @@ class PageVideoStore(SampleStore):
 @pytest.fixture
 def asset_finders(monkeypatch):
     calls = []
-    monkeypatch.setattr(storebase.store.metadataassetcollector, "find_metadata_asset", lambda **kwargs: calls.append(("collector", kwargs)) or "cover")
     monkeypatch.setattr(storebase.store.webfetch, "get_matching_url", lambda **kwargs: calls.append(("page", kwargs)) or "video")
     return calls
 
 
-def test_a_page_video_store_takes_box_fronts_from_the_collectors(asset_finders):
-    assert PageVideoStore().get_latest_asset_url("page_url", config.AssetType.BOXFRONT, game_name = "Acme") == "cover"
-    assert asset_finders[0][0] == "collector"
-    assert asset_finders[0][1]["game_name"] == "Acme"
+def test_a_page_video_store_serves_no_box_front_of_its_own(asset_finders):
+    assert PageVideoStore().get_latest_asset_url("page_url", config.AssetType.BOXFRONT) is None
+    assert asset_finders == []
 
 
 def test_a_page_video_store_takes_videos_from_the_game_page(asset_finders):

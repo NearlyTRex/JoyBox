@@ -309,9 +309,7 @@ class Itchio(storebase.StoreBase):
     def find_boxfront_url(
         self,
         identifier,
-        game_name = None,
         flags = runoptions.CallFlags()):
-        del game_name
         return self.run_with_web_driver(
             func = lambda web_driver: self.search_cover(
                 web_driver = web_driver,

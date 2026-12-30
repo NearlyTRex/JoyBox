@@ -76,6 +76,7 @@ from joybox.collection.launching import (
 from joybox.collection.metadata import (
     are_game_metadata_file_possible,
     create_game_metadata_entry,
+    sync_game_metadata_assets,
     update_game_metadata_entry,
     build_game_metadata_entry,
     build_all_game_metadata_entries,
@@ -229,6 +230,7 @@ __all__ = [
     "launch_game",
     "are_game_metadata_file_possible",
     "create_game_metadata_entry",
+    "sync_game_metadata_assets",
     "update_game_metadata_entry",
     "build_game_metadata_entry",
     "build_all_game_metadata_entries",

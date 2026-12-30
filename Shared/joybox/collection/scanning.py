@@ -57,7 +57,7 @@ class ScanOptions:
 
 # Build store purchases unless skipped, then json files, metadata files, metadata assets
 # when asked, and publish the metadata; with purchases skipped, metadata and assets cover
-# only the locker's games. Quits on the first step that fails.
+# only the locker's games. Quits on the first failure, after publishing if it was only assets.
 def scan_game_files(
     categories = None,
     subcategories = None,
@@ -76,11 +76,16 @@ def scan_game_files(
         build_all_game_json_files, locker_type = locker_type, **filters, create_disc_playlists = options.create_playlists, flags = flags)
     _run_scan_step("Building metadata files ...", "Building metadata files failed",
         build_all_game_metadata_entries, **filters, locker_type = scanned_locker_type, flags = flags)
+    assets_downloaded = True
     if options.download_assets:
-        _run_scan_step("Downloading metadata assets ...", "Downloading metadata assets failed",
-            download_all_metadata_assets, **filters, locker_type = scanned_locker_type, skip_existing = True, flags = flags)
-    _run_scan_step("Publishing metadata files ...", "Publishing metadata files failed",
-        publish_all_game_metadata_entries, **filters, flags = flags)
+        logger.log_info("Downloading metadata assets ...")
+        assets_downloaded = download_all_metadata_assets(
+            **filters, locker_type = scanned_locker_type, skip_existing = True, flags = flags)
+    if assets_downloaded or not flags.exit_on_failure:
+        _run_scan_step("Publishing metadata files ...", "Publishing metadata files failed",
+            publish_all_game_metadata_entries, **filters, flags = flags)
+    if not assets_downloaded:
+        logger.log_error("Downloading metadata assets failed", quit_program = True)
 
 ############################################################
 # Verifying

@@ -4,7 +4,8 @@
 
 [← Command index](README.md)
 
-Link the Pegasus frontend's asset folders to the artwork in the locker.
+Link the Pegasus frontend's asset folders to the artwork in the locker and create missing platform
+logos.
 
 ## Synopsis
 
@@ -19,7 +20,14 @@ screenshots, backgrounds and so on), creates a symlink from the Pegasus metadata
 asset directory to the matching artwork directory in the locker. A locker artwork
 directory that does not exist yet is created first, so every link has a target.
 
-Run it after building game metadata, or whenever the asset directory layout changes.
+It then creates the platform logos the installed Pegasus theme is missing. The theme shows
+`assets/logos/<platform>.svg` on each platform's card, such as `computer - steam.svg`, but
+ships its logos under short names. Each missing file is made from the theme's own logo, with
+a caption for a variant such as an eShop platform, or from the platform's name when the
+theme has no logo for it. Logos that already exist are left alone.
+
+Run it after building game metadata, whenever the asset directory layout changes, or
+after reinstalling Pegasus, which removes the created logos.
 It takes only the common options.
 
 ## Options
@@ -35,7 +43,7 @@ It takes only the common options.
 
 ## Examples
 
-### Create all asset symlinks
+### Create all asset symlinks and missing logos
 
 ```bash
 setup_game_assets -v
@@ -51,7 +59,10 @@ setup_game_assets -p -v
 
 - Symlinks must be supported on the system; the requirement check exits otherwise.
 - Missing artwork directories are created, so the command is safe to re-run.
-- It stops at the first symlink that cannot be created.
+- It stops with an error at the first symlink that cannot be created.
+- To use your own logo, put an SVG with the platform's name in the theme's `assets/logos` folder.
+  Keep a copy, as reinstalling Pegasus removes it.
+- Restart Pegasus to see new logos.
 
 ## See also
 

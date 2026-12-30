@@ -19,7 +19,7 @@ build_game_store_purchases -c Computer -s Steam -v
 
 # build the metadata files, then fetch box art / screenshots / videos
 build_game_metadata_files     -c Computer -s Steam -v
-download_game_metadata_assets -c Computer -s Steam -e -v   # -e skips assets already downloaded
+download_game_metadata_assets -c Computer -s Steam -t BoxFront -e -v   # -e skips assets already downloaded
 ```
 
 Process every store at once by dropping `-s` (and `-c`).
@@ -73,7 +73,7 @@ end of that step.
 build_game_json_files         -c Nintendo -s "Nintendo 64" -v   # scan files -> JSON entries
 build_game_metadata_files     -c Nintendo -s "Nintendo 64" -v   # JSON -> metadata files
 build_game_hash_files         -c Nintendo -s "Nintendo 64" -v   # checksum sidecars for files
-download_game_metadata_assets -c Nintendo -s "Nintendo 64" -e -v
+download_game_metadata_assets -c Nintendo -s "Nintendo 64" -t BoxFront -e -v
 ```
 
 Target a single title with `-n`:

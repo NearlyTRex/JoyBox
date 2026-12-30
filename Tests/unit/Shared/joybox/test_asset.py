@@ -122,6 +122,17 @@ def test_a_youtube_video_uses_the_video_downloader(downloads):
     assert [name for name, _ in downloads] == ["google"]
 
 
+@pytest.mark.parametrize("url", [
+    "https://video.example/1/hls_264_master.m3u8?t=162",
+    "https://video.example/1/dash_h264.mpd",
+])
+def test_a_stream_uses_the_video_downloader(downloads, url):
+    # A plain fetch saves the playlist, not the video.
+    asset.download_asset(url, "/assets/video.mp4", config.AssetType.VIDEO)
+
+    assert [name for name, _ in downloads] == ["google"]
+
+
 def test_a_non_youtube_video_is_downloaded_directly(downloads):
     asset.download_asset(
         "https://example.com/trailer.mp4", "/assets/video.mp4", config.AssetType.VIDEO)
@@ -146,6 +157,7 @@ def test_the_video_url_and_target_reach_the_video_downloader(downloads):
 
     assert kwargs["video_url"] == "https://www.youtube.com/watch?v=abc123"
     assert kwargs["options"].output_file == "/assets/video.mp4"
+    assert kwargs["options"].max_height == config.ASSET_VIDEO_MAX_HEIGHT
 
 
 @pytest.mark.parametrize("url", ["https://www.youtube.com/watch?v=abc123", "https://example.com/trailer.mp4"])

@@ -28,7 +28,9 @@ Runs, in order, for the `Roms` supercategory of the selected categories:
 5. Download missing BoxFront and Video assets, only with `-a`.
 6. Publish the metadata to HTML, as `publish_game_metadata_files` does.
 
-Any failing step stops the run. Unlike the single-step tools, `-c` and `-s` here take
+Any failing step stops the run, except that assets which fail or are skipped are listed and
+the metadata is still published before the command exits with an error; `-x` stops at the
+first one. Unlike the single-step tools, `-c` and `-s` here take
 comma-separated lists, and omitting them processes everything.
 
 ## Options
@@ -106,8 +108,8 @@ scan_game_files -l Local -p -v
 
 ## Notes
 
-- The purchase step, and the asset step for non-store games, ask questions, so the run is
-  interactive.
+- The purchase step, and the asset step for games whose store has no asset, ask questions, so the
+  run is interactive.
 - Stores that are not signed in, or whose purchases cannot be listed, are skipped and named at the
   end of the purchase step; sign in with `login_game_stores`.
 - Publishing always writes whole categories; `-s` does not narrow it.

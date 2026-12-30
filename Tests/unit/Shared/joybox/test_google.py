@@ -462,6 +462,12 @@ def test_download_runs_single_fragment_for_unusable_concurrency(ytdlp, no_js_run
     assert "--concurrent-fragments" not in recording_command.only()
 
 
+@pytest.mark.parametrize("max_height, sent", [(None, "res,ext:mp4:m4a"), (720, "res:720,ext:mp4:m4a")])
+def test_download_can_limit_the_height(ytdlp, no_js_runtime, recording_command, max_height, sent):
+    google.download_video("https://yt.test/a", google.VideoOptions(max_height = max_height))
+    assert recording_command.value_after("--format-sort") == sent
+
+
 @pytest.mark.parametrize("returncode, success", [(0, True), (1, True), (2, False), (-9, False)])
 def test_download_result_follows_ytdlp_exit_code(ytdlp, no_js_runtime, monkeypatch, tmp_path, returncode, success):
     FileWritingCommand(monkeypatch, returncode = returncode)

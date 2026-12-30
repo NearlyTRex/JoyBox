@@ -142,6 +142,6 @@ available in the terminal as `<command> -h`.
 
 | Command | Description |
 |---------|-------------|
-| [setup_game_assets](setup_game_assets.md) | Link the Pegasus frontend's asset folders to the artwork in the locker. |
+| [setup_game_assets](setup_game_assets.md) | Link the Pegasus frontend's asset folders to the artwork in the locker and create missing platform logos. |
 | [setup_game_emulators](setup_game_emulators.md) | Install, update, or rebuild the game emulators JoyBox manages. |
 | [setup_tools](setup_tools.md) | Install, update, or rebuild the third-party tools JoyBox depends on. |

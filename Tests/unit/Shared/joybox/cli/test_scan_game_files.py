@@ -123,7 +123,6 @@ def test_declined_preview_runs_nothing(tool):
     ("build_all_game_store_purchases", "Building store purchases failed"),
     ("build_all_game_json_files", "Building json files failed"),
     ("build_all_game_metadata_entries", "Building metadata files failed"),
-    ("download_all_metadata_assets", "Downloading metadata assets failed"),
     ("publish_all_game_metadata_entries", "Publishing metadata files failed"),
 ])
 def test_a_failed_step_stops_the_pipeline(tool, failing, message):
@@ -132,6 +131,15 @@ def test_a_failed_step_stops_the_pipeline(tool, failing, message):
     assert tool.exit_code("--no-preview", "-a") != 0
     assert tool.errors == [message]
     assert tool.called == STEPS[:STEPS.index(failing) + 1]
+
+
+@pytest.mark.parametrize("flags, expected", [((), STEPS), (("-x",), STEPS[:-1])])
+def test_failed_assets_hold_back_publishing_only_when_asked(tool, flags, expected):
+    tool.failing = "download_all_metadata_assets"
+
+    assert tool.exit_code("--no-preview", "-a", *flags) != 0
+    assert tool.errors == ["Downloading metadata assets failed"]
+    assert tool.called == expected
 
 
 @pytest.mark.parametrize("option, value, message", [

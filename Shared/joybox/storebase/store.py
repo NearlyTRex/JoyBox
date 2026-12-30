@@ -22,7 +22,6 @@ from joybox import environment
 from joybox import fileops
 from joybox import serialization
 from joybox import webfetch
-from joybox import metadataassetcollector
 from joybox import metadatacollector
 
 # Where store pages embed their YouTube videos
@@ -324,14 +323,13 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
     # Assets
     ############################################################
 
-    # Url of an artwork asset; None for an invalid identifier. Stores with a PAGE_VIDEO_BASE_URL
-    # take box fronts from find_boxfront_url and videos from the game page, and look up nothing
-    # else; the rest ask the asset collectors for any type
+    # Url of an artwork asset the store itself serves: a box front from find_boxfront_url, or a video
+    # from the game page of a store with a PAGE_VIDEO_BASE_URL. None for an invalid identifier or
+    # when the store has none
     def get_latest_asset_url(
         self,
         identifier,
         asset_type,
-        game_name = None,
         flags = runoptions.CallFlags()):
 
         # Check identifier
@@ -340,34 +338,19 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
             return None
 
         # Collect asset url
-        if not self.PAGE_VIDEO_BASE_URL:
-            return self.find_collected_asset_url(identifier, asset_type, game_name, flags)
         if asset_type == config.AssetType.BOXFRONT:
-            return self.find_boxfront_url(identifier, game_name, flags)
-        if asset_type == config.AssetType.VIDEO:
+            return self.find_boxfront_url(identifier, flags) or None
+        if asset_type == config.AssetType.VIDEO and self.PAGE_VIDEO_BASE_URL:
             return self.find_page_video_url(identifier, flags)
         return None
 
-    # Url of an artwork asset found by the asset collectors, searched by game name or else the identifier
-    def find_collected_asset_url(
-        self,
-        identifier,
-        asset_type,
-        game_name = None,
-        flags = runoptions.CallFlags()):
-        return metadataassetcollector.find_metadata_asset(
-            game_platform = self.get_platform(),
-            game_name = game_name if game_name else identifier,
-            asset_type = asset_type,
-            flags = flags)
-
-    # Box front url for a store with a PAGE_VIDEO_BASE_URL; the asset collectors' in the base
+    # Url of the box front the store serves; empty when it has none, as in the base
     def find_boxfront_url(
         self,
         identifier,
-        game_name = None,
-        flags = runoptions.CallFlags()):
-        return self.find_collected_asset_url(identifier, config.AssetType.BOXFRONT, game_name, flags)
+        flags = runoptions.CallFlags()) -> str | None:
+        del identifier, flags
+        return ""
 
     # The YouTube embed url on the game page, matched from PAGE_VIDEO_BASE_URL; None when there is none
     def find_page_video_url(

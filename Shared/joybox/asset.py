@@ -19,6 +19,10 @@ def is_youtube_url(url):
     parsed = urllib.parse.urlparse(url)
     return parsed.scheme == "https" and parsed.hostname == "www.youtube.com"
 
+# Whether a url is an HLS or DASH playlist, which names a video's pieces rather than being the video
+def is_stream_url(url):
+    return urllib.parse.urlparse(url).path.endswith((".m3u8", ".mpd"))
+
 # Strip all metadata tags from a file or folder in place with ExifTool; False when ExifTool is missing or fails
 def clean_exif_data(
     asset_file,
@@ -46,7 +50,7 @@ def clean_exif_data(
         flags = flags)
     return code == 0
 
-# Fetch an asset to a file, through the YouTube video downloader for YouTube videos and a plain download otherwise
+# Fetch an asset to a file, through the video downloader for YouTube videos and streams and a plain download otherwise
 def download_asset(
     asset_url,
     asset_file,
@@ -56,11 +60,11 @@ def download_asset(
     # Video
     if asset_type == config.AssetType.VIDEO:
 
-        # YouTube
-        if is_youtube_url(asset_url):
+        # YouTube or stream
+        if is_youtube_url(asset_url) or is_stream_url(asset_url):
             success = google.download_video(
                 video_url = asset_url,
-                options = google.VideoOptions(output_file = asset_file),
+                options = google.VideoOptions(output_file = asset_file, max_height = config.ASSET_VIDEO_MAX_HEIGHT),
                 flags = flags)
             return success
 

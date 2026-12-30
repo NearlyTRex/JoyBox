@@ -175,34 +175,17 @@ def test_an_interrupted_search_still_closes_the_browser_once(legacy_store, brows
 def asset_lookups(monkeypatch):
     calls = []
 
-    def find_metadata_asset(**kwargs):
-        calls.append(("metadata", kwargs))
-        return "https://images.example/box.png"
-
     def get_matching_url(**kwargs):
         calls.append(("page", kwargs))
         return "https://www.youtube.com/embed/abc?enablejsapi=1"
 
-    monkeypatch.setattr(storebase.store.metadataassetcollector, "find_metadata_asset", find_metadata_asset)
     monkeypatch.setattr(storebase.store.webfetch, "get_matching_url", get_matching_url)
     return calls
 
 
-def test_the_box_front_is_found_by_game_name(legacy_store, asset_lookups):
-    url = legacy_store.get_latest_asset_url(GAME_URL, config.AssetType.BOXFRONT, game_name = "Mystery Case Files")
-
-    assert url == "https://images.example/box.png"
-    assert asset_lookups == [("metadata", {
-        "game_platform": config.Platform.COMPUTER_LEGACY_GAMES,
-        "game_name": "Mystery Case Files",
-        "asset_type": config.AssetType.BOXFRONT,
-        "flags": runoptions.CallFlags()})]
-
-
-def test_without_a_game_name_the_box_front_is_found_by_identifier(legacy_store, asset_lookups):
-    legacy_store.get_latest_asset_url(GAME_URL, config.AssetType.BOXFRONT)
-
-    assert asset_lookups[0][1]["game_name"] == GAME_URL
+def test_the_store_serves_no_box_front(legacy_store, asset_lookups):
+    assert legacy_store.get_latest_asset_url(GAME_URL, config.AssetType.BOXFRONT) is None
+    assert asset_lookups == []
 
 
 def test_the_video_is_the_embedded_youtube_player_on_the_store_page(legacy_store, asset_lookups):

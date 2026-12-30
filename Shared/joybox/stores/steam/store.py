@@ -318,7 +318,6 @@ class Steam(installs.SteamInstalls):
         self,
         identifier,
         asset_type,
-        game_name = None,
         flags = runoptions.CallFlags()):
 
         # Check identifier
