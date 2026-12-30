@@ -15,14 +15,19 @@ download_game_metadata_assets -t <asset_type> [options]
 ## Description
 
 For each selected game with a JSON file, finds a URL for the `-t` asset type. Store
-games ask their store. Other games are searched on Google Images, YouTube, Steam and
-SteamGridDB, the candidates are listed, and you pick one by number or paste your own
-URL.
+games ask their store first. When the store has no working URL, and for games without a
+store, candidates are listed and you pick one by number, paste your own URL, or press
+Enter to skip: box fronts come from Google Images, Steam and SteamGridDB, and videos
+from YouTube and Steam.
 
 The file is downloaded to a temporary directory, converted and cleaned to the asset
 type's format (`.jpg` for images, `.png` for labels, `.mp4` for video), then backed up
 to `Gaming/Assets/<category>/<subcategory>/<asset type>/<game name><ext>` in the `-l`
-locker, or in every configured locker with `All`.
+locker, or in every configured locker with `All`. The game's metadata entry is then
+updated to list the assets in the Local locker.
+
+A game that fails or is skipped does not stop the rest. The games left without the asset
+are listed at the end and the command exits with an error; `-x` stops at the first one.
 
 ## Options
 
@@ -81,7 +86,7 @@ download_game_metadata_assets -c Nintendo -s "Nintendo Switch" -t BoxFront -p -v
 
 ## Notes
 
-- Non-store games need a choice for each asset, so expect a prompt per game.
+- Expect a prompt for each non-store game, and for each store game its store has no asset for.
 - `-e` looks for the asset in the Local locker's assets folder, whichever locker `-l` names.
 - Log in with `login_game_stores` first if a store session has expired.
 

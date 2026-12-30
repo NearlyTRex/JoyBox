@@ -57,7 +57,7 @@ launch_pegasus -p -v
 - [setup_tools](setup_tools.md) — Install, update, or rebuild the third-party tools JoyBox depends
   on
 - [setup_game_assets](setup_game_assets.md) — Link the Pegasus frontend's asset folders to the
-  artwork in the locker
+  artwork in the locker and create missing platform logos
 - [build_game_metadata_files](build_game_metadata_files.md) — Add each game with a JSON file to its
   platform's Pegasus metadata file and fill in missing details
 - [launch_game_json](launch_game_json.md) — Launch a game described by its JSON file, installing it

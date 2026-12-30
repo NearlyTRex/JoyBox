@@ -43,7 +43,15 @@ def metadata_root(monkeypatch, tmp_path):
         metadata.environment, "get_game_json_metadata_root_dir", lambda: str(json_root))
     monkeypatch.setattr(
         metadata.environment, "get_game_published_metadata_root_dir", lambda: str(tmp_path / "published"))
-    return {"root": root, "json_root": json_root}
+    assets_root = tmp_path / "assets"
+    assets_root.mkdir()
+    monkeypatch.setattr(
+        metadata.environment, "get_locker_gaming_assets_root_dir", lambda: str(assets_root))
+    monkeypatch.setattr(
+        metadata.environment, "get_locker_gaming_asset_file",
+        lambda game_category, game_subcategory, game_name, asset_type: str(
+            assets_root / str(asset_type) / (game_name + asset_type.cval())))
+    return {"root": root, "json_root": json_root, "assets_root": assets_root}
 
 
 def metadata_file(metadata_root):
@@ -337,6 +345,97 @@ def test_a_category_without_metadata_updates_nothing(metadata_root, scraping):
 
     assert update(metadata_root, game = THE_GAME._replace(supercategory = saves)) is True
     assert scraping["collected"] == []
+
+
+###########################################################
+# Listing assets
+#
+# The front end shows only the artwork an entry lists, so a cover dropped into
+# the locker by hand has to reach entries that need nothing else.
+###########################################################
+
+def add_boxfront(metadata_root):
+    boxfront = metadata_root["assets_root"] / "BoxFront" / (GAME + ".jpg")
+    boxfront.parent.mkdir()
+    boxfront.write_text("cover")
+    return boxfront
+
+
+def listed_boxfront(metadata_root):
+    return load(metadata_root).get_game(platform_of(), GAME).get_boxfront()
+
+
+# The two ways a listed game's assets are matched to the locker
+@pytest.fixture(params = ["update_game_metadata_entry", "sync_game_metadata_assets"])
+def sync(request, scraping):
+    return getattr(metadata, request.param)
+
+
+def test_a_new_cover_is_listed_on_a_complete_entry(metadata_root, scraping, sync):
+    create(metadata_root, initial_data = complete_entry())
+    add_boxfront(metadata_root)
+
+    assert sync(THE_GAME) is True
+    assert listed_boxfront(metadata_root) == "BoxFront/%s.jpg" % GAME
+    assert scraping["collected"] == []
+
+
+def test_a_removed_cover_is_no_longer_listed(metadata_root, sync):
+    create(metadata_root, initial_data = complete_entry())
+    boxfront = add_boxfront(metadata_root)
+    sync(THE_GAME)
+    boxfront.unlink()
+
+    assert sync(THE_GAME) is True
+    assert listed_boxfront(metadata_root) is None
+
+
+def test_an_unavailable_locker_keeps_the_listed_covers(metadata_root, sync, monkeypatch):
+    create(metadata_root, initial_data = complete_entry())
+    add_boxfront(metadata_root).unlink()
+    entry = load(metadata_root)
+    entry.get_game(platform_of(), GAME).set_boxfront("BoxFront/kept.jpg")
+    entry.export_to_metadata_file(metadata_file = str(metadata_file(metadata_root)))
+    monkeypatch.setattr(
+        metadata.environment, "get_locker_gaming_assets_root_dir",
+        lambda: str(metadata_root["root"] / "unmounted"))
+
+    assert sync(THE_GAME) is True
+    assert listed_boxfront(metadata_root) == "BoxFront/kept.jpg"
+
+
+def test_unchanged_assets_do_not_rewrite_the_file(metadata_root, sync, monkeypatch):
+    create(metadata_root, initial_data = complete_entry())
+    add_boxfront(metadata_root)
+    sync(THE_GAME)
+    written = []
+    monkeypatch.setattr(metadata, "write_metadata_file", lambda **kwargs: written.append(kwargs) or True)
+
+    assert sync(THE_GAME) is True
+    assert written == []
+
+
+def test_a_dry_run_lists_no_cover(metadata_root, sync):
+    create(metadata_root, initial_data = complete_entry())
+    add_boxfront(metadata_root)
+
+    assert sync(THE_GAME, flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert listed_boxfront(metadata_root) is None
+
+
+def test_a_cover_is_listed_when_nothing_was_scraped(metadata_root, scraping):
+    create(metadata_root)
+    add_boxfront(metadata_root)
+
+    assert update(metadata_root) is True
+    assert listed_boxfront(metadata_root) == "BoxFront/%s.jpg" % GAME
+
+
+def test_a_game_without_an_entry_lists_nothing(metadata_root, sync):
+    add_boxfront(metadata_root)
+
+    assert sync(THE_GAME) is True
+    assert not metadata_file(metadata_root).exists()
 
 
 ###########################################################

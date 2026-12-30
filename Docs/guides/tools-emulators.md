@@ -10,7 +10,7 @@ commands depend on. Both are managed the same way, with one command each:
 |---------|---------|---------------|
 | [`setup_tools`](../reference/man/setup_tools.md) | CLI helper programs | `[UserData.Dirs] tools_dir` |
 | [`setup_game_emulators`](../reference/man/setup_game_emulators.md) | Game emulators | `[UserData.Dirs] emulators_dir` |
-| [`setup_game_assets`](../reference/man/setup_game_assets.md) | Pegasus asset symlinks | (links under the metadata tree) |
+| [`setup_game_assets`](../reference/man/setup_game_assets.md) | Pegasus asset symlinks and platform logos | (links under the metadata tree, logos in the Pegasus theme) |
 
 > The commands in `~/.venv/bin` (`master_backup`, `save_game_tool`, …) are the *JoyBox* commands
 > themselves and are installed with the package by the bootstrap's `python` component, **not** by
@@ -105,6 +105,10 @@ frontend's asset folders at the locker's artwork. It takes only the common flags
 setup_game_assets -v
 ```
 
+It also creates the platform logos the Pegasus theme is missing, such as `computer - steam.svg`,
+from the theme's own logos or as plain text. Existing logos are left alone. Run it again after
+reinstalling Pegasus, which removes them.
+
 ## Common flags
 
 All three accept `-v/--verbose`, `-p/--pretend_run`, `-x/--exit_on_failure`, and `--no-preview`.
@@ -114,4 +118,4 @@ Add `--pretend_run --verbose` to preview what would be installed or removed.
 
 - [`setup_tools`](../reference/man/setup_tools.md) — install/update third-party tools
 - [`setup_game_emulators`](../reference/man/setup_game_emulators.md) — install/update emulators
-- [`setup_game_assets`](../reference/man/setup_game_assets.md) — create Pegasus asset symlinks
+- [`setup_game_assets`](../reference/man/setup_game_assets.md) — create Pegasus asset symlinks and missing platform logos

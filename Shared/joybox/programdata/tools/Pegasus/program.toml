@@ -25,7 +25,7 @@ path = "Pegasus/linux/Pegasus.AppImage.home/.config/pegasus-frontend/game_dirs.t
 
 [[config_files]]
 path = "Pegasus/linux/Pegasus.AppImage.home/.config/pegasus-frontend/settings.txt"
-template = "settings.txt"
+template = "settings_linux.txt"
 
 [[setup_offline]]
 kind = "stored_release"

@@ -15,7 +15,6 @@ from joybox import serialization
 from joybox import settings
 from joybox import strings
 from joybox import webpage
-from joybox import webfetch
 
 # The store page URL for an appid; None when it is unreachable
 def get_steam_page(appid):
@@ -32,20 +31,26 @@ def get_steam_cover(appid):
             return url
     return None
 
-# The first .mp4 store trailer linked from the app's store page, trying each Steam CDN; None when none is found
+# Name and stream url of each trailer on the app's store page, in the page's order; empty when it has none
+def get_steam_trailers(
+    appid,
+    flags = runoptions.CallFlags()):
+    response = webrequests.get_remote_json(
+        url = "https://store.steampowered.com/api/appdetails",
+        params = {"appids": appid, "filters": "movies"},
+        flags = flags)
+    app_details = (response or {}).get(str(appid), {}).get("data") or {}
+    return [
+        (movie.get("name", ""), movie["hls_h264"])
+        for movie in app_details.get("movies", [])
+        if movie.get("hls_h264")]
+
+# The stream url of the first trailer on the app's store page; None when it has none
 def get_steam_trailer(
     appid,
     flags = runoptions.CallFlags()):
-    for cdn_type in config.ContentDeliveryNetworkType.members():
-        asset_url = webfetch.get_matching_url(
-            url = get_steam_page(appid),
-            base_url = "https://video.%s.steamstatic.com/store_trailers" % cdn_type.lower(),
-            match = webfetch.UrlMatch(
-                starts_with = "https://video.%s.steamstatic.com/store_trailers" % cdn_type.lower(),
-                ends_with = ".mp4"),
-            flags = flags)
-        if asset_url:
-            return asset_url
+    for _, trailer_url in get_steam_trailers(appid, flags = flags):
+        return trailer_url
     return None
 
 # Entries of the SteamAppIDList CSV whose titles are highly similar to the name, each scored by similarity
@@ -90,33 +95,40 @@ def find_steam_appid_match(
         return None
     return ranked_results[0]
 
-# The cover or trailer of the best appid match, as a one-item result list; empty when none is found
+# The cover or every trailer of the best appid match; empty when none is found
 def find_steam_assets(
     search_name,
     asset_type,
     flags = runoptions.CallFlags()):
 
-    # Get search result
-    search_result = find_steam_appid_match(
+    # Get matching app
+    app_match = find_steam_appid_match(
         search_name = search_name,
         flags = flags)
-    if not search_result:
+    if not app_match:
         return []
 
-    # Get asset url
-    asset_url = None
+    # Get descriptions and urls
+    found_assets = []
     if asset_type == config.AssetType.BOXFRONT:
-        asset_url = get_steam_cover(search_result.get_id())
+        cover_url = get_steam_cover(app_match.get_id())
+        if cover_url:
+            found_assets.append(("%s (Steam)" % app_match.get_title(), cover_url))
     elif asset_type == config.AssetType.VIDEO:
-        asset_url = get_steam_trailer(
-            appid = search_result.get_id(),
-            flags = flags)
-    if not asset_url:
-        return []
+        for trailer_name, trailer_url in get_steam_trailers(app_match.get_id(), flags = flags):
+            found_assets.append(("%s (Steam) - %s" % (app_match.get_title(), trailer_name), trailer_url))
 
-    # Return search result
-    search_result.set_url(asset_url)
-    return [search_result]
+    # Build search results
+    search_results = []
+    for description, asset_url in found_assets:
+        search_result = containers.AssetSearchResult()
+        search_result.set_id(app_match.get_id())
+        search_result.set_title(app_match.get_title())
+        search_result.set_description(description)
+        search_result.set_relevance(app_match.get_relevance())
+        search_result.set_url(asset_url)
+        search_results.append(search_result)
+    return search_results
 
 # Find SteamGridDB covers
 def find_steam_griddb_covers(

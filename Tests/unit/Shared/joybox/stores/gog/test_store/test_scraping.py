@@ -171,28 +171,17 @@ def test_an_invalid_identifier_opens_no_browser(gog_store, page):
 def finders(monkeypatch):
     calls = []
 
-    def find_metadata_asset(game_platform, game_name, asset_type, **kwargs):
-        calls.append(("asset", game_platform, game_name, asset_type))
-        return "cover-%s.jpg" % game_name
-
     def get_matching_url(url, base_url, match, **kwargs):
         calls.append(("video", url, base_url, match.starts_with, match.ends_with))
         return "https://www.youtube.com/embed/abc?enablejsapi=1"
 
-    monkeypatch.setattr(storebase.store.metadataassetcollector, "find_metadata_asset", find_metadata_asset)
     monkeypatch.setattr(storebase.store.webfetch, "get_matching_url", get_matching_url)
     return calls
 
 
-def test_a_box_front_is_searched_by_game_name(gog_store, finders):
-    assert gog_store.get_latest_asset_url(URL, config.AssetType.BOXFRONT, game_name = "The Witcher") == "cover-The Witcher.jpg"
-    assert finders == [("asset", config.Platform.COMPUTER_GOG, "The Witcher", config.AssetType.BOXFRONT)]
-
-
-def test_a_box_front_without_a_name_is_searched_by_identifier(gog_store, finders):
-    gog_store.get_latest_asset_url(URL, config.AssetType.BOXFRONT)
-
-    assert finders[0][2] == URL
+def test_the_store_serves_no_box_front(gog_store, finders):
+    assert gog_store.get_latest_asset_url(URL, config.AssetType.BOXFRONT) is None
+    assert finders == []
 
 
 def test_a_video_is_the_embedded_youtube_player(gog_store, finders):

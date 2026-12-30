@@ -4,10 +4,13 @@ from joybox import environment
 from joybox import fileops
 from joybox import logger
 from joybox import paths
+from joybox import pegasuslogos
 from joybox import runoptions
 from joybox import symlinks
 
-# Symlink each category's locker asset directories into the Pegasus metadata tree, creating missing sources
+# Symlink each category's locker asset directories into the Pegasus metadata tree, creating missing
+# sources, then create the platform logos the Pegasus theme is missing; False at the first failed link
+# or when a logo could not be made
 def setup_assets(flags = runoptions.CallFlags()):
     for game_category in config.Category.members():
         for game_subcategory in config.subcategory_map[game_category]:
@@ -18,7 +21,8 @@ def setup_assets(flags = runoptions.CallFlags()):
                 flags = flags)
             if not success:
                 return False
-    return True
+    logger.log_info("Creating missing Pegasus platform logos ...")
+    return pegasuslogos.setup_logos(flags = flags)
 
 # Symlink each asset type's locker directory into the subcategory's Pegasus metadata; False at the first failure
 def link_subcategory_assets(game_category, game_subcategory, flags = runoptions.CallFlags()):

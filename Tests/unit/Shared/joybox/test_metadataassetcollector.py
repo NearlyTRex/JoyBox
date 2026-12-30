@@ -85,6 +85,14 @@ def test_a_pasted_url_is_used_directly(monkeypatch, sources):
     assert metadataassetcollector.find_metadata_asset("PC", "Doom", config.AssetType.BOXFRONT) == "https://custom/cover.jpg"
 
 
+def test_an_empty_list_asks_only_for_a_url(monkeypatch, sources):
+    asked = []
+    monkeypatch.setattr(metadataassetcollector.prompts, "prompt_for_value", asked.append)
+
+    assert metadataassetcollector.find_metadata_asset("PC", "Doom", config.AssetType.LABEL) is None
+    assert asked == ["Paste a custom URL (or press Enter to skip)"]
+
+
 @pytest.mark.parametrize("value", ["", "9", "cover"])
 def test_a_blank_or_unusable_answer_selects_nothing(monkeypatch, sources, value):
     answer(monkeypatch, value)

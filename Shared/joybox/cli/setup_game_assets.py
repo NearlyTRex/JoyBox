@@ -1,5 +1,6 @@
 # Imports
 from joybox import arguments
+from joybox import logger
 from joybox import runoptions
 from joybox import system
 from joybox import setup
@@ -11,7 +12,8 @@ def build_parser():
     parser.add_common_arguments()
     return parser
 
-# Symlink the Pegasus asset folders of every category to the locker's artwork folders, creating missing targets
+# Symlink the Pegasus asset folders of every category to the locker's artwork folders, creating missing
+# targets, and create the theme's missing platform logos; quits with an error when any fails
 def main():
 
     # Parse arguments, check requirements and set up logging
@@ -19,8 +21,8 @@ def main():
     args = setup.start_command(parser)
 
     # Setup assets
-    assetsetup.setup_assets(
-        flags = runoptions.CallFlags.of(args))
+    if not assetsetup.setup_assets(flags = runoptions.CallFlags.of(args)):
+        logger.log_error("Setup of game assets failed", quit_program = True)
 
 # Run through the shared error handling
 def run():
