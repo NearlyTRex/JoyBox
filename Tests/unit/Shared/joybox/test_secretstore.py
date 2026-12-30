@@ -581,3 +581,50 @@ def test_an_unattended_run_goes_without_and_says_so_once(store, recorded_logs, m
     assert secretstore.resolve_value("plain") == "plain"
     assert store == []
     assert len([line for line in recorded_logs if REFERENCE in line]) == 1
+
+
+###########################################################
+# Line breaks
+###########################################################
+
+@pytest.mark.parametrize("value, place", [
+    ("box.example\n", "at its start or end"), ("\nbox.example", "at its start or end"),
+    ("pass\r\n", "at its start or end"), ("two\nlines", "inside it"), ("{not json\n", "at its start or end")])
+def test_a_line_break_in_a_secret_stops_everything(monkeypatch, value, place):
+    monkeypatch.setattr(secretstore, "get_secret_tool", lambda: "/usr/bin/op")
+    monkeypatch.setattr(secretstore.subprocess, "run", lambda cmd, **kwargs: FakeResult(stdout = value))
+
+    with pytest.raises(secretstore.SecretError) as raised:
+        secretstore.resolve_value(REFERENCE)
+
+    assert str(raised.value) == "%s has a line break %s; remove it in 1Password" % (REFERENCE, place)
+
+
+@pytest.mark.parametrize("value", [
+    "one line", "-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----\n", '{\n  "host": "box"\n}\n'])
+def test_a_key_or_an_object_may_span_lines(monkeypatch, value):
+    hold(monkeypatch, {REFERENCE: value})
+
+    assert secretstore.resolve_value(REFERENCE) == value
+
+
+def test_storing_over_a_pointer_is_refused(monkeypatch, recorded_logs):
+    item = {"id": "i", "fields": [{"label": "field", "value": "op://Private/Login/password"}]}
+    monkeypatch.setattr(secretstore, "get_secret_tool", lambda: "/usr/bin/op")
+    calls = []
+    monkeypatch.setattr(secretstore.subprocess, "run",
+        lambda cmd, **kwargs: calls.append(cmd) or FakeResult(stdout = json.dumps(item)))
+
+    assert secretstore.store_secret_reference("op://Private/JoyBox/field", "new") is False
+    assert len(calls) == 1
+    assert "holds a reference to another field" in "\n".join(recorded_logs)
+
+
+def test_a_setting_can_use_a_websites_own_login(monkeypatch, isolated_settings):
+    # The field in the JoyBox item names the login, so the password is only kept there
+    field = "op://Personal/JoyBox/UserData.FileBrowser/filebrowser_admin_pass"
+    login = "op://Personal/FileBrowser/password"
+    hold(monkeypatch, {field: login, login: RESOLVED_SECRET})
+    isolated_settings.set_value("UserData.FileBrowser", "filebrowser_admin_pass", field)
+
+    assert isolated_settings.get_value("UserData.FileBrowser", "filebrowser_admin_pass") == RESOLVED_SECRET

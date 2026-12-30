@@ -22,6 +22,9 @@ SCAN_TIMEOUT_SECONDS = 10
 # Hosts already checked this run, so a host used by many commands is looked up once
 _checked = set()
 
+# Hosts that showed no key this run, so one that is down or refusing us is not asked again
+_silent = set()
+
 # Get where the keys of servers already seen are kept
 def get_known_hosts_path():
     return os.path.join(os.path.expanduser("~"), ".ssh", "known_hosts")
@@ -59,7 +62,9 @@ def remember_host(host, port = 22, flags = runoptions.CallFlags()):
         _checked.add(entry)
         return True
 
-    # Ask the server for its keys
+    # Ask the server for its keys, once
+    if entry in _silent:
+        return False
     if flags.pretend_run:
         logger.log_info("Would trust the host key of %s, seen for the first time" % entry)
         return True
@@ -68,6 +73,7 @@ def remember_host(host, port = 22, flags = runoptions.CallFlags()):
         flags = runoptions.CallFlags(verbose = flags.verbose))
     lines = [line for line in (output or "").splitlines() if line.strip() and not line.startswith("#")]
     if not lines:
+        _silent.add(entry)
         logger.log_error("Unable to read the host key of %s; it is not trusted, so connecting to it will fail" % entry)
         return False
 

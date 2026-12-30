@@ -1,6 +1,7 @@
 # Local imports
 from joybox import logger
 from joybox import runtime
+from joybox import secretstore
 
 ###########################################################
 # Program control
@@ -16,6 +17,9 @@ def run_main(main_func):
             else:
                 logger.log_error("Script completed with errors")
                 runtime.quit_program(1)
+    except secretstore.SecretError as e:
+        logger.log_error(str(e))
+        runtime.quit_program(1)
     except KeyboardInterrupt:
         logger.log_warning("\nOperation cancelled by user")
         runtime.quit_program(130)

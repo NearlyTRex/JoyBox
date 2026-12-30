@@ -101,7 +101,8 @@ class SSHSession(session.ConnectionSession):
         self.shared_client = SharedClient()
         self.sudo_password = None
 
-    # Log in with the key (string preferred over file) or else the password; no-op when a session is already live
+    # Log in with the key (string preferred over file) or else the password, and nothing else, since a server
+    # counts every key it refuses toward a ban; no-op when a session is already live
     def connect(self, timeout = None):
         ssh_client = self.shared_client.get_or_create()
         if self.is_connected():
@@ -125,7 +126,9 @@ class SSHSession(session.ConnectionSession):
                 port = self.login.port,
                 username = self.login.user,
                 password = self.login.password,
-                timeout = timeout
+                timeout = timeout,
+                allow_agent = False,
+                look_for_keys = False
             )
         else:
             raise ValueError("An SSH login needs a key_str, key_filepath or password.")

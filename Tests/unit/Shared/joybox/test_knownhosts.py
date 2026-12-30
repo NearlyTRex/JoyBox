@@ -29,6 +29,7 @@ def ssh(monkeypatch, tmp_path):
     state = {"known": "", "scanned": SCANNED, "calls": [], "path": tmp_path / ".ssh" / "known_hosts"}
     monkeypatch.setattr(knownhosts, "get_known_hosts_path", lambda: str(state["path"]))
     monkeypatch.setattr(knownhosts, "_checked", set())
+    monkeypatch.setattr(knownhosts, "_silent", set())
 
     def run_output_command(cmd, **kwargs):
         state["calls"].append(cmd)
@@ -88,6 +89,15 @@ def test_a_server_that_shows_no_key_is_not_trusted(ssh):
     assert not knownhosts.remember_host("storage.example", 23)
 
     assert not ssh["path"].exists()
+
+
+def test_a_server_that_shows_no_key_is_asked_once_a_run(ssh):
+    ssh["scanned"] = ""
+
+    assert not knownhosts.remember_host("storage.example", 23)
+    assert not knownhosts.remember_host("storage.example", 23)
+
+    assert len(scans(ssh)) == 1
 
 
 def test_a_key_that_cannot_be_recorded_is_not_trusted(ssh, monkeypatch):

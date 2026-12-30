@@ -10,6 +10,7 @@ from joybox import config
 from joybox import commandbase
 from joybox import knownhosts
 from joybox import logger
+from joybox import secretstore
 from joybox import serialization
 from joybox import settings
 
@@ -153,6 +154,20 @@ def format_option_value(value):
         return serialization.format_json_string(value)
     return str(value)
 
+# A config's values as rclone options, each one that is a secret reference fetched; None when
+# one cannot be, since signing in without it would only be refused
+def resolve_config_options(locker_type, remote_config):
+    options = {}
+    for key, value in remote_config.items():
+        resolved = secretstore.resolve_value(value)
+        if resolved is None and value is not None:
+            logger.log_error("Locker %s config has no %s without %s" % (locker_type, key, value))
+            return None
+        if isinstance(resolved, str):
+            secretstore.check_line_breaks("The %s in locker %s config" % (key, locker_type), resolved)
+        options[key] = format_option_value(resolved)
+    return options
+
 # Get a remote's rclone options from its locker's settings, or None when no
 # locker names it. Read only when a command uses the remote, so a credential
 # is resolved only when it is needed.
@@ -173,7 +188,10 @@ def get_remote_options(remote_name):
         if not isinstance(parsed, dict):
             logger.log_error("Locker %s config must be a JSON object" % locker_type)
             return None
-        options.update({key: format_option_value(value) for key, value in parsed.items()})
+        resolved = resolve_config_options(locker_type, parsed)
+        if resolved is None:
+            return None
+        options.update(resolved)
     remote_token = get_locker_setting(locker_type, "token")
     if remote_token and "token" not in options:
         options["token"] = remote_token

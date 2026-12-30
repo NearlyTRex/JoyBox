@@ -11,6 +11,7 @@ from joybox import command
 from joybox import commandbase
 from joybox import programs
 from joybox import rcloneremotes
+from joybox import remotelogin
 from joybox import runoptions
 from joybox import strings
 from joybox import logger
@@ -143,6 +144,8 @@ def is_file_list_readable(files_from):
 
 # Run an rclone command with the named remotes' credentials, returning whether it succeeded
 def run_rclone_command(cmd, remote_names, options = None, flags = runoptions.CallFlags()):
+    if not remotelogin.can_log_in(remote_names, flags = flags):
+        return False
     code = command.run_returncode_command(
         cmd = cmd,
         options = rcloneremotes.get_rclone_options(remote_names, options),
@@ -181,13 +184,13 @@ def run_transfer(
         flags = flags)
 
 # Run an rclone query on a path of a remote, returning its decoded output and exit code,
-# or None when rclone is missing
+# or None when rclone is missing or the remote cannot be logged in to
 def run_remote_query(
     remote,
     subcommand,
     flags = runoptions.CallFlags()):
     rclone_tool = programs.find_tool_program("RClone")
-    if not rclone_tool:
+    if not rclone_tool or not remotelogin.can_log_in([remote.name], flags = flags):
         return None
     return run_query_command(
         cmd = [rclone_tool] + subcommand + [get_remote_connection_path(remote)],
@@ -324,7 +327,7 @@ def create_remote_directory(
 
     # Get tool
     rclone_tool = programs.find_tool_program("RClone", log_missing = False)
-    if not rclone_tool:
+    if not rclone_tool or not remotelogin.can_log_in([remote.name], flags = flags):
         return False
 
     # Build mkdir command

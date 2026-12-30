@@ -85,7 +85,7 @@ def has_field(section, field, throw_exception = True):
 
 def _get_shipped_default(section, field):
     value = default_settings.ini_defaults.get(section, {}).get(field)
-    if secretstore.is_secret_reference(value):
+    if secretstore.contains_secret_reference(value):
         return None
     return value
 
