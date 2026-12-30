@@ -54,32 +54,44 @@ def test_a_cover_stops_at_the_first_cdn_that_answers(reachable):
     assert len(reachable["probed"]) == 1
 
 
-def test_a_trailer_is_scraped_from_the_store_page(reachable, monkeypatch):
-    reachable["all"] = True
-    monkeypatch.setattr(
-        steamlookups.webfetch, "get_matching_url",
-        lambda **kwargs: "https://video.cdn.steamstatic.com/store_trailers/movie.mp4")
-
-    assert steamlookups.get_steam_trailer(STEAM_APPID).endswith(".mp4")
+TRAILERS = [
+    {"name": "Announcement", "hls_h264": "https://video.example/1/hls_264_master.m3u8"},
+    {"name": "Gameplay", "hls_h264": "https://video.example/2/hls_264_master.m3u8"},
+]
 
 
-def test_a_trailer_is_looked_for_as_a_video_file(reachable, monkeypatch):
-    reachable["all"] = True
-    seen = {}
+@pytest.fixture
+def store_api(monkeypatch):
+    state = {"response": {str(STEAM_APPID): {"success": True, "data": {"movies": TRAILERS}}}, "asked": []}
 
-    def get_matching_url(**kwargs):
-        seen.update(kwargs)
-
-    monkeypatch.setattr(steamlookups.webfetch, "get_matching_url", get_matching_url)
-    steamlookups.get_steam_trailer(STEAM_APPID)
-
-    assert seen["match"].ends_with == ".mp4"
-    assert seen["match"].starts_with.startswith("https://video.")
+    def get_remote_json(url, params, **kwargs):
+        state["asked"].append((url, params))
+        return state["response"]
+    monkeypatch.setattr(steamlookups.webrequests, "get_remote_json", get_remote_json)
+    return state
 
 
-def test_no_trailer_anywhere_is_nothing(reachable, monkeypatch):
-    reachable["all"] = True
-    monkeypatch.setattr(steamlookups.webfetch, "get_matching_url", lambda **kwargs: None)
+def test_every_trailer_is_read_from_the_store_api(store_api):
+    assert steamlookups.get_steam_trailers(STEAM_APPID) == [
+        ("Announcement", "https://video.example/1/hls_264_master.m3u8"),
+        ("Gameplay", "https://video.example/2/hls_264_master.m3u8")]
+    assert store_api["asked"] == [
+        ("https://store.steampowered.com/api/appdetails", {"appids": STEAM_APPID, "filters": "movies"})]
+
+
+def test_the_trailer_is_the_first_one(store_api):
+    assert steamlookups.get_steam_trailer(STEAM_APPID) == "https://video.example/1/hls_264_master.m3u8"
+
+
+@pytest.mark.parametrize("response", [
+    None,
+    {},
+    {str(STEAM_APPID): {"success": False}},
+    {str(STEAM_APPID): {"success": True, "data": []}},
+    {str(STEAM_APPID): {"success": True, "data": {"movies": [{"name": "No stream"}]}}},
+])
+def test_no_trailer_anywhere_is_nothing(store_api, response):
+    store_api["response"] = response
 
     assert steamlookups.get_steam_trailer(STEAM_APPID) is None
 
@@ -182,18 +194,25 @@ def test_a_cover_is_found_for_a_matched_game(appid_list, reachable):
 
     assert len(results) == 1
     assert results[0].get_url().endswith("library_600x900_2x.jpg")
+    assert results[0].get_description() == "Half-Life 2 (Steam)"
 
 
-def test_a_video_is_found_for_a_matched_game(appid_list, reachable, monkeypatch):
+def test_every_trailer_is_offered_for_a_matched_game(appid_list, reachable, store_api):
     reachable["all"] = True
-    appid_list["rows"] = [row("220", "Half-Life 2")]
-    monkeypatch.setattr(
-        steamlookups.webfetch, "get_matching_url",
-        lambda **kwargs: "https://video.cdn.steamstatic.com/store_trailers/movie.mp4")
+    appid_list["rows"] = [row(str(STEAM_APPID), "Half-Life 2")]
 
     results = steamlookups.find_steam_assets("Half-Life 2", config.AssetType.VIDEO)
 
-    assert results[0].get_url().endswith(".mp4")
+    assert [(result.get_description(), result.get_url()) for result in results] == [
+        ("Half-Life 2 (Steam) - Announcement", "https://video.example/1/hls_264_master.m3u8"),
+        ("Half-Life 2 (Steam) - Gameplay", "https://video.example/2/hls_264_master.m3u8")]
+
+
+def test_a_matched_game_without_a_cover_has_no_assets(appid_list, reachable):
+    reachable["ok"].add("https://store.steampowered.com/app/220")
+    appid_list["rows"] = [row("220", "Half-Life 2")]
+
+    assert steamlookups.find_steam_assets("Half-Life 2", config.AssetType.BOXFRONT) == []
 
 
 def test_a_game_that_cannot_be_matched_has_no_assets(appid_list, reachable):

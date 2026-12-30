@@ -346,9 +346,9 @@ def _get_download_format_args(audio_only):
         "--recode-video", "mp4"
     ]
 
-# What a yt-dlp download makes and where it goes: mp3 audio or mp4 video, its output file or folder,
-# and whether to sanitize the names. Videos listed in download_archive are skipped, and cookie_source
-# is a browser name or a cookies file
+# What a yt-dlp download makes and where it goes: mp3 audio or mp4 video, preferring up to max_height
+# lines. Videos listed in download_archive are skipped, and cookie_source is a browser name or a
+# cookies file
 @dataclasses.dataclass(frozen = True)
 class VideoOptions:
     audio_only: bool = False
@@ -358,6 +358,7 @@ class VideoOptions:
     cookie_source: str | None = None
     concurrent_fragments: int = 1
     sanitize_filenames: bool = False
+    max_height: int | None = None
 
 # The yt-dlp download command for the urls, with concurrency (clamped to a safe
 # range), format, output, archive and cookie arguments; pretend runs only simulate
@@ -371,7 +372,7 @@ def _build_download_command(
         youtube_tool,
         "--windows-filenames",
         "--continue",
-        "--format-sort", "res,ext:mp4:m4a",
+        "--format-sort", "%s,ext:mp4:m4a" % ("res:%d" % options.max_height if options.max_height else "res"),
         "--sleep-interval", "3",
         "--max-sleep-interval", "5"
     ]
