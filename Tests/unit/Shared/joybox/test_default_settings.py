@@ -40,7 +40,7 @@ def test_windows_defaults_use_windows_paths_and_tools(monkeypatch):
     defaults = load_defaults_for(monkeypatch, windows = True, linux = False)
 
     assert defaults["UserData.Dirs"]["tools_dir"] == "%USERPROFILE%\\Tools"
-    assert defaults["UserData.Share"]["locker_gdrive_mount_path"] == "%USERPROFILE%\\LockerGdrive"
+    assert defaults["UserData.Share"]["locker_hetzner_mount_path"] == "%USERPROFILE%\\LockerHetzner"
     assert defaults["UserData.Share"]["locker_external_mount_path"] == "E:\\"
     assert defaults["Tools.Python"]["python_exe"] == "python.exe"
     assert defaults["Tools.System"] == {"editor": "notepad.exe"}

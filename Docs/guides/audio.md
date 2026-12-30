@@ -24,7 +24,7 @@ download_audio_files --genre_type Story --cookie_source firefox --locker_type Lo
 |------|---------|---------|
 | `-g`, `--genre_type` | — | Genre to pull. **Only `ASMR` and `Story` are wired to download logic.** The enum also defines `Audiobook`, `Classical`, `Game`, `Radio`, `Regular`, `Soundtrack`, `Therapy`, but those branches do nothing yet. |
 | `-c`, `--cookie_source` | `firefox` | Browser to pull YouTube cookies from |
-| `-l`, `--locker_type` | `All` | Where to back up (`All`/`Local`/`Hetzner`/`Gdrive`/`External`) |
+| `-l`, `--locker_type` | `All` | Where to back up (`All`/`Local`/`Hetzner`/`External`) |
 | `-o`, `--output_path` | temp dir | Persistent per-channel folder. Makes runs **resumable** — keeps downloads on disk and re-uploads anything an interrupted run left behind. |
 
 ### Resuming & large backlogs

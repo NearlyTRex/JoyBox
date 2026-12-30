@@ -279,9 +279,9 @@ def test_a_flag_without_a_value_has_no_placeholder():
 
 
 def test_a_list_default_is_shown_comma_separated():
-    cell = manpage.format_description_cell(option("types", default = ["local", "gdrive"]))
+    cell = manpage.format_description_cell(option("types", default = ["local", "external"]))
 
-    assert "Default: `local,gdrive`." in cell
+    assert "Default: `local,external`." in cell
 
 
 def test_details_get_a_description_section_and_no_examples_none():

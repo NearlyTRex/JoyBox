@@ -18,7 +18,7 @@ def test_an_unencrypted_name_loses_the_suffix():
     assert sync.get_unencrypted_remote_name("HetznerEnc") == "Hetzner"
 
 
-@pytest.mark.parametrize("name", ["Hetzner", "B2", "Drive"])
+@pytest.mark.parametrize("name", ["Hetzner", "B2", "WebDAV"])
 def test_an_already_unencrypted_name_is_unchanged(name):
     assert sync.get_unencrypted_remote_name(name) == name
 
@@ -75,7 +75,7 @@ def test_a_b2_path_carries_its_bucket():
 
 def test_a_non_b2_path_has_no_bucket():
     built = sync.get_remote_connection_path(
-        sync.Remote("hetznerEnc", config.RemoteType.DRIVE, "/Gaming"))
+        sync.Remote("hetznerEnc", config.RemoteType.WEBDAV, "/Gaming"))
 
     assert built == "hetznerEnc:/Gaming"
 

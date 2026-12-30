@@ -30,7 +30,7 @@ see_also = [
     "master_backup",
 ]
 notes = [
-    "A remote locker (`Hetzner`, `Gdrive`) must be mounted first with `sync_tool -a Mount -l <locker>`; the tool only reads and writes its mount path.",
+    "A remote locker (`Hetzner`) must be mounted first with `sync_tool -a Mount -l <locker>`; the tool only reads and writes its mount path.",
     "`-u` defaults to `Roms`, so a source or destination that is not an existing `-i`/`-o` path always resolves under `Gaming/Roms` unless `-u` says otherwise.",
     "The source and destination must differ. A missing destination is created only when `--output_locker_base` is given and exists.",
     "Without `-x`, a plain copy that hits an I/O error on a file removes the partial copy, appends the source path to `copy_errors.txt` in the destination, and carries on. With `-x` the run stops instead.",

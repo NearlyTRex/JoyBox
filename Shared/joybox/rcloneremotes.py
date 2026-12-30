@@ -36,9 +36,6 @@ TYPE_OPTIONS = {
         "shell_type": "unix",
         "disable_hashcheck": "true",
     },
-    config.RemoteType.DRIVE: {
-        "scope": "drive",
-    },
 }
 
 # Options rclone only accepts obscured
@@ -52,7 +49,6 @@ MIN_REVEALED_SIZE = 8
 
 # What each remote type cannot sign in without: one option from every group
 SIGN_IN_OPTIONS = {
-    config.RemoteType.DRIVE: [("token", "service_account_file", "service_account_credentials")],
     config.RemoteType.SFTP: [("host",), ("pass", "key_file", "key_pem", "key_use_agent")],
     config.RemoteType.B2: [("account",), ("key",)],
     config.RemoteType.WEBDAV: [("url",)],
@@ -192,9 +188,6 @@ def get_remote_options(remote_name):
         if resolved is None:
             return None
         options.update(resolved)
-    remote_token = get_locker_setting(locker_type, "token")
-    if remote_token and "token" not in options:
-        options["token"] = remote_token
 
     # An SFTP server is checked against the keys ssh keeps, unless the config
     # names its own file

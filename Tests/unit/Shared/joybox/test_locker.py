@@ -596,7 +596,7 @@ def test_a_backup_if_absent_skips_copies_already_there(backends, tmp_path):
 # Naming the locker explicitly
 ###########################################################
 
-OTHER = config.LockerType.GDRIVE
+OTHER = config.LockerType.EXTERNAL
 
 
 def test_a_lookup_can_name_its_locker(backends):
@@ -719,8 +719,6 @@ def configured(lockers, monkeypatch, tmp_path):
     lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_config", '{"host": "example.com", "pass": "x"}')
     lockers.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path))
     lockers.set_value("UserData.Share", "locker_external_mount_path", str(tmp_path / "absent"))
-    lockers.set_value("UserData.Share", "locker_gdrive_name", "")
-    lockers.set_value("UserData.Share", "locker_gdrive_type", "drive")
     return state
 
 
@@ -774,10 +772,11 @@ def test_a_remote_missing_part_of_its_sign_in_is_not_configured(configured, lock
     assert locker.get_configured_lockers() == [config.LockerType.LOCAL]
 
 
-def test_a_remote_without_a_name_is_not_configured(configured):
+def test_a_remote_without_a_name_is_not_configured(configured, lockers):
     configured["remotes"].add("")
+    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_name", "")
 
-    assert config.LockerType.GDRIVE not in locker.get_configured_lockers()
+    assert locker.get_configured_lockers() == [config.LockerType.LOCAL]
 
 
 def test_the_all_locker_is_never_configured(configured):

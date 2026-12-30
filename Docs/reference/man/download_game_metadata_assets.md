@@ -17,7 +17,7 @@ download_game_metadata_assets -t <asset_type> [options]
 For each selected game with a JSON file, finds a URL for the `-t` asset type. Store
 games ask their store first. When the store has no working URL, and for games without a
 store, candidates are listed and you pick one by number, paste your own URL, or press
-Enter to skip: box fronts come from Google Images, Steam and SteamGridDB, and videos
+Enter to skip: box fronts come from Steam and SteamGridDB, and videos
 from YouTube and Steam.
 
 The file is downloaded to a temporary directory, converted and cleaned to the asset
@@ -47,7 +47,7 @@ are listed at the end and the command exits with an error; `-x` stops at the fir
 | Option | Description |
 |--------|-------------|
 | `-e, --skip_existing` | Skip games that already have this asset, and do not overwrite files already in the destination locker. |
-| `-l, --locker_type <locker_type>` | Locker to back the asset up to; `All` means every configured locker. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to back the asset up to; `All` means every configured locker. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 
 ### Common options
 

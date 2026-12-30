@@ -25,11 +25,11 @@ def test_an_explicit_remote_locker_sets_the_remote_paths(game_tree, monkeypatch)
     monkeypatch.setattr(
         environment, "get_locker_root_dir",
         lambda locker_type = None: str(game_tree["locker"] / str(locker_type)))
-    built = gameinfo.GameInfo(json_file = write_game(game_tree), remote_locker_type = config.LockerType.GDRIVE)
+    built = gameinfo.GameInfo(json_file = write_game(game_tree), remote_locker_type = config.LockerType.EXTERNAL)
 
-    assert str(config.LockerType.GDRIVE) in built.get_rom_dir(config.LockerType.GDRIVE)
-    assert built.get_rom_dir(config.LockerType.GDRIVE) == built.get_remote_rom_dir()
-    assert built.get_rom_dir(config.LockerType.GDRIVE) != built.get_rom_dir(config.LockerType.LOCAL)
+    assert str(config.LockerType.EXTERNAL) in built.get_rom_dir(config.LockerType.EXTERNAL)
+    assert built.get_rom_dir(config.LockerType.EXTERNAL) == built.get_remote_rom_dir()
+    assert built.get_rom_dir(config.LockerType.EXTERNAL) != built.get_rom_dir(config.LockerType.LOCAL)
 
 
 @pytest.mark.parametrize("windows, save_type", [(True, config.SaveType.SANDBOXIE), (False, config.SaveType.WINE)])

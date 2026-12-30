@@ -227,8 +227,8 @@ def test_restore_script_parses(app_name, populated_settings, recording_connectio
 @pytest.mark.requires_binary("bash")
 def test_encrypted_backup_script_parses(app_name, populated_settings, recording_connection, tmp_path):
     # The age step sits inside a docker exec pipe, the most quoting-sensitive line.
-    populated_settings.set_value("UserData.Backup", "backup_age_recipient", "age1example")
     installer = build_installer(app_name, recording_connection)
+    installer.get_backup_recipient = lambda: "ssh-ed25519 AAAAexample"
     if not installer.has_backup_items():
         pytest.skip(f"{app_name} declares no backup data")
 

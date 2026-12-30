@@ -453,9 +453,9 @@ def test_a_list_default_for_multiple_enums_is_kept(argv):
         args = ("-t", "--locker_types"),
         arg_type = config.LockerType,
         allow_multiple = True,
-        default = [config.LockerType.LOCAL, config.LockerType.GDRIVE])
+        default = [config.LockerType.LOCAL, config.LockerType.EXTERNAL])
 
-    assert parser.parse_args().locker_types == [config.LockerType.LOCAL, config.LockerType.GDRIVE]
+    assert parser.parse_args().locker_types == [config.LockerType.LOCAL, config.LockerType.EXTERNAL]
 
 
 def test_the_help_flag_has_no_path(argv):

@@ -42,6 +42,6 @@ Rehearse it on a VM first: see [Testing the Remote Server](../testing/remote-ser
 
 ## Backups are encrypted at rest
 
-Set `backup_age_recipient` to an `age` public key and archives are encrypted before
+Set `backup_key` to an SSH key kept in 1Password and archives are encrypted before
 they reach the Storage Box. The server holds only the public half, so a compromised
 box cannot read back its own backup history. See [Backup and Restore](backup-restore.md).

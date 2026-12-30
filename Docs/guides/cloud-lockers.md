@@ -6,7 +6,6 @@ Lockers are the storage targets JoyBox backs up to:
 
 - **Local** — `$HOME/Locker`, the authoritative source, unencrypted.
 - **Hetzner** — SFTP, a full **encrypted** backup.
-- **Gdrive** — Google Drive, plaintext (ROMs excluded).
 - **External** — a mounted drive.
 
 Configuration is read from `~/JoyBox.ini`.
@@ -37,38 +36,6 @@ The remote's options go in `locker_<name>_config` as a JSON object, kept in 1Pas
   why and stops connecting: left alone, `rclone` sends a refused password ten times, which gets your
   address blocked. Make a suitable password with [`password_tool -t Hetzner`](../reference/man/password_tool.md).
 
-- **Google Drive** — an OAuth token from your own Google account and your own OAuth client:
-
-  ```text
-  {
-    "client_id": "...",
-    "client_secret": "...",
-    "token": { ...the token JSON... },
-    "root_folder_id": "<locker folder id>"
-  }
-  ```
-
-  rclone refreshes the token in memory on each run and writes nothing back. To get one:
-  1. In a Google Cloud project, enable the Google Drive API.
-  2. On the Branding page, fill in the app name, support email, home page and privacy policy
-     URLs, and add their domain under authorized domains. Leave the logo empty, since a logo
-     requires verification.
-  3. On the Audience page, choose External and **Publish app**, so its status is *In production*.
-     A *Testing* app's refresh tokens expire after 7 days. The app does not need verifying.
-  4. Create an OAuth client of type **Desktop app** and download its JSON.
-  5. Run [`locker_auth_tool`](../reference/man/locker_auth_tool.md)
-     `--client_file <downloaded JSON> --folder_id <folder id or URL>`. It signs in through the
-     browser, checks the token can list the folder, and writes the options to the field
-     `locker_gdrive_config` references. Click past the "Google hasn't verified this app"
-     warning; open the link in a private window (`--no_browser` prints it) if Google answers
-     with an error page. Delete the downloaded JSON afterwards.
-
-  To sign in again later, such as after revoking access, run `locker_auth_tool` on its own: it
-  reuses the stored client and folder. The folder id is the last part of the folder's URL. A
-  Google Drive [service account](https://rclone.org/drive/#service-account-support) only works with a
-  Workspace shared drive: it has no storage quota of its own, so its uploads to a personal Drive
-  fail with `storageQuotaExceeded`.
-
 A remote name is the locker's `_name`, and may use letters, digits and `_` only. Check one
 resolves with `sync_tool -a Init -l <locker>`.
 
@@ -84,7 +51,7 @@ Storage Box's snapshots (`.zfs`) are never touched by a sync, in either directio
 ## Step 2 — declare the locker in `~/JoyBox.ini`
 
 Keys live under `[UserData.Share]` and are named `locker_<name>_*`, where `<name>` is the
-lowercased locker type (`hetzner`, `gdrive`, `external`).
+lowercased locker type (`hetzner`, `external`).
 
 ```ini
 [UserData.Share]
@@ -97,22 +64,6 @@ locker_hetzner_encrypted     = true            ; JoyBox-side encryption on this 
 ; locker_hetzner_excluded_dirs = .recycle_bin/**, *.tmp
 ; locker_hetzner_mount_flags   = --no-checksum, --fast-list
 ; locker_hetzner_mount_path    = /mnt/hetzner
-
-# --- Gdrive: plaintext, ROMs excluded ---
-locker_gdrive_type           = Drive
-locker_gdrive_name           = GdriveBackup
-locker_gdrive_config         = op://Private/JoyBox/locker_gdrive_config
-locker_gdrive_remote_path    = /JoyBox
-locker_gdrive_encrypted      = false
-locker_gdrive_excluded_dirs  = Gaming/Roms/**, Gaming/DLC/**, Gaming/Updates/**, Development/Models/**
-
-# --- External: a mounted drive ---
-locker_external_mount_path   = /mnt/external_drive
-
-primary_remote_locker        = Hetzner         ; default remote for single-remote operations
-
-[UserData.Protection]
-locker_passphrase            = your_encryption_passphrase   ; used by encrypted lockers
 ```
 
 ### Recognised keys

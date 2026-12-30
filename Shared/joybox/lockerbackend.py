@@ -390,10 +390,10 @@ class LocalBackend(LockerBackend):
         return len(file_list) > 0
 
 ###########################################################
-# Remote Backend (rclone-based remotes: gdrive, hetzner, etc.)
+# Remote Backend (rclone-based remotes)
 ###########################################################
 
-# A locker on an rclone remote (Google Drive, Hetzner and the like), named and typed by its settings
+# A locker on an rclone remote (Hetzner and the like), named and typed by its settings
 class RemoteBackend(LockerBackend):
     def __init__(self, locker_info):
         super().__init__(locker_info)

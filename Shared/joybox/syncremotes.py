@@ -1,16 +1,9 @@
-# rclone remotes: which are configured, setting one up, signing in to one
-# with OAuth and checking it can be listed.
-
-# Imports
-import re
+# rclone remotes: which are configured, and setting one up.
 
 # Local imports
-from joybox import commandbase
 from joybox import programs
 from joybox import rcloneremotes
-from joybox import remotelogin
 from joybox import runoptions
-from joybox import serialization
 from joybox import logger
 from joybox import sync
 
@@ -85,80 +78,3 @@ def setup_remote(
         "Remote '%s' is not defined as %s; set the locker's _name, _type and _config in [UserData.Share]" % (
             remote_name, sync.get_remote_raw_type(remote_type)))
     return False
-
-# Get the token rclone prints between its paste markers, or None
-def parse_authorize_output(output):
-    match = re.search(r"--->\s*(\{.*?\})\s*<---End paste", output or "", re.DOTALL)
-    if not match:
-        return None
-    token = serialization.parse_json_string(match.group(1))
-    if not token.get("refresh_token"):
-        return None
-    return token
-
-# Sign in to a remote type with an OAuth client and get its token. The client
-# goes in the environment, not the command line; rclone's sign-in link reaches
-# the terminal on stderr while the token is captured from stdout, unlogged.
-def authorize_remote(
-    remote_type,
-    client_id,
-    client_secret,
-    open_browser = True,
-    flags = runoptions.CallFlags()):
-
-    # Get tool
-    rclone_tool = programs.find_tool_program("RClone")
-    raw_type = sync.get_remote_raw_type(remote_type)
-    if not rclone_tool or not raw_type:
-        return None
-
-    # Get authorize command
-    authorize_cmd = [rclone_tool, "authorize", raw_type]
-    if not open_browser:
-        authorize_cmd += ["--auth-no-open-browser"]
-    authorize_options = commandbase.create_command_options()
-    authorize_options.set_env_var("RCLONE_%s_CLIENT_ID" % raw_type.upper(), client_id)
-    authorize_options.set_env_var("RCLONE_%s_CLIENT_SECRET" % raw_type.upper(), client_secret)
-
-    # Run authorize command; it waits for the sign-in, however long that takes
-    authorize_text, code = sync.run_query_command(
-        cmd = authorize_cmd,
-        options = authorize_options,
-        flags = flags.having(exit_on_failure = False))
-    if flags.pretend_run:
-        return None
-    if code != 0:
-        logger.log_error("rclone authorize failed")
-        return None
-    token = parse_authorize_output(authorize_text)
-    if not token:
-        logger.log_error("rclone authorize printed no token with a refresh token")
-    return token
-
-# Check a remote can be signed in to and listed, returning how many entries
-# are at its top level, or None
-def count_remote_entries(
-    remote,
-    flags = runoptions.CallFlags()):
-
-    # Get tool
-    rclone_tool = programs.find_tool_program("RClone")
-    if not rclone_tool or not remotelogin.can_log_in([remote.name], flags = flags):
-        return None
-
-    # Get lsf command
-    lsf_cmd = [
-        rclone_tool,
-        "lsf",
-        "--max-depth", "1",
-        sync.get_remote_connection_path(remote)
-    ]
-
-    # Run lsf command
-    lsf_text, code = sync.run_query_command(
-        cmd = lsf_cmd,
-        options = rcloneremotes.get_rclone_options([remote.name]),
-        flags = flags)
-    if code != 0:
-        return None
-    return len([line for line in lsf_text.splitlines() if line.strip()])

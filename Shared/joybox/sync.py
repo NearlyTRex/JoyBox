@@ -62,8 +62,8 @@ def get_remote_connection_path(remote):
     return "%s:%s" % (remote.name, remote.path)
 
 # rclone flags every transfer uses: fast list, rate and transfer limits, smallest first
-# plus rename tracking for syncs, empty dirs for changes and Drive quota flags
-def get_common_remote_flags(remote_type, remote_action_type, tps_limit = 10, transfers = 1):
+# plus rename tracking for syncs and empty dirs for changes
+def get_common_remote_flags(remote_action_type, tps_limit = 10, transfers = 1):
     flags = [
         "--fast-list",
         "--tpslimit", str(tps_limit),
@@ -77,13 +77,6 @@ def get_common_remote_flags(remote_type, remote_action_type, tps_limit = 10, tra
     if remote_action_type in config.RemoteActionChangeType.members():
         flags += [
             "--create-empty-src-dirs"
-        ]
-    if remote_type == config.RemoteType.DRIVE:
-        flags += [
-            "--drive-acknowledge-abuse",
-            "--drive-stop-on-upload-limit",
-            "--drive-stop-on-download-limit",
-            "--drive-chunk-size", "256M"
         ]
     return flags
 
@@ -168,9 +161,7 @@ def run_transfer(
     cmd = [rclone_tool, subcommand]
     cmd += [get_remote_connection_path(endpoint) if isinstance(endpoint, Remote) else endpoint for endpoint in endpoints]
     if action_type:
-        cmd += get_common_remote_flags(
-            remote_type = remotes[0].type,
-            remote_action_type = action_type)
+        cmd += get_common_remote_flags(action_type)
     cmd += get_exclude_flags(options.excludes)
     if options.files_from:
         cmd += ["--files-from", options.files_from]

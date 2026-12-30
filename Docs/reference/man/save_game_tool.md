@@ -62,7 +62,7 @@ so with none of them the action runs over every game.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --locker_type <locker_type>` | Locker to copy new archives to for `Pack` and `Export`, besides the local locker; `All` means every configured locker. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to copy new archives to for `Pack` and `Export`, besides the local locker; `All` means every configured locker. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 
 ### Common options
 

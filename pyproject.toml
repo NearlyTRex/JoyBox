@@ -61,7 +61,6 @@ launch_pegasus = "joybox.cli.launch_pegasus:run"
 launch_sunshine = "joybox.cli.launch_sunshine:run"
 list_dupes = "joybox.cli.list_dupes:run"
 llm_chat = "joybox.cli.llm_chat:run"
-locker_auth_tool = "joybox.cli.locker_auth_tool:run"
 locker_crypt_tool = "joybox.cli.locker_crypt_tool:run"
 locker_hash_tool = "joybox.cli.locker_hash_tool:run"
 locker_list_tool = "joybox.cli.locker_list_tool:run"
@@ -238,7 +237,7 @@ component-cycles = 0
 god-modules = 0
 parameters = 0
 class-size = 0
-dead-code = 286
+dead-code = 285
 types = 0
 
 # Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser

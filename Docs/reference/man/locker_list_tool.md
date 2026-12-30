@@ -30,7 +30,7 @@ short in the log, and `--report` writes all of it to a file.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --locker_type <locker_type>` | Locker to list; one at a time, so not `All`. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to list; one at a time, so not `All`. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `--path <path>` | File or folder to list, relative to the locker root, e.g. `Documents`; the whole locker when empty. |
 | `-e, --encrypted` | List only encrypted files. |
 | `-u, --unencrypted` | List only files stored unencrypted. |

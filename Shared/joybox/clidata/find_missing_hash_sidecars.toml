@@ -27,5 +27,4 @@ examples = [
     ["Check the whole Hetzner locker", "find_missing_hash_sidecars"],
     ["Check one subtree", "find_missing_hash_sidecars --path \"Gaming/Roms\" -v"],
     ["Write the full list of missing files to a report", "find_missing_hash_sidecars -r /tmp/missing_sidecars.txt"],
-    ["Check the Gdrive locker's sidecar", "find_missing_hash_sidecars -l Gdrive"],
 ]

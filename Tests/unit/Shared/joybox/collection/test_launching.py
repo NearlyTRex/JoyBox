@@ -220,7 +220,7 @@ def test_a_local_game_is_installed_restored_launched_and_saved(steps, store, lau
     game = FakeGameInfo()
 
     assert launching.launch_local_game(
-        game, locker_type = config.LockerType.GDRIVE,
+        game, locker_type = config.LockerType.EXTERNAL,
         capture_type = config.CaptureType.VIDEO, fullscreen = True) is True
     assert steps.names() == ["install_local_game", "import_local_game_save", "export_local_game_save"]
     assert launcher.launches[0]["capture_type"] == config.CaptureType.VIDEO
@@ -228,10 +228,10 @@ def test_a_local_game_is_installed_restored_launched_and_saved(steps, store, lau
 
 
 def test_a_local_save_is_exported_to_the_launch_locker(steps, store, launcher):
-    launching.launch_local_game(FakeGameInfo(), locker_type = config.LockerType.GDRIVE)
+    launching.launch_local_game(FakeGameInfo(), locker_type = config.LockerType.EXTERNAL)
 
-    assert steps.kwargs("install_local_game")["locker_type"] == config.LockerType.GDRIVE
-    assert steps.kwargs("export_local_game_save")["locker_type"] == config.LockerType.GDRIVE
+    assert steps.kwargs("install_local_game")["locker_type"] == config.LockerType.EXTERNAL
+    assert steps.kwargs("export_local_game_save")["locker_type"] == config.LockerType.EXTERNAL
 
 
 def test_a_launch_without_a_locker_exports_without_one(steps, store, launcher):

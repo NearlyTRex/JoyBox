@@ -60,8 +60,8 @@ falling back to the general locker passphrase.
 | Option | Description |
 |--------|-------------|
 | `-b, --backup_type <Copy\|Archive>` | `Copy` copies files one by one; `Archive` packs each second-level directory into a split 7z archive. Default: `Copy`. Allowed: `Copy`, `Archive`. |
-| `-l, --source_locker <source_locker>` | Locker whose mount path is the source root, and whose passphrase is used when decrypting. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
-| `-d, --dest_locker <dest_locker>` | Locker whose mount path is the destination root, and whose passphrase is used when encrypting. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --source_locker <All\|Local\|Hetzner\|External>` | Locker whose mount path is the source root, and whose passphrase is used when decrypting. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
+| `-d, --dest_locker <All\|Local\|Hetzner\|External>` | Locker whose mount path is the destination root, and whose passphrase is used when encrypting. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `-w, --exclude_paths <exclude_paths>` | Comma-separated path prefixes, relative to the source; files whose relative path starts with one are left out. |
 | `-e, --skip_existing` | Skip a file when its destination already exists. |
 | `-a, --skip_identical` | Skip a file when its destination already exists with the same content. |
@@ -147,8 +147,8 @@ backup_tool -i /path/to/source -o /path/to/archives -b Archive
 
 ## Notes
 
-- A remote locker (`Hetzner`, `Gdrive`) must be mounted first with `sync_tool -a Mount -l <locker>`;
-  the tool only reads and writes its mount path.
+- A remote locker (`Hetzner`) must be mounted first with `sync_tool -a Mount -l <locker>`; the tool
+  only reads and writes its mount path.
 - `-u` defaults to `Roms`, so a source or destination that is not an existing `-i`/`-o` path always
   resolves under `Gaming/Roms` unless `-u` says otherwise.
 - The source and destination must differ. A missing destination is created only when

@@ -3,7 +3,6 @@ import dataclasses
 import shutil
 
 # Local imports
-from joybox import config
 from joybox import logger
 from joybox import runoptions
 from joybox import serialization
@@ -11,13 +10,10 @@ from joybox import command
 from joybox import commandbase
 from joybox import programs
 from joybox import strings
-from joybox import webrequests
 from joybox import rumble
 from joybox import paths
 from joybox import containers
-from joybox import datautils
 from joybox import fileops
-from joybox import settings
 
 # Hard safety cap on concurrent fragment downloads. yt-dlp's -N runs multiple
 # fragment downloads per video in parallel; too many parallel connections gets
@@ -36,9 +32,6 @@ def get_javascript_runtime_args():
     logger.log_warning("No Deno JavaScript runtime found; YouTube downloads may fail the nsig 'n challenge' (see yt-dlp EJS wiki).")
     return []
 
-# Google custom search returns at most this many results per request
-MAX_IMAGE_SEARCH_RESULTS = 10
-
 # yt-dlp prints this for a field the extractor did not provide
 YTDLP_MISSING_FIELD = "NA"
 
@@ -49,125 +42,6 @@ def get_cookie_args(cookie_source):
     if paths.does_path_exist(cookie_source):
         return ["--cookies", cookie_source]
     return ["--cookies-from-browser", cookie_source]
-
-# Parse requested image dimensions
-def parse_image_dimensions(image_dimensions):
-    if not datautils.is_iterable_non_string(image_dimensions):
-        return None
-    image_dimensions = list(image_dimensions)
-    if len(image_dimensions) != 2:
-        return None
-    try:
-        return tuple(int(value) for value in image_dimensions)
-    except (TypeError, ValueError):
-        return None
-
-# Title, url, mime, width and height of one custom search image result; None when a field is missing or malformed
-def parse_image_search_item(image_json_item):
-    if not isinstance(image_json_item, dict):
-        return None
-    item_title = image_json_item.get("title")
-    item_url = image_json_item.get("link")
-    item_image = image_json_item.get("image")
-    if not isinstance(item_title, str) or not isinstance(item_url, str) or not item_url:
-        return None
-    if not isinstance(item_image, dict):
-        return None
-    try:
-        item_width = int(item_image.get("width", ""))
-        item_height = int(item_image.get("height", ""))
-    except (TypeError, ValueError):
-        return None
-    return (item_title, item_url, image_json_item.get("mime"), item_width, item_height)
-
-# The custom search image query url for at most MAX_IMAGE_SEARCH_RESULTS results, with the
-# file type and size filters when given
-def _build_image_search_url(search_name, image_type, image_size, num_results):
-    try:
-        num_results = int(num_results)
-    except (TypeError, ValueError):
-        num_results = MAX_IMAGE_SEARCH_RESULTS
-    num_results = max(1, min(num_results, MAX_IMAGE_SEARCH_RESULTS))
-    search_url = "https://www.googleapis.com/customsearch/v1"
-    search_url += "?q=%s" % strings.encode_url_string(search_name)
-    search_url += "&searchType=image"
-    search_url += "&num=%d" % num_results
-    image_type = config.ImageFileType.from_enum(image_type)
-    if image_type:
-        search_url += "&fileType=%s" % image_type.cvalue.lstrip(".").lower()
-    image_size = config.SizeType.from_enum(image_size)
-    if image_size:
-        search_url += "&imgSize=%s" % image_size.val().lower()
-    return search_url
-
-# AssetSearchResults for the well-formed image items whose titles closely match the name
-# and, when requested, whose dimensions match exactly
-def _build_image_search_results(search_name, image_json_items, requested_dimensions):
-    search_results = []
-    for image_json_item in image_json_items:
-
-        # Get item info
-        item_info = parse_image_search_item(image_json_item)
-        if not item_info:
-            continue
-        item_title, item_url, item_mime, item_width, item_height = item_info
-
-        # Ignore dissimilar images
-        if not strings.are_strings_highly_similar(search_name, item_title):
-            continue
-
-        # Ignore images that do not match requested dimensions
-        if requested_dimensions and (item_width, item_height) != requested_dimensions:
-            continue
-
-        # Add search result
-        search_result = containers.AssetSearchResult()
-        search_result.set_title(item_title)
-        search_result.set_url(item_url)
-        search_result.set_mime(item_mime)
-        search_result.set_width(item_width)
-        search_result.set_height(item_height)
-        search_result.set_relevance(strings.get_string_similarity_ratio(search_name, item_title))
-        search_results.append(search_result)
-    return search_results
-
-# Google custom search images similar to the name, filtered by type, size and exact dimensions, best match first; empty without the API settings
-def find_images(
-    search_name,
-    image_type = None,
-    image_size = None,
-    image_dimensions = None,
-    num_results = 20,
-    flags = runoptions.CallFlags()):
-
-    # Get authorization info
-    google_search_engine_id = settings.get_value("UserData.Scraping", "google_search_engine_id")
-    google_search_engine_api_key = settings.get_value("UserData.Scraping", "google_search_engine_api_key")
-    if not google_search_engine_id or not google_search_engine_api_key:
-        logger.log_error("Google search engine id and api key must be set in UserData.Scraping")
-        return []
-
-    # Get search url
-    search_url = _build_image_search_url(search_name, image_type, image_size, num_results)
-
-    # Get search results
-    image_json = webrequests.get_remote_json(
-        url = search_url,
-        params = {"cx": google_search_engine_id, "key": google_search_engine_api_key},
-        flags = flags)
-    if not isinstance(image_json, dict):
-        logger.log_error("Unable to find images for '%s'" % search_name)
-        return []
-
-    # Build search results
-    requested_dimensions = parse_image_dimensions(image_dimensions)
-    image_json_items = image_json.get("items")
-    if not isinstance(image_json_items, list):
-        return []
-    search_results = _build_image_search_results(search_name, image_json_items, requested_dimensions)
-
-    # Return search results
-    return sorted(search_results, key=lambda x: x.get_relevance(), reverse = True)
 
 # Title, channel, duration, duration string and url from one yt-dlp JSON line; None when the line is not a usable result
 def parse_video_search_line(line):

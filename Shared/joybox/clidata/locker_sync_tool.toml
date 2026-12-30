@@ -3,7 +3,7 @@
 description = "Sync a primary locker to one or more secondary lockers, reviewing each change in an editor."
 details = """
 Treats one locker as authoritative (the primary, `Hetzner` by default) and brings each
-secondary locker (`Gdrive,External` by default) into line with it. For each secondary
+secondary locker (`External` by default) into line with it. For each secondary
 it:
 
 1. Builds an MD5 hash map of the primary and the secondary. Local lockers are hashed
@@ -40,9 +40,9 @@ notes = [
     "There is no preview prompt, so `--no-preview` has no effect; the editor is the review step.",
 ]
 examples = [
-    ["Sync Hetzner to Gdrive and External", "locker_sync_tool"],
+    ["Sync Hetzner to External", "locker_sync_tool"],
     ["Show the actions without transferring anything", "locker_sync_tool -p -v"],
-    ["Sync the local locker to Gdrive only", "locker_sync_tool -l Local -s Gdrive"],
+    ["Sync the local locker to Hetzner instead", "locker_sync_tool -l Local -s Hetzner"],
     ["Rehash everything instead of using the cached hash maps", "locker_sync_tool --skip_cache -v"],
     ["Delete all cached hash maps, then sync", "locker_sync_tool --clear_cache"],
 ]

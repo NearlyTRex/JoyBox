@@ -3,7 +3,7 @@
 description = "Back up the local locker to one or more remote lockers in one unattended run."
 details = """
 Treats the source locker (normally `Local`) as the authoritative copy and pushes new
-and changed files to each destination locker, by default `Hetzner` and `Gdrive`. It
+and changed files to each destination locker, by default `Hetzner`. It
 asks for one confirmation and then runs without prompting. It is additive by default:
 files that exist only on a destination are kept unless `--recycle_orphans` is given.
 
@@ -38,7 +38,7 @@ notes = [
     "The Hetzner rclone remote needs `disable_hashcheck = true`, since SFTP cannot run `md5sum` to verify transfers; the rclone config JoyBox generates sets it.",
 ]
 examples = [
-    ["Back up the local locker to Hetzner and Gdrive", "master_backup"],
+    ["Back up the local locker to Hetzner", "master_backup"],
     ["Show what would be uploaded without uploading anything", "master_backup -p -v"],
     ["Back up to Hetzner only", "master_backup -r Hetzner"],
     ["Also move remote files that no longer exist locally into the recycle bin", "master_backup --recycle_orphans"],

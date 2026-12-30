@@ -47,30 +47,22 @@ else:
 ini_defaults["UserData.Share"]["locker_local_encrypted"] = "False"
 ini_defaults["UserData.Share"]["locker_local_excluded_dirs"] = ""
 ini_defaults["UserData.Share"]["locker_local_passphrase"] = ""
-for share_type, remote_type, remote_name in [("gdrive", "drive", "Gdrive"), ("hetzner", "sftp", "Hetzner")]:
-    ini_defaults["UserData.Share"][f"locker_{share_type}_type"] = remote_type
-    ini_defaults["UserData.Share"][f"locker_{share_type}_name"] = remote_name
-    ini_defaults["UserData.Share"][f"locker_{share_type}_remote_path"] = "/"
-    ini_defaults["UserData.Share"][f"locker_{share_type}_token"] = ""
-    ini_defaults["UserData.Share"][f"locker_{share_type}_config"] = ""
-    ini_defaults["UserData.Share"][f"locker_{share_type}_mount_flags"] = "no_checksum,no_modtime"
-    if platform_info.is_windows_platform():
-        ini_defaults["UserData.Share"][f"locker_{share_type}_mount_path"] = f"%USERPROFILE%\\Locker{share_type.title()}"
-    else:
-        ini_defaults["UserData.Share"][f"locker_{share_type}_mount_path"] = f"$HOME/Locker{share_type.title()}"
-    if share_type == "gdrive":
-        ini_defaults["UserData.Share"][f"locker_{share_type}_excluded_dirs"] = "Gaming/Roms/**,Gaming/DLC/**,Gaming/Updates/**,Development/Models/**"
-        ini_defaults["UserData.Share"][f"locker_{share_type}_encrypted"] = "False"
-    else:
-        ini_defaults["UserData.Share"][f"locker_{share_type}_excluded_dirs"] = ""
-        ini_defaults["UserData.Share"][f"locker_{share_type}_encrypted"] = "True"
-    ini_defaults["UserData.Share"][f"locker_{share_type}_passphrase"] = ""
+ini_defaults["UserData.Share"]["locker_hetzner_type"] = "sftp"
+ini_defaults["UserData.Share"]["locker_hetzner_name"] = "Hetzner"
+ini_defaults["UserData.Share"]["locker_hetzner_remote_path"] = "/"
+ini_defaults["UserData.Share"]["locker_hetzner_mount_flags"] = "no_checksum,no_modtime"
+if platform_info.is_windows_platform():
+    ini_defaults["UserData.Share"]["locker_hetzner_mount_path"] = "%USERPROFILE%\\LockerHetzner"
+else:
+    ini_defaults["UserData.Share"]["locker_hetzner_mount_path"] = "$HOME/LockerHetzner"
+ini_defaults["UserData.Share"]["locker_hetzner_excluded_dirs"] = ""
+ini_defaults["UserData.Share"]["locker_hetzner_encrypted"] = "True"
+ini_defaults["UserData.Share"]["locker_hetzner_passphrase"] = ""
 # The Storage Box login the server uses too, so it is kept once
 ini_defaults["UserData.Share"]["locker_hetzner_config"] = serialization.format_json_string({
     "host": get_secret_reference("UserData.Servers", "server_0_storage_host"),
     "user": get_secret_reference("UserData.Servers", "server_0_storage_user"),
     "pass": get_secret_reference("UserData.Servers", "server_0_storage_pass")})
-ini_defaults["UserData.Share"]["locker_gdrive_config"] = get_secret_reference("UserData.Share", "locker_gdrive_config")
 for share_type in ["external"]:
     if platform_info.is_windows_platform():
         ini_defaults["UserData.Share"][f"locker_{share_type}_mount_path"] = "E:\\"
@@ -147,20 +139,11 @@ ini_defaults["UserData.Backup"]["backup_root"] = "/mnt/storage/Backups"
 ini_defaults["UserData.Backup"]["backup_keep"] = "7"
 # When the server backs itself up each day, in its own time zone
 ini_defaults["UserData.Backup"]["backup_time"] = "02:00"
-# Public key (age1...) that backup archives are encrypted to. Leave empty to write
-# plain gzip. The server only ever holds the public half, so a compromised box
-# cannot read its own backup history. Kept in 1Password beside its private half.
-ini_defaults["UserData.Backup"]["backup_age_recipient"] = get_secret_reference("UserData.Backup", "backup_age_recipient")
-# Local path to the matching private key, used only during restore. Never written
-# to the server's disk - restore stages it on tmpfs and removes it afterwards.
-# Lose this and every encrypted backup is unrecoverable.
-if platform_info.is_windows_platform():
-    ini_defaults["UserData.Backup"]["backup_age_identity"] = "%USERPROFILE%\\.joybox-age.key"
-else:
-    ini_defaults["UserData.Backup"]["backup_age_identity"] = "$HOME/.joybox-age.key"
-# The private key itself, kept in 1Password so every machine restores with the
-# same one; the bootstrap's keys component writes it to backup_age_identity.
-ini_defaults["UserData.Backup"]["backup_age_identity_key"] = get_secret_reference("UserData.Backup", "backup_age_identity_key")
+# The SSH key that backups are encrypted to. The server is only given
+# the public half, so a compromised box cannot read its own backup history. The field holds a
+# reference to the key's own 1Password item: op://<vault>/<item id>/private key?ssh-format=openssh
+# Make this empty to write plain gzip. Lose the key and every encrypted backup is unrecoverable.
+ini_defaults["UserData.Backup"]["backup_key"] = get_secret_reference("UserData.Backup", "backup_key")
 
 # UserData.Updates
 # When the server moves its apps to the versions merged into JoyBox, in its own time
@@ -243,8 +226,6 @@ ini_defaults["UserData.Scraping"]["fetch_retry_delay_seconds"] = "2"
 ini_defaults["UserData.Scraping"]["min_match_score"] = "50"
 ini_defaults["UserData.Scraping"]["page_load_interval_seconds"] = "3"
 ini_defaults["UserData.Scraping"]["steamgriddb_api_key"] = get_secret_reference("UserData.Scraping", "steamgriddb_api_key")
-ini_defaults["UserData.Scraping"]["google_search_engine_id"] = get_secret_reference("UserData.Scraping", "google_search_engine_id")
-ini_defaults["UserData.Scraping"]["google_search_engine_api_key"] = get_secret_reference("UserData.Scraping", "google_search_engine_api_key")
 
 # UserData.Autoinstall
 ini_defaults["UserData.Autoinstall"] = {}

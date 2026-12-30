@@ -25,9 +25,9 @@ def tool(monkeypatch, isolated_settings):
 
 
 def test_known_destinations_are_backed_up(tool):
-    tool.run("--no-preview", "-r", "Hetzner, Gdrive,")
+    tool.run("--no-preview", "-r", "Hetzner, External,")
 
-    assert tool.backups == [[config.LockerType.HETZNER, config.LockerType.GDRIVE]]
+    assert tool.backups == [[config.LockerType.HETZNER, config.LockerType.EXTERNAL]]
 
 
 def test_an_unknown_destination_stops_the_run(tool):

@@ -129,7 +129,7 @@ class FakeLocalLocker(RecordingMixin, lockerbackend.LocalBackend):
 
 class FakeRemoteLocker(RecordingMixin, lockerbackend.RemoteBackend):
 
-    def __init__(self, remote_type = config.RemoteType.DRIVE, listing = None, sidecar = None, result = True):
+    def __init__(self, remote_type = config.RemoteType.WEBDAV, listing = None, sidecar = None, result = True):
         super().__init__(BackendLockerInfo(remote_type = remote_type.val()))
         self.setup_recording({} if listing is None else listing, {} if sidecar is None else sidecar, result)
 

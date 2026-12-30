@@ -127,14 +127,9 @@ in `Shared/joybox/hardening.py`.
 
 ## Backups
 
-The encrypted backup path is worth exercising locally before it holds real data:
-
-```bash
-age-keygen -o ~/.joybox-age-test.key
-```
-
-Put the printed public key in `backup_age_recipient` and the file path in
-`backup_age_identity`, then round-trip it:
+The encrypted backup path is worth exercising locally before it holds real data. Point `backup_key`
+at a throwaway SSH key made for the test, [as described
+here](../remote-server/backup-restore.md#encryption), then round-trip it:
 
 ```bash
 python3 bootstrap.py -a backup  -t remote_ubuntu -s 1 --components kanboard

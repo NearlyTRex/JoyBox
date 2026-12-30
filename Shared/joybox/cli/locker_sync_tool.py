@@ -16,7 +16,7 @@ def build_parser():
         description = "Authoritative locker that the secondaries are brought in line with")
     parser.add_string_argument(
         args = ("-s", "--secondary_lockers"),
-        default = "Gdrive,External",
+        default = "External",
         description = "Comma-separated locker names to update; an unknown name stops the run")
     parser.add_boolean_argument(
         args = ("--skip_cache",),

@@ -58,10 +58,10 @@ def test_exit_on_failure_copies_without_an_error_log(tool):
 
 @pytest.mark.parametrize("cryption, locker", [
     ("Encrypt", config.LockerType.HETZNER),
-    ("Decrypt", config.LockerType.GDRIVE),
+    ("Decrypt", config.LockerType.EXTERNAL),
 ])
 def test_the_passphrase_comes_from_the_encrypted_side(tool, cryption, locker):
-    tool.run(*tool.paths, "-r", cryption, "-l", "Gdrive", "-d", "Hetzner", "--delete_original")
+    tool.run(*tool.paths, "-r", cryption, "-l", "External", "-d", "Hetzner", "--delete_original")
 
     assert tool.copies.calls[0]["locker_type"] == locker
     assert tool.copies.calls[0]["delete_original"] is True

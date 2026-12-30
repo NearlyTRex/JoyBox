@@ -59,7 +59,7 @@ kept in `~/JoyBox.ini`.
 | `-f, --force` | Not used by either action. |
 | `-r, --recursive` | Clone submodules too (`git clone --recursive`). |
 | `-c, --clean` | Leave the `.git` folder out of the zip. |
-| `-l, --locker_type <locker_type>` | Locker to back the zips up to. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to back the zips up to. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 
 ### Common options
 

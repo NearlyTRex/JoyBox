@@ -57,12 +57,12 @@ def tool(monkeypatch, isolated_settings, tmp_path):
 
 
 def test_an_input_file_is_installed_without_addons(tool):
-    tool.run("--no-preview", "-i", tool.json, "-k", "-l", "Gdrive")
+    tool.run("--no-preview", "-i", tool.json, "-k", "-l", "External")
 
     [call] = tool.installed
     assert call["game_info"].json_file == tool.json
     assert call["keep_setup_files"] is True
-    assert call["locker_type"] == config.LockerType.GDRIVE
+    assert call["locker_type"] == config.LockerType.EXTERNAL
     assert tool.addons == []
 
 

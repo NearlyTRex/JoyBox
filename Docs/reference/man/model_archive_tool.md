@@ -71,7 +71,7 @@ Hugging Face lists.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --locker_type <locker_type>` | Locker to archive the models to. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to archive the models to. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 
 ### Common options
 

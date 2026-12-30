@@ -37,9 +37,9 @@ def test_one_locker_and_the_run_flags_are_passed_through(tool):
 
 
 def test_the_preview_names_the_rename_and_the_lockers(tool):
-    tool.main("-s", SRC, "-d", DEST, "-l", "Gdrive")
+    tool.main("-s", SRC, "-d", DEST, "-l", "External")
 
-    assert tool.previews == [("Rename locker path", ["%s -> %s" % (SRC, DEST), "Lockers: Gdrive"])]
+    assert tool.previews == [("Rename locker path", ["%s -> %s" % (SRC, DEST), "Lockers: External"])]
 
 
 def test_a_declined_preview_renames_nothing(tool):

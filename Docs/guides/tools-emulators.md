@@ -88,7 +88,7 @@ Control the backups with:
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `-l`, `--locker_type` | `All` | Locker to back the downloads up to (`All`/`Local`/`Hetzner`/`Gdrive`/`External`) |
+| `-l`, `--locker_type` | `All` | Locker to back the downloads up to (`All`/`Local`/`Hetzner`/`External`) |
 | `-s`, `--skip_autobackup` | off | Don't back up downloaded files |
 
 ```bash

@@ -43,7 +43,7 @@ and name exactly one game.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --locker_type <locker_type>` | Locker to upload to; its passphrase encrypts the files. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to upload to; its passphrase encrypts the files. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 
 ### Common options
 

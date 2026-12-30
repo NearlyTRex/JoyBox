@@ -32,7 +32,7 @@ complete list to a file. The tool only reads; fix gaps with `rebuild_hash_sideca
 
 | Option | Description |
 |--------|-------------|
-| `-l, --locker_type <locker_type>` | Remote locker to check. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Remote locker to check. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `--path <path>` | Subtree relative to the locker root to list, e.g. `Gaming/Roms`; the whole locker when empty. |
 | `-r, --report <report>` | File to write the complete list of missing paths to; when omitted only the first 20 are logged. |
 
@@ -63,12 +63,6 @@ find_missing_hash_sidecars --path "Gaming/Roms" -v
 
 ```bash
 find_missing_hash_sidecars -r /tmp/missing_sidecars.txt
-```
-
-### Check the Gdrive locker's sidecar
-
-```bash
-find_missing_hash_sidecars -l Gdrive
 ```
 
 ## Notes

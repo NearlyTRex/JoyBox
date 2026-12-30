@@ -1,12 +1,10 @@
 # Imports
 import json
-import urllib.parse
 
 # Third-party imports
 import pytest
 
 # Local imports
-from joybox import config
 from joybox import google
 from joybox import runoptions
 
@@ -32,33 +30,6 @@ def no_ytdlp(monkeypatch):
 @pytest.fixture
 def no_js_runtime(monkeypatch):
     monkeypatch.setattr(google, "get_javascript_runtime_args", lambda: [])
-
-
-@pytest.fixture
-def search_credentials(isolated_settings):
-    isolated_settings.set_value("UserData.Scraping", "google_search_engine_id", "engine id")
-    isolated_settings.set_value("UserData.Scraping", "google_search_engine_api_key", "key&x")
-    return isolated_settings
-
-
-class FakeRemoteJson:
-
-    def __init__(self, monkeypatch, response):
-        self.response = response
-        self.calls = []
-        monkeypatch.setattr(google.webrequests, "get_remote_json", self)
-
-    def __call__(self, url, **kwargs):
-        self.calls.append({"url": url, "kwargs": kwargs})
-        return self.response
-
-    def query(self):
-        assert len(self.calls) == 1
-        return urllib.parse.parse_qs(urllib.parse.urlparse(self.calls[0]["url"]).query)
-
-
-def image_item(title = "Super Game", link = "https://img.test/a.jpg", mime = "image/jpeg", width = 600, height = 800):
-    return {"title": title, "link": link, "mime": mime, "image": {"width": width, "height": height}}
 
 
 def video_line(**fields):
@@ -107,128 +78,6 @@ def test_cookie_source_that_is_not_a_file_names_a_browser():
 @pytest.mark.parametrize("cookie_source", [None, "", 5])
 def test_missing_cookie_source_adds_no_args(cookie_source):
     assert google.get_cookie_args(cookie_source) == []
-
-###########################################################
-# find_images
-###########################################################
-
-def test_find_images_without_credentials_returns_empty_list_without_searching(isolated_settings, monkeypatch):
-    remote = FakeRemoteJson(monkeypatch, {"items": [image_item()]})
-    assert google.find_images("Super Game") == []
-    assert remote.calls == []
-
-
-def test_find_images_builds_an_encoded_search_url(search_credentials, monkeypatch):
-    remote = FakeRemoteJson(monkeypatch, {})
-    google.find_images(
-        "Super Game: Part 2",
-        image_type = config.ImageFileType.JPEG,
-        image_size = config.SizeType.LARGE,
-        flags = runoptions.CallFlags(verbose = True, exit_on_failure = True))
-    query = remote.query()
-    assert query["q"] == ["Super Game: Part 2"]
-    assert query["searchType"] == ["image"]
-    assert query["fileType"] == ["jpg"]
-    assert query["imgSize"] == ["large"]
-    assert "cx" not in query and "key" not in query
-    assert remote.calls[0]["kwargs"] == {
-        "params": {"cx": "engine id", "key": "key&x"},
-        "flags": runoptions.CallFlags(verbose = True, exit_on_failure = True)}
-
-
-def test_find_images_accepts_type_and_size_names(search_credentials, monkeypatch):
-    remote = FakeRemoteJson(monkeypatch, {})
-    google.find_images("Super Game", image_type = "PNG", image_size = "Small")
-    query = remote.query()
-    assert query["fileType"] == ["png"]
-    assert query["imgSize"] == ["small"]
-
-
-def test_find_images_omits_unknown_type_and_size(search_credentials, monkeypatch):
-    remote = FakeRemoteJson(monkeypatch, {})
-    google.find_images("Super Game", image_type = "BMP", image_size = "Huge")
-    query = remote.query()
-    assert "fileType" not in query
-    assert "imgSize" not in query
-
-
-@pytest.mark.parametrize("requested, sent", [(20, "10"), (3, "3"), (0, "1"), ("bad", "10")])
-def test_find_images_clamps_result_count_to_api_limit(search_credentials, monkeypatch, requested, sent):
-    remote = FakeRemoteJson(monkeypatch, {})
-    google.find_images("Super Game", num_results = requested)
-    assert remote.query()["num"] == [sent]
-
-
-@pytest.mark.parametrize("response", [None, [], "error", {}])
-def test_find_images_failed_or_empty_response_returns_empty_list(search_credentials, monkeypatch, response):
-    FakeRemoteJson(monkeypatch, response)
-    assert google.find_images("Super Game") == []
-
-
-@pytest.mark.parametrize("items", [None, "items", {"title": "Super Game"}])
-def test_find_images_ignores_malformed_items_container(search_credentials, monkeypatch, items):
-    FakeRemoteJson(monkeypatch, {"items": items})
-    assert google.find_images("Super Game") == []
-
-
-def test_find_images_returns_similar_images_most_relevant_first(search_credentials, monkeypatch):
-    FakeRemoteJson(monkeypatch, {"items": [
-        image_item(title = "Super Gamez", link = "https://img.test/near.png", mime = "image/png"),
-        image_item(title = "Completely Different", link = "https://img.test/other.jpg"),
-        image_item(title = "Super Game", link = "https://img.test/exact.jpg", width = "640", height = "480"),
-    ]})
-    results = google.find_images("Super Game")
-    assert [result.get_url() for result in results] == ["https://img.test/exact.jpg", "https://img.test/near.png"]
-    exact = results[0]
-    assert exact.get_title() == "Super Game"
-    assert exact.get_mime() == "image/jpeg"
-    assert (exact.get_width(), exact.get_height()) == (640, 480)
-    assert exact.get_relevance() == 100
-    assert results[1].get_relevance() < 100
-
-
-@pytest.mark.parametrize("item", [
-    "not a dict",
-    {"link": "https://img.test/a.jpg", "image": {"width": 1, "height": 1}},
-    {"title": "Super Game", "image": {"width": 1, "height": 1}},
-    {"title": "Super Game", "link": "", "image": {"width": 1, "height": 1}},
-    {"title": "Super Game", "link": "https://img.test/a.jpg"},
-    {"title": "Super Game", "link": "https://img.test/a.jpg", "image": {"width": None, "height": 1}},
-    {"title": "Super Game", "link": "https://img.test/a.jpg", "image": {"width": "wide", "height": 1}},
-])
-def test_find_images_skips_malformed_items_and_keeps_valid_ones(search_credentials, monkeypatch, item):
-    FakeRemoteJson(monkeypatch, {"items": [item, image_item()]})
-    results = google.find_images("Super Game")
-    assert [result.get_url() for result in results] == ["https://img.test/a.jpg"]
-
-
-def test_find_images_without_mime_still_returns_result(search_credentials, monkeypatch):
-    item = image_item()
-    del item["mime"]
-    FakeRemoteJson(monkeypatch, {"items": [item]})
-    results = google.find_images("Super Game")
-    assert len(results) == 1
-    assert results[0].get_mime() is None
-
-
-def test_find_images_keeps_only_requested_dimensions(search_credentials, monkeypatch):
-    FakeRemoteJson(monkeypatch, {"items": [
-        image_item(link = "https://img.test/wrong.jpg", width = 600, height = 600),
-        image_item(link = "https://img.test/right.jpg", width = 600, height = 800),
-    ]})
-    results = google.find_images("Super Game", image_dimensions = ("600", 800))
-    assert [result.get_url() for result in results] == ["https://img.test/right.jpg"]
-
-
-@pytest.mark.parametrize("dimensions", [None, "600x800", (600,), (600, 800, 1), ("wide", "tall"), 7])
-def test_find_images_ignores_unusable_dimension_filters(search_credentials, monkeypatch, dimensions):
-    FakeRemoteJson(monkeypatch, {"items": [image_item(width = 1, height = 1)]})
-    assert len(google.find_images("Super Game", image_dimensions = dimensions)) == 1
-
-
-def test_find_images_accepts_dimension_generators(search_credentials, monkeypatch):
-    FakeRemoteJson(monkeypatch, {"items": [image_item(width = 600, height = 800)]})
-    assert len(google.find_images("Super Game", image_dimensions = (x for x in [600, 800]))) == 1
 
 ###########################################################
 # find_videos
