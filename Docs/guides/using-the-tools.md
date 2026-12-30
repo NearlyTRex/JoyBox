@@ -44,8 +44,8 @@ lists** via `-c/--categories` and `-s/--subcategories` — the guide and manpage
 
 ### Lockers
 
-`Local` (`$HOME/Locker`, authoritative, unencrypted), `Hetzner` (SFTP, encrypted), `Gdrive`
-(Drive, plaintext), `External` (mounted drive), and `All`. See
+`Local` (`$HOME/Locker`, authoritative, unencrypted), `Hetzner` (SFTP, encrypted),
+`External` (mounted drive), and `All`. See
 [Cloud Lockers](cloud-lockers.md) to configure the remotes.
 
 ## Where to go next

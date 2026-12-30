@@ -12,7 +12,6 @@ from joybox.tools import rclone
 from fakes import flat_options
 
 HETZNER_SECRET = "hetzner-secret"
-GDRIVE_SECRET = "gdrive-secret"
 
 
 ###########################################################
@@ -141,10 +140,9 @@ def test_configure_writes_the_note_for_both_platforms(written, tmp_path):
 
 def test_configure_writes_no_credential_the_settings_hold(isolated_settings, written):
     isolated_settings.set_value("UserData.Share", "locker_hetzner_config", json.dumps({"pass": HETZNER_SECRET}))
-    isolated_settings.set_value("UserData.Share", "locker_gdrive_token", GDRIVE_SECRET)
 
     assert rclone.RClone().configure(config.SetupParams())
-    assert not [call for call in written.calls if HETZNER_SECRET in call["contents"] or GDRIVE_SECRET in call["contents"]]
+    assert not [call for call in written.calls if HETZNER_SECRET in call["contents"]]
 
 
 def test_configure_stops_when_a_file_cannot_be_written(written):

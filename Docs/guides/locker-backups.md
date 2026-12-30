@@ -12,7 +12,7 @@ deletes on the remote), one confirmation then unattended. It batches uploads and
 remote hash sidecar (`.locker_hashes.db`) automatically after a successful sync.
 
 ```bash
-# Default: Local -> Hetzner + Gdrive
+# Default: Local -> Hetzner
 master_backup
 
 # Dry run first
@@ -22,13 +22,13 @@ master_backup --pretend_run --verbose
 master_backup -r Hetzner
 
 # Several destinations
-master_backup -r "Hetzner,Gdrive,External"
+master_backup -r "Hetzner,External"
 ```
 
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `-l`, `--local_locker` | `Local` | Authoritative source locker |
-| `-r`, `--remote_lockers` | `Hetzner,Gdrive` | Comma-separated destinations |
+| `-r`, `--remote_lockers` | `Hetzner` | Comma-separated destinations |
 | `--recycle_orphans` | off | Move remote files missing from source into `.recycle_bin` (turns additive backup into a mirror) |
 | `--skip_cache` | off | Rebuild hash maps fresh, ignoring the 24h cache |
 | `--no_rebuild_sidecars` | off | Skip refreshing the remote hash sidecar afterwards |
@@ -95,8 +95,7 @@ model_archive_tool -a Archive -s Large -l External  # models needing several car
 
 They go under `Development/Models/HuggingFace`. `master_backup` copies the Local locker to the
 cloud, models included, so add `Development/Models/**` to a cloud locker's
-[`excluded_dirs`](cloud-lockers.md) unless it has the room. New configurations already leave them
-out of Google Drive.
+[`excluded_dirs`](cloud-lockers.md) unless it has the room.
 
 The publishers the presets draw on are listed in `~/JoyBox.ini`, preferred first. A model has to
 be offered by two of them to be picked:
@@ -111,7 +110,7 @@ Reference: [`model_archive_tool`](../reference/man/model_archive_tool.md).
 ## Remote-to-remote and lower-level sync
 
 - [`locker_sync_tool`](../reference/man/locker_sync_tool.md) — interactively sync a primary
-  locker to one or more secondaries (e.g. Hetzner → Gdrive + External), with editor-driven
+  locker to one or more secondaries (e.g. Hetzner → External), with editor-driven
   approval.
 - [`sync_tool`](../reference/man/sync_tool.md) — lower-level synchronize between local
   storage and a remote locker.

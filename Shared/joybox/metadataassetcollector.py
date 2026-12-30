@@ -9,24 +9,6 @@ from joybox import steamlookups
 
 ############################################################
 
-# Google Images results sized for box fronts; empty for any other asset type
-def find_metadata_assets_from_google_images(
-    game_name,
-    asset_type,
-    flags = runoptions.CallFlags()):
-
-    # Only allow BoxFront
-    if asset_type != config.AssetType.BOXFRONT:
-        return []
-
-    # Return search results
-    return google.find_images(
-        search_name = gamenaming.derive_regular_name_from_game_name(game_name),
-        image_dimensions = config.asset_boxfront_dimensions,
-        flags = flags)
-
-############################################################
-
 # YouTube results for the game's trailer; empty for any asset type but video
 def find_metadata_assets_from_youtube(
     game_name,
@@ -81,7 +63,7 @@ def find_metadata_assets_from_steamgriddb(
 
 ############################################################
 
-# Candidates from Google Images, YouTube, Steam and SteamGridDB, in that order
+# Candidates from YouTube, Steam and SteamGridDB, in that order
 def gather_metadata_asset_candidates(
     game_name,
     asset_type,
@@ -89,12 +71,6 @@ def gather_metadata_asset_candidates(
 
     # Search results
     search_results = []
-
-    # Try searching Google Images
-    search_results += find_metadata_assets_from_google_images(
-        game_name = game_name,
-        asset_type = asset_type,
-        flags = flags)
 
     # Try searching YouTube
     search_results += find_metadata_assets_from_youtube(

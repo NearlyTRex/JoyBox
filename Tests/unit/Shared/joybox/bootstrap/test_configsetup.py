@@ -138,7 +138,7 @@ def test_a_new_file_without_a_terminal_asks_nothing(answers, tmp_path):
 ###########################################################
 
 OLD_FILE = """[UserData.Share]
-locker_gdrive_config =
+locker_hetzner_passphrase =
 locker_hetzner_config = op://Personal/JoyBox/UserData.Share/locker_hetzner_config
 
 [UserData.Autoinstall]
@@ -169,7 +169,7 @@ def test_a_blank_value_stays_blank_rather_than_taking_the_default(old_file):
     # A default reference left blank on purpose, such as a remote not set up yet
     assert configsetup.recreate_config(old_file, interactive = False)
 
-    assert parse(old_file)["UserData.Share"]["locker_gdrive_config"] == ""
+    assert parse(old_file)["UserData.Share"]["locker_hetzner_passphrase"] == ""
 
 
 def test_a_rebuild_adds_the_sections_the_old_file_lacked(old_file):

@@ -16,9 +16,9 @@ from sync_helpers import REMOTE, REMOTE_TYPE, record
 ###########################################################
 
 def test_configured_remotes_are_listed_with_their_types(rclone, monkeypatch):
-    recorder = RecordingCommand(monkeypatch, output = "hetzner: sftp\ngdrive:  drive\n")
+    recorder = RecordingCommand(monkeypatch, output = "hetzner: sftp\nfiles:  webdav\n")
 
-    assert syncremotes.get_configured_remotes() == {"hetzner": "sftp", "gdrive": "drive"}
+    assert syncremotes.get_configured_remotes() == {"hetzner": "sftp", "files": "webdav"}
     assert recorder.only() == ["/tools/rclone", "listremotes", "--long"]
 
 
@@ -83,7 +83,7 @@ def test_a_remote_of_another_type_does_not_match(rclone, quiet, monkeypatch):
 
 
 def test_an_unlisted_remote_is_not_configured(rclone, quiet, monkeypatch):
-    monkeypatch.setattr(syncremotes, "get_configured_remotes", lambda **kwargs: {"gdrive": "drive"})
+    monkeypatch.setattr(syncremotes, "get_configured_remotes", lambda **kwargs: {"files": "webdav"})
 
     assert syncremotes.is_remote_configured(REMOTE, REMOTE_TYPE) is False
 
@@ -99,9 +99,9 @@ def test_a_failed_remote_listing_lists_nothing(rclone, quiet, monkeypatch):
 
 
 def test_blank_lines_are_not_remotes(rclone, monkeypatch):
-    record(monkeypatch, output = "hetzner: sftp\n\n  \ngdrive: drive\n")
+    record(monkeypatch, output = "hetzner: sftp\n\n  \nfiles: webdav\n")
 
-    assert syncremotes.get_configured_remotes() == {"hetzner": "sftp", "gdrive": "drive"}
+    assert syncremotes.get_configured_remotes() == {"hetzner": "sftp", "files": "webdav"}
 
 
 def test_the_remote_check_lists_the_remote_it_names_with_its_flags(rclone, quiet, monkeypatch):

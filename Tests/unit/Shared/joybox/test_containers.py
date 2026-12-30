@@ -13,7 +13,7 @@ from joybox import config, containers
 ###########################################################
 
 SEARCH_FIELDS = ["id", "title", "description", "url", "date", "relevance", "result_data"]
-ASSET_FIELDS = ["mime", "width", "height", "duration"]
+ASSET_FIELDS = ["width", "height", "duration"]
 
 
 @pytest.mark.parametrize("field", SEARCH_FIELDS)

@@ -40,8 +40,8 @@ rather than upload one holding only the newly hashed files.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --source_locker <source_locker>` | Locker whose mount path holds the files to hash. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
-| `-d, --dest_locker <dest_locker>` | Remote locker whose `.locker_hashes.db` is rebuilt; must be a configured rclone remote. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --source_locker <All\|Local\|Hetzner\|External>` | Locker whose mount path holds the files to hash. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
+| `-d, --dest_locker <All\|Local\|Hetzner\|External>` | Remote locker whose `.locker_hashes.db` is rebuilt; must be a configured rclone remote. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `--path <path>` | Subtree relative to the locker root to rehash, e.g. `Gaming/Roms`; the whole locker when empty. |
 
 ### Behavior

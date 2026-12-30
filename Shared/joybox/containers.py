@@ -58,14 +58,6 @@ class SearchResult(jsondata.JsonData):
 # Asset search result
 class AssetSearchResult(SearchResult):
 
-
-    # Store the asset's media type, such as image/png
-    def set_mime(self, value):
-        self.set_value(config.ASSET_KEY_MIME, value)
-    # The asset's media type, such as image/png; None when unset
-    def get_mime(self):
-        return self.get_value(config.ASSET_KEY_MIME)
-
     # Store the asset's horizontal size in pixels
     def set_width(self, value):
         self.set_value(config.ASSET_KEY_WIDTH, value)

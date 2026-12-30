@@ -15,7 +15,7 @@ master_backup [options]
 ## Description
 
 Treats the source locker (normally `Local`) as the authoritative copy and pushes new
-and changed files to each destination locker, by default `Hetzner` and `Gdrive`. It
+and changed files to each destination locker, by default `Hetzner`. It
 asks for one confirmation and then runs without prompting. It is additive by default:
 files that exist only on a destination are kept unless `--recycle_orphans` is given.
 
@@ -41,8 +41,8 @@ the upload. This is the unattended form of `locker_sync_tool`.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --local_locker <local_locker>` | Locker to back up from; its content is treated as authoritative. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
-| `-r, --remote_lockers <remote_lockers>` | Comma-separated locker names to back up to; an unknown name stops the run. Default: `Hetzner,Gdrive`. |
+| `-l, --local_locker <All\|Local\|Hetzner\|External>` | Locker to back up from; its content is treated as authoritative. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
+| `-r, --remote_lockers <remote_lockers>` | Comma-separated locker names to back up to; an unknown name stops the run. Default: `Hetzner`. |
 | `--no_rebuild_sidecars` | Do not refresh the SFTP destinations' hash sidecars after uploading. |
 | `--recycle_orphans` | Move destination files that are missing from the source into the destination's `.recycle_bin`; by default they are kept. |
 | `--skip_cache` | Rebuild every hash map instead of reusing one cached within the last 24 hours. |
@@ -58,7 +58,7 @@ the upload. This is the unattended form of `locker_sync_tool`.
 
 ## Examples
 
-### Back up the local locker to Hetzner and Gdrive
+### Back up the local locker to Hetzner
 
 ```bash
 master_backup

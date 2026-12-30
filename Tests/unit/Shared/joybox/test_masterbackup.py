@@ -37,12 +37,12 @@ def sync_calls(monkeypatch):
     return calls
 
 
-def test_the_default_destinations_are_hetzner_and_gdrive(sync_calls):
+def test_the_default_destination_is_hetzner(sync_calls):
     assert masterbackup.run_master_backup() is True
 
     call = sync_calls[0]
     assert call["primary_locker_type"] == config.LockerType.LOCAL
-    assert call["secondary_locker_types"] == [config.LockerType.HETZNER, config.LockerType.GDRIVE]
+    assert call["secondary_locker_types"] == [config.LockerType.HETZNER]
 
 
 def test_a_master_backup_never_prompts_and_keeps_remote_copies_by_default(sync_calls):
@@ -55,13 +55,13 @@ def test_a_master_backup_never_prompts_and_keeps_remote_copies_by_default(sync_c
 
 def test_explicit_destinations_and_mirror_mode_pass_through(sync_calls):
     masterbackup.run_master_backup(
-        remote_locker_types = (config.LockerType.GDRIVE,),
+        remote_locker_types = (config.LockerType.EXTERNAL,),
         recycle_orphans = True,
         skip_cache = True,
         flags = runoptions.CallFlags(pretend_run = True))
 
     call = sync_calls[0]
-    assert call["secondary_locker_types"] == [config.LockerType.GDRIVE]
+    assert call["secondary_locker_types"] == [config.LockerType.EXTERNAL]
     assert call["options"].recycle_orphans is True
     assert call["options"].skip_cache is True
     assert call["flags"].pretend_run is True

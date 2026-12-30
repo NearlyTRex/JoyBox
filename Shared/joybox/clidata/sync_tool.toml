@@ -53,13 +53,7 @@ notes = [
 examples = [
     ["Check the Hetzner locker's remote resolves", "sync_tool -a Init -l Hetzner"],
     ["Copy everything from the remote into the local locker", "sync_tool -a Download -l Hetzner"],
-    ["Show the paths an upload would use without running it", "sync_tool -a Upload -l Gdrive -p -v"],
-    ["Make the remote an exact copy of the local locker, deleting remote-only files", "sync_tool -a Push -l Gdrive"],
-    ["Make the local locker an exact copy of the remote, deleting local-only files", "sync_tool -a Pull -l Gdrive"],
-    ["Merge changes both ways, rebuilding bisync's state from scratch", "sync_tool -a Merge -l Gdrive -e"],
     ["Write difference lists to the current directory, comparing sizes only", "sync_tool -a Diff -l Hetzner -q"],
-    ["Act on difference lists written by an earlier Diff", "sync_tool -a DiffSync -l Gdrive --diff_dir /path/to/diff/files"],
-    ["Diff, upload local-only files and recycle remote-only ones", "sync_tool -a DiffSync -l Gdrive -r"],
     ["Permanently delete the remote recycle folder", "sync_tool -a EmptyRecycle -l Hetzner"],
     ["List every file on the remote", "sync_tool -a List -l Hetzner"],
     ["Mount the remote so other tools can read it", "sync_tool -a Mount -l Hetzner"],

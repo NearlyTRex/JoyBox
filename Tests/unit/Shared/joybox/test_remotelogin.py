@@ -2,7 +2,7 @@
 import pytest
 
 # Local imports
-from joybox import config, remotelogin, runoptions, sync, synclisting, syncremotes
+from joybox import config, remotelogin, runoptions, sync, synclisting
 
 
 ###########################################################
@@ -50,7 +50,6 @@ def test_a_refused_login_is_the_last_thing_sent(server, caplog):
     assert sync.run_rclone_command(["rclone", "copy"], ["Box"]) is False
     assert sync.run_remote_query(BOX, ["lsf"]) is None
     assert sync.create_remote_directory(BOX) is False
-    assert syncremotes.count_remote_entries(BOX) is None
     assert synclisting.list_files_with_hashes(BOX) is None
 
     assert len(server["commands"]) == 1
@@ -73,7 +72,7 @@ def test_a_login_that_worked_but_listed_nothing_counts(server):
     assert remotelogin.can_log_in(["Box"]) is True
 
 
-@pytest.mark.parametrize("options", [None, {"type": "drive"}, {"type": "sftp"}])
+@pytest.mark.parametrize("options", [None, {"type": "webdav"}, {"type": "sftp"}])
 def test_only_a_server_with_a_login_is_tried(server, options):
     server["options"] = options
 

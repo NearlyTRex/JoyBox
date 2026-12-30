@@ -6,7 +6,7 @@ import json
 import pytest
 
 # Local imports
-from joybox import commandoptions, rcloneremotes
+from joybox import commandoptions, config, rcloneremotes
 
 
 ###########################################################
@@ -22,7 +22,6 @@ PLAIN = "joybox-test-password"
 OBSCURED_BY_RCLONE = "G1c1cq92UG0JcqpkK1wr-P8_HY6m3MCGPoOSiiMEVe5BheoE"
 
 HETZNER_CONFIG = {"host": "box.example", "user": "u1", "pass": PLAIN}
-SERVICE_ACCOUNT = {"type": "service_account", "client_email": "locker@example.iam.gserviceaccount.com"}
 
 
 @pytest.fixture
@@ -32,12 +31,11 @@ def lockers(isolated_settings, monkeypatch):
     monkeypatch.setattr(rcloneremotes.knownhosts, "remember_host",
         lambda host, port = 22: scanned.append((host, port)) or True)
 
-    def define(locker, name, remote_type, remote_config = None, token = None):
+    def define(locker, name, remote_type, remote_config = None):
         isolated_settings.set_value("UserData.Share", "locker_%s_name" % locker, name)
         isolated_settings.set_value("UserData.Share", "locker_%s_type" % locker, remote_type)
         isolated_settings.set_value("UserData.Share", "locker_%s_config" % locker,
             remote_config if isinstance(remote_config, str) or remote_config is None else json.dumps(remote_config))
-        isolated_settings.set_value("UserData.Share", "locker_%s_token" % locker, token or "")
     define.scanned = scanned
     return define
 
@@ -114,37 +112,24 @@ def test_the_type_options_apply_whatever_the_case_of_the_type(lockers, remote_ty
 # Signing in
 ###########################################################
 
-@pytest.mark.parametrize("remote_type, remote_config, token, can", [
-    ("drive", None, '{"access_token": "abc"}', True),
-    ("drive", {"service_account_credentials": SERVICE_ACCOUNT}, None, True),
-    ("drive", {"service_account_file": "/keys/sa.json"}, None, True),
-    ("drive", {"root_folder_id": "abc"}, None, False),
-    ("sftp", HETZNER_CONFIG, None, True),
-    ("sftp", {"host": "box.example", "key_file": "/keys/id"}, None, True),
-    ("sftp", {"host": "box.example"}, None, False),
-    ("sftp", {"user": "u1", "pass": PLAIN}, None, False),
-    ("b2", {"account": "a", "key": "k"}, None, True),
-    ("b2", {"account": "a"}, None, False),
-    ("webdav", {"url": "https://dav.example"}, None, True),
-    ("webdav", {"user": "u1"}, None, False),
+@pytest.mark.parametrize("remote_type, remote_config, can", [
+    ("sftp", HETZNER_CONFIG, True),
+    ("sftp", {"host": "box.example", "key_file": "/keys/id"}, True),
+    ("sftp", {"host": "box.example"}, False),
+    ("sftp", {"user": "u1", "pass": PLAIN}, False),
+    ("b2", {"account": "a", "key": "k"}, True),
+    ("b2", {"account": "a"}, False),
+    ("webdav", {"url": "https://dav.example"}, True),
+    ("webdav", {"user": "u1"}, False),
 ])
-def test_a_remote_can_sign_in_only_with_what_its_type_needs(lockers, remote_type, remote_config, token, can):
-    lockers("gdrive", "Remote", remote_type, remote_config, token)
+def test_a_remote_can_sign_in_only_with_what_its_type_needs(lockers, remote_type, remote_config, can):
+    lockers("hetzner", "Remote", remote_type, remote_config)
 
     assert rcloneremotes.can_sign_in("Remote") is can
 
 
 def test_a_remote_no_locker_names_cannot_sign_in(lockers):
     assert rcloneremotes.can_sign_in("Nowhere") is False
-
-
-def test_a_drive_remote_takes_its_service_account(lockers):
-    lockers("gdrive", "GdriveBackup", "Drive", {"service_account_credentials": SERVICE_ACCOUNT, "root_folder_id": "abc"})
-
-    options = rcloneremotes.get_remote_options("GdriveBackup")
-
-    assert options == {"type": "drive", "scope": "drive", "root_folder_id": "abc",
-                       "service_account_credentials": json.dumps(SERVICE_ACCOUNT)}
 
 
 def test_a_remote_is_found_whatever_the_case_of_its_name(lockers):
@@ -202,12 +187,10 @@ def test_a_config_value_overrides_a_type_default_and_a_flag_becomes_rclones_spel
     assert (options["disable_hashcheck"], options["port"]) == ("false", "23")
 
 
-def test_a_token_is_used_unless_the_config_has_one(lockers):
-    lockers("hetzner", "HetznerBox", "WebDAV", None, token = "outer")
-    assert rcloneremotes.get_remote_options("HetznerBox")["token"] == "outer"
+def test_a_nested_config_value_reaches_rclone_as_json(lockers):
+    lockers("hetzner", "HetznerBox", "WebDAV", {"headers": {"a": "b"}})
 
-    lockers("hetzner", "HetznerBox", "WebDAV", {"token": "inner"}, token = "outer")
-    assert rcloneremotes.get_remote_options("HetznerBox")["token"] == "inner"
+    assert json.loads(rcloneremotes.get_remote_options("HetznerBox")["headers"]) == {"a": "b"}
 
 
 def test_a_name_no_locker_uses_has_no_options(lockers):
@@ -234,22 +217,29 @@ def test_a_config_that_is_not_an_object_is_refused(lockers, caplog):
 # The environment
 ###########################################################
 
-def test_each_named_remote_is_defined_for_rclone(lockers):
-    lockers("hetzner", "HetznerBox", "SFTP", {"host": "box.example"})
-    lockers("gdrive", "GdriveBackup", "Drive", {"root_folder_id": "abc"})
+@pytest.fixture
+def two_remotes(monkeypatch):
+    # A second locker that is a remote, since only one kind is by default
+    monkeypatch.setattr(rcloneremotes, "get_remote_locker_types",
+        lambda: [config.LockerType.HETZNER, config.LockerType.EXTERNAL])
 
-    environment = rcloneremotes.get_remote_environment(["HetznerBox", "GdriveBackup", "HetznerBox", None])
+
+def test_each_named_remote_is_defined_for_rclone(lockers, two_remotes):
+    lockers("hetzner", "HetznerBox", "SFTP", {"host": "box.example"})
+    lockers("external", "Files", "WebDAV", {"url": "https://dav.example"})
+
+    environment = rcloneremotes.get_remote_environment(["HetznerBox", "Files", "HetznerBox", None])
 
     assert environment["RCLONE_CONFIG_HETZNERBOX_HOST"] == "box.example"
-    assert environment["RCLONE_CONFIG_GDRIVEBACKUP_ROOT_FOLDER_ID"] == "abc"
-    assert (environment["RCLONE_CONFIG_HETZNERBOX_TYPE"], environment["RCLONE_CONFIG_GDRIVEBACKUP_TYPE"]) == ("sftp", "drive")
+    assert environment["RCLONE_CONFIG_FILES_URL"] == "https://dav.example"
+    assert (environment["RCLONE_CONFIG_HETZNERBOX_TYPE"], environment["RCLONE_CONFIG_FILES_TYPE"]) == ("sftp", "webdav")
 
 
-def test_only_the_remotes_a_command_names_are_resolved(lockers, monkeypatch):
+def test_only_the_remotes_a_command_names_are_resolved(lockers, two_remotes, monkeypatch):
     # A remote's credential may be a 1Password reference; one the command
     # doesn't use is never resolved
     lockers("hetzner", "HetznerBox", "SFTP", {"host": "box.example"})
-    lockers("gdrive", "GdriveBackup", "Drive", {"root_folder_id": "abc"})
+    lockers("external", "Files", "WebDAV", {"url": "https://dav.example"})
     read = []
     original = rcloneremotes.get_locker_setting
     monkeypatch.setattr(rcloneremotes, "get_locker_setting",
@@ -257,7 +247,7 @@ def test_only_the_remotes_a_command_names_are_resolved(lockers, monkeypatch):
 
     rcloneremotes.get_remote_environment(["HetznerBox"])
 
-    assert ("Gdrive", "config") not in read
+    assert ("External", "config") not in read
     assert ("Hetzner", "config") in read
 
 
@@ -319,11 +309,11 @@ def test_a_known_hosts_file_of_the_configs_own_is_left_to_it(lockers):
 
 
 def test_other_remote_types_have_no_host_key_to_check(lockers):
-    lockers("gdrive", "GdriveBackup", "drive", {"service_account_credentials": SERVICE_ACCOUNT})
+    lockers("hetzner", "Files", "webdav", {"url": "https://dav.example"})
 
-    environment = rcloneremotes.get_remote_environment(["GdriveBackup"])
+    environment = rcloneremotes.get_remote_environment(["Files"])
 
-    assert "RCLONE_CONFIG_GDRIVEBACKUP_KNOWN_HOSTS_FILE" not in environment
+    assert "RCLONE_CONFIG_FILES_KNOWN_HOSTS_FILE" not in environment
     assert lockers.scanned == []
 
 

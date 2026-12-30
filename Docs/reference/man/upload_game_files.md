@@ -46,9 +46,9 @@ are required and name exactly one game.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --source_locker <source_locker>` | Locker whose game folders are selected and encrypted. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --source_locker <All\|Local\|Hetzner\|External>` | Locker whose game folders are selected and encrypted. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `-m, --generation_mode <Custom\|Standard>` | `Standard` finds games in the source locker; `Custom` takes exactly the game named by `-c`, `-s` and `-n`. Default: `Standard`. Allowed: `Custom`, `Standard`. |
-| `-d, --dest_locker <dest_locker>` | Locker to upload to; its passphrase encrypts the files. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-d, --dest_locker <All\|Local\|Hetzner\|External>` | Locker to upload to; its passphrase encrypts the files. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 
 ### Common options
 

@@ -66,5 +66,3 @@ password_tool -l 32
 
 - [provision_server](provision_server.md) — Take a server entry from nothing to deployed, hardened
   and verified
-- [locker_auth_tool](locker_auth_tool.md) — Sign a remote locker in to Google Drive with your own
-  OAuth client and store the result in 1Password

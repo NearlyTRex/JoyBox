@@ -23,7 +23,7 @@ def run_master_backup(
 
     # Default destinations
     if remote_locker_types is None:
-        remote_locker_types = [config.LockerType.HETZNER, config.LockerType.GDRIVE]
+        remote_locker_types = [config.LockerType.HETZNER]
     remote_locker_types = list(remote_locker_types)
 
     # Log the plan

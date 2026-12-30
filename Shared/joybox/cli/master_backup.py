@@ -17,7 +17,7 @@ def build_parser():
         description = "Locker to back up from; its content is treated as authoritative")
     parser.add_string_argument(
         args = ("-r", "--remote_lockers"),
-        default = "Hetzner,Gdrive",
+        default = "Hetzner",
         description = "Comma-separated locker names to back up to; an unknown name stops the run")
     parser.add_boolean_argument(
         args = ("--no_rebuild_sidecars",),

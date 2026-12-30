@@ -99,21 +99,6 @@ class EnumType(enum.Enum):
             return True
         return value in cls.values()
 
-    # The member with the same value as a member of another enum or an exact string; None when none matches
-    @classmethod
-    def from_enum(cls, other) -> typing.Self | None:
-        if isinstance(other, cls):
-            return other
-        if isinstance(other, EnumType):
-            for member in cls.members():
-                if member.val() == other.val():
-                    return member
-        if isinstance(other, str):
-            for member in cls.members():
-                if member.val() == other:
-                    return member
-        return None
-
     # The member whose value matches the string, ignoring case; None for no match or a non-string
     @classmethod
     def from_string(cls, value) -> typing.Self | None:
@@ -233,7 +218,6 @@ class LockerType(EnumType):
     ALL                     = "All"
     LOCAL                   = "Local"
     HETZNER                 = "Hetzner"
-    GDRIVE                  = "Gdrive"
     EXTERNAL                = "External"
 
 # Password rule sets, by where the password is used
@@ -419,7 +403,6 @@ class SaveActionType(EnumType):
 
 # Remote types
 class RemoteType(EnumType):
-    DRIVE                   = "Drive"
     B2                      = "B2"
     WEBDAV                  = "WebDAV"
     SFTP                    = "SFTP"
@@ -594,12 +577,6 @@ class WebDriverType(EnumType):
     FIREFOX                 = "Firefox"
     CHROME                  = "Chrome"
     BRAVE                   = "Brave"
-
-# Size types
-class SizeType(EnumType):
-    SMALL                   = "Small"
-    MEDIUM                  = "Medium"
-    LARGE                   = "Large"
 
 # Content delivery network types
 class ContentDeliveryNetworkType(EnumType):

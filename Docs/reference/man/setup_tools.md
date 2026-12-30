@@ -46,7 +46,7 @@ themselves, which come from the bootstrap.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --locker_type <locker_type>` | Locker to back downloaded release files up to. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to back downloaded release files up to. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `-s, --skip_autobackup` | Do not back downloaded release files up to the locker. |
 
 ### Common options

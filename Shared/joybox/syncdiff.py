@@ -98,7 +98,7 @@ def diff_files(
     if not rclone_tool:
         return False
     check_cmd = [rclone_tool, "check", local_path, sync.get_remote_connection_path(remote)]
-    check_cmd += sync.get_common_remote_flags(remote.type, config.RemoteActionType.DIFF)
+    check_cmd += sync.get_common_remote_flags(config.RemoteActionType.DIFF)
     check_cmd += sync.get_exclude_flags(sync.get_excludes_with(excludes, ".*/**"))
     check_cmd += get_diff_output_flags(diff_paths)
     if quick:

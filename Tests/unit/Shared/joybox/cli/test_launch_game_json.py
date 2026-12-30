@@ -81,11 +81,11 @@ def launched_files(tool):
 def test_an_input_file_is_launched_with_the_chosen_options(tool, tmp_path):
     json_file = make_file(str(tmp_path / "game.json"))
 
-    tool.run("-i", json_file, "-l", "Gdrive", "-t", "Video", "-f", "-c", "Sony")
+    tool.run("-i", json_file, "-l", "External", "-t", "Video", "-f", "-c", "Sony")
 
     [call] = tool.launched
     assert call["game_info"].json_file == json_file
-    assert call["locker_type"] == config.LockerType.GDRIVE
+    assert call["locker_type"] == config.LockerType.EXTERNAL
     assert call["capture_type"] == config.CaptureType.VIDEO
     assert call["fullscreen"] is True
 

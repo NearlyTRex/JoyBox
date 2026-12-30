@@ -36,7 +36,7 @@ hash sidecar is updated, so later syncs still recognize the files.
 | Option | Description |
 |--------|-------------|
 | `--path <path>` | File or folder to swap, relative to the locker root; an encrypted file by its real or its stored name. **Required.** |
-| `-l, --locker_type <locker_type>` | Locker holding it; one at a time, so not `All`. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker holding it; one at a time, so not `All`. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `-e, --encrypt` | Encrypt the files stored unencrypted. |
 | `-d, --decrypt` | Decrypt the encrypted files. |
 

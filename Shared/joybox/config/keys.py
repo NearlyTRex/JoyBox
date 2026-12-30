@@ -93,7 +93,6 @@ SEARCH_RESULT_KEY_RELEVANCE = "relevance"
 SEARCH_RESULT_KEY_DATA = "data"
 
 # Asset keys
-ASSET_KEY_MIME = "mime"
 ASSET_KEY_WIDTH = "width"
 ASSET_KEY_HEIGHT = "height"
 ASSET_KEY_DURATION = "duration"

@@ -104,20 +104,6 @@ def test_members_order_by_value(sample_enum):
 # Conversion
 ###########################################################
 
-def test_a_member_converts_from_its_string(sample_enum):
-    member = sample_enum.members()[0]
-    assert sample_enum.from_enum(member.val()) is member
-
-
-def test_a_member_converts_from_itself(sample_enum):
-    member = sample_enum.members()[0]
-    assert sample_enum.from_enum(member) is member
-
-
-def test_converting_an_unknown_string_returns_none(sample_enum):
-    assert sample_enum.from_enum("not a member") is None
-
-
 def test_from_string_ignores_case(sample_enum):
     member = sample_enum.members()[0]
     assert sample_enum.from_string(member.val().lower()) is member
@@ -149,7 +135,7 @@ def test_membership_is_reported(sample_enum):
 
 @pytest.mark.parametrize("name,enum_class", ENUM_CLASSES, ids = ENUM_IDS)
 def test_no_duplicate_values(name, enum_class):
-    # from_enum resolves the first match, making a later duplicate unreachable.
+    # from_string resolves the first match, making a later duplicate unreachable.
     values = [member.value for member in enum_class.members()]
     duplicates = sorted({value for value in values if values.count(value) > 1})
 
@@ -179,7 +165,7 @@ def test_accessors_agree_on_length(name, enum_class):
 @pytest.mark.parametrize("name,enum_class", ENUM_CLASSES, ids = ENUM_IDS)
 def test_every_member_round_trips_through_its_value(name, enum_class):
     # Values cross JSON and settings boundaries as plain strings.
-    broken = [member.name for member in enum_class.members() if enum_class.from_enum(member.val()) is not member]
+    broken = [member.name for member in enum_class.members() if enum_class.from_string(member.val()) is not member]
 
     assert not broken, f"{name} members that do not round-trip: {broken}"
 
@@ -274,12 +260,6 @@ def test_class_membership_rejects_unknown_values():
 ###########################################################
 # Conversion helpers
 ###########################################################
-
-def test_from_enum_maps_a_foreign_member_by_value():
-    assert Shade.from_enum(Other.DARK) is Shade.DARK
-    assert Shade.from_enum(Other.MISSING) is None
-    assert Shade.from_enum(1) is None
-
 
 def test_from_string_of_an_unknown_name_is_none():
     assert Shade.from_string("nope") is None

@@ -27,7 +27,6 @@ def sources(monkeypatch):
             return [FakeResult(url) for url in results]
         return find
 
-    monkeypatch.setattr(metadataassetcollector.google, "find_images", recorder("images", ["https://img/1"]))
     monkeypatch.setattr(metadataassetcollector.google, "find_videos", recorder("videos", ["https://vid/1"]))
     monkeypatch.setattr(metadataassetcollector.steamlookups, "find_steam_assets", recorder("steam", ["https://steam/1"]))
     monkeypatch.setattr(metadataassetcollector.steamlookups, "find_steam_griddb_covers", recorder("griddb", ["https://grid/1"]))
@@ -43,20 +42,18 @@ def answer(monkeypatch, value):
 # Source filters
 ###########################################################
 
-def test_boxfront_searches_images_steam_and_griddb(sources):
-    results = metadataassetcollector.find_metadata_assets_from_google_images("Doom (USA)", config.AssetType.BOXFRONT)
-    results += metadataassetcollector.find_metadata_assets_from_youtube("Doom (USA)", config.AssetType.BOXFRONT)
+def test_boxfront_searches_steam_and_griddb(sources):
+    results = metadataassetcollector.find_metadata_assets_from_youtube("Doom (USA)", config.AssetType.BOXFRONT)
     results += metadataassetcollector.find_metadata_assets_from_steam("Doom (USA)", config.AssetType.BOXFRONT)
     results += metadataassetcollector.find_metadata_assets_from_steamgriddb("Doom (USA)", config.AssetType.BOXFRONT)
 
-    assert [url.get_url() for url in results] == ["https://img/1", "https://steam/1", "https://grid/1"]
-    assert [source for source, kwargs in sources] == ["images", "steam", "griddb"]
+    assert [url.get_url() for url in results] == ["https://steam/1", "https://grid/1"]
+    assert [source for source, kwargs in sources] == ["steam", "griddb"]
     assert all(kwargs["search_name"] == "Doom" for source, kwargs in sources)
 
 
 def test_video_searches_youtube_trailers_and_steam(sources):
-    results = metadataassetcollector.find_metadata_assets_from_google_images("Doom", config.AssetType.VIDEO)
-    results += metadataassetcollector.find_metadata_assets_from_youtube("Doom", config.AssetType.VIDEO)
+    results = metadataassetcollector.find_metadata_assets_from_youtube("Doom", config.AssetType.VIDEO)
     results += metadataassetcollector.find_metadata_assets_from_steam("Doom", config.AssetType.VIDEO)
     results += metadataassetcollector.find_metadata_assets_from_steamgriddb("Doom", config.AssetType.VIDEO)
 
@@ -74,7 +71,7 @@ def test_other_asset_types_search_nothing(sources):
 ###########################################################
 
 def test_an_index_selects_that_result(monkeypatch, sources):
-    answer(monkeypatch, "2")
+    answer(monkeypatch, "1")
 
     assert metadataassetcollector.find_metadata_asset("PC", "Doom", config.AssetType.BOXFRONT) == "https://grid/1"
 

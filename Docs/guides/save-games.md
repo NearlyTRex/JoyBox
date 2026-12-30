@@ -44,12 +44,12 @@ How each save location is worked out, and what happens automatically around a la
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `-a`, `--action` | `Pack` | `Export`, `Pack`, `Unpack`, `Import`, `ImportSavePaths` |
-| `-l`, `--locker_type` | `All` | Destination besides the local copy that is always kept: `All`, `Local`, `Hetzner`, `Gdrive`, `External` (used by `Pack`/`Export`) |
+| `-l`, `--locker_type` | `All` | Destination besides the local copy that is always kept: `All`, `Local`, `Hetzner`, `External` (used by `Pack`/`Export`) |
 | `-c` / `-s` / `-n` | — | Standard game selection (see [Using the Tools](using-the-tools.md)) |
 
 > Packs are timestamped, so each export produces a new historical archive rather than
 > overwriting prior ones. This can be long-running and network-heavy when uploading to
-> Hetzner/Gdrive — run it in a terminal rather than backgrounding it.
+> Hetzner — run it in a terminal rather than backgrounding it.
 
 ## Reference
 

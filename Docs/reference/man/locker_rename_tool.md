@@ -34,7 +34,7 @@ saves, assets, hash entries, JSON file and metadata, use `rename_game`.
 |--------|-------------|
 | `-s, --src <src>` | File or folder to rename, relative to the locker root (e.g. `Documents/Taxes/2024 Draft`). **Required.** |
 | `-d, --dest <dest>` | New path for it, relative to the locker root; missing parent folders are created. **Required.** |
-| `-l, --locker_type <locker_type>` | Locker to rename in; `All` covers every configured locker. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to rename in; `All` covers every configured locker. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 
 ### Common options
 

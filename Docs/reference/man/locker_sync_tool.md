@@ -15,7 +15,7 @@ locker_sync_tool [options]
 ## Description
 
 Treats one locker as authoritative (the primary, `Hetzner` by default) and brings each
-secondary locker (`Gdrive,External` by default) into line with it. For each secondary
+secondary locker (`External` by default) into line with it. For each secondary
 it:
 
 1. Builds an MD5 hash map of the primary and the secondary. Local lockers are hashed
@@ -44,8 +44,8 @@ unattended, additive local-to-remote backup use `master_backup`.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --primary_locker <primary_locker>` | Authoritative locker that the secondaries are brought in line with. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
-| `-s, --secondary_lockers <secondary_lockers>` | Comma-separated locker names to update; an unknown name stops the run. Default: `Gdrive,External`. |
+| `-l, --primary_locker <All\|Local\|Hetzner\|External>` | Authoritative locker that the secondaries are brought in line with. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
+| `-s, --secondary_lockers <secondary_lockers>` | Comma-separated locker names to update; an unknown name stops the run. Default: `External`. |
 | `--skip_cache` | Rebuild every hash map instead of reusing one cached within the last 24 hours. |
 | `--clear_cache` | Delete every cached hash map before starting, not just those of the lockers in this run. |
 
@@ -60,7 +60,7 @@ unattended, additive local-to-remote backup use `master_backup`.
 
 ## Examples
 
-### Sync Hetzner to Gdrive and External
+### Sync Hetzner to External
 
 ```bash
 locker_sync_tool
@@ -72,10 +72,10 @@ locker_sync_tool
 locker_sync_tool -p -v
 ```
 
-### Sync the local locker to Gdrive only
+### Sync the local locker to Hetzner instead
 
 ```bash
-locker_sync_tool -l Local -s Gdrive
+locker_sync_tool -l Local -s Hetzner
 ```
 
 ### Rehash everything instead of using the cached hash maps

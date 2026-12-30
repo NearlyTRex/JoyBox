@@ -52,7 +52,7 @@ fragments, capped at 8, with a 3-5 second pause between videos.
 
 | Option | Description |
 |--------|-------------|
-| `-l, --locker_type <locker_type>` | Locker to copy the audio to; `All` means every configured locker. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to copy the audio to; `All` means every configured locker. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `-o, --output_path <output_path>` | Directory to keep each channel's downloads in (`<output_path>/<channel>`) so an interrupted run can resume; a temporary directory per batch when omitted. |
 
 ### Common options

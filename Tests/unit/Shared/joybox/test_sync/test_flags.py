@@ -3,7 +3,6 @@ import pytest
 
 # Local imports
 from joybox import config, sync
-from sync_helpers import REMOTE_TYPE
 
 
 ###########################################################
@@ -11,7 +10,7 @@ from sync_helpers import REMOTE_TYPE
 ###########################################################
 
 def base_flags():
-    return sync.get_common_remote_flags(config.RemoteType.SFTP, None)
+    return sync.get_common_remote_flags(None)
 
 
 def test_the_common_flags_are_always_present():
@@ -30,33 +29,16 @@ def test_transfers_are_serialized():
 
 @pytest.mark.parametrize("action_type", config.RemoteActionSyncType.members())
 def test_a_sync_action_tracks_renames(action_type):
-    flags = sync.get_common_remote_flags(config.RemoteType.SFTP, action_type)
+    flags = sync.get_common_remote_flags(action_type)
 
     assert "--track-renames" in flags
 
 
 @pytest.mark.parametrize("action_type", config.RemoteActionChangeType.members())
 def test_a_change_action_creates_empty_directories(action_type):
-    flags = sync.get_common_remote_flags(config.RemoteType.SFTP, action_type)
+    flags = sync.get_common_remote_flags(action_type)
 
     assert "--create-empty-src-dirs" in flags
-
-
-def test_a_drive_remote_gets_its_own_flags():
-    flags = sync.get_common_remote_flags(config.RemoteType.DRIVE, None)
-
-    missing = [
-        flag for flag in ["--drive-acknowledge-abuse", "--drive-stop-on-upload-limit",
-                          "--drive-stop-on-download-limit", "--drive-chunk-size"]
-        if flag not in flags]
-
-    assert not missing, missing
-
-
-def test_a_non_drive_remote_gets_no_drive_flags():
-    flags = sync.get_common_remote_flags(config.RemoteType.SFTP, None)
-
-    assert not any(flag.startswith("--drive-") for flag in flags)
 
 
 ###########################################################
@@ -97,9 +79,8 @@ def test_exclude_flags_stay_paired():
 # Common flags
 ###########################################################
 
-def flags_for(action_type = None, remote_type = None):
-    return sync.get_common_remote_flags(
-        remote_type or REMOTE_TYPE, action_type)
+def flags_for(action_type = None):
+    return sync.get_common_remote_flags(action_type)
 
 
 def test_transfers_stay_serial():
@@ -116,7 +97,7 @@ def test_requests_are_rate_limited():
 
 
 def test_the_rate_limit_and_transfers_can_be_given():
-    built = sync.get_common_remote_flags(REMOTE_TYPE, None, tps_limit = 4, transfers = 2)
+    built = sync.get_common_remote_flags(None, tps_limit = 4, transfers = 2)
 
     assert built[built.index("--tpslimit") + 1] == "4"
     assert built[built.index("--transfers") + 1] == "2"
@@ -149,21 +130,6 @@ def test_a_plain_action_adds_neither():
 
     assert "--track-renames" not in built
     assert "--create-empty-src-dirs" not in built
-
-
-def test_google_drive_gets_its_own_flags():
-    built = flags_for(remote_type = config.RemoteType.DRIVE)
-
-    assert "--drive-acknowledge-abuse" in built
-    assert "--drive-stop-on-upload-limit" in built
-    assert "--drive-stop-on-download-limit" in built
-    assert built[built.index("--drive-chunk-size") + 1] == "256M"
-
-
-def test_another_remote_gets_no_drive_flags():
-    built = flags_for(remote_type = config.RemoteType.B2)
-
-    assert not any(flag.startswith("--drive") for flag in built)
 
 
 ###########################################################

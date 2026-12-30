@@ -83,10 +83,10 @@ def test_skipping_purchases_scans_only_the_locker(tool):
 
 
 def test_skipping_purchases_narrows_metadata_and_assets_to_the_locker(tool):
-    tool.run("--no-preview", "--skip_purchases", "-a", "-l", "Gdrive")
+    tool.run("--no-preview", "--skip_purchases", "-a", "-l", "External")
 
-    assert tool.kwargs["build_all_game_metadata_entries"]["locker_type"] == config.LockerType.GDRIVE
-    assert tool.kwargs["download_all_metadata_assets"]["locker_type"] == config.LockerType.GDRIVE
+    assert tool.kwargs["build_all_game_metadata_entries"]["locker_type"] == config.LockerType.EXTERNAL
+    assert tool.kwargs["download_all_metadata_assets"]["locker_type"] == config.LockerType.EXTERNAL
 
 
 def test_skipping_purchases_defaults_to_the_local_locker(tool):

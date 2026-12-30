@@ -1,10 +1,11 @@
 # Imports
 import os
+import shlex
 
 # Local imports
 from joybox.bootstrap import packages
 from joybox import settings
-from joybox import serialization
+from joybox import sshkeys
 from joybox import runoptions
 from joybox import logger
 from joybox.bootstrap.installers import installer
@@ -12,13 +13,16 @@ from joybox.bootstrap.installers import installer
 # Where each app's script for the nightly backup is kept, under the account's home
 BACKUP_SCRIPTS_DIR = ".local/share/joybox/backup.d"
 
+# The kinds of SSH key age encrypts to
+AGE_KEY_TYPES = ("ssh-ed25519 ", "ssh-rsa ")
+
 # Shell function restore scripts stream each archive through, decrypting .age siblings
 _ARCHIVE_STREAM_FUNCTION = """archive_stream() {
     # $1 is the plain archive name; prefer its encrypted sibling when present so
     # backups taken before encryption was enabled still restore unchanged.
     if [ -f "$SRC/$1.age" ]; then
         if [ -z "${AGE_IDENTITY:-}" ]; then
-            echo "Error: $1.age is encrypted but backup_age_identity is not set" >&2
+            echo "Error: $1.age is encrypted but backup_key is not set" >&2
             exit 1
         fi
         age -d -i "$AGE_IDENTITY" "$SRC/$1.age" | gzip -dc
@@ -66,19 +70,15 @@ class DockerBackupInstaller(installer.Installer):
         except ValueError:
             return 7
 
-    # The age public key backups are encrypted to; empty when backups stay plain
-    def get_backup_age_recipient(self):
-        return settings.get_optional_text("UserData.Backup", "backup_age_recipient")
+    # The public half of the backup key, which archives are encrypted to; empty when backups stay
+    # plain, and for a kind of SSH key that age cannot encrypt to
+    def get_backup_recipient(self):
+        public_key = sshkeys.read_public_key("UserData.Backup", "backup_key") or ""
+        return public_key if public_key.startswith(AGE_KEY_TYPES) else ""
 
-    # Whether a recipient is configured but cannot be read, as when 1Password is locked
-    def is_backup_age_recipient_unreadable(self):
-        configured = settings.get_raw_value("UserData.Backup", "backup_age_recipient",
-            default_value = "", throw_exception = False)
-        return bool(str(configured or "").strip()) and not self.get_backup_age_recipient()
-
-    # Local path of the age private key restores decrypt with; empty when unset
-    def get_backup_age_identity(self):
-        return settings.get_optional_text("UserData.Backup", "backup_age_identity")
+    # Whether a backup key is configured but gives no recipient, as when 1Password is locked
+    def is_backup_key_unreadable(self):
+        return sshkeys.is_key_set("UserData.Backup", "backup_key") and not self.get_backup_recipient()
 
     # The backup directory name: the backup label, or the app name without one
     def get_backup_label(self):
@@ -131,12 +131,12 @@ fi
         # Everything is redirected server-side; archive bytes never travel
         # back through the SSH channel.
         suffix = ("_" + tag) if tag else ""
-        recipient = self.get_backup_age_recipient()
+        recipient = self.get_backup_recipient()
 
         # Archives carry downstream secrets - database dumps, password hashes,
         # account stores - and land on third-party storage. Encrypting to a public
         # key means the server cannot read back what it wrote.
-        enc = ('| age -r %s ' % recipient) if recipient else ""
+        enc = ('| age -r %s ' % shlex.quote(recipient)) if recipient else ""
         ext = ".age" if recipient else ""
 
         script = self._build_backup_start_script(recipient, suffix)
@@ -149,7 +149,7 @@ fi
         script = self.get_backup_preamble()
         if recipient:
             script += ('command -v age >/dev/null 2>&1 || '
-                       '{ echo "Error: backup_age_recipient is set but age is not installed"; exit 1; }\n')
+                       '{ echo "Error: backup_key is set but age is not installed"; exit 1; }\n')
         script += 'STAMP="$(date -u +%Y%m%d_%H%M%S)' + suffix + '"\n'
         script += 'DEST="$BACKUP_BASE/$STAMP.partial"\n'
         script += 'mkdir -p "$DEST"\n'
@@ -209,8 +209,8 @@ fi
 
     # Whether archives would be left plain because a recipient is set but unread, logging it
     def is_backup_refused(self):
-        if self.is_backup_age_recipient_unreadable():
-            logger.log_error(f"Not backing up {self.app_name} unencrypted: backup_age_recipient is set but could not be read")
+        if self.is_backup_key_unreadable():
+            logger.log_error(f"Not backing up {self.app_name} unencrypted: backup_key is set but holds no Ed25519 or RSA key that could be read")
             return True
         return False
 
@@ -320,22 +320,17 @@ fi
             return False
         return True
 
-    # Copy the age identity to a 600 file in /dev/shm on the server; its path,
-    # empty when no identity is set, None when it cannot be staged
+    # Put the backup key in a file only the account can read in /dev/shm on the server; its
+    # path, empty when no key is set, None when it cannot be read or staged
     def _stage_age_identity(self):
-        identity_local = self.get_backup_age_identity()
-        if not identity_local:
+        if not sshkeys.is_key_set("UserData.Backup", "backup_key"):
             return ""
-        if not os.path.exists(identity_local):
-            logger.log_error(f"backup_age_identity points at a missing file: {identity_local}; the bootstrap's keys component writes it")
-            return None
-        identity_contents = serialization.read_text_file(identity_local)
-        if identity_contents is None:
-            logger.log_error(f"Unable to read the age identity {identity_local}")
+        key = sshkeys.read_private_key("UserData.Backup", "backup_key")
+        if not key:
+            logger.log_error("Unable to read backup_key, which decrypts the backup")
             return None
         identity_remote = f"/dev/shm/joybox_age_{self.app_name}.key"
-        if not self.connection.write_file(identity_remote, identity_contents):
-            logger.log_error("Could not stage the age identity on the server")
+        if not self.write_secret_file(identity_remote, key.strip() + "\n"):
+            logger.log_error("Could not stage the backup key on the server")
             return None
-        self.connection.change_permission(identity_remote, "600")
         return identity_remote

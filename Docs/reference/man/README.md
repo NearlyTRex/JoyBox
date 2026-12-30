@@ -35,7 +35,6 @@ available in the terminal as `<command> -h`.
 | [crypt_tool](crypt_tool.md) | Encrypt or decrypt files in place with GPG. |
 | [find_missing_hash_sidecars](find_missing_hash_sidecars.md) | List files on a remote locker that have no entry in its hash sidecar database. |
 | [github_tool](github_tool.md) | Archive your GitHub repositories into the locker, or sync your forks with upstream. |
-| [locker_auth_tool](locker_auth_tool.md) | Sign a remote locker in to Google Drive with your own OAuth client and store the result in 1Password. |
 | [locker_crypt_tool](locker_crypt_tool.md) | Encrypt or decrypt files already stored in a locker, recycling the old copies. |
 | [locker_hash_tool](locker_hash_tool.md) | Record the XXH3 hash, size and modification time of every file in a locker directory. |
 | [locker_list_tool](locker_list_tool.md) | List the files in a locker, telling the encrypted ones from the plain ones. |

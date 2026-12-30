@@ -79,41 +79,46 @@ themselves still carry secrets: FileBrowser's and Kanboard's account password ha
 account database. Those leave the server
 and land on storage you do not control.
 
-A recipient encrypts them. The defaults already name one, with the private key kept in
-1Password:
+An SSH key kept in 1Password encrypts them, with `age`. The default setting already points at it:
 
 ```ini
 [UserData.Backup]
-backup_age_recipient = age1...
-backup_age_identity = $HOME/.joybox-age.key
-backup_age_identity_key = op://Personal/JoyBox/UserData.Backup/backup_age_identity_key
+backup_key = op://Personal/JoyBox/UserData.Backup/backup_key
 ```
 
-The bootstrap's `keys` component writes `backup_age_identity_key` to `backup_age_identity`,
-readable only by you, on each machine that lacks it, and refuses a key whose public half is
-not `backup_age_recipient`. It never makes a new key: one key decrypts every backup, so a new
-one would decrypt none of them.
+To make the key:
 
-Starting over with a key of your own: `age-keygen -o ~/.joybox-age.key` prints the public
-line for `backup_age_recipient`. Put the file's `AGE-SECRET-KEY-…` line in a 1Password
-Password field at the `backup_age_identity_key` reference (paste it in the app, not on the
-command line).
+1. In 1Password, create an **SSH Key** item named `JoyBox backup`, and generate an Ed25519 key. An
+   RSA key works too. Don't reuse the key you log in to the server with, so that you can replace one
+   without the other.
+
+2. Find its id with `op item list --categories "SSH Key"`.
+
+3. In the JoyBox item, set the field `backup_key` in the section `UserData.Backup` to:
+
+   ```text
+   op://Personal/<item id>/private key?ssh-format=openssh
+   ```
+
+JoyBox works out the public half from it, so there is nothing else to set and no key file on your
+computer. One key decrypts every backup made with it, so if you change it, keep the old one for as
+long as you keep the old backups. To open one of those by hand, use `age -d -i <key file>`.
 
 Archives are then written as `db.sql.gz.age` and `<volume>.tar.gz.age`, encrypted
 per-file so one corrupt archive does not cost the set. Checksums cover the encrypted
 artifacts. Because this is public-key encryption, the server holds only the public
 half — **a compromised box cannot decrypt its own backup history.**
 
-During restore the private key is read from your machine, staged on the server's
+During restore the private key is read from 1Password, staged on the server's
 `/dev/shm` (RAM, never disk) and removed afterwards, whether the restore succeeds
 or fails.
 
-A recipient that is set but cannot be read, such as when 1Password is locked, stops the backup
-rather than leaving it plain. Leaving `backup_age_recipient` empty keeps the old plain-gzip
+A key that is set but cannot be read, such as when 1Password is locked, stops the backup
+rather than leaving it plain. Leaving `backup_key` empty keeps the old plain-gzip
 behaviour, and restore detects `.age` by extension — so archives taken before encryption was
 enabled keep restoring unchanged.
 
-> **Store the private key somewhere off-server that you will not lose.** Without it
+> **Keep a copy of the private key outside 1Password too, somewhere you will not lose.** Without it
 > every encrypted backup is unrecoverable. There is no recovery path by design.
 
 ## Restoring

@@ -54,7 +54,7 @@ recycle folder.
 | Option | Description |
 |--------|-------------|
 | `-a, --action <action>` | Operation to run; see the list above. Default: `Init`. Allowed: `Init`, `Download`, `Upload`, `Pull`, `Push`, `Merge`, `Diff`, `DiffSync`, `EmptyRecycle`, `List`, `Mount`. |
-| `-l, --locker_type <locker_type>` | Remote locker to operate on. Allowed: `All`, `Local`, `Hetzner`, `Gdrive`, `External`. |
+| `-l, --locker_type <All\|Local\|Hetzner\|External>` | Remote locker to operate on. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `--excludes <excludes>` | Comma-separated rclone exclude patterns to use instead of the locker's configured `excluded_dirs`. |
 
 ### Diff files
@@ -101,46 +101,10 @@ sync_tool -a Init -l Hetzner
 sync_tool -a Download -l Hetzner
 ```
 
-### Show the paths an upload would use without running it
-
-```bash
-sync_tool -a Upload -l Gdrive -p -v
-```
-
-### Make the remote an exact copy of the local locker, deleting remote-only files
-
-```bash
-sync_tool -a Push -l Gdrive
-```
-
-### Make the local locker an exact copy of the remote, deleting local-only files
-
-```bash
-sync_tool -a Pull -l Gdrive
-```
-
-### Merge changes both ways, rebuilding bisync's state from scratch
-
-```bash
-sync_tool -a Merge -l Gdrive -e
-```
-
 ### Write difference lists to the current directory, comparing sizes only
 
 ```bash
 sync_tool -a Diff -l Hetzner -q
-```
-
-### Act on difference lists written by an earlier Diff
-
-```bash
-sync_tool -a DiffSync -l Gdrive --diff_dir /path/to/diff/files
-```
-
-### Diff, upload local-only files and recycle remote-only ones
-
-```bash
-sync_tool -a DiffSync -l Gdrive -r
 ```
 
 ### Permanently delete the remote recycle folder
