@@ -45,12 +45,17 @@ class SignInDetails:
     def with_token(self, token):
         built = {key: value for key, value in self.options.items() if key not in REPLACED_OPTIONS}
         built.update({
-            "client_id": self.client[0],
-            "client_secret": self.client[1],
+            "client_id": self.keep_reference("client_id", self.client[0]),
+            "client_secret": self.keep_reference("client_secret", self.client[1]),
             "token": token,
-            "root_folder_id": self.folder_id,
+            "root_folder_id": self.keep_reference("root_folder_id", self.folder_id),
         })
         return built
+
+    # What to store for a value: the reference stored now when it leads to that same value
+    def keep_reference(self, option, value):
+        stored = self.options.get(option)
+        return stored if secretstore.resolve_value(stored) == value else value
 
 # Get a locker's setting key prefix
 def get_locker_key(locker_type):
@@ -110,8 +115,9 @@ def read_client_file(path):
 def choose_client(client_file, options):
     if client_file:
         return read_client_file(client_file)
-    if options.get("client_id") and options.get("client_secret"):
-        return (options["client_id"], options["client_secret"])
+    client = tuple(secretstore.resolve_value(options.get(option)) for option in ("client_id", "client_secret"))
+    if all(client):
+        return client
     logger.log_error("No client is stored; pass --client_file")
     return None
 
@@ -132,8 +138,9 @@ def choose_folder(folder_id, options):
         if not parsed:
             logger.log_error("%s is not a folder id or folder URL" % folder_id)
         return parsed
-    if options.get("root_folder_id"):
-        return options["root_folder_id"]
+    stored = secretstore.resolve_value(options.get("root_folder_id"))
+    if stored:
+        return stored
     logger.log_error("No folder is stored; pass --folder_id")
     return None
 

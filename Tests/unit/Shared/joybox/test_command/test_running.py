@@ -447,6 +447,17 @@ def test_a_captured_command_is_stopped_at_its_timeout(warnings):
     assert warnings == ["The command ran for more than 0.5 seconds and was stopped"]
 
 
+def test_a_suppressed_command_still_gets_its_input(tmp_path):
+    options = timed_options(30, suppress_output = True)
+    options.set_stdin_input("typed")
+    target = tmp_path / "received"
+
+    command.run_command(
+        [sys.executable, "-c", "import sys; open(sys.argv[1], 'w').write(sys.stdin.read())", str(target)], options = options)
+
+    assert target.read_text() == "typed"
+
+
 def test_a_suppressed_command_is_stopped_at_its_timeout(warnings):
     _, code = command.run_command(SLEEPER, options = timed_options(0.5, suppress_output = True))
 

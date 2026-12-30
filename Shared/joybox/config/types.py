@@ -236,6 +236,14 @@ class LockerType(EnumType):
     GDRIVE                  = "Gdrive"
     EXTERNAL                = "External"
 
+# Password rule sets, by where the password is used
+class PasswordProfileType(EnumType):
+    STRONG                  = "Strong"
+    MAXIMUM                 = "Maximum"
+    HETZNER                 = "Hetzner"
+    SIMPLE                  = "Simple"
+    PIN                     = "Pin"
+
 # Locker folder types
 class LockerFolderType(EnumType):
     ARTWORK                 = "Artwork"

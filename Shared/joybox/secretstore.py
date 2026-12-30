@@ -49,6 +49,13 @@ _resolved = {}
 NO_ACCOUNT_MARKER = "No accounts configured"
 _no_account = {"seen": False}
 
+# How a value that is meant to span lines starts and ends: a key or certificate, and a JSON object
+MULTILINE_SHAPES = [("-----BEGIN ", "-----"), ("{", "}")]
+
+# A secret that was read but cannot be right, so nothing may go on with it
+class SecretError(RuntimeError):
+    pass
+
 ###########################################################
 # References
 ###########################################################
@@ -56,6 +63,10 @@ _no_account = {"seen": False}
 # Determine whether a configured value is a reference rather than a secret
 def is_secret_reference(value):
     return isinstance(value, str) and value.strip().startswith(SECRET_REFERENCE_PREFIX)
+
+# Whether a reference appears anywhere in a value, such as inside a JSON object
+def contains_secret_reference(value):
+    return isinstance(value, str) and SECRET_REFERENCE_PREFIX in value
 
 # Find the tool that resolves references
 def get_secret_tool():
@@ -146,6 +157,17 @@ def log_resolve_failure(reference, result):
     elif detail:
         logger.log_error(detail[0])
 
+# Raise SecretError for a line break in a secret that should be one line, which is a slip in
+# pasting it: a password sent with one is a wrong password. The message never holds the secret.
+def check_line_breaks(name, value):
+    if "\n" not in value and "\r" not in value:
+        return
+    text = value.strip()
+    if any(text.startswith(start) and text.endswith(end) for start, end in MULTILINE_SHAPES):
+        return
+    place = "inside it" if "\n" in text or "\r" in text else "at its start or end"
+    raise SecretError("%s has a line break %s; remove it in 1Password" % (name, place))
+
 # Resolve one reference through a bare subprocess, not the logging command module, so
 # the secret passes through as little as possible; with no stdin the tool says how to
 # sign in instead of prompting into captured output
@@ -164,6 +186,7 @@ def resolve_secret_reference(reference, flags = runoptions.CallFlags()):
     if is_secret_reference(value):
         value = follow_secret_reference(reference, value, flags = flags)
     if value:
+        check_line_breaks(reference, value)
         _resolved[reference] = value
     return value
 
@@ -219,6 +242,12 @@ def is_referenced_field(field, field_name, section_name):
     section = field.get("section") or {}
     return section_name in (section.get("label"), section.get("id"))
 
+# Whether the field a reference names holds where the secret is rather than the secret
+def is_pointer_field(item, field_name, section_name):
+    return any(
+        is_referenced_field(field, field_name, section_name) and is_secret_reference(field.get("value"))
+        for field in item.get("fields") or [])
+
 # Set a field on an item's JSON, adding it as a concealed field, and its
 # section, when the item has none by that name
 def set_item_field(item, field_name, section_name, value):
@@ -238,6 +267,16 @@ def set_item_field(item, field_name, section_name, value):
             sections.append(section)
         field["section"] = {"id": section["id"]}
     fields.append(field)
+    return True
+
+# Put a value in the field a reference names, unless that field points to another or is not the only one
+def replace_item_value(item, field_name, section_name, value, reference):
+    if is_pointer_field(item, field_name, section_name):
+        logger.log_error("%s holds a reference to another field; store the value there" % reference)
+        return False
+    if not set_item_field(item, field_name, section_name, value):
+        logger.log_error("%s names more than one field" % reference)
+        return False
     return True
 
 # Read an item with its values, or writing it back would blank them
@@ -286,8 +325,7 @@ def store_secret_reference(reference, value, flags = runoptions.CallFlags()):
     item = read_secret_item(tool, vault_name, item_name, reference)
     if not item:
         return False
-    if not set_item_field(item, field_name, section_name, value):
-        logger.log_error("%s names more than one field" % reference)
+    if not replace_item_value(item, field_name, section_name, value, reference):
         return False
     if not write_secret_item(tool, vault_name, item, reference):
         return False

@@ -2,7 +2,7 @@
 import pytest
 
 # Local imports
-from joybox import system
+from joybox import secretstore, system
 
 
 ###########################################################
@@ -58,3 +58,14 @@ def test_an_exception_is_left_to_show_its_traceback(logged):
         system.run_main(broken)
 
     assert logged["error"] == []
+
+
+def test_a_secret_that_cannot_be_right_ends_the_script_with_one_message(logged):
+    def misread():
+        raise secretstore.SecretError("op://V/I/f has a line break")
+
+    with pytest.raises(SystemExit) as raised:
+        system.run_main(misread)
+
+    assert raised.value.code == 1
+    assert logged["error"] == ["op://V/I/f has a line break"]

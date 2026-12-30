@@ -22,6 +22,9 @@ The remote's options go in `locker_<name>_config` as a JSON object, kept in 1Pas
 [secret reference](../reference/secrets.md):
 
 - **Hetzner / any SFTP** — `{"host": "u123456.your-storagebox.de", "user": "u123456", "pass": "..."}`.
+  Any of these can be a reference instead. A new `JoyBox.ini` points all three at the
+  `server_0_storage_*` fields the server uses, so the login is
+  [kept in one place](../reference/secrets.md#keeping-a-login-in-one-place).
   Give the password as it is, writing any `"` or `\` in it as `\"` or `\\`; JoyBox obscures it for
   rclone. To store the output of `rclone obscure` instead, add `"obscured": true`. JoyBox refuses
   an unmarked password that looks obscured; if it really is plain, add `"obscured": false`.
@@ -30,6 +33,9 @@ The remote's options go in `locker_<name>_config` as a JSON object, kept in 1Pas
   host key is checked against `~/.ssh/known_hosts` (`known_hosts_file`): the first time a machine
   uses the locker its key is recorded there, and after that a different key is refused, so nothing
   can pose as the server. Set `known_hosts_file` in the config to use a file of your own instead.
+  Each command that uses the locker first logs in once to check the password. If that fails it says
+  why and stops connecting: left alone, `rclone` sends a refused password ten times, which gets your
+  address blocked. Make a suitable password with [`password_tool -t Hetzner`](../reference/man/password_tool.md).
 
 - **Google Drive** — an OAuth token from your own Google account and your own OAuth client:
 
@@ -85,7 +91,7 @@ lowercased locker type (`hetzner`, `gdrive`, `external`).
 # --- Hetzner: full encrypted backup over SFTP ---
 locker_hetzner_type          = SFTP            ; SFTP | Drive | WebDAV | B2
 locker_hetzner_name          = HetznerBox      ; the rclone remote name
-locker_hetzner_config        = op://Private/JoyBox/locker_hetzner_config
+locker_hetzner_config        = {"host": "op://...", "user": "op://...", "pass": "op://..."}
 locker_hetzner_remote_path   = JoyBox          ; path within the remote
 locker_hetzner_encrypted     = true            ; JoyBox-side encryption on this locker
 ; locker_hetzner_excluded_dirs = .recycle_bin/**, *.tmp

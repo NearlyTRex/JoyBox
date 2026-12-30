@@ -65,7 +65,11 @@ for share_type, remote_type, remote_name in [("gdrive", "drive", "Gdrive"), ("he
         ini_defaults["UserData.Share"][f"locker_{share_type}_excluded_dirs"] = ""
         ini_defaults["UserData.Share"][f"locker_{share_type}_encrypted"] = "True"
     ini_defaults["UserData.Share"][f"locker_{share_type}_passphrase"] = ""
-ini_defaults["UserData.Share"]["locker_hetzner_config"] = get_secret_reference("UserData.Share", "locker_hetzner_config")
+# The Storage Box login the server uses too, so it is kept once
+ini_defaults["UserData.Share"]["locker_hetzner_config"] = serialization.format_json_string({
+    "host": get_secret_reference("UserData.Servers", "server_0_storage_host"),
+    "user": get_secret_reference("UserData.Servers", "server_0_storage_user"),
+    "pass": get_secret_reference("UserData.Servers", "server_0_storage_pass")})
 ini_defaults["UserData.Share"]["locker_gdrive_config"] = get_secret_reference("UserData.Share", "locker_gdrive_config")
 for share_type in ["external"]:
     if platform_info.is_windows_platform():
@@ -698,7 +702,7 @@ def generate_default_config_content(sections = None, include_secret_references =
                 content += f"{key} = {section_values[key]}\n"
                 continue
             value = defaults[key]
-            if str(value) == "" or (not include_secret_references and secretstore.is_secret_reference(value)):
+            if str(value) == "" or (not include_secret_references and secretstore.contains_secret_reference(value)):
                 content += f"; {key} = \n"
             else:
                 content += f"{key} = {value}\n"

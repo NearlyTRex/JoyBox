@@ -6,6 +6,7 @@ from joybox import command
 from joybox import commandbase
 from joybox import programs
 from joybox import rcloneremotes
+from joybox import remotelogin
 from joybox import runoptions
 from joybox import serialization
 from joybox import strings
@@ -139,7 +140,7 @@ def list_files_with_hashes(
     excludes = None,
     flags = runoptions.CallFlags()):
     rclone_tool = programs.find_tool_program("RClone")
-    if not rclone_tool:
+    if not rclone_tool or not remotelogin.can_log_in([remote.name]):
         return None
     if flags.verbose:
         logger.log_info("Listing files with hashes from remote: %s" % remote.name)

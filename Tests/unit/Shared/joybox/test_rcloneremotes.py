@@ -325,3 +325,32 @@ def test_other_remote_types_have_no_host_key_to_check(lockers):
 
     assert "RCLONE_CONFIG_GDRIVEBACKUP_KNOWN_HOSTS_FILE" not in environment
     assert lockers.scanned == []
+
+
+###########################################################
+# Config values kept elsewhere
+###########################################################
+
+def test_a_config_value_can_be_a_reference(lockers, monkeypatch):
+    monkeypatch.setattr(rcloneremotes.secretstore, "resolve_secret_reference",
+        lambda reference, flags = None: {"op://V/I/host": "box.example", "op://V/I/pass": PLAIN}[reference])
+    lockers("hetzner", "HetznerBox", "SFTP", {"host": "op://V/I/host", "user": "u1", "pass": "op://V/I/pass"})
+
+    options = rcloneremotes.get_remote_options("HetznerBox")
+
+    assert (options["host"], options["user"], rcloneremotes.reveal_value(options["pass"])) == ("box.example", "u1", PLAIN)
+
+
+def test_a_reference_that_leads_nowhere_leaves_no_options_to_sign_in_with(lockers, monkeypatch, caplog):
+    monkeypatch.setattr(rcloneremotes.secretstore, "resolve_secret_reference", lambda reference, flags = None: None)
+    lockers("hetzner", "HetznerBox", "SFTP", {"host": "box.example", "pass": "op://V/I/pass"})
+
+    assert rcloneremotes.get_remote_options("HetznerBox") is None
+    assert "has no pass without op://V/I/pass" in caplog.text
+
+
+def test_a_line_break_inside_a_config_value_is_refused(lockers):
+    lockers("hetzner", "HetznerBox", "SFTP", {"host": "box.example\n"})
+
+    with pytest.raises(rcloneremotes.secretstore.SecretError, match = "The host in locker Hetzner config"):
+        rcloneremotes.get_remote_options("HetznerBox")

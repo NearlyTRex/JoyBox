@@ -108,6 +108,15 @@ def test_a_login_without_any_credential_is_refused(monkeypatch):
         connection.connect()
 
 
+def test_a_password_login_offers_no_keys(monkeypatch):
+    client = fake_paramiko(monkeypatch, AcceptingClient())
+
+    build().connect()
+    options = client.connects[0][1]
+
+    assert (options["password"], options["allow_agent"], options["look_for_keys"]) == ("example", False, False)
+
+
 def test_a_key_login_offers_only_that_key(monkeypatch):
     client = fake_paramiko(monkeypatch, AcceptingClient())
     loaded = []

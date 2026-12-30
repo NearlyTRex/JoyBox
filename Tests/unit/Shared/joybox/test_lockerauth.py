@@ -231,3 +231,16 @@ def test_a_failed_store_fails_the_sign_in(remote_calls):
 
     assert not sign_in()
     assert len(remote_calls["saved"]) == 1
+
+
+def test_stored_references_are_used_and_kept(monkeypatch):
+    held = {"op://V/I/id": "id", "op://V/I/key": "key", "op://V/I/folder": "folder"}
+    monkeypatch.setattr(lockerauth.secretstore, "resolve_secret_reference", lambda reference, flags = None: held[reference])
+    stored = {"client_id": "op://V/I/id", "client_secret": "op://V/I/key", "root_folder_id": "op://V/I/folder"}
+
+    client = lockerauth.choose_client("", stored)
+    folder = lockerauth.choose_folder("", stored)
+
+    assert (client, folder) == (("id", "key"), "folder")
+    assert lockerauth.SignInDetails(stored, client, folder).with_token(TOKEN) == {**stored, "token": TOKEN}
+    assert lockerauth.SignInDetails(stored, ("new", "key"), folder).with_token(TOKEN)["client_id"] == "new"

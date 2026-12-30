@@ -134,6 +134,34 @@ These secrets are optional and start out empty. Use a reference if you fill one 
 | `UserData.Share` | `locker_*_passphrase`, `locker_*_token` |
 | `UserData.Autoinstall` | `autoinstall_password_hash` |
 
+## Keeping a login in one place
+
+You may already have a normal 1Password login for something JoyBox also needs. Rather than copy
+the password, put a reference to that login in the JoyBox field. This suits a website's login
+that your browser fills in too, such as FileBrowser's or OSCAR's:
+
+1. Open the login, click the arrow beside its password and choose **Copy Secret Reference**.
+2. Paste it as the value of the JoyBox field in 1Password, such as `filebrowser_admin_pass`:
+   `op://Personal/FileBrowser/password`.
+3. Do the same for the username, if JoyBox has a field for it.
+
+Change the password in the login from then on, and JoyBox uses the new one. `JoyBox.ini` does not
+change. This works for every field, and [a server's SSH key](configuration.md#a-key-that-stays-in-1password)
+is found the same way. If a name in the reference has characters `op` refuses, use the item's id.
+
+A field can lead to a login, but that login must hold the secret itself, not another reference.
+For an authenticator secret such as `fitlog_totp_secret`, keep the secret as text: a login's
+one-time password field gives a setup link instead.
+JoyBox does not write to a field that holds a reference, so it never replaces one with a copy.
+
+The values inside a locker's JSON config can be references too, which is how the Hetzner locker
+shares the server's Storage Box login:
+
+```ini
+[UserData.Share]
+locker_hetzner_config = {"host": "op://Personal/JoyBox/UserData.Servers/server_0_storage_host", "user": "op://Personal/JoyBox/UserData.Servers/server_0_storage_user", "pass": "op://Personal/JoyBox/UserData.Servers/server_0_storage_pass"}
+```
+
 ## How it behaves
 
 A secret is fetched the first time its field is read and kept in memory for that run only, so a
@@ -141,7 +169,11 @@ field read in a loop prompts once rather than every time. Fields that are never 
 fetched, so one command does not unlock the whole file.
 
 A field can hold a reference to another item instead of the secret, and JoyBox follows it, once.
-That is how [a server's SSH key](configuration.md#a-key-that-stays-in-1password) is found.
+See [Keeping a login in one place](#keeping-a-login-in-one-place).
+
+A secret with a **line break** in it stops the command with an error that names the field. It is
+nearly always a slip in pasting, and a password sent with one is a wrong password. SSH keys and
+JSON objects are meant to span lines, so they are allowed to.
 
 A reference that cannot be resolved — tool missing, vault locked, item renamed — reads as
 **nothing**, with an error naming the reference. It deliberately does not fall back to the

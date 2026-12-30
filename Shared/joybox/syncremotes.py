@@ -8,6 +8,7 @@ import re
 from joybox import commandbase
 from joybox import programs
 from joybox import rcloneremotes
+from joybox import remotelogin
 from joybox import runoptions
 from joybox import serialization
 from joybox import logger
@@ -142,7 +143,7 @@ def count_remote_entries(
 
     # Get tool
     rclone_tool = programs.find_tool_program("RClone")
-    if not rclone_tool:
+    if not rclone_tool or not remotelogin.can_log_in([remote.name], flags = flags):
         return None
 
     # Get lsf command
