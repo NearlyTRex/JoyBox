@@ -36,6 +36,6 @@ def test_a_restore_reads_what_a_backup_encrypted(isolated_settings, tmp_path, ki
         ["bash", "-c", "SRC=%s; AGE_IDENTITY=%s; %s archive_stream data.tar.gz" % (tmp_path, key, backup._ARCHIVE_STREAM_FUNCTION)],
         capture_output = True, text = True, check = True)
 
-    assert archive.read_bytes().startswith(b"age-encryption.org")
+    assert archive.read_bytes().splitlines()[0] == b"age-encryption.org/v1"
     assert restored.stdout == "contents\n"
     assert "PRIVATE KEY" not in script
