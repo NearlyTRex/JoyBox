@@ -57,6 +57,7 @@ github_tool = "joybox.cli.github_tool:run"
 install_game_json = "joybox.cli.install_game_json:run"
 isoextract = "joybox.cli.isoextract:run"
 launch_game_json = "joybox.cli.launch_game_json:run"
+launch_heroic_game = "joybox.cli.launch_heroic_game:run"
 launch_moonlight = "joybox.cli.launch_moonlight:run"
 launch_pegasus = "joybox.cli.launch_pegasus:run"
 launch_sunshine = "joybox.cli.launch_sunshine:run"
@@ -89,6 +90,7 @@ save_game_tool = "joybox.cli.save_game_tool:run"
 scan_game_files = "joybox.cli.scan_game_files:run"
 setup_game_assets = "joybox.cli.setup_game_assets:run"
 setup_game_emulators = "joybox.cli.setup_game_emulators:run"
+setup_heroic_library = "joybox.cli.setup_heroic_library:run"
 setup_tools = "joybox.cli.setup_tools:run"
 sort_game_metadata = "joybox.cli.sort_game_metadata:run"
 switch_rom_tool = "joybox.cli.switch_rom_tool:run"
@@ -238,7 +240,7 @@ component-cycles = 0
 god-modules = 0
 parameters = 0
 class-size = 0
-dead-code = 285
+dead-code = 284
 types = 0
 
 # Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser

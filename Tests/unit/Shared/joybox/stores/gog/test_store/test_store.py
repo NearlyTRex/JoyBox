@@ -6,7 +6,7 @@ import pytest
 
 # Local imports
 from joybox import config
-from joybox import heroic
+from joybox.heroic import app
 from joybox.stores import gog
 from gog_helpers import GOG_SETTINGS
 
@@ -44,7 +44,7 @@ def test_heroic_installs_and_launches_its_games(gog_store):
 
 
 def test_saves_are_looked_for_in_heroics_prefix(gog_store, monkeypatch):
-    monkeypatch.setattr(heroic, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
+    monkeypatch.setattr(app, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
 
     translation_map = gog_store.build_path_translation_map(appid = "1207658924", appname = "nox")
 

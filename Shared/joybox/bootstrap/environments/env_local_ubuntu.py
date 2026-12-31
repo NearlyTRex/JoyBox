@@ -28,6 +28,7 @@ _COMPONENT_INSTALLERS = (
     ("gh", "Gh"),
     ("gitkraken", "GitKraken"),
     ("hermes", "HermesAgent"),
+    ("heroic", "HeroicBridge"),
     ("llamacpp", "LlamaCpp"),
     ("llvm", "Llvm"),
     ("nightly", "NightlyJobs"),

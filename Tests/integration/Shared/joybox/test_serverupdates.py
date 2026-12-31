@@ -17,12 +17,14 @@ pytestmark = pytest.mark.integration
 #
 # A small web server whose version is busybox's, keeping a log of the versions its data
 # has seen. In one of the two apps the newer version spoils the data and stops, as a bad
-# release might.
+# release might. Each starts from a version of its own, as an update that worked removes the
+# old image, which the other may still need when they run at once.
 ###########################################################
 
-OLD, NEW = "busybox:1.36.1", "busybox:1.37.0"
+NEW = "busybox:1.37.0"
 HELPER = "alpine:3.25"
-GOOD, BAD = ("joyboxupdatetest-good", 18098), ("joyboxupdatetest-bad", 18099)
+GOOD = ("joyboxupdatetest-good", 18098, "busybox:1.36.1")
+BAD = ("joyboxupdatetest-bad", 18099, "busybox:1.36.0")
 
 COMPOSE = """
 services:
@@ -59,10 +61,10 @@ def fetch(url, accept = "*/*"):
 
 @pytest.fixture
 def real_app(request, tmp_path, monkeypatch):
-    name, port = request.param
+    name, port, old_image = request.param
     app_dir = tmp_path / "apps" / name
     app_dir.mkdir(parents = True)
-    (app_dir / ".env").write_text(f"UPDATETEST_IMAGE={OLD}\nPORT={port}\n")
+    (app_dir / ".env").write_text(f"UPDATETEST_IMAGE={old_image}\nPORT={port}\n")
     (app_dir / "docker-compose.yml").write_text(COMPOSE)
     (app_dir / ".joybox-update.json").write_text(json.dumps({
         "pins": ["UPDATETEST_IMAGE"], "sources": {}, "volumes": [f"{name}_data"],
@@ -107,5 +109,5 @@ def test_a_real_app_goes_back_with_its_data(real_app):
     with pytest.raises(serverupdates.UpdateError, match = "put back as it was"):
         serverupdates.update(real_app, {"UPDATETEST_IMAGE": NEW})
 
-    assert read_data(real_app) == (["v1.36.1", "v1.36.1"], "1234:1234")
-    assert real_app.read_pins() == {"UPDATETEST_IMAGE": OLD}
+    assert read_data(real_app) == (["v1.36.0", "v1.36.0"], "1234:1234")
+    assert real_app.read_pins() == {"UPDATETEST_IMAGE": "busybox:1.36.0"}

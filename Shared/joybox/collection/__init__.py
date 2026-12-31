@@ -110,6 +110,12 @@ from joybox.collection.purchase import (
     get_importable_store,
     get_purchase_output_dir,
     download_latest_store_build)
+from joybox.collection.heroicgames import (
+    get_heroic_subcategories,
+    list_heroic_games,
+    find_heroic_uninstalled_games,
+    setup_heroic_library,
+    launch_heroic_requested_game)
 from joybox.collection.savepaths import (
     is_computer_game,
     get_save_root_dir,
@@ -349,4 +355,9 @@ __all__ = [
     "verify_game_files",
     "get_upload_game_roots",
     "upload_game_roots",
+    "get_heroic_subcategories",
+    "list_heroic_games",
+    "find_heroic_uninstalled_games",
+    "setup_heroic_library",
+    "launch_heroic_requested_game",
 ]

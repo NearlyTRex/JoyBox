@@ -111,7 +111,7 @@ def handover(gog_store, tools, monkeypatch, tmp_path):
         state["asked"].append((url, headers))
         return state["cookies"]
     monkeypatch.setattr(
-        gog.login.heroic, "get_gog_credentials", lambda: state["credentials"] and dict(state["credentials"]))
+        gog.login.signins, "get_gog_credentials", lambda: state["credentials"] and dict(state["credentials"]))
     monkeypatch.setattr(gog.login.webrequests, "get_response_cookies", get_response_cookies)
     return state
 
