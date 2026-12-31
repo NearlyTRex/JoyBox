@@ -71,6 +71,9 @@ locker_rename_tool -s "Documents/Taxes/2024 Draft" -d Documents/Taxes/2024 -p -v
 
 Reference: [`locker_rename_tool`](../reference/man/locker_rename_tool.md).
 
+To move or recycle several files at once, or to find them first, ask the
+[`locker` agent](agents.md#managing-your-files).
+
 ## Encrypting what is already stored
 
 Marking a locker `encrypted` covers new uploads. Files that were there before stay as they are, and

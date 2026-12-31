@@ -1,0 +1,173 @@
+# Finding, tidying and backing up the files in the lockers
+
+description = "Looks after files and folders in the lockers: finds documents, photos, music and other files, shows what takes up space, finds duplicates, moves, renames or gets rid of files, encrypts folders and runs or checks backups."
+guidelines = [
+    "Files are named by their number in the last list. To change files the person describes, first use find_files, then the tool that changes them.",
+    "Search with the one to three most telling words, such as a name or a year, not the whole sentence.",
+    "Delete, remove, trash and get rid of all mean recycle_files. Choose only the numbers that fit what the person asked for.",
+    "Never ask whether to go ahead with a change: the person always sees it and says yes or no before it happens.",
+    "After a search or list that answers the question, use done. Change files only when the person asked for that.",
+]
+max_steps = 8
+
+[tools.find_files]
+description = "Find files and folders by words in their name or path"
+function = "find_files"
+changes = false
+max_calls = 6
+
+[tools.find_files.params.words]
+kind = "text"
+description = "The most telling words, separated by spaces"
+required = true
+
+[tools.find_files.params.folder]
+kind = "text"
+description = "Folder to look in, only when the person named one"
+
+[tools.find_files.params.kind]
+kind = "choice"
+description = "Kind of file, only when the person named one"
+values = ["photo", "video", "music", "document"]
+
+[tools.show_folder]
+description = "List what is in a folder with sizes, largest first; shows what takes up space"
+function = "show_folder"
+changes = false
+max_calls = 6
+
+[tools.show_folder.params.folder]
+kind = "text"
+description = "Folder to list"
+when_omitted = "the whole locker"
+
+[tools.list_largest_files]
+description = "List the largest single files"
+function = "list_largest_files"
+changes = false
+
+[tools.list_largest_files.params.folder]
+kind = "text"
+description = "Folder to look in, only when the person named one"
+when_omitted = "the whole locker"
+
+[tools.list_largest_files.params.count]
+kind = "number"
+description = "How many to list, only when the person says a number"
+maximum = 100
+when_omitted = "20 files"
+
+[tools.find_duplicates]
+description = "Find files stored more than once and list the spare copies"
+function = "find_duplicates"
+changes = false
+
+[tools.find_duplicates.params.folder]
+kind = "text"
+description = "Folder to look in, only when the person named one"
+when_omitted = "the whole locker"
+
+[tools.check_backup]
+description = "Check which files are not backed up yet"
+function = "check_backup"
+changes = false
+max_calls = 1
+
+[tools.list_missing_files]
+description = "List files that are only in the remote locker and not on this computer"
+function = "list_missing_files"
+changes = false
+
+[tools.move_files]
+description = "Move files or folders from the last list into a folder, in every locker"
+function = "move_files"
+
+[tools.move_files.params.items]
+kind = "text"
+description = "Numbers from the last list, such as 2 or 1,3-5, or all"
+required = true
+
+[tools.move_files.params.folder]
+kind = "text"
+description = "Folder to move them into, by its path, such as Documents/Taxes"
+required = true
+
+[tools.rename_file]
+description = "Rename one file or folder from the last list, in every locker"
+function = "rename_file"
+
+[tools.rename_file.params.item]
+kind = "text"
+description = "Its number in the last list"
+required = true
+
+[tools.rename_file.params.name]
+kind = "text"
+description = "The new name, with its extension"
+required = true
+
+[tools.recycle_files]
+description = "Get rid of files or folders from the last list by moving them to the recycle bin in every locker"
+function = "recycle_files"
+
+[tools.recycle_files.params.items]
+kind = "text"
+description = "Numbers from the last list, such as 2 or 1,3-5, or all"
+required = true
+
+[tools.restore_files]
+description = "Download files from the last list that are only in the remote locker back to this computer"
+function = "restore_files"
+
+[tools.restore_files.params.items]
+kind = "text"
+description = "Numbers from the last list, such as 2 or 1,3-5, or all"
+required = true
+
+[tools.back_up]
+description = "Back up new and changed files to the remote locker"
+command = ["master_backup", "--no-preview", "--no_encryption_check"]
+max_calls = 1
+
+[tools.encrypt_folder]
+description = "Encrypt the files of one folder that the Hetzner locker still stores unencrypted"
+command = ["locker_crypt_tool", "-l", "Hetzner", "-e", "--no-preview"]
+max_calls = 1
+
+[tools.encrypt_folder.params.folder]
+kind = "text"
+description = "Path of the folder, such as Documents/Taxes"
+flag = "--path"
+required = true
+
+[[samples]]
+request = "find passport"
+tool = "find_files"
+arguments = { words = "passport" }
+
+[[samples]]
+request = "get rid of anything called oxenfree"
+tool = "find_files"
+arguments = { words = "oxenfree" }
+
+[[samples]]
+request = "what is taking up all the space"
+tool = "show_folder"
+
+[[samples]]
+request = "do i have any duplicates in Photos"
+tool = "find_duplicates"
+arguments = { folder = "Photos" }
+
+[[samples]]
+request = "are all my files backed up?"
+tool = "check_backup"
+
+[[samples]]
+request = "back up my files"
+tool = "back_up"
+
+[[samples]]
+request = "encrypt the Documents folder"
+tool = "encrypt_folder"
+arguments = { folder = "Documents" }

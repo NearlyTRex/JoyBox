@@ -210,6 +210,21 @@ def test_a_move_with_a_file_list_passes_it(rclone, monkeypatch, file_list):
     assert recorder.value_after("--files-from") == file_list
 
 
+def test_a_move_can_leave_files_already_there(rclone, monkeypatch, file_list):
+    recorder = record(monkeypatch)
+    sync.move_files_on_remote(sync.Remote(REMOTE, REMOTE_TYPE, "/Old"), "/New", files_from = file_list, skip_existing = True)
+
+    assert "--ignore-existing" in recorder.only()
+
+
+def test_only_empty_folders_are_removed(rclone, monkeypatch):
+    recorder = record(monkeypatch)
+
+    assert sync.remove_empty_folders_on_remote(sync.Remote(REMOTE, REMOTE_TYPE, "/Old")) is True
+    assert recorder.only()[1] == "rmdirs"
+    assert recorder.value_after("--retries") == "1"
+
+
 UNSAFE_RECYCLE_FOLDERS = ["", None, ".", "./", "/", "..", "../Other", "Bin/../..", "/abs"]
 
 

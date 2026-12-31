@@ -4,7 +4,7 @@ import pytest
 # Local imports
 from agent_helpers import ScriptedModel, make_agent, step
 from joybox import runoptions
-from joybox.agents import engine, limits
+from joybox.agents import calls, engine, limits
 
 
 ###########################################################
@@ -16,7 +16,7 @@ from joybox.agents import engine, limits
 
 @pytest.fixture
 def world(monkeypatch):
-    state = {"approve": True, "previews": [], "commands": [], "code": 0, "calls": [], "result": (True, "3 widgets"), "error": None, "answer": "Video"}
+    state = {"approve": True, "previews": [], "commands": [], "code": 0, "calls": [], "result": (True, "3 widgets"), "error": None, "answer": "Video", "preview": [], "preview_error": None}
 
     def preview(operation, details, default_yes):
         state["previews"].append((operation, details, default_yes))
@@ -29,10 +29,17 @@ def world(monkeypatch):
             raise error
         return state["result"]
 
+    def preview_function(name, context, arguments):
+        error = state["preview_error"]
+        if error is not None:
+            raise error
+        return state["preview"]
+
     monkeypatch.setattr(engine.prompts, "prompt_for_preview", preview)
     monkeypatch.setattr(engine.command, "run_interactive_command", lambda cmd, flags: state["commands"].append(cmd) or state["code"])
     monkeypatch.setattr(engine.commandpaths, "get_command_path", lambda name: "/venv/bin/" + name)
     monkeypatch.setattr(engine.functions, "call_function", call_function)
+    monkeypatch.setattr(engine.functions, "preview_function", preview_function)
     monkeypatch.setattr(engine.terminal, "read_line", lambda prompt: state["answer"])
     return state
 
@@ -166,3 +173,62 @@ def test_a_function_call_is_described_with_its_sites():
 
     assert engine.describe_call(agent.get_tool("fetch"), {"game": "Doom"}) == [
         "fetch: Fetch it", "game: Doom", "sites: a.example"]
+
+
+###########################################################
+# Previews and conversations
+###########################################################
+
+def changing_agent():
+    return make_agent(tools = {"tidy": {
+        "description": "Tidy", "function": "recycle_files",
+        "params": {"items": {"kind": "text", "description": "Numbers"}}}}, samples = [])
+
+
+def test_a_function_shows_exactly_what_it_would_change(world):
+    world["preview"] = ["2 files", "a.txt", "b.txt"]
+
+    assert handle(step("tidy", items = "1"), DONE, agent = changing_agent())[0] is True
+    assert world["previews"] == [("Agent widgets wants to run tidy", ["2 files", "a.txt", "b.txt"], False)]
+    assert len(world["calls"]) == 1
+
+
+def test_a_change_that_cannot_be_made_is_explained_before_asking(world):
+    world["preview_error"] = calls.CallRefused("the list has 1 to 2")
+    _, model = handle(step("tidy", items = "9"), DONE, agent = changing_agent())
+
+    assert "the list has 1 to 2" in model.last_told()
+    assert (world["previews"], world["calls"]) == ([], [])
+
+
+def test_a_function_can_refuse_a_call(world):
+    world["error"] = calls.CallRefused("no such folder")
+    succeeded, model = handle(step("count", asset = "Video"), DONE)
+
+    assert succeeded is True
+    assert "refused: no such folder" in model.last_told()
+
+
+def test_a_preview_that_breaks_changes_nothing(world):
+    world["preview_error"] = OSError("no locker")
+    handle(step("tidy", items = "1"), agent = changing_agent())
+
+    assert (world["previews"], world["calls"]) == ([], [])
+
+
+def test_a_later_request_carries_on_the_conversation(world):
+    model = ScriptedModel(step("count", asset = "Video"), DONE, step("count", asset = "Video"), DONE)
+    run = engine.AgentRun(make_agent(), model)
+
+    assert (run.handle_request("count them"), run.handle_request("count again")) == (True, True)
+    assert [context.memory is run.memory for _, context, _ in world["calls"]] == [True, True]
+    assert "count them" in [message["content"] for message in model.asked[-1][0]]
+
+
+def test_a_long_conversation_loses_its_oldest_messages(world, monkeypatch):
+    monkeypatch.setattr(engine, "MAX_CONVERSATION_LENGTH", 20)
+    run = engine.AgentRun(make_agent(), ScriptedModel(DONE, DONE))
+    run.handle_request("the first one")
+    run.handle_request("the second one")
+
+    assert [message["role"] for message in run.messages] == ["system", "user", "assistant"]

@@ -351,9 +351,18 @@ def create_remote_directory(
 def sync_files_to_remote(remote, local_path, flags = runoptions.CallFlags()):
     return run_transfer("sync", [local_path, remote], config.RemoteActionType.UPLOAD, flags = flags)
 
-# Move files from a remote path to another on the same remote, limited to files_from when given
-def move_files_on_remote(remote, dest_path, files_from = None, flags = runoptions.CallFlags()):
-    return run_transfer("move", [remote, remote.at(dest_path)], options = SyncOptions(files_from = files_from), flags = flags)
+# Move files from a remote path to another on the same remote, limited to files_from when given,
+# and replacing files already there unless told to leave both
+def move_files_on_remote(remote, dest_path, files_from = None, skip_existing = False, flags = runoptions.CallFlags()):
+    return run_transfer(
+        "move", [remote, remote.at(dest_path)],
+        options = SyncOptions(files_from = files_from, skip_existing = skip_existing), flags = flags)
+
+# Remove a remote folder and those under it as far as they are empty; False when it does not exist
+def remove_empty_folders_on_remote(remote, flags = runoptions.CallFlags()):
+    return run_transfer(
+        "rmdirs", [remote], options = SyncOptions(show_progress = False), extra_flags = ["--retries", "1"],
+        flags = flags.having(exit_on_failure = False))
 
 # Move one file or folder to a new path on the same remote with rclone moveto
 def move_path_on_remote(remote, dest_path, flags = runoptions.CallFlags()):

@@ -21,7 +21,11 @@ allows, such as a real platform name.
 
 Anything that changes something is shown first, with the exact command, and runs only if
 you say yes. Requests to other sites are made one at a time, spaced out, and limited in
-number for each run. No agent can delete files.
+number for each run. No agent can delete files; getting rid of one moves it to the
+recycle bin.
+
+Without a request it takes them one by one, and an agent remembers the ones before, so
+"move the second one" works after a list.
 
 Agents are defined in `Shared/joybox/agentdata/`, one file each; the guide in
 `Docs/guides/agents.md` explains how to add one.
@@ -64,7 +68,13 @@ ask_joybox find videos for my missing switch games
 ask_joybox update my steam and gog games
 ```
 
-### Take requests one by one
+### Find files in the lockers
+
+```bash
+ask_joybox where are my 2023 taxes
+```
+
+### Take requests one by one, each able to refer to the last
 
 ```bash
 ask_joybox

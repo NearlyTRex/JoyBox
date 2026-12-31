@@ -11,6 +11,7 @@ from joybox import fileops
 from joybox import locker
 from joybox import lockerbackend
 from joybox import lockerinfo
+from joybox import lockersync
 from joybox import logger
 from joybox import paths
 from joybox import runoptions
@@ -122,6 +123,10 @@ def rename_in_locker(locker_type, src, dest, flags = runoptions.CallFlags()):
             return False
     else:
         logger.log_info("Locker %s already has '%s'" % (locker_type, dest))
+
+    # Saved hash maps would have the next sync upload the new path and take the old for stored
+    if not flags.pretend_run:
+        lockersync.change_saved_paths(locker_type, [(src, dest)])
     return _rename_sidecar_entries(backend, src, dest, flags)
 
 # The lockers a rename covers: every configured one for ALL, else the one given
