@@ -78,12 +78,6 @@ def test_a_kept_secret_is_read_back_and_has_a_time_limit(keyring):
     assert [key["seconds"] for key in held_secrets(keyring)] == [60]
 
 
-def test_a_secret_is_not_named_after_its_reference(keyring):
-    secretcache.keep_secret(REFERENCE, "x", 60)
-
-    assert b"passphrase" not in held_secrets(keyring)[0]["name"]
-
-
 @pytest.mark.parametrize("failing", ["timeout", "permissions"])
 def test_a_secret_that_cannot_be_limited_is_dropped(keyring, failing):
     secretcache.keep_secret(REFERENCE + "2", "x", 60)

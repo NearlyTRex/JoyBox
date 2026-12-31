@@ -8,7 +8,6 @@
 # Imports
 import ctypes
 import functools
-import hashlib
 
 # Local imports
 from joybox import platform_info
@@ -50,9 +49,9 @@ def get_library():
     library.keyctl_revoke.argtypes = [ctypes.c_int32]
     return library
 
-# The name a reference's secret is kept under, which does not say what it is
+# The name a reference's secret is kept under; only this user can see it
 def get_key_name(reference):
-    return b"joybox:" + hashlib.sha256(reference.encode()).hexdigest().encode()
+    return b"joybox:" + reference.encode()
 
 # The keyring that holds the secrets, made when asked to; None when there is none
 def find_secrets_keyring(library, create = False):
