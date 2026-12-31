@@ -330,25 +330,39 @@ def rename_hash_sidecar_entries(
     src_subpath,
     dest_subpath,
     flags = runoptions.CallFlags()):
-    remote_db_path = get_hash_database_path(remote.path)
+    return change_hash_sidecar_paths(remote, [(src_subpath, dest_subpath)], flags = flags)
+
+# Take the entries at and under each path out of an open hash database, returning them under
+# their new path; those of a path renamed to None are dropped. Also how many were taken
+def _take_renamed_entries(hash_db, renames):
+    renamed = []
+    count = 0
+    for src, dest in renames:
+        entries = hash_db.get_hashes_by_prefix(src + "/")
+        entry = hash_db.get_hash(src)
+        entries += [entry] if entry else []
+        count += len(entries)
+        hash_db.delete_hash(src)
+        hash_db.delete_hashes_by_prefix(src + "/")
+        if dest is not None:
+            renamed += [dict(entry, file_path = dest + entry["file_path"][len(src):]) for entry in entries]
+    return renamed, count
+
+# Rename paths, and what is under them, in the remote's hash database in one go; a path renamed
+# to None is dropped. Uploaded back only when it held any; nothing to do without a database
+def change_hash_sidecar_paths(remote, renames, flags = runoptions.CallFlags()):
+    database = remote.at(get_hash_database_path(remote.path))
     with temporary_hash_database(flags = flags) as temp_db_path:
-        if not temp_db_path or not fetch_existing_hash_database(
-            remote.at(remote_db_path), temp_db_path, flags):
+        if not temp_db_path or not fetch_existing_hash_database(database, temp_db_path, flags):
             return False
         if not paths.is_path_file(temp_db_path):
             return True
         with opened_hash_database(temp_db_path) as hash_db:
-            entries = hash_db.get_hashes_by_prefix(src_subpath + "/")
-            entry = hash_db.get_hash(src_subpath)
-            if entry:
-                entries.append(entry)
-            if not entries:
-                return True
-            logger.log_info("Renaming %d hash entries from %s to %s..." % (len(entries), src_subpath, dest_subpath))
-            hash_db.delete_hash(src_subpath)
-            hash_db.delete_hashes_by_prefix(src_subpath + "/")
-            renamed = [dict(entry, file_path = dest_subpath + entry["file_path"][len(src_subpath):]) for entry in entries]
-        return store_hash_database(remote.at(remote_db_path), temp_db_path, renamed, flags)
+            renamed, count = _take_renamed_entries(hash_db, renames)
+        if not count:
+            return True
+        logger.log_info("Changing %d entries in the hash sidecar..." % count)
+        return store_hash_database(database, temp_db_path, renamed, flags)
 
 # Drop the removed paths from the remote's hash database and add the entries given, uploading
 # it back; without a database one is made for the entries, if any

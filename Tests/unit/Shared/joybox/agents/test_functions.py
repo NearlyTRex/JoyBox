@@ -18,6 +18,18 @@ def test_a_function_is_called_by_name_with_its_context(monkeypatch):
     assert functions.call_function("echo", context, {"size": 2}) == (context, {"size": 2})
 
 
+def test_a_function_without_a_preview_shows_nothing_more():
+    context = functions.ToolContext(sites = (), limiter = limits.SiteLimiter(1), flags = runoptions.CallFlags())
+
+    assert functions.preview_function("count_missing_media", context, {}) == []
+
+
+def test_every_locker_function_that_changes_files_has_a_preview():
+    tools = definitions.load_agents()["locker"].tools
+
+    assert {tool.function for tool in tools if tool.function and tool.changes} == set(functions.PREVIEWS)
+
+
 def test_an_unregistered_function_is_refused():
     tools = {"count": {**AGENT_DATA["tools"]["count"], "function": "launch_rocket"}}
 

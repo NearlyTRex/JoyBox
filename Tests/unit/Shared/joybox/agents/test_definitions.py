@@ -99,7 +99,7 @@ def known_options(command):
 def test_the_shipped_agents_load_with_sample_requests():
     agents = definitions.load_agents()
 
-    assert {"media", "collection", "upkeep"} <= set(agents)
+    assert {"media", "collection", "upkeep", "locker"} <= set(agents)
     assert [name for name, agent in agents.items() if not agent.samples] == []
 
 

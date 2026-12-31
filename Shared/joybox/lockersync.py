@@ -77,6 +77,52 @@ def clear_locker_cache(locker_type, flags = runoptions.CallFlags()):
         if paths.is_path_file(cache_file):
             fileops.remove_file(cache_file, flags = flags)
 
+# The files holding a locker's saved hash maps, newest first
+def list_saved_hash_maps(locker_type):
+    prefix = locker_type.val() + "_"
+    files = [
+        paths.join_paths(get_cache_dir(), name) for name in paths.get_directory_contents(get_cache_dir())
+        if name.startswith(prefix) and name.endswith("hashmap.json")]
+    return sorted(files, key = paths.get_file_mod_time, reverse = True)
+
+# A locker's newest saved hash map, however old, without contacting it; None when there is none
+def read_saved_hash_map(locker_type):
+    for cache_file in list_saved_hash_maps(locker_type):
+        hash_map = serialization.parse_json_or_none(serialization.read_text_file(cache_file))
+        if isinstance(hash_map, dict):
+            return hash_map
+    return None
+
+# The path a rename gives one at or under its source; None when dropped, and the same path when
+# no rename covers it
+def get_renamed_path(rel_path, renames):
+    for src, dest in renames:
+        if rel_path == src or rel_path.startswith(src + "/"):
+            return None if dest is None else dest + rel_path[len(src):]
+    return rel_path
+
+# A hash map with paths, and what is under them, renamed, or dropped when renamed to None
+def rename_hash_map_paths(hash_map, renames):
+    changed = {}
+    for rel_path, entry in hash_map.items():
+        new_path = get_renamed_path(rel_path, renames)
+        if new_path == rel_path:
+            changed[rel_path] = entry
+        elif new_path is not None:
+            changed[new_path] = dict(
+                entry, filename = paths.get_filename_file(new_path), dir = paths.get_filename_directory(new_path))
+    return changed
+
+# Rename or drop paths in a locker's saved hash maps, as rename_hash_map_paths does. The files
+# keep their age, so they are rebuilt when they would have been
+def change_saved_paths(locker_type, renames):
+    for cache_file in list_saved_hash_maps(locker_type):
+        hash_map = serialization.parse_json_or_none(serialization.read_text_file(cache_file))
+        saved_at = paths.get_file_mod_time(cache_file)
+        if isinstance(hash_map, dict) and serialization.write_json_file(
+            src = cache_file, json_data = rename_hash_map_paths(hash_map, renames)):
+            fileops.set_file_modified_time(cache_file, saved_at)
+
 ###########################################################
 # Hash Map Building
 ###########################################################

@@ -9,6 +9,7 @@ from joybox import config
 from joybox import cryption
 from joybox import locker
 from joybox import lockerrename
+from joybox import lockersync
 from joybox import runoptions
 from joybox import sync
 from joybox import syncremotes
@@ -274,3 +275,17 @@ def test_an_invalid_rename_touches_no_locker(lockers, quiet, monkeypatch):
     monkeypatch.setattr(locker, "get_configured_lockers", lambda: pytest.fail("looked for lockers"))
 
     assert lockerrename.rename_locker_path(OLD, OLD + "/inside") is False
+
+
+###########################################################
+# Saved hash maps
+###########################################################
+
+@pytest.mark.parametrize("pretend_run, expected", [(False, [(LOCAL, [(OLD, NEW)])]), (True, [])])
+def test_a_rename_reaches_the_saved_hash_maps(lockers, monkeypatch, pretend_run, expected):
+    changed = []
+    monkeypatch.setattr(lockersync, "change_saved_paths", lambda locker_type, renames: changed.append((locker_type, renames)))
+    write(lockers / "Local" / OLD / "a.zip")
+
+    assert lockerrename.rename_in_locker(LOCAL, OLD, NEW, runoptions.CallFlags(pretend_run = pretend_run)) is True
+    assert changed == expected

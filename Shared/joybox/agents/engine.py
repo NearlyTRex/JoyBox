@@ -22,6 +22,10 @@ from joybox.agents import limits
 # The most characters of a tool's result the model is given
 MAX_RESULT_LENGTH = 4000
 
+# The most characters of a conversation the model is given besides its prompt; the oldest
+# messages are dropped first
+MAX_CONVERSATION_LENGTH = 32000
+
 # Refused calls in a row before a run is given up on
 MAX_REFUSALS = 3
 
@@ -72,7 +76,7 @@ def describe_call(tool, arguments):
 # Runs
 ###########################################################
 
-# One request being worked on by an agent
+# A conversation with an agent, working on one request after another
 @dataclasses.dataclass(eq = False)
 class AgentRun:
     agent: definitions.AgentSpec
@@ -80,6 +84,7 @@ class AgentRun:
     flags: runoptions.CallFlags = runoptions.CallFlags()
     messages: list = dataclasses.field(default_factory = list)
     made_calls: list = dataclasses.field(default_factory = list)
+    memory: dict = dataclasses.field(default_factory = dict)
 
     # Open the conversation with the agent's prompt, and start its count of site requests
     def __post_init__(self):
@@ -90,6 +95,7 @@ class AgentRun:
     # Work on a request until the model is done or a limit is reached; False when it did not finish
     # or a tool failed
     def handle_request(self, request):
+        self.made_calls.clear()
         self._tell_model(request)
         refusals = 0
         succeeded = True
@@ -118,6 +124,8 @@ class AgentRun:
     # Add a message from the person's side for the model to read
     def _tell_model(self, text):
         self.messages.append({"role": "user", "content": text[:MAX_RESULT_LENGTH]})
+        while sum(len(message["content"]) for message in self.messages[1:]) > MAX_CONVERSATION_LENGTH:
+            del self.messages[1]
 
     # Take the model's step: whether its tool worked, or None when the run is over
     def _take_step(self, step):
@@ -145,11 +153,7 @@ class AgentRun:
             raise calls.CallRefused("%s was already run with those arguments" % tool.name)
         if len([name for name, _ in self.made_calls if name == tool.name]) >= tool.max_calls:
             raise calls.CallRefused("%s has been used as often as it may be" % tool.name)
-        if self.flags.pretend_run and tool.changes:
-            terminal.say("Would run:\n  %s" % "\n  ".join(describe_call(tool, arguments)))
-            return None
-        if tool.changes and not prompts.prompt_for_preview("Agent %s wants to run %s" % (self.agent.name, tool.name), describe_call(tool, arguments), default_yes = False):
-            terminal.say("Not run.")
+        if tool.changes and not self._is_approved(tool, arguments):
             return None
         self.made_calls.append((tool.name, arguments))
         succeeded, result = self._run_tool(tool, arguments)
@@ -157,13 +161,35 @@ class AgentRun:
         self._tell_model("%s %s.\n%s" % (tool.name, "finished" if succeeded else "failed", result))
         return succeeded
 
+    # What a tool's function runs with
+    def _get_context(self, tool):
+        return functions.ToolContext(sites = tool.sites, limiter = self.limiter, flags = self.flags, memory = self.memory)
+
+    # Show the person what a call would do, and whether they want it; never on a pretend run
+    def _is_approved(self, tool, arguments):
+        try:
+            preview = functions.preview_function(tool.function, self._get_context(tool), arguments) if tool.function else []
+        except OSError as e:
+            logger.log_error("%s failed: %s" % (tool.name, e))
+            return False
+        lines = preview or describe_call(tool, arguments)
+        if self.flags.pretend_run:
+            terminal.say("Would run:\n  %s" % "\n  ".join(lines))
+            return False
+        if prompts.prompt_for_preview("Agent %s wants to run %s" % (self.agent.name, tool.name), lines, default_yes = False):
+            return True
+        terminal.say("Not run.")
+        self._tell_model("The person said no to that.")
+        return False
+
     # Run a tool's function, or its command on this terminal so it can ask its own questions;
     # (whether it worked, what to tell the model)
     def _run_tool(self, tool, arguments):
         if tool.function:
-            context = functions.ToolContext(sites = tool.sites, limiter = self.limiter, flags = self.flags)
             try:
-                return functions.call_function(tool.function, context, arguments)
+                return functions.call_function(tool.function, self._get_context(tool), arguments)
+            except calls.CallRefused:
+                raise
             except (OSError, ValueError) as e:
                 logger.log_error("%s failed: %s" % (tool.name, e))
                 return False, "It stopped with an error."

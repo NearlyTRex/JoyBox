@@ -17,6 +17,9 @@ from joybox import rcloneremotes
 from joybox import runoptions
 from joybox import syncremotes
 from joybox import synctransfers
+from joybox.agents import functions
+from joybox.agents import limits
+from joybox.agents import locker as agent_locker
 from sync_helpers import make_database, read_database
 
 pytestmark = [
@@ -158,6 +161,44 @@ def test_a_file_skipped_in_the_editor_is_offered_again(box, tmp_path, monkeypatc
     assert lockersync.sync_lockers(config.LockerType.LOCAL, [HETZNER], lockersync.LockerSyncOptions(skip_cache = True)) is True
     assert ["Docs/new.txt" in content for content in offered] == [True, True]
     assert ["Docs/other.txt" in content for content in offered] == [True, False]
+
+
+def run_agent_tools(monkeypatch, *steps):
+    monkeypatch.setattr(agent_locker.locker, "get_configured_lockers", lambda: [config.LockerType.LOCAL, HETZNER])
+    context = functions.ToolContext(sites = (), limiter = limits.SiteLimiter(1), flags = runoptions.CallFlags())
+    return [functions.call_function(name, context, arguments)[0] for name, arguments in steps]
+
+
+def test_the_locker_agent_moves_files_stored_either_way(box, tmp_path, monkeypatch):
+    for name in ("keys.txt", "sub/#1 [a] caf\u00e9.txt", "sub/new.txt", "#top.txt"):
+        write(tmp_path / "local/Docs" / name, name)
+    write(box / cryption.generate_encrypted_path("Docs/sub/new.txt"), "encrypted")
+    write(box / cryption.generate_encrypted_path("Docs/#top.txt"), "encrypted")
+
+    assert run_agent_tools(
+        monkeypatch, ("show_folder", {"folder": "Docs"}), ("move_files", {"items": "all", "folder": "Docs/Old/Papers"})) == [True, True]
+    moved = {"Docs/Old/Papers/keys.txt", "Docs/Old/Papers/sub/#1 [a] caf\u00e9.txt"}
+    moved |= {cryption.generate_encrypted_path("Docs/Old/Papers/" + name) for name in ("sub/new.txt", "#top.txt")}
+    assert {path for path in stored(box) if path.startswith("Docs/")} == moved
+    assert not (box / "Docs/sub").exists()
+    assert list(read_sidecar(box)) == ["Docs/Old/Papers/keys.txt"]
+
+
+def test_the_locker_agent_recycles_and_brings_back_files(box, tmp_path, monkeypatch):
+    write(tmp_path / "local/Docs/keys.txt", "backup codes")
+    write(tmp_path / "local/Docs/new.txt", "new")
+    assert masterbackup.run_master_backup(skip_cache = True) is True
+    (tmp_path / "local/Docs/new.txt").unlink()
+
+    assert run_agent_tools(monkeypatch, ("list_missing_files", {}), ("restore_files", {"items": "1"})) == [True, True]
+    assert (tmp_path / "local/Docs/new.txt").read_text() == "new"
+
+    assert run_agent_tools(monkeypatch, ("find_files", {"words": "new"}), ("recycle_files", {"items": "1"})) == [True, True]
+    stored_name = cryption.generate_encrypted_path("Docs/new.txt")
+    assert (tmp_path / "local/.recycle_bin/Docs/new.txt").exists()
+    assert (box / ".recycle_bin" / stored_name).exists()
+    assert not (box / stored_name).exists()
+    assert "Docs/new.txt" not in read_sidecar(box)
 
 
 def test_the_listing_shows_locker_files_only(box, tmp_path):

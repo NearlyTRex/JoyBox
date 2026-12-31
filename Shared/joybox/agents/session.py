@@ -77,12 +77,16 @@ def print_agents(agents):
         for sample in agent.samples:
             terminal.say('  e.g. "%s"' % sample.request)
 
-# The agent the model picks for a request; None when none suits it
-def pick_agent(agents, choose, request):
+# The agent the model picks for a request, told of the one before it so a follow-up goes to the
+# same agent; None when none suits it
+def pick_agent(agents, choose, request, previous = None):
     lines = ["Pick the agent for the person's request. Answer %s if none of them can do it." % NO_AGENT]
     for agent in agents.values():
         lines.append("- %s: %s" % (agent.name, agent.description))
         lines += ['    e.g. "%s"' % sample.request for sample in agent.samples]
+    if previous:
+        lines.append('The request before was "%s", for %s. One that refers back to it, such as "move the second one", goes there too.' % (
+            previous[1], previous[0]))
     schema = {
         "type": "object",
         "properties": {"agent": {"type": "string", "enum": [*agents, NO_AGENT]}},
@@ -95,17 +99,28 @@ def pick_agent(agents, choose, request):
 # Requests
 ###########################################################
 
-# Send a request to the named agent, or the one the model picks; False when none suits it, it
-# failed or the model gave no usable answer
-def handle_request(agents, choose, request, agent_name = None, flags = runoptions.CallFlags()):
+# What a session carries from one request to the next: each agent's conversation, and the last
+# agent's name with the request it was given
+@dataclasses.dataclass
+class History:
+    runs: dict = dataclasses.field(default_factory = dict)
+    previous: tuple | None = None
+
+# Send a request to the named agent, or the one the model picks, carrying on its conversation
+# when it has one; False when none suits it, it failed or the model gave no usable answer
+def handle_request(agents, choose, request, agent_name = None, history = None, flags = runoptions.CallFlags()):
+    history = history or History()
     try:
-        agent = agents.get(agent_name) if agent_name else pick_agent(agents, choose, request)
+        agent = agents.get(agent_name) if agent_name else pick_agent(agents, choose, request, history.previous)
         if not agent:
             terminal.notice("No agent can do that yet. These can help:")
             print_agents(agents)
             return False
         terminal.status("agent: %s" % agent.name)
-        return engine.AgentRun(agent, choose, flags).handle_request(request)
+        history.previous = (agent.name, request)
+        if agent.name not in history.runs:
+            history.runs[agent.name] = engine.AgentRun(agent, choose, flags)
+        return history.runs[agent.name].handle_request(request)
     except (OSError, llmchat.RequestFailed) as e:
         logger.log_error("The model gave no usable answer: %s" % e)
         return False
@@ -113,6 +128,7 @@ def handle_request(agents, choose, request, agent_name = None, flags = runoption
 # Take requests line by line until the input ends or the person quits
 def handle_requests_interactively(agents, choose, agent_name = None, flags = runoptions.CallFlags()):
     terminal.status("Say what you want done, 'help' for ideas or 'quit' to leave")
+    history = History()
     while True:
         line = terminal.read_line("you> ")
         if line is None or line.strip().lower() in ("quit", "exit"):
@@ -120,7 +136,7 @@ def handle_requests_interactively(agents, choose, agent_name = None, flags = run
         if line.strip().lower() == "help":
             print_agents(agents)
         elif line.strip():
-            handle_request(agents, choose, line.strip(), agent_name, flags)
+            handle_request(agents, choose, line.strip(), agent_name, history, flags)
 
 # A call's arguments with each list sorted, since the order of several choices means nothing
 def sort_arguments(arguments):
@@ -161,7 +177,7 @@ def run_connected_session(agents, choose, options, flags = runoptions.CallFlags(
     if options.test_agents:
         return check_samples(agents, choose)
     if options.request:
-        return handle_request(agents, choose, options.request, options.agent, flags)
+        return handle_request(agents, choose, options.request, options.agent, flags = flags)
     return handle_requests_interactively(agents, choose, options.agent, flags)
 
 # List the agents, or connect to the model and work with them; False when something failed

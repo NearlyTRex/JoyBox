@@ -179,6 +179,15 @@ def test_renaming_moves_the_path_and_the_entries_under_it(remote, temp_dirs):
     assert remote.uploads[0]["remote"].path == REMOTE_PATH
 
 
+def test_several_paths_are_renamed_or_dropped_in_one_upload(remote, temp_dirs):
+    make_database(remote.store, [
+        {"file_path": path, "hash": "h", "size": 1, "mtime": 1.0} for path in ("a/b.zip", "a/c/d.zip", "e.zip", "f.zip")])
+
+    assert synctransfers.change_hash_sidecar_paths(LOCATION, [("a", "z/a"), ("e.zip", None)]) is True
+    assert sorted(read_database(remote.store)) == ["f.zip", "z/a/b.zip", "z/a/c/d.zip"]
+    assert len(remote.uploads) == 1
+
+
 def test_renaming_without_matching_entries_uploads_nothing(remote, temp_dirs):
     make_database(remote.store, [{"file_path": "Arcade/other/a.zip", "hash": "a", "size": 1, "mtime": 1.0}])
 

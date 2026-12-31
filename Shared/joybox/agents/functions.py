@@ -9,14 +9,17 @@ import dataclasses
 from joybox import runoptions
 from joybox.agents import definitions
 from joybox.agents import limits
+from joybox.agents import locker
 from joybox.agents import media
 
-# What a function runs with: the sites it may use, the run's limiter for them and its flags
+# What a function runs with: the sites it may use, the run's limiter for them, its flags, and
+# what functions keep for later calls
 @dataclasses.dataclass(frozen = True)
 class ToolContext:
     sites: tuple
     limiter: limits.SiteLimiter
     flags: runoptions.CallFlags
+    memory: dict = dataclasses.field(default_factory = dict)
 
     # Wait for a turn at every site the tool uses
     def take_turn(self):
@@ -26,11 +29,34 @@ FUNCTIONS = {
     "count_missing_media": media.count_missing_media,
     "list_missing_media": media.list_missing_media,
     "fetch_missing_media": media.fetch_missing_media,
+    "find_files": locker.find_files,
+    "show_folder": locker.show_folder,
+    "list_largest_files": locker.list_largest_files,
+    "find_duplicates": locker.find_duplicates,
+    "check_backup": locker.check_backup,
+    "list_missing_files": locker.list_missing_files,
+    "move_files": locker.move_files,
+    "rename_file": locker.rename_file,
+    "recycle_files": locker.recycle_files,
+    "restore_files": locker.restore_files,
+}
+
+# Functions describing exactly what a call would change, by the function they are for. They take
+# the same arguments, return lines, and raise CallRefused for a call that cannot be made
+PREVIEWS = {
+    "move_files": locker.preview_move_files,
+    "rename_file": locker.preview_rename_file,
+    "recycle_files": locker.preview_recycle_files,
+    "restore_files": locker.preview_restore_files,
 }
 
 # Call a registered function by name
 def call_function(name, context, arguments):
     return FUNCTIONS[name](context, **arguments)
+
+# What a call to a function would change, line by line; empty when it has no preview
+def preview_function(name, context, arguments):
+    return PREVIEWS[name](context, **arguments) if name in PREVIEWS else []
 
 # Refuse an agent whose tools name functions that are not registered
 def check_functions(agent):

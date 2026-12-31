@@ -124,6 +124,17 @@ def test_requests_are_taken_until_the_person_quits(agents, runs, lines, capsys):
     assert 'e.g. "update a"' in capsys.readouterr().out
 
 
+def test_a_follow_up_goes_on_with_the_same_run(agents, runs, lines):
+    model = ScriptedModel({"agent": "widgets"}, {"agent": "widgets"})
+    lines += ["find it", "move the second one"]
+    history = []
+
+    assert session.handle_requests_interactively(agents, lambda *asked: history.append(asked[0][0]["content"]) or model(*asked)) is True
+    assert runs == [("widgets", "find it"), ("widgets", "move the second one")]
+    assert ["The request before" in prompt for prompt in history] == [False, True]
+    assert '"find it", for widgets' in history[1]
+
+
 ###########################################################
 # Checking samples
 ###########################################################

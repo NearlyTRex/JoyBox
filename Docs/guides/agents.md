@@ -7,6 +7,7 @@
 ```bash
 ask_joybox find videos for my missing switch games
 ask_joybox update my steam and gog games
+ask_joybox where are my 2023 taxes
 ask_joybox --list
 ```
 
@@ -17,6 +18,7 @@ A small model on your Ollama server picks the agent for the request, and the age
 | `media` | Finds games missing a video or artwork, and fetches it with you choosing |
 | `collection` | Updates game JSON and metadata from stores or local files, and signs in to stores |
 | `upkeep` | Updates emulators and tools |
+| `locker` | Finds, moves, renames and recycles files in the lockers, and checks and runs backups |
 
 ## What agents may do
 
@@ -26,7 +28,34 @@ A small model on your Ollama server picks the agent for the request, and the age
 - An agent's functions make requests to other sites one at a time, spaced by
   `[UserData.Scraping] page_load_interval_seconds`, up to `max_site_requests` in a run. A JoyBox
   command an agent starts keeps its own pace.
-- No agent has a tool that deletes files.
+- No agent has a tool that deletes files. Getting rid of one moves it to `.recycle_bin`.
+
+## Managing your files
+
+Run `ask_joybox` alone for a conversation. The agent remembers the last list, so you can go on
+from it:
+
+```text
+you> whats taking up space in .temp
+you> get rid of the first two
+you> do i have any duplicate photos
+you> move 1 and 3 into Photos/Sorted
+you> are all my files backed up
+```
+
+- Files are searched for in the Local locker, along with JoyBox's saved record of what the remote
+  one holds, so looking around never contacts Hetzner. Checking a backup downloads that record again
+  when it is over a day old.
+- Moves, renames and recycling happen in every configured locker, and update the hash list. Before
+  you say yes you see the number of files, the total size and up to 20 of the files and folders
+  chosen. A change to a remote locker is one transfer for
+  each source folder, not one for each file.
+- When a search finds five or fewer, it gives each file's `.enc` name, to look for in FileBrowser.
+- Files are only ever named by their number in a list JoyBox made, so the model cannot make up a
+  path.
+- `Public`, `Backups`, `.ssh` and the snapshots cannot be listed or changed.
+- To rename a game, use [`rename_game`](../reference/man/rename_game.md), which also updates its
+  saves, artwork and metadata.
 
 ## Choosing the model
 
@@ -80,5 +109,8 @@ arguments = { names = ["Ludusavi"] }
 | `several` | Takes a list, passed to a command separated by commas |
 | `minimum`, `maximum` | The range of a number |
 | `when_omitted` | What leaving it out means, shown before the tool runs |
+
+A function that changes things can have a second one in `PREVIEWS`, which returns the lines the
+person sees before saying yes.
 
 A mistake in a definition stops `ask_joybox` with a message naming it.
