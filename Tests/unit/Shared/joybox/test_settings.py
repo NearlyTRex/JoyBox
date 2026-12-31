@@ -516,3 +516,21 @@ def test_a_non_boolean_overlay_value_raises(config_file):
 
     with pytest.raises(RuntimeError):
         settings.get_bool_value("S", "flag")
+
+
+###########################################################
+# How long secrets are kept
+###########################################################
+
+@pytest.mark.parametrize("line, seconds", [
+    ("", 480 * 60), ("secret_cache_minutes = 5", 300), ("secret_cache_minutes = 0", 0), ("secret_cache_minutes = a while", 0)])
+def test_the_ini_says_how_long_secrets_are_kept(tmp_path, monkeypatch, line, seconds):
+    from joybox import secretstore
+    monkeypatch.setitem(secretstore._cache, "seconds", None)
+    for name, value in (("settings_file", str(tmp_path / "JoyBox.ini")), ("loaded_path", None), ("parser", None)):
+        monkeypatch.setattr(settings._state, name, value)
+    (tmp_path / "JoyBox.ini").write_text("[UserData.Protection]\n%s\n" % line)
+
+    settings.get_value("UserData.Protection", "x")
+
+    assert secretstore._cache["seconds"] == seconds

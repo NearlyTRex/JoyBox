@@ -36,6 +36,7 @@ else:
 ini_defaults["UserData.Protection"] = {}
 ini_defaults["UserData.Protection"]["general_passphrase"] = get_secret_reference("UserData.Protection", "general_passphrase")
 ini_defaults["UserData.Protection"]["locker_passphrase"] = get_secret_reference("UserData.Protection", "locker_passphrase")
+ini_defaults["UserData.Protection"]["secret_cache_minutes"] = "480"
 
 # UserData.Share
 ini_defaults["UserData.Share"] = {}

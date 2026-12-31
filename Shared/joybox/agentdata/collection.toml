@@ -1,9 +1,9 @@
 # Keeping the game collection's JSON and metadata up to date
 
-description = "Updates the game collection's JSON files and metadata from game stores and local files, and signs in to game stores."
+description = "The person's game collection: adds games they bought, ripped or dumped, updates its JSON files and metadata from game stores and local files, and signs in to game stores."
 guidelines = [
-    "New purchases, new games and refreshing the collection all mean update_collection.",
-    "Use scan_local_files only when the person says local files, new dumps or no stores.",
+    "New purchases and refreshing the collection mean update_collection.",
+    "Use scan_local_files when the games are files or came from discs, being ripped, dumped or copied, or the person says no stores.",
     "When the person names no store or platform, or says all, everything or whole, leave platforms out.",
     "Only sign in when the person asks to.",
 ]
@@ -14,26 +14,16 @@ description = "Import store purchases and update JSON files and metadata"
 command = ["scan_game_files", "-l", "Local", "-m", "--no-preview"]
 max_calls = 1
 
-[tools.update_collection.params.platforms]
-kind = "choice"
-description = "Stores or platforms to update, only the ones the person named"
-flag = "-s"
-values = "platforms"
-several = true
-when_omitted = "every store and platform"
+[tools.update_collection.params]
+platforms = "platforms"
 
 [tools.scan_local_files]
 description = "Update JSON files and metadata from the games in the local locker, leaving the stores alone"
 command = ["scan_game_files", "-l", "Local", "-m", "--skip_purchases", "--create_playlists", "--no-preview"]
 max_calls = 1
 
-[tools.scan_local_files.params.platforms]
-kind = "choice"
-description = "Platforms to scan, only the ones the person named"
-flag = "-s"
-values = "platforms"
-several = true
-when_omitted = "every platform"
+[tools.scan_local_files.params]
+platforms = { use = "platforms", description = "Platforms to scan, only the ones the person named", when_omitted = "every platform" }
 
 [tools.sign_in]
 description = "Sign in to one game store"

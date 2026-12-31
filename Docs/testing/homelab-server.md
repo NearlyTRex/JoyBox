@@ -38,7 +38,7 @@ ssh -i ~/.ssh/joybox_autoinstall -p 2222 you@localhost
 
 ```bash
 hostname                           # the hostname you configured
-sudo ufw status                    # only 22, 11434 and 11435 allowed
+sudo ufw status                    # only 22 allowed
 systemctl status ollama            # active, once first boot has finished
 systemctl status ollama-helper     # active
 curl -s localhost:11435/hardware   # no gpus in the VM, and its RAM
@@ -55,8 +55,8 @@ ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -p 2222 you@
 **5. Try the API.** Only SSH is forwarded to the VM, so tunnel the port through it:
 
 ```bash
-ssh -i ~/.ssh/joybox_autoinstall -p 2222 -L 11434:localhost:11434 you@localhost
-curl http://localhost:11434/api/tags     # in another terminal
+ssh -i ~/.ssh/joybox_autoinstall -p 2222 -L 11454:localhost:11434 you@localhost
+curl http://localhost:11454/api/tags     # in another terminal
 ```
 
 **6. Start over** after changing the overlay or settings: rebuild the image, then throw the disk

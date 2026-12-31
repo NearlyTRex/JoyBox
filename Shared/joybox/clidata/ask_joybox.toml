@@ -14,6 +14,8 @@ you say yes. Requests to other sites are made one at a time, spaced out, and lim
 number for each run. No agent can delete files; getting rid of one moves it to the
 recycle bin.
 
+When no agent seems to suit a request, the closest one is named and used only if you say yes.
+
 Without a request it takes them one by one, and an agent remembers the ones before, so
 "move the second one" works after a list.
 
@@ -35,9 +37,10 @@ examples = [
     ["Find videos for games that have none", "ask_joybox find videos for my missing switch games"],
     ["Update the collection from two stores", "ask_joybox update my steam and gog games"],
     ["Find files in the lockers", "ask_joybox where are my 2023 taxes"],
+    ["Open a file with its usual application", "ask_joybox open my newest resume"],
     ["Take requests one by one, each able to refer to the last", "ask_joybox"],
     ["See what can be asked for", "ask_joybox --list"],
     ["See what a request would run", "ask_joybox -p update mame"],
     ["Use this computer when the server is off", "ask_joybox -l update mame"],
-    ["Check a model against every sample request", "ask_joybox --test -m qwen2.5-coder:7b"],
+    ["Check a model against the sample and unseen requests", "ask_joybox --test -m qwen2.5-coder:7b"],
 ]

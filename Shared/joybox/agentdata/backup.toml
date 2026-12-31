@@ -1,0 +1,48 @@
+# Backing up and encrypting the lockers, and bringing files back from the remote one
+
+description = "Backups of the person's files: checks what is backed up, runs backups, brings back files that are only on the server, and encrypts folders."
+guidelines = [
+    "Being told to back up means run_backup. A question about what is backed up means check_backup.",
+    "To bring files back, first use find_files for the ones the person describes, or list_missing_files for all, then restore_files with their numbers.",
+    "Never ask whether to go ahead with a change: the person always sees it and says yes or no before it happens.",
+    "After a check that answers the question, use done.",
+]
+max_steps = 6
+use_tools = ["find_files", "restore_files"]
+
+[tools.run_backup]
+description = "Back up new and changed files to the remote locker"
+command = ["master_backup", "--no-preview", "--no_encryption_check"]
+max_calls = 1
+
+[tools.check_backup]
+description = "Answer whether files are backed up, listing those that are not"
+function = "check_backup"
+changes = false
+max_calls = 1
+
+[tools.list_missing_files]
+description = "List files that are only in the remote locker and not on this computer"
+function = "list_missing_files"
+changes = false
+
+[tools.encrypt_folder]
+description = "Encrypt the files of one folder that the Hetzner locker still stores unencrypted"
+function = "encrypt_folder"
+max_calls = 1
+
+[tools.encrypt_folder.params]
+folder = { kind = "text", description = "Path of the folder, such as Documents/Taxes", required = true }
+
+[[samples]]
+request = "are all my files backed up?"
+tool = "check_backup"
+
+[[samples]]
+request = "back up my files"
+tool = "run_backup"
+
+[[samples]]
+request = "encrypt the Documents folder"
+tool = "encrypt_folder"
+arguments = { folder = "Documents" }

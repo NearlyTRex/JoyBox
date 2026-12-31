@@ -48,7 +48,8 @@ def check_rootdir(config):
 # covers collection as well as the tests: a module that builds something at
 # import time reads settings before any fixture runs. From here on HOME is a
 # scratch directory and the settings file a generated default with no secret
-# references. pytest-testrex seals the programs in [tool.testrex]
+# references, and no secret is kept in or read from the real keyring.
+# pytest-testrex seals the programs in [tool.testrex]
 # sealed_programs, and closes outbound network, from the same moment.
 ###########################################################
 
@@ -61,7 +62,8 @@ def pytest_configure(config):
         config.joybox_home = (os.environ.get("HOME"), os.environ.get("USERPROFILE"))
         os.environ["HOME"] = scratch
         os.environ["USERPROFILE"] = scratch
-    from joybox import settings, default_settings
+    from joybox import settings, default_settings, secretcache
+    secretcache.get_library = lambda: None
     config_path = os.path.join(scratch, "JoyBox.ini")
     default_settings.create_default_config_file(config_path, include_secret_references = False)
     settings.reset()

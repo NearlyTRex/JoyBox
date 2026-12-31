@@ -46,7 +46,9 @@ resolves with `sync_tool -a Init -l <locker>`.
 
 An encrypted locker has one unencrypted folder, `Public`, for files edited in the browser; see
 [Private files](../remote-server/private-files.md). It, the server's `Backups` folder and a
-Storage Box's snapshots (`.zfs`) are never touched by a sync, in either direction.
+Storage Box's snapshots (`.zfs`) are never touched by a sync, in either direction. Anywhere else,
+an unencrypted file is refused, whichever tool sends it. Only `locker_crypt_tool -d` stores one
+there, when you ask it to.
 
 ## Step 2 — declare the locker in `~/JoyBox.ini`
 

@@ -1,5 +1,5 @@
 # Local imports
-from joybox.agents import definitions
+from joybox.agents import definitions, functions
 
 
 ###########################################################
@@ -35,6 +35,14 @@ AGENT_DATA = {
 
 def make_agent(name = "widgets", **changes):
     return definitions.read_agent(name, {**AGENT_DATA, **changes})
+
+
+def call(context, function, **arguments):
+    return functions.call_function(function, context, arguments)
+
+
+def preview(context, function, **arguments):
+    return functions.preview_function(function, context, arguments)
 
 
 def step(action, **arguments):

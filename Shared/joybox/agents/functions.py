@@ -8,6 +8,8 @@ import dataclasses
 # Local imports
 from joybox import runoptions
 from joybox.agents import definitions
+from joybox.agents import encryption
+from joybox.agents import files
 from joybox.agents import limits
 from joybox.agents import locker
 from joybox.agents import media
@@ -30,6 +32,7 @@ FUNCTIONS = {
     "list_missing_media": media.list_missing_media,
     "fetch_missing_media": media.fetch_missing_media,
     "find_files": locker.find_files,
+    "count_files": locker.count_files,
     "show_folder": locker.show_folder,
     "list_largest_files": locker.list_largest_files,
     "find_duplicates": locker.find_duplicates,
@@ -39,6 +42,17 @@ FUNCTIONS = {
     "rename_file": locker.rename_file,
     "recycle_files": locker.recycle_files,
     "restore_files": locker.restore_files,
+    "open_items": files.open_items,
+    "show_in_file_manager": files.show_in_file_manager,
+    "show_details": files.show_details,
+    "list_recent_files": files.list_recent_files,
+    "copy_out": files.copy_out,
+    "zip_items": files.zip_items,
+    "find_recycled": files.find_recycled,
+    "put_back": files.put_back,
+    "encrypt_folder": encryption.encrypt_folder,
+    "publish_files": encryption.publish_files,
+    "list_public": encryption.list_public,
 }
 
 # Functions describing exactly what a call would change, by the function they are for. They take
@@ -48,6 +62,11 @@ PREVIEWS = {
     "rename_file": locker.preview_rename_file,
     "recycle_files": locker.preview_recycle_files,
     "restore_files": locker.preview_restore_files,
+    "copy_out": files.preview_copy_out,
+    "zip_items": files.preview_zip_items,
+    "put_back": files.preview_put_back,
+    "encrypt_folder": encryption.preview_encrypt_folder,
+    "publish_files": encryption.preview_publish_files,
 }
 
 # Call a registered function by name

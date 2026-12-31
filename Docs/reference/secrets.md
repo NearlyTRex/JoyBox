@@ -34,7 +34,8 @@ reading a secret becomes a deliberate act rather than a side effect of reading a
 
 The unlock prompt is where that distinction is worth something: with the desktop app integration
 below, a read your vault is not already unlocked for puts a prompt on your screen, which you can
-refuse.
+refuse. JoyBox keeps what it has read for a while, so that prompt comes less often; see
+[How long an approval lasts](#how-long-an-approval-lasts).
 
 ## Setting it up
 
@@ -162,11 +163,33 @@ shares the server's Storage Box login:
 locker_hetzner_config = {"host": "op://Personal/JoyBox/UserData.Servers/server_0_storage_host", "user": "op://Personal/JoyBox/UserData.Servers/server_0_storage_user", "pass": "op://Personal/JoyBox/UserData.Servers/server_0_storage_pass"}
 ```
 
+## How long an approval lasts
+
+1Password asks again in each new terminal, and after 10 minutes without use. On Linux, JoyBox keeps
+each secret it has read for 8 hours, so later commands use it without asking, in any terminal:
+
+```ini
+[UserData.Protection]
+secret_cache_minutes = 480
+```
+
+Set it to `0` to be asked each time. Forget everything now, such as after changing a password in
+1Password, with:
+
+```bash
+password_tool -f
+```
+
+They are held by the kernel's keyring, in memory only, and are gone after a restart. **Until their
+time is up, any program running as you can read them without a prompt**, even with 1Password
+locked. Lower the setting if that matters more to you than the prompts.
+
+Only secrets JoyBox has used are kept. Nightly jobs, which go without secrets, do not use them.
+
 ## How it behaves
 
-A secret is fetched the first time its field is read and kept in memory for that run only, so a
-field read in a loop prompts once rather than every time. Fields that are never read are never
-fetched, so one command does not unlock the whole file.
+A secret is fetched the first time its field is read and kept in memory. Fields that are never read
+are never fetched, so one command does not unlock the whole file.
 
 A field can hold a reference to another item instead of the secret, and JoyBox follows it, once.
 See [Keeping a login in one place](#keeping-a-login-in-one-place).

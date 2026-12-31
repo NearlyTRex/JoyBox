@@ -11,26 +11,16 @@ description = "Download and reinstall emulators at their latest version"
 command = ["setup_game_emulators", "-f", "-l", "Local", "--no-preview"]
 max_calls = 1
 
-[tools.update_emulators.params.names]
-kind = "choice"
-description = "Emulators to update"
-flag = "-k"
-values = "emulators"
-several = true
-required = true
+[tools.update_emulators.params]
+names = { use = "programs", description = "Emulators to update", values = "emulators" }
 
 [tools.update_tools]
 description = "Download and reinstall tools at their latest version"
 command = ["setup_tools", "-f", "-l", "Local", "--no-preview"]
 max_calls = 1
 
-[tools.update_tools.params.names]
-kind = "choice"
-description = "Tools to update"
-flag = "-k"
-values = "tools"
-several = true
-required = true
+[tools.update_tools.params]
+names = { use = "programs", description = "Tools to update", values = "tools" }
 
 [[samples]]
 request = "update mame"

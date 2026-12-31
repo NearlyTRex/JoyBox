@@ -26,6 +26,8 @@ you say yes. Requests to other sites are made one at a time, spaced out, and lim
 number for each run. No agent can delete files; getting rid of one moves it to the
 recycle bin.
 
+When no agent seems to suit a request, the closest one is named and used only if you say yes.
+
 Without a request it takes them one by one, and an agent remembers the ones before, so
 "move the second one" works after a list.
 
@@ -48,7 +50,7 @@ Agents are defined in `Shared/joybox/agentdata/`, one file each; the guide in
 | `-m, --model <model>` | Ollama model to use; `[Tools.Ollama] ollama_agent_model`, or the smallest installed one, when omitted. |
 | `-l, --allow_local` | Use Ollama on this computer when the configured server is down, starting it if needed. |
 | `--list` | List the agents, what they can do and sample requests, then exit. |
-| `--test` | Check that the model picks the right agent and call for every sample request, running none of them. |
+| `--test` | Check that the model picks the right agent and tool for the sample requests and for others it is not shown, running none of them. |
 
 ### Run
 
@@ -77,6 +79,12 @@ ask_joybox update my steam and gog games
 ask_joybox where are my 2023 taxes
 ```
 
+### Open a file with its usual application
+
+```bash
+ask_joybox open my newest resume
+```
+
 ### Take requests one by one, each able to refer to the last
 
 ```bash
@@ -101,7 +109,7 @@ ask_joybox -p update mame
 ask_joybox -l update mame
 ```
 
-### Check a model against every sample request
+### Check a model against the sample and unseen requests
 
 ```bash
 ask_joybox --test -m qwen2.5-coder:7b

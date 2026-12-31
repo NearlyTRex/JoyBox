@@ -138,6 +138,37 @@ def test_forgetting_makes_it_ask_again(store):
     assert len(store) == 2
 
 
+###########################################################
+# Keeping secrets for later runs
+###########################################################
+
+@pytest.fixture
+def kept(monkeypatch):
+    secrets = {}
+    monkeypatch.setattr(secretstore.secretcache, "read_secret", secrets.get)
+    monkeypatch.setattr(secretstore.secretcache, "keep_secret", lambda reference, value, seconds: seconds and secrets.update({reference: value}))
+    monkeypatch.setitem(secretstore._cache, "seconds", 0)
+    return secrets
+
+
+@pytest.mark.parametrize("minutes, asked", [(5, 1), (0, 2), (-1, 2)])
+def test_a_later_run_asks_again_only_when_nothing_is_kept(store, kept, minutes, asked):
+    secretstore.set_cache_minutes(minutes)
+    first = secretstore.resolve_value(REFERENCE)
+    secretstore.clear_resolved_secrets()
+
+    assert secretstore.resolve_value(REFERENCE) == first
+    assert len(store) == asked
+
+
+def test_an_unattended_run_does_not_use_a_kept_secret(store, kept, monkeypatch):
+    secretstore.set_cache_minutes(5)
+    kept[REFERENCE] = RESOLVED_SECRET
+    monkeypatch.setenv(secretstore.UNATTENDED_VARIABLE, "1")
+
+    assert secretstore.resolve_value(REFERENCE) is None
+
+
 def test_two_references_are_kept_apart(store):
     other = "op://Private/JoyBox/general_passphrase"
 

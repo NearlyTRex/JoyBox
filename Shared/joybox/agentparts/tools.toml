@@ -1,0 +1,19 @@
+# Tools several agents have. An agent takes them with use_tools = ["<name>", ...]
+
+[find_files]
+description = "Find where files and folders are, by words in their name or path"
+function = "find_files"
+changes = false
+max_calls = 6
+
+[find_files.params]
+words = { kind = "text", description = "The most telling words, separated by spaces", required = true }
+folder = "folder"
+kind = "file_kind"
+
+[restore_files]
+description = "Download files from the last list that are only in the remote locker back to this computer"
+function = "restore_files"
+
+[restore_files.params]
+items = "items"

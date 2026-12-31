@@ -4,7 +4,8 @@
 # the file is worth nothing to anyone who reads it - a log line, a screenshot,
 # a backup of the home directory, a command run while looking at something
 # else. The secret is fetched when that field is actually asked for and kept
-# in memory for the life of the process, never written anywhere.
+# in memory, for the life of the process and for later ones for a while (see
+# secretcache), never written to a file.
 #
 # This is a guard against a secret being read by accident. It is not a guard
 # against a program that is running as you deliberately reading one: anything
@@ -18,6 +19,7 @@ import subprocess
 # Local imports
 from joybox import logger
 from joybox import runoptions
+from joybox import secretcache
 
 # What a reference looks like. 1Password's own syntax, so the same string
 # works with the tool directly, and with op inject and op run.
@@ -41,6 +43,9 @@ _withheld = set()
 
 # Secrets already fetched this run, so a field read in a loop asks once
 _resolved = {}
+
+# How long later runs may use a secret without asking again; 0 to keep none
+_cache = {"seconds": 0}
 
 # What the tool prints when it has no account to read from. Set once seen, so
 # a run that reads many references reports it once rather than for each.
@@ -103,6 +108,10 @@ def run_secret_tool(cmd, reference):
         logger.log_error(e)
     return None
 
+# Set how long later runs may use secrets fetched from now on
+def set_cache_minutes(minutes):
+    _cache["seconds"] = max(minutes, 0) * 60
+
 # Forget everything fetched this run
 def clear_resolved_secrets():
     _resolved.clear()
@@ -153,6 +162,10 @@ def resolve_secret_reference(reference, flags = runoptions.CallFlags()):
             _withheld.add(reference)
             logger.log_info("Going without %s, since nobody is there to unlock it" % reference)
         return None
+    kept = secretcache.read_secret(reference) if _cache["seconds"] else None
+    if kept:
+        _resolved[reference] = kept
+        return kept
     if _no_account["seen"]:
         return None
     value = fetch_secret_reference(reference, flags = flags)
@@ -161,6 +174,7 @@ def resolve_secret_reference(reference, flags = runoptions.CallFlags()):
     if value:
         check_line_breaks(reference, value)
         _resolved[reference] = value
+        secretcache.keep_secret(reference, value, _cache["seconds"])
     return value
 
 # The secret at a reference that was itself read from a field, such as an SSH key's, which

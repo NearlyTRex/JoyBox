@@ -48,12 +48,20 @@ def reset():
     _state.overlay = {}
     secretstore.clear_resolved_secrets()
 
+# How long secrets are kept for later runs; none are when the setting is not a whole number
+def _get_secret_cache_minutes(parser):
+    value = parser.get(
+        "UserData.Protection", "secret_cache_minutes",
+        fallback = default_settings.ini_defaults["UserData.Protection"]["secret_cache_minutes"]).strip()
+    return int(value) if value.isdecimal() else 0
+
 def _ensure_loaded():
     if _state.loaded_path != _state.settings_file:
         parser = configparser.ConfigParser(interpolation = None)
         parser.read(_state.settings_file, encoding = "utf-8")
         _state.parser = parser
         _state.loaded_path = _state.settings_file
+        secretstore.set_cache_minutes(_get_secret_cache_minutes(parser))
 
 ###########################################################
 # Read API

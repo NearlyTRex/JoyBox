@@ -86,6 +86,43 @@ def test_a_search_can_be_limited_to_a_folder_and_a_kind():
     assert index.search("taxes", kind = "music") == []
 
 
+@pytest.mark.parametrize("path, year", [
+    ("Taxes/2023/return.pdf", "2023"),
+    ("Taxes/2023/w2 for 2022.pdf", "2023"),
+    ("Photos 2000-2010/2005/a.jpg", "2005"),
+    ("Photos/2010s/IMG_20140501.jpg", "2014"),
+    ("Photos/1998-07-04.jpg", "1998"),
+    ("Wallpapers/1920x1080.png", lockerindex.NO_YEAR),
+    ("Games/Cyber 2977.zip", lockerindex.NO_YEAR),
+    ("Games/Doom 2099.zip", lockerindex.NO_YEAR),
+    ("Scans/120230501.pdf", lockerindex.NO_YEAR),
+])
+def test_the_year_of_a_path_is_its_innermost_folders(path, year):
+    assert lockerindex.get_path_year(path) == year
+
+
+@pytest.mark.parametrize("arguments, expected", [
+    (("year", "taxes"), {"2023": (1, 30), "2024": (1, 20), lockerindex.NO_YEAR: (1, 40)}),
+    (("kind",), {"document": (3, 55), "photo": (2, 47)}),
+    (("folder", "", "Photos", "photo"), {"Photos/Taxes": (1, 40), "Photos": (1, 7)}),
+    (("year", "passport"), {}),
+])
+def test_files_are_counted_with_their_size(arguments, expected):
+    assert make_index().count_files(*arguments) == expected
+
+
+def test_a_file_of_no_known_kind_is_other():
+    assert lockerindex.get_file_kind("Gaming/disc.zzz") == lockerindex.OTHER_KIND
+
+
+def test_the_newest_files_come_first():
+    index = lockerindex.LockerIndex({
+        "a.jpg": lockerindex.IndexedFile(1, 10.0), "b.txt": lockerindex.IndexedFile(1, 30.0), "c.jpg": lockerindex.IndexedFile(1, 20.0)})
+
+    assert paths_of(index.list_recent_files(count = 2)) == ["b.txt", "c.jpg"]
+    assert paths_of(index.list_recent_files(kind = "photo")) == ["c.jpg", "a.jpg"]
+
+
 @pytest.mark.parametrize("name, expected", [
     ("documents/taxes", ["Documents/Taxes"]),
     ("Taxes", ["Documents/Taxes", "Photos/Taxes"]),
