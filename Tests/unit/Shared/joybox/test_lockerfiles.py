@@ -1,3 +1,6 @@
+# Imports
+import os
+
 # Third-party imports
 import pytest
 
@@ -65,7 +68,7 @@ def test_only_an_encrypted_locker_reserves_its_protected_folders(lockers, box):
     plain = lockerfiles.get_reserved_names(lockerfiles.open_locker(EXTERNAL).locker_info)
 
     assert encrypted - plain == {"Public", "Backups"}
-    assert {".recycle_bin", ".zfs", ".locker_hashes.db"} <= plain
+    assert {".recycle_bin", ".zfs", ".ssh", ".hsh_history", ".locker_hashes.db", ".locker_hashes.db.enc"} <= plain
 
 
 ###########################################################
@@ -150,3 +153,44 @@ def test_without_a_local_locker_no_real_names_are_known(lockers, isolated_settin
     isolated_settings.set_value("UserData.Share", "locker_local_mount_path", "")
 
     assert lockerfiles.LocalNames().get_real_path(KEYS_ENC) is None
+
+
+###########################################################
+# Checking for unencrypted files
+###########################################################
+
+def test_unencrypted_files_are_warned_about_every_time(box, caplog):
+    assert lockerfiles.check_locker_encryption(HETZNER) is False
+    assert lockerfiles.check_locker_encryption(HETZNER) is False
+
+    assert "1 files in locker Hetzner are stored unencrypted" in caplog.text
+    assert "Docs: 0 encrypted (0 B), 1 plain (4 B)" in caplog.text
+    assert "locker_crypt_tool -l Hetzner --path <folder> -e" in caplog.text
+    assert box.steps == ["list", "list"]
+
+
+def test_a_fully_encrypted_locker_is_listed_again_only_after_a_while(box):
+    (box.root / NOTES).unlink()
+
+    assert lockerfiles.check_locker_encryption(HETZNER) is True
+    assert lockerfiles.check_locker_encryption(HETZNER) is True
+    assert box.steps == ["list"]
+
+    os.utime(lockerfiles.get_plain_check_file(HETZNER), (0, 0))
+    assert lockerfiles.check_locker_encryption(HETZNER) is True
+    assert box.steps == ["list", "list"]
+
+
+def test_a_check_that_cannot_list_the_locker_is_not_taken_for_a_clean_one(box, caplog):
+    box.failing.add("list")
+
+    assert lockerfiles.check_locker_encryption(HETZNER) is False
+    assert "Unable to look for unencrypted files" in caplog.text
+    assert not os.path.exists(lockerfiles.get_plain_check_file(HETZNER))
+
+
+def test_lockers_that_are_not_encrypted_remotes_are_not_checked(box, external, isolated_settings):
+    assert lockerfiles.check_locker_encryption(EXTERNAL) is True
+    isolated_settings.set_value("UserData.Share", "locker_hetzner_encrypted", "False")
+    assert lockerfiles.check_locker_encryption(HETZNER) is True
+    assert box.steps == []

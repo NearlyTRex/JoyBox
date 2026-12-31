@@ -32,13 +32,16 @@ master_backup -r "Hetzner,External"
 | `--recycle_orphans` | off | Move remote files missing from source into `.recycle_bin` (turns additive backup into a mirror) |
 | `--skip_cache` | off | Rebuild hash maps fresh, ignoring the 24h cache |
 | `--no_rebuild_sidecars` | off | Skip refreshing the remote hash sidecar afterwards |
+| `--no_encryption_check` | off | Skip looking for files still stored unencrypted |
 
 Full breakdown: [`master_backup`](../reference/man/master_backup.md).
 
 ## Hash sidecars
 
 SFTP remotes (Hetzner) can't do reliable server-side hashing, so JoyBox keeps a
-`.locker_hashes.db` SQLite manifest at the remote root as the source of truth for diffing.
+`.locker_hashes.db` SQLite manifest at the remote root as the source of truth for diffing. It lists
+every file by its real name, so an encrypted locker stores it encrypted, as `.locker_hashes.db.enc`.
+One left unencrypted from before is replaced the next time it is updated.
 `master_backup` refreshes it automatically, so you rarely touch it directly. When you do:
 
 ```bash
@@ -74,6 +77,10 @@ a sync takes them for up to date, so list and convert them:
 locker_list_tool -l Hetzner -u -r unencrypted.txt        # what is still stored unencrypted
 locker_crypt_tool -l Hetzner --path Documents -e -p      # preview, then drop -p
 ```
+
+`master_backup` also looks for unencrypted files when it finishes, and warns how many each folder
+has. Listing a large locker takes a while, so once it finds none it waits 30 days before looking
+again. Add `--no_encryption_check` to skip it, such as while you are still converting folders.
 
 Each old copy goes to the locker's `.recycle_bin` once its encrypted copy is uploaded and checked.
 The bin and any snapshots keep the unencrypted versions until you delete them.

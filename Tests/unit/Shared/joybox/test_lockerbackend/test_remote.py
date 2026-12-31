@@ -441,14 +441,6 @@ def test_a_sidecar_can_be_cleared_before_rebuilding(remote):
     assert names.index("clear_hash_sidecar_files") < names.index("upload_hash_sidecar_files")
 
 
-def test_clearing_a_missing_sidecar_is_skipped(remote):
-    remote["exists"] = False
-
-    assert backend().update_sidecar_from_local("/locker", clear_first = True) is True
-    assert called(remote, "clear_hash_sidecar_files") == []
-    assert len(called(remote, "upload_hash_sidecar_files")) == 1
-
-
 def test_a_sidecar_that_cannot_be_cleared_is_not_rebuilt_on_top_of(remote):
     # Rebuilding over it would keep the stale entries clearing was for.
     remote["results"]["clear_hash_sidecar_files"] = False

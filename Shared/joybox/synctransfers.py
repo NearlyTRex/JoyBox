@@ -13,6 +13,7 @@ import functools
 
 # Local imports
 from joybox import config
+from joybox import cryption
 from joybox import logger
 from joybox import paths
 from joybox import fileops
@@ -28,6 +29,9 @@ from joybox import syncremotes
 
 # Constants
 HASH_DATABASE_FILE = ".locker_hashes.db"
+
+# What it is stored as on an encrypted locker, since it lists every file's real name
+ENCRYPTED_HASH_DATABASE_FILE = HASH_DATABASE_FILE + config.EncryptedFileType.ENC.cval()
 
 # Directories past either size are hashed one at a time rather than in parallel
 LARGE_DIRECTORY_FILE_COUNT = 500
@@ -139,8 +143,8 @@ def list_files_with_hashes_from_sidecar(
             return None
 
         # A remote without a sidecar has no hashes, which is not a failure
-        remote_db_path = get_hash_database_path(remote.path)
-        if not sync.does_file_exist(remote.at(remote_db_path), flags = flags):
+        database = find_hash_database(remote.at(get_hash_database_path(remote.path)), flags)
+        if not database:
             if flags.verbose:
                 logger.log_info("No hash database found")
             return {}
@@ -148,15 +152,11 @@ def list_files_with_hashes_from_sidecar(
         # Download the database. This is a read into a temporary directory, so it runs even
         # on a pretend run - otherwise a dry run would see no sidecar and an empty remote.
         if flags.verbose:
-            logger.log_info("Downloading hash database from: %s" % remote_db_path)
-        downloaded = download_files_from_remote(
-            remote = remote.at(remote_db_path),
-            local_path = temp_db_path,
-            flags = flags.having(pretend_run = False))
-        if not downloaded or not paths.is_path_file(temp_db_path):
-            logger.log_error("Failed to download hash database from: %s" % remote_db_path)
+            logger.log_info("Downloading hash database from: %s" % database.path)
+        if not download_hash_database(database, temp_db_path, flags.having(pretend_run = False)):
+            logger.log_error("Failed to download hash database from: %s" % database.path)
             return None
-        hash_map = read_hash_database(temp_db_path, remote_db_path)
+        hash_map = read_hash_database(temp_db_path, database.path)
     if flags.verbose and hash_map is not None:
         logger.log_info("Loaded %d file hashes from database" % len(hash_map))
     return hash_map
@@ -164,6 +164,34 @@ def list_files_with_hashes_from_sidecar(
 # Path of the hash sidecar database under a remote root, with forward slashes
 def get_hash_database_path(remote_path = ""):
     return paths.join_paths(remote_path, HASH_DATABASE_FILE).replace("\\", "/")
+
+# Where a remote keeps its hash database: the plain path, or on an encrypted locker the
+# encrypted one, then the plain one left from before it was encrypted
+def get_hash_database_locations(database):
+    if not database.passphrase:
+        return [database]
+    folder = paths.get_filename_directory(database.path)
+    return [database.at(paths.join_paths(folder, ENCRYPTED_HASH_DATABASE_FILE).replace("\\", "/")), database]
+
+# The stored hash database, encrypted or plain; None when the remote has neither
+def find_hash_database(database, flags = runoptions.CallFlags()):
+    for location in get_hash_database_locations(database):
+        if sync.does_file_exist(location, flags = flags):
+            return location
+    return None
+
+# Download a stored hash database, decrypting an encrypted one; whether it is there to read,
+# which on a pretend run it need not be
+def download_hash_database(database, temp_db_path, flags = runoptions.CallFlags()):
+    is_encrypted = cryption.is_file_encrypted(database.path)
+    fetched_path = paths.join_paths(paths.get_filename_directory(temp_db_path), "fetched.enc") if is_encrypted else temp_db_path
+    if not download_files_from_remote(remote = database, local_path = fetched_path, flags = flags):
+        return False
+    if flags.pretend_run:
+        return True
+    if is_encrypted and paths.is_path_file(fetched_path):
+        cryption.decrypt_file(fetched_path, database.passphrase, output_file = temp_db_path, flags = flags)
+    return paths.is_path_file(temp_db_path)
 
 # Get the hash data a sidecar keeps for a file, or None when it cannot be hashed
 def get_file_hash_data(file_path, flags = runoptions.CallFlags()):
@@ -268,15 +296,17 @@ def clear_hash_sidecar_files(
     flags = runoptions.CallFlags()):
 
     # A subpath keeps the entries outside it
-    db_path = get_hash_database_path(remote.path)
+    database = remote.at(get_hash_database_path(remote.path))
     subpath = (subpath or "").replace("\\", "/").strip("/")
     if subpath:
-        return clear_hash_sidecar_entries(remote.at(db_path), subpath, flags)
+        return clear_hash_sidecar_entries(database, subpath, flags)
 
-    # Delete the hash database file
-    return sync.delete_file_on_remote(
-        remote = remote.at(db_path),
-        flags = flags)
+    # Delete the hash database, wherever it is stored
+    return all(delete_stored_hash_database(location, flags) for location in get_hash_database_locations(database))
+
+# Delete one stored hash database; there being none is not a failure
+def delete_stored_hash_database(database, flags = runoptions.CallFlags()):
+    return not sync.does_file_exist(database, flags = flags) or sync.delete_file_on_remote(remote = database, flags = flags)
 
 # Remove the entries for subpath and the files under it from the remote hash database,
 # uploading it back; nothing to do when the remote has no database
@@ -337,15 +367,12 @@ def replace_hash_sidecar_entries(remote, removed, entries, flags = runoptions.Ca
 # Download the existing hash database before adding to it. Carrying on without it would
 # upload a database holding only the new files over the full one.
 def fetch_existing_hash_database(remote, temp_db_path, flags):
-    if not sync.does_file_exist(remote, flags = flags):
+    database = find_hash_database(remote, flags)
+    if not database:
         logger.log_info("No existing hash database found, creating new one...")
         return True
     logger.log_info("Downloading hash database from remote...")
-    downloaded = download_files_from_remote(
-        remote = remote,
-        local_path = temp_db_path,
-        flags = flags)
-    if not downloaded or (not flags.pretend_run and not paths.is_path_file(temp_db_path)):
+    if not download_hash_database(database, temp_db_path, flags):
         logger.log_error("Failed to download existing hash database")
         return False
     return True
@@ -437,17 +464,28 @@ def collect_sidecar_entries(results, flags):
                 return None
     return all_success, all_entries
 
-# Add hash entries to the database file and upload it back to its remote directory
+# Add hash entries to the database file and upload it back to its remote directory, encrypted
+# for an encrypted locker
 def store_hash_database(remote, temp_db_path, entries, flags):
     with opened_hash_database(temp_db_path, initialize = True) as hash_db:
         if entries and not flags.pretend_run:
             logger.log_info("Inserting %d hash entries into database..." % len(entries))
             hash_db.set_hashes(entries)
     logger.log_info("Uploading hash database to remote...")
-    return upload_files_to_remote(
-        remote = remote.at(paths.get_filename_directory(remote.path)),
-        local_path = temp_db_path,
-        flags = flags)
+    folder = remote.at(paths.get_filename_directory(remote.path))
+    if not remote.passphrase:
+        return upload_files_to_remote(remote = folder, local_path = temp_db_path, flags = flags)
+    encrypted_path = paths.join_paths(paths.get_filename_directory(temp_db_path), ENCRYPTED_HASH_DATABASE_FILE)
+    if not cryption.encrypt_file(
+        temp_db_path, remote.passphrase, output_file = encrypted_path, flags = flags.having(pretend_run = False)):
+        return False
+    if not upload_files_to_remote(remote = folder, local_path = encrypted_path, flags = flags):
+        return False
+
+    # The plain one from before names every file, so it is deleted rather than recycled
+    if not delete_stored_hash_database(remote, flags):
+        logger.log_warning("Unable to delete the unencrypted hash database from %s" % remote.name)
+    return True
 
 # Hash the files under local_path and merge them into the sidecar database at the local_root remote root;
 # True with nothing uploaded when there are none, False when the database cannot be fetched or stored
@@ -486,7 +524,7 @@ def _list_remote_files_for_sidecar_check(remote, flags = runoptions.CallFlags())
     logger.log_info("Listing remote files...")
     remote_files = synclisting.list_files_with_hashes(
         remote = remote,
-        excludes = [HASH_DATABASE_FILE],
+        excludes = [HASH_DATABASE_FILE, ENCRYPTED_HASH_DATABASE_FILE],
         flags = flags)
     if remote_files is None:
         logger.log_error("Could not list files on %s" % remote.name, quit_program = True)
@@ -516,8 +554,11 @@ def _report_missing_sidecar_files(missing, report_file = None, flags = runoption
         report_file = report_file if report_file else None,
         flags = flags)
 
-# The listed remote files, relative to subpath when given, that the sidecar files do not cover
-def get_files_missing_from_sidecar(remote_files, sidecar_files, subpath):
+# The listed remote files, relative to subpath when given, that the sidecar files do not cover;
+# it knows encrypted files by their real names
+def get_files_missing_from_sidecar(remote_files, sidecar_files, subpath, is_encrypted = False):
+    if is_encrypted:
+        sidecar_files = set(sidecar_files) | {cryption.generate_encrypted_path(path) for path in sidecar_files}
     missing = []
     for rel_path in remote_files:
         full_rel_path = paths.join_paths(subpath, rel_path).replace("\\", "/") if subpath else rel_path
@@ -529,7 +570,7 @@ def get_files_missing_from_sidecar(remote_files, sidecar_files, subpath):
 # no entry in its hash sidecar database; quits when the remote is not configured
 def find_missing_hash_sidecars(locker_type, subpath = "", report_file = None, flags = runoptions.CallFlags()):
     remote_info = lockerinfo.LockerInfo(locker_type)
-    locker_root = sync.Remote(remote_info.get_name(), remote_info.get_type(), remote_info.get_remote_path() or "")
+    locker_root = sync.get_locker_remote(remote_info)
     remote = locker_root
     subpath = subpath or ""
     if subpath:
@@ -542,7 +583,7 @@ def find_missing_hash_sidecars(locker_type, subpath = "", report_file = None, fl
     # Compare the listing against the sidecar, prefixing listed paths with the subpath
     remote_files = _list_remote_files_for_sidecar_check(remote, flags = flags)
     sidecar_files = _list_sidecar_files_for_sidecar_check(locker_root, flags = flags)
-    missing = get_files_missing_from_sidecar(remote_files, sidecar_files, subpath)
+    missing = get_files_missing_from_sidecar(remote_files, sidecar_files, subpath, bool(remote_info.is_encrypted()))
     _report_missing_sidecar_files(missing, report_file = report_file, flags = flags)
 
 ###########################################################
@@ -560,7 +601,7 @@ def get_sidecar_rebuild_target(source_locker, dest_locker, subpath = None):
     source_info = lockerinfo.LockerInfo(source_locker)
     dest_info = lockerinfo.LockerInfo(dest_locker)
     source_root = source_info.get_mount_path()
-    dest_root = sync.Remote(dest_info.get_name(), dest_info.get_type(), dest_info.get_remote_path() or "")
+    dest_root = sync.get_locker_remote(dest_info)
     target = {
         "source_path": source_root,
         "dest_root": dest_root,
@@ -579,12 +620,13 @@ def get_sidecar_rebuild_target(source_locker, dest_locker, subpath = None):
 # Preview lines for a sidecar rebuild: its source and sidecar database, parallelism and
 # the memory it can use, then its excludes and options when set
 def get_sidecar_rebuild_preview(target, hashing, clear = False):
-    db_path = get_hash_database_path(target["dest_root"].path)
+    dest_root = target["dest_root"]
+    database = get_hash_database_locations(dest_root.at(get_hash_database_path(dest_root.path)))[0]
     max_memory_bytes = hashing.parallel_dirs * hashing.parallel_files * config.HASH_CHUNK_SIZE
     max_memory_mb = max_memory_bytes / (1024 * 1024)
     details = [
         "Source: %s" % target["source_path"],
-        "Destination: %s:%s" % (target["dest_root"].name, db_path),
+        "Destination: %s:%s" % (database.name, database.path),
         "Parallel dirs: %d, Parallel files: %d" % (hashing.parallel_dirs, hashing.parallel_files),
         "Max memory usage: %.0f MB (%d × %d × %d MB chunk)" % (
             max_memory_mb, hashing.parallel_dirs, hashing.parallel_files,

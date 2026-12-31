@@ -24,13 +24,17 @@ For each destination it:
 1. Builds an MD5 hash map of the source and of the destination and compares them by
    relative path. Local lockers are hashed on disk; remotes are listed with
    `rclone lsjson --hash`, and SFTP remotes such as Hetzner are read from their
-   `.locker_hashes.db` sidecar instead.
+   hash sidecar instead: `.locker_hashes.db`, or `.locker_hashes.db.enc` when encrypted.
 2. Uploads files missing from the destination or whose hash differs. Plain files go up
    in one `rclone copy --files-from`. For a destination marked `encrypted` in its
    locker settings, files are encrypted into a staging tree in the cache directory and
-   uploaded in batches of about 4 GiB.
+   uploaded in batches of about 4 GiB. An unencrypted copy left under a file's real name
+   then moves to the destination's `.recycle_bin`.
 3. Refreshes the destination's hash sidecar from the local content, once, when the
    source is a local locker and the destination is an SFTP remote.
+4. Lists an encrypted destination and warns about files still stored unencrypted, which
+   the comparison takes for up to date. Once it finds none it waits 30 days before
+   looking again. `--no_encryption_check` skips it.
 
 Each destination's configured `excluded_dirs` are left out of both the comparison and
 the upload. This is the unattended form of `locker_sync_tool`.
@@ -46,6 +50,7 @@ the upload. This is the unattended form of `locker_sync_tool`.
 | `--no_rebuild_sidecars` | Do not refresh the SFTP destinations' hash sidecars after uploading. |
 | `--recycle_orphans` | Move destination files that are missing from the source into the destination's `.recycle_bin`; by default they are kept. |
 | `--skip_cache` | Rebuild every hash map instead of reusing one cached within the last 24 hours. |
+| `--no_encryption_check` | Do not look for files an encrypted destination still stores unencrypted. |
 
 ### Common options
 
@@ -70,10 +75,10 @@ master_backup
 master_backup -p -v
 ```
 
-### Back up to Hetzner only
+### Back up without looking for unencrypted files
 
 ```bash
-master_backup -r Hetzner
+master_backup --no_encryption_check
 ```
 
 ### Also move remote files that no longer exist locally into the recycle bin

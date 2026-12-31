@@ -165,6 +165,24 @@ def test_an_encrypted_batch_stages_under_encrypted_names(remote, cryption, stagi
     assert cryption["removed"] == [cryption["scratch"]]
 
 
+def test_unencrypted_copies_of_an_encrypted_batch_are_recycled(remote, cryption, staging, tmp_path):
+    encrypted_batch(make_locker(tmp_path, {"One.zip": "1", "Games/Two.zip": "2"}), plain("One.zip", "Games/Two.zip"))
+
+    assert remote["calls"][-1]["name"] == "recycle_files_on_remote"
+    assert only(remote, "recycle_files_on_remote")["files_listed"] == "One.zip\nGames/Two.zip"
+
+
+def test_unencrypted_copies_that_cannot_be_recycled_do_not_fail_the_batch(remote, cryption, staging, tmp_path, monkeypatch, caplog):
+    source = make_locker(tmp_path, {"One.zip": "1"})
+    remote["results"]["recycle_files_on_remote"] = False
+    assert encrypted_batch(source, plain("One.zip")) == (["One.zip"], [])
+    assert "Unable to recycle unencrypted copies" in caplog.text
+
+    monkeypatch.setattr(lockerbackend.fileops, "create_temporary_file", lambda **kwargs: (False, None))
+    assert encrypted_batch(source, plain("One.zip")) == (["One.zip"], [])
+    assert "Unable to look for unencrypted copies" in caplog.text
+
+
 def test_a_file_that_fails_to_encrypt_is_left_out(remote, cryption, staging, tmp_path):
     cryption["result"] = False
 

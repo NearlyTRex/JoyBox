@@ -17,12 +17,14 @@ from joybox import strings
 from joybox import logger
 from joybox import paths
 
-# A path on an rclone remote: the remote's name and type, and the path under it
+# A path on an rclone remote: the remote's name and type, and the path under it. The
+# passphrase is an encrypted locker's, which its hash sidecar is encrypted with
 @dataclasses.dataclass(frozen = True)
 class Remote:
     name: str | None
     type: str | config.RemoteType | None
     path: str | None = ""
+    passphrase: str | None = dataclasses.field(default = None, repr = False)
 
     # Another path on the same remote
     def at(self, path):
@@ -40,6 +42,12 @@ class SyncOptions:
     skip_existing: bool = False
     interactive: bool = False
     show_progress: bool = True
+
+# The root of a remote locker
+def get_locker_remote(locker_info):
+    return Remote(
+        locker_info.get_name(), locker_info.get_type(), locker_info.get_remote_path() or "",
+        locker_info.get_passphrase() if locker_info.is_encrypted() else None)
 
 # Check if tool is installed
 def is_tool_installed():

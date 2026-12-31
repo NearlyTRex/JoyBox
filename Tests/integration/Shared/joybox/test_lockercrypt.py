@@ -10,6 +10,7 @@ from joybox import config
 from joybox import cryption
 from joybox import lockercrypt
 from joybox import lockerfiles
+from joybox import masterbackup
 from joybox import rcloneremotes
 from joybox import runoptions
 from joybox import syncremotes
@@ -67,7 +68,13 @@ def write(path, text):
 def stored(root):
     return {
         str(path.relative_to(root)) for path in root.rglob("*")
-        if path.is_file() and path.name != ".locker_hashes.db"}
+        if path.is_file() and path.name != ".locker_hashes.db.enc"}
+
+
+def read_sidecar(root):
+    plain_file = root.parent / "sidecar.db"
+    assert cryption.decrypt_file(str(root / ".locker_hashes.db.enc"), "example", output_file = str(plain_file)) is True
+    return read_database(plain_file)
 
 
 def swap(rel_path, swap_type = None):
@@ -82,7 +89,7 @@ def test_a_folder_is_encrypted_and_decrypted_back_whole(box):
     assert swap("Docs", ENCRYPT) is True
     assert stored(box) == encrypted | {".recycle_bin/" + path for path in FILES if path.startswith("Docs/")} | {
         "Public/shared.txt", ".zfs/snapshot/keys.txt"}
-    assert read_database(box / ".locker_hashes.db")["Docs/keys.txt"]["hash"] == hashlib.md5(b"backup codes").hexdigest()
+    assert read_sidecar(box)["Docs/keys.txt"]["hash"] == hashlib.md5(b"backup codes").hexdigest()
 
     assert swap("Docs/keys.txt") is True
     assert (box / "Docs/keys.txt").read_text() == "backup codes"
@@ -104,6 +111,22 @@ def test_a_file_stored_both_ways_keeps_one_copy_only_when_they_match(box):
     assert swap("Docs/keys.txt", ENCRYPT) is False
     assert (box / "Docs/keys.txt").read_text() == "newer codes"
     assert (box / cryption.generate_encrypted_path("Docs/keys.txt")).exists()
+
+
+def test_a_backup_reads_the_encrypted_sidecar_and_clears_an_outdated_plain_copy(box, tmp_path):
+    write(tmp_path / "local/Docs/keys.txt", "edited codes")
+    write(tmp_path / "local/Docs/new.txt", "new")
+
+    assert masterbackup.run_master_backup(skip_cache = True) is True
+    assert not (box / "Docs/keys.txt").exists()
+    assert (box / ".recycle_bin/Docs/keys.txt").read_text() == "backup codes"
+    assert {cryption.generate_encrypted_path(path) for path in ("Docs/keys.txt", "Docs/new.txt")} <= stored(box)
+    assert not (box / ".locker_hashes.db").exists()
+    assert read_sidecar(box)["Docs/keys.txt"]["hash"] == hashlib.md5(b"edited codes").hexdigest()
+
+    before = sorted((path, path.stat().st_mtime_ns) for path in box.rglob("*"))
+    assert masterbackup.run_master_backup(skip_cache = True) is True
+    assert sorted((path, path.stat().st_mtime_ns) for path in box.rglob("*")) == before
 
 
 def test_the_listing_shows_locker_files_only(box, tmp_path):

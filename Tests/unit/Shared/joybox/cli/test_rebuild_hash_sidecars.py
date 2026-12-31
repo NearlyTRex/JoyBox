@@ -38,6 +38,9 @@ class FakeLockerInfo:
     def get_remote_path(self):
         return FakeLockerInfo.remote_path
 
+    def is_encrypted(self):
+        return False
+
     def get_excluded_dirs(self):
         return FakeLockerInfo.excludes
 

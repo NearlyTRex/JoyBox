@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import lockerfiles
 from joybox import runoptions
 from joybox import system
 from joybox import masterbackup
@@ -28,6 +29,9 @@ def build_parser():
     parser.add_boolean_argument(
         args = ("--skip_cache",),
         description = "Rebuild every hash map instead of reusing one cached within the last 24 hours")
+    parser.add_boolean_argument(
+        args = ("--no_encryption_check",),
+        description = "Do not look for files an encrypted destination still stores unencrypted")
     parser.add_common_arguments()
     return parser
 
@@ -58,6 +62,11 @@ def main():
         recycle_orphans = args.recycle_orphans,
         skip_cache = args.skip_cache,
         flags = runoptions.CallFlags.of(args))
+
+    # Files stored before a destination was encrypted match by hash, so the backup passes over them
+    if not args.no_encryption_check and not args.pretend_run:
+        for locker_type in remote_locker_types:
+            lockerfiles.check_locker_encryption(locker_type, flags = runoptions.CallFlags.of(args))
 
 # Run through the shared error handling
 def run():

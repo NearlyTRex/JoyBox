@@ -18,7 +18,7 @@ see_also = [
     "find_missing_hash_sidecars",
 ]
 notes = [
-    "Listing the whole locker leaves out its recycle bin, hash sidecar and snapshots, and on an encrypted locker `Public` and `Backups`, which hold no locker files. Name one with `--path` to list it.",
+    "Listing the whole locker leaves out its recycle bin, hash sidecar, snapshots, `.ssh` and shell history, and on an encrypted locker `Public` and `Backups`, which hold no locker files. Name one with `--path` to list it.",
     "A file counts as encrypted by its extension; its contents are not checked.",
 ]
 examples = [

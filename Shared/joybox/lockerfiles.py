@@ -8,6 +8,7 @@ import posixpath
 # Local imports
 from joybox import config
 from joybox import cryption
+from joybox import environment
 from joybox import lockerbackend
 from joybox import lockerinfo
 from joybox import lockerrename
@@ -16,6 +17,8 @@ from joybox import logger
 from joybox import paths
 from joybox import reports
 from joybox import runoptions
+from joybox import runtime
+from joybox import serialization
 from joybox import strings
 from joybox import sync
 from joybox import synclisting
@@ -60,10 +63,12 @@ def get_locker_path(rel_path):
         return None
     return "" if normalized == "." else normalized
 
-# The top-level names that hold no locker files: the bin, the hash sidecar, snapshots and,
-# on an encrypted locker, its protected folders
+# The top-level names that hold no locker files: the bin, the hash sidecar, what a Storage Box
+# keeps for itself and, on an encrypted locker, its protected folders
 def get_reserved_names(locker_info):
-    reserved = {lockersync.RECYCLE_FOLDER, synctransfers.HASH_DATABASE_FILE, lockerinfo.SNAPSHOTS_FOLDER}
+    reserved = {
+        lockersync.RECYCLE_FOLDER, synctransfers.HASH_DATABASE_FILE, synctransfers.ENCRYPTED_HASH_DATABASE_FILE,
+        lockerinfo.SNAPSHOTS_FOLDER, lockerinfo.SSH_FOLDER, lockerinfo.SHELL_HISTORY_FILE}
     return reserved | set(lockerinfo.PROTECTED_FOLDERS if locker_info.is_encrypted() else ())
 
 ###########################################################
@@ -199,3 +204,46 @@ def report_locker_files(
     for line in summarize_locker_files(files, rel_path):
         logger.log_info(line)
     return True
+
+###########################################################
+# Checking for unencrypted files
+###########################################################
+
+# Days a locker found fully encrypted goes unchecked, since listing a large one takes a while
+PLAIN_CHECK_DAYS = 30
+
+# Where the time a locker was last found fully encrypted is kept
+def get_plain_check_file(locker_type):
+    return paths.join_paths(environment.get_cache_root_dir(), "%s_encrypted_check.json" % locker_type.lower())
+
+# Whether a locker was found fully encrypted within the last PLAIN_CHECK_DAYS
+def was_recently_encrypted(locker_type):
+    check_file = get_plain_check_file(locker_type)
+    if not paths.is_path_file(check_file):
+        return False
+    age_days = (runtime.get_current_timestamp() - paths.get_file_mod_time(check_file)) / 86400
+    return 0 <= age_days < PLAIN_CHECK_DAYS
+
+# Warn about files an encrypted remote locker still stores unencrypted, which syncs take for up
+# to date; whether there are none
+def check_locker_encryption(locker_type, flags = runoptions.CallFlags()):
+    backend = open_locker(locker_type)
+    if not isinstance(backend, lockerbackend.RemoteBackend) or not backend.locker_info.is_encrypted():
+        return True
+    if was_recently_encrypted(locker_type):
+        return True
+    logger.log_info("Looking for unencrypted files in locker %s, which can take a while..." % locker_type)
+    files = list_tree_files(backend, flags = flags)
+    if files is None:
+        logger.log_warning("Unable to look for unencrypted files in locker %s" % locker_type)
+        return False
+    plain_files = [file for file in files if not file.is_encrypted()]
+    if not plain_files:
+        logger.log_info("Every file in locker %s is encrypted" % locker_type)
+        serialization.write_json_file(get_plain_check_file(locker_type), {"files": len(files)}, flags = flags)
+        return True
+    logger.log_warning("%d files in locker %s are stored unencrypted:" % (len(plain_files), locker_type))
+    for line in summarize_locker_files(plain_files):
+        logger.log_warning(line)
+    logger.log_warning("Encrypt a folder with: locker_crypt_tool -l %s --path <folder> -e" % locker_type)
+    return False

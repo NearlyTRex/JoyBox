@@ -280,7 +280,7 @@ ini_defaults["UserData.HuggingFace"]["huggingface_publishers"] = "unsloth,ggml-o
 
 # UserData.Anthropic
 ini_defaults["UserData.Anthropic"] = {}
-ini_defaults["UserData.Anthropic"]["anthropic_api_key"] = get_secret_reference("UserData.Anthropic", "anthropic_api_key")
+ini_defaults["UserData.Anthropic"]["anthropic_api_key"] = ""
 
 # UserData.Audible
 ini_defaults["UserData.Audible"] = {}

@@ -12,8 +12,14 @@ SERVER_BACKUPS_FOLDER = "Backups"
 # Where a Storage Box shows its snapshots, each a read-only copy of the whole locker
 SNAPSHOTS_FOLDER = ".zfs"
 
+# Holds the SSH keys allowed to log in to a Storage Box; encrypting it would lock them out
+SSH_FOLDER = ".ssh"
+
+# The Storage Box's own record of commands run in its shell
+SHELL_HISTORY_FILE = ".hsh_history"
+
 # The folders of an encrypted locker that hold no locker files
-PROTECTED_FOLDERS = (PUBLIC_FOLDER, SERVER_BACKUPS_FOLDER, SNAPSHOTS_FOLDER)
+PROTECTED_FOLDERS = (PUBLIC_FOLDER, SERVER_BACKUPS_FOLDER, SNAPSHOTS_FOLDER, SSH_FOLDER)
 
 # Locker info
 class LockerInfo:
