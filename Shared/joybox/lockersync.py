@@ -231,9 +231,11 @@ def build_sync_actions(
             "src_data": primary_data
         })
 
-    # Files only on the secondary are orphans
+    # Files only on the secondary are orphans. An entry under the encrypted name of a file the
+    # primary has is that file, so recycling it would bin the only copy
+    stored_paths = {cryption.generate_encrypted_path(rel_path) for rel_path in primary_hashes} if secondary_encrypted else set()
     for orphan_path, orphan_data in secondary_hashes.items():
-        if orphan_path in primary_hashes or is_skipped_sync_path(orphan_path, exclude_write_paths):
+        if orphan_path in primary_hashes or orphan_path in stored_paths or is_skipped_sync_path(orphan_path, exclude_write_paths):
             continue
         actions.append({
             "type": config.SyncActionType.RECYCLE,

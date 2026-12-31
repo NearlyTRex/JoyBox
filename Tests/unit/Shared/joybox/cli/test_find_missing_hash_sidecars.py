@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
+from joybox import cryption
 from joybox import synclisting
 from joybox import syncremotes
 from joybox import synctransfers
@@ -20,6 +21,8 @@ from joybox.cli import find_missing_hash_sidecars
 
 class FakeLockerInfo:
 
+    encrypted = False
+
     def __init__(self, locker_type = None):
         pass
 
@@ -31,6 +34,12 @@ class FakeLockerInfo:
 
     def get_remote_path(self):
         return "/Locker"
+
+    def is_encrypted(self):
+        return self.encrypted
+
+    def get_passphrase(self):
+        return "example"
 
 
 @pytest.fixture
@@ -54,6 +63,17 @@ def test_files_without_a_sidecar_entry_are_reported(tool):
     tool.run()
 
     assert tool.reported == ["New.zip"]
+
+
+def test_an_encrypted_file_is_matched_by_the_real_name_the_sidecar_has(tool, monkeypatch):
+    monkeypatch.setattr(FakeLockerInfo, "encrypted", True)
+    known, unknown = cryption.generate_encrypted_path("Roms/Game.zip"), cryption.generate_encrypted_path("Roms/New.zip")
+    tool.remote = {known: {}, unknown: {}}
+    tool.sidecar = {"Roms/Game.zip": {}}
+
+    tool.run()
+
+    assert tool.reported == [unknown]
 
 
 def test_a_failed_remote_listing_exits_with_an_error(tool):

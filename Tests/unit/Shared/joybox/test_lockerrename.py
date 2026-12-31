@@ -197,7 +197,7 @@ def test_a_file_on_an_encrypted_remote_moves_under_its_encrypted_names(lockers, 
 
     assert lockerrename.rename_in_locker(REMOTE, "Documents/old.pdf", "Documents/new.pdf") is True
     assert encrypted.moves == [("/Locker/" + old_stored, "/Locker/" + new_stored, False)]
-    assert encrypted.sidecar_renames == [("/Locker", old_stored, new_stored)]
+    assert encrypted.sidecar_renames == [("/Locker", "Documents/old.pdf", "Documents/new.pdf")]
 
 
 def test_a_folder_on_an_encrypted_remote_keeps_its_plain_names(lockers, monkeypatch, isolated_settings):

@@ -119,6 +119,9 @@ class BackendLockerInfo:
     def get_remote_path(self):
         return "/Locker"
 
+    def is_encrypted(self):
+        return False
+
 
 class FakeLocalLocker(RecordingMixin, lockerbackend.LocalBackend):
 
@@ -156,7 +159,7 @@ class FakeLockerInfo:
         return self.passphrase
 
     def get_protected_dirs(self):
-        return ["/Public/**", "/Backups/**", "/.zfs/**"] if self.encrypted else []
+        return ["/Public/**", "/Backups/**", "/.zfs/**", "/.ssh/**"] if self.encrypted else []
 
     def get_excluded_dirs(self):
         return self.excluded_dirs + self.get_protected_dirs()

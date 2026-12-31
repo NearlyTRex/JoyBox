@@ -168,7 +168,7 @@ def test_an_encrypted_locker_always_protects_what_is_not_locker_files(remote_loc
     isolated_settings.set_value("UserData.Share", "locker_hetzner_encrypted", "True")
     isolated_settings.set_value("UserData.Share", "locker_hetzner_excluded_dirs", "one")
 
-    assert build(config.LockerType.HETZNER).get_excluded_dirs() == ["one", "/Public/**", "/Backups/**", "/.zfs/**"]
+    assert build(config.LockerType.HETZNER).get_excluded_dirs() == ["one", "/Public/**", "/Backups/**", "/.zfs/**", "/.ssh/**"]
 
 
 def test_a_plain_locker_has_nothing_protected(local_locker):

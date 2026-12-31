@@ -85,14 +85,15 @@ def _move_locker_path(backend, stored_src, stored_dest, flags):
         dest = dest_full_path,
         flags = flags)
 
-# Rename the entries a remote locker's hash sidecar keeps for the moved path
-def _rename_sidecar_entries(backend, stored_src, stored_dest, flags):
+# Rename the entries a remote locker's hash sidecar keeps for the moved path, which it knows by
+# real name even on an encrypted locker
+def _rename_sidecar_entries(backend, src, dest, flags):
     if not isinstance(backend, lockerbackend.RemoteBackend):
         return True
     return synctransfers.rename_hash_sidecar_entries(
         remote = backend.remote,
-        src_subpath = stored_src,
-        dest_subpath = stored_dest,
+        src_subpath = src,
+        dest_subpath = dest,
         flags = flags)
 
 # Rename src to dest in one locker and its sidecar. A locker without src that already has
@@ -121,7 +122,7 @@ def rename_in_locker(locker_type, src, dest, flags = runoptions.CallFlags()):
             return False
     else:
         logger.log_info("Locker %s already has '%s'" % (locker_type, dest))
-    return _rename_sidecar_entries(backend, stored_src, stored_dest, flags)
+    return _rename_sidecar_entries(backend, src, dest, flags)
 
 # The lockers a rename covers: every configured one for ALL, else the one given
 def get_lockers_to_rename(locker_type):

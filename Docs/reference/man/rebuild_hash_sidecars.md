@@ -15,8 +15,9 @@ rebuild_hash_sidecars [options]
 ## Description
 
 The hash sidecar is a SQLite database, `.locker_hashes.db`, at the root of a remote
-locker. It records the path, MD5, size and modification time of each file as it is on
-the local side (before any encryption). Remotes that cannot hash files themselves,
+locker. An encrypted locker stores it encrypted, as `.locker_hashes.db.enc`. It records
+the path, MD5, size and modification time of each file as it is on the local side
+(before any encryption). Remotes that cannot hash files themselves,
 such as the SFTP-based Hetzner locker, rely on it: `locker_sync_tool` and
 `master_backup` read it instead of asking the remote, so it has to be current for
 their comparisons to be right.

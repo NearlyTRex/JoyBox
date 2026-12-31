@@ -21,6 +21,9 @@ def tool(monkeypatch, isolated_settings):
     harness.backups = []
     monkeypatch.setattr(master_backup.masterbackup, "run_master_backup",
                         lambda **kwargs: harness.backups.append(kwargs["remote_locker_types"]) or True)
+    harness.checked = []
+    monkeypatch.setattr(master_backup.lockerfiles, "check_locker_encryption",
+                        lambda locker_type, flags: harness.checked.append(locker_type))
     return harness
 
 
@@ -28,6 +31,15 @@ def test_known_destinations_are_backed_up(tool):
     tool.run("--no-preview", "-r", "Hetzner, External,")
 
     assert tool.backups == [[config.LockerType.HETZNER, config.LockerType.EXTERNAL]]
+
+
+def test_each_destination_is_checked_for_unencrypted_files_unless_told_not_to(tool):
+    tool.run("--no-preview", "-r", "Hetzner,External", "--no_encryption_check")
+    tool.run("--no-preview", "-r", "Hetzner,External", "-p")
+    assert tool.checked == []
+
+    tool.run("--no-preview", "-r", "Hetzner,External")
+    assert tool.checked == [config.LockerType.HETZNER, config.LockerType.EXTERNAL]
 
 
 def test_an_unknown_destination_stops_the_run(tool):

@@ -110,7 +110,8 @@ def test_a_remote_without_a_sidecar_is_not_downloaded_from(remote, temp_dirs):
 # Clearing the sidecar
 ###########################################################
 
-def test_clearing_the_sidecar_deletes_only_the_database(monkeypatch):
+def test_clearing_the_sidecar_deletes_only_the_database(remote, monkeypatch):
+    make_database(remote.store, [])
     deleted = []
     monkeypatch.setattr(
         sync, "delete_file_on_remote", lambda **kwargs: deleted.append(kwargs) or True)
@@ -118,6 +119,12 @@ def test_clearing_the_sidecar_deletes_only_the_database(monkeypatch):
     assert synctransfers.clear_hash_sidecar_files(LOCATION, flags = runoptions.CallFlags(pretend_run = True)) is True
     assert deleted[0]["remote"].path == synctransfers.get_hash_database_path(REMOTE_PATH)
     assert deleted[0]["flags"].pretend_run is True
+
+
+def test_clearing_a_missing_sidecar_is_not_a_failure(remote, monkeypatch):
+    monkeypatch.setattr(sync, "delete_file_on_remote", lambda **kwargs: pytest.fail("deleted a missing database"))
+
+    assert synctransfers.clear_hash_sidecar_files(LOCATION) is True
 
 
 def test_clearing_a_subpath_keeps_the_entries_outside_it(remote, temp_dirs, monkeypatch):

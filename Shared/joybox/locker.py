@@ -512,7 +512,7 @@ def get_remote_action_target(action, locker_type, excludes = ""):
         logger.log_error("Locker '%s' is not a remote locker" % locker_type, quit_program = True)
     _check_encryption_for_action(action, locker_type, locker_info)
     target = {
-        "remote": sync.Remote(locker_info.get_name(), locker_info.get_type(), locker_info.get_remote_path()),
+        "remote": sync.get_locker_remote(locker_info),
         "local_path": lockerinfo.LockerInfo(config.LockerType.LOCAL).get_mount_path(),
         "mount_path": locker_info.get_mount_path(),
         "mount_flags": locker_info.get_mount_flags()}

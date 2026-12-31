@@ -45,13 +45,13 @@ def configure_lockers(settings, tmp_path):
 # gpg stand-in: an encrypted file is its real name, a newline and the content
 def install_fake_gpg(monkeypatch):
     def encrypt(src, passphrase, output_file = None, delete_original = False, real_name = None, flags = None):
-        with open(src, encoding = "utf-8") as plain, open(output_file, "w", encoding = "utf-8") as encrypted:
-            encrypted.write((real_name or os.path.basename(src)) + "\n" + plain.read())
+        with open(src, "rb") as plain, open(output_file, "wb") as encrypted:
+            encrypted.write((real_name or os.path.basename(src)).encode() + b"\n" + plain.read())
         return True
 
     def decrypt(src, passphrase, output_file = None, delete_original = False, flags = None):
-        with open(src, encoding = "utf-8") as encrypted, open(output_file, "w", encoding = "utf-8") as plain:
-            plain.write(encrypted.read().split("\n", 1)[1])
+        with open(src, "rb") as encrypted, open(output_file, "wb") as plain:
+            plain.write(encrypted.read().split(b"\n", 1)[1])
         return True
 
     def read_name(src, passphrase, flags = None):

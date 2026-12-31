@@ -831,4 +831,4 @@ def test_those_actions_still_run_on_a_plain_locker(lockers, tmp_path, action):
 def test_protected_folders_are_excluded_whatever_is_asked(encrypted_locker, excludes, expected):
     target = locker.get_remote_action_target(config.RemoteActionType.LIST, REMOTE, excludes)
 
-    assert target["excludes"] == expected + ["/Public/**", "/Backups/**", "/.zfs/**"]
+    assert target["excludes"] == expected + ["/Public/**", "/Backups/**", "/.zfs/**", "/.ssh/**"]

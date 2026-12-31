@@ -16,7 +16,8 @@ find_missing_hash_sidecars [options]
 
 Lists every file on the remote locker (or under `--path`) with rclone, reads the
 `.locker_hashes.db` sidecar from the locker root, and reports each remote file whose
-path relative to the locker root has no entry in it. The sidecar database itself is
+path relative to the locker root has no entry in it. On an encrypted locker each file is
+matched by its encrypted name. The sidecar database itself is
 left out of the listing.
 
 This matters for remotes that cannot hash files themselves, such as the SFTP-based

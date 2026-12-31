@@ -397,8 +397,7 @@ class LocalBackend(LockerBackend):
 class RemoteBackend(LockerBackend):
     def __init__(self, locker_info):
         super().__init__(locker_info)
-        self.remote = sync.Remote(
-            locker_info.get_name(), locker_info.get_type(), locker_info.get_remote_path() or "")
+        self.remote = sync.get_locker_remote(locker_info)
 
     # The rclone connection path of the locker's remote path
     def get_root_path(self):
@@ -575,8 +574,25 @@ class RemoteBackend(LockerBackend):
                 update_sidecar = False,
                 options = sync.SyncOptions(show_progress = show_progress),
                 flags = flags):
+                self.recycle_plain_copies(staged, flags = flags)
                 return staged, failed
             return [], failed + staged
+
+    # Recycle any unencrypted copies left under the real names of files just uploaded encrypted,
+    # which would otherwise stay beside them out of date
+    def recycle_plain_copies(self, rel_paths, flags = runoptions.CallFlags()):
+        files_from_ok, files_from = fileops.create_temporary_file(suffix = ".txt")
+        if not files_from_ok:
+            logger.log_warning("Unable to look for unencrypted copies on %s" % self.remote.name)
+            return
+        try:
+            if not serialization.write_text_file(files_from, "\n".join(rel_paths)) or not sync.recycle_files_on_remote(
+                remote = self.remote,
+                files_from = files_from,
+                flags = flags.having(exit_on_failure = False)):
+                logger.log_warning("Unable to recycle unencrypted copies on %s" % self.remote.name)
+        finally:
+            fileops.remove_file(files_from, flags = runoptions.CallFlags())
 
     # Rebuild the remote's hash sidecar from the plaintext local copy, optionally clearing it first; False when the clear fails
     def update_sidecar_from_local(
@@ -588,14 +604,9 @@ class RemoteBackend(LockerBackend):
 
         # Optionally clear the existing sidecar first (one-time purge of stale entries).
         # Rebuilding on top of a sidecar that could not be cleared would keep the stale ones.
-        if clear_first:
-            db_path = synctransfers.get_hash_database_path(self.remote.path or "")
-            if sync.does_file_exist(self.remote.at(db_path), flags = flags):
-                if not synctransfers.clear_hash_sidecar_files(
-                    remote = self.remote,
-                    flags = flags):
-                    logger.log_error("Failed to clear the hash sidecar on %s" % self.remote.name)
-                    return False
+        if clear_first and not synctransfers.clear_hash_sidecar_files(remote = self.remote, flags = flags):
+            logger.log_error("Failed to clear the hash sidecar on %s" % self.remote.name)
+            return False
 
         # Rebuild the sidecar from authoritative local (plaintext) content
         return synctransfers.upload_hash_sidecar_files(

@@ -51,7 +51,8 @@ def swap(rel_path, swap_type = None, locker_type = HETZNER, **flags):
 # Planning
 ###########################################################
 
-@pytest.mark.parametrize("rel_path", ["", "../x", "Public", "Backups/a.age", ".zfs/snapshot", ".recycle_bin/a", ".locker_hashes.db"])
+@pytest.mark.parametrize("rel_path", ["", "../x", "Public", "Backups/a.age", ".zfs/snapshot", ".recycle_bin/a", ".locker_hashes.db", ".locker_hashes.db.enc",
+    ".ssh", ".ssh/authorized_keys"])
 def test_the_root_and_what_is_not_locker_files_cannot_be_swapped(box, caplog, rel_path):
     assert plan(rel_path, ENCRYPT) is None
     assert box.steps == []

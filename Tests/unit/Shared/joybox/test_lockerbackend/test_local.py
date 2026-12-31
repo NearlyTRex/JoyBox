@@ -49,6 +49,9 @@ class FakeLockerInfo:
     def get_remote_path(self):
         return "locker"
 
+    def is_encrypted(self):
+        return False
+
 
 @pytest.fixture
 def locker(tmp_path):

@@ -2,7 +2,7 @@
 import pytest
 
 # Local imports
-from joybox import config, lockersync
+from joybox import config, cryption, lockersync
 from lockersync_helpers import FakeLockerInfo, entry
 
 
@@ -216,6 +216,16 @@ def test_a_file_only_on_the_secondary_is_recycled():
 
     assert types_of(actions) == [config.SyncActionType.RECYCLE]
     assert actions[0]["path"] == "Old.zip"
+
+
+def test_an_entry_under_a_files_encrypted_name_is_not_an_orphan():
+    # A single upload records the stored name; recycling it would bin the only copy.
+    secondary = {cryption.generate_encrypted_path(path): entry("eeee") for path in ("Docs/Kept.zip", "Docs/Gone.zip")}
+
+    actions = actions_for({"Docs/Kept.zip": entry()}, secondary, secondary_encrypted = True)
+
+    assert [action["path"] for action in actions if action["type"] == config.SyncActionType.RECYCLE] == [
+        cryption.generate_encrypted_path("Docs/Gone.zip")]
 
 
 def test_a_recycled_file_carries_the_data_it_was_found_with():
