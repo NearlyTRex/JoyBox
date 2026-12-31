@@ -1,5 +1,6 @@
 # Agent definitions: what each agent is for, the tools it may use and the limits
-# on them, read from agentdata/<name>.toml and checked before anything runs.
+# on them, read from agentdata/<name>.toml and checked before anything runs. What several
+# of them use is in agentparts/.
 
 # Imports
 import dataclasses
@@ -87,13 +88,40 @@ class AgentSpec:
     def get_tool(self, name):
         return next((tool for tool in self.tools if tool.name == name), None)
 
+# Parameter and tool tables that definitions take by name instead of repeating them
+@dataclasses.dataclass(frozen = True)
+class SharedParts:
+    params: dict = dataclasses.field(default_factory = dict)
+    tools: dict = dataclasses.field(default_factory = dict)
+
+# A request the model is tested with but never shown, and the agent and tool it should lead to;
+# no agent when none suits it, and no tool when several would do
+@dataclasses.dataclass(frozen = True)
+class UnseenRequest:
+    request: str
+    agent: str = ""
+    tool: str = ""
+
 ###########################################################
 # Reading
 ###########################################################
 
+# A folder of the joybox package
+def _get_package_dir(name):
+    return paths.join_paths(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name)
+
 # The folder holding the agent definitions, one <name>.toml per agent
 def get_definitions_dir():
-    return paths.join_paths(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agentdata")
+    return _get_package_dir("agentdata")
+
+# One of the files in agentparts/, stopping the program when it cannot be read
+def _read_parts_file(name):
+    return serialization.read_toml_file(
+        paths.join_paths(_get_package_dir("agentparts"), name + ".toml"), flags = runoptions.CallFlags(exit_on_failure = True))
+
+# The parameters and tools definitions share
+def load_shared_parts():
+    return SharedParts(params = _read_parts_file("params"), tools = _read_parts_file("tools"))
 
 # The names a definition can offer as choices without listing them, by the word it uses
 def get_named_values(name):
@@ -118,9 +146,19 @@ def _build(spec_class, where, data):
     except TypeError as e:
         raise DefinitionError("%s: %s" % (where, e)) from e
 
+# A parameter's table with the shared one it uses filled in; its own settings win
+def _fill_in_param(where, data, shared):
+    if isinstance(data, str):
+        data = {"use": data}
+    if "use" not in data:
+        return data
+    if data["use"] not in shared.params:
+        raise DefinitionError("%s: there is no shared parameter %s" % (where, data["use"]))
+    return {**shared.params[data["use"]], **{key: value for key, value in data.items() if key != "use"}}
+
 # A tool's parameter from its table, its choices looked up when they are named rather than listed
-def _read_param(where, name, data):
-    data = {"name": name, **data}
+def _read_param(where, name, data, shared):
+    data = {"name": name, **_fill_in_param(where, data, shared)}
     if isinstance(data.get("values"), str):
         data["values"] = list(get_named_values(data["values"]))
     param = _build(ParamSpec, where, data)
@@ -131,8 +169,8 @@ def _read_param(where, name, data):
     return param
 
 # A tool from its table, holding it to a JoyBox command or a function and to sites agents may use
-def _read_tool(where, name, data):
-    params = tuple(_read_param("%s.%s" % (where, key), key, value) for key, value in data.get("params", {}).items())
+def _read_tool(where, name, data, shared):
+    params = tuple(_read_param("%s.%s" % (where, key), key, value, shared) for key, value in data.get("params", {}).items())
     tool = _build(ToolSpec, where, {**data, "name": name, "params": params})
     if bool(tool.command) == bool(tool.function):
         raise DefinitionError("%s: give either a command or a function" % where)
@@ -153,9 +191,24 @@ def is_joybox_command(name):
 def is_blocked_site(site):
     return any(site == blocked or site.endswith("." + blocked) for blocked in BLOCKED_SITES)
 
+# The tables of an agent's tools: the shared ones it uses, then its own
+def _get_tool_tables(name, data, shared):
+    tables = {}
+    for used in data.get("use_tools", []):
+        if used not in shared.tools:
+            raise DefinitionError("%s: there is no shared tool %s" % (name, used))
+        tables[used] = shared.tools[used]
+    own = data.get("tools", {})
+    repeated = sorted(set(tables) & set(own))
+    if repeated:
+        raise DefinitionError("%s: %s is a shared tool too" % (name, ", ".join(repeated)))
+    return {**tables, **own}
+
 # An agent from its definition's data; DefinitionError when anything in it is wrong
-def read_agent(name, data):
-    agent_tools = tuple(_read_tool("%s.%s" % (name, key), key, value) for key, value in data.get("tools", {}).items())
+def read_agent(name, data, shared = SharedParts()):
+    tables = _get_tool_tables(name, data, shared)
+    data = {key: value for key, value in data.items() if key != "use_tools"}
+    agent_tools = tuple(_read_tool("%s.%s" % (name, key), key, value, shared) for key, value in tables.items())
     if not agent_tools:
         raise DefinitionError("%s: an agent needs at least one tool" % name)
     samples = tuple(_build(SampleRequest, "%s sample" % name, sample) for sample in data.get("samples", []))
@@ -168,7 +221,19 @@ def read_agent(name, data):
 # Every agent, by name, from the definition files
 def load_agents():
     agents = {}
+    shared = load_shared_parts()
     for path in sorted(paths.build_file_list_by_extensions(get_definitions_dir(), extensions = [".toml"])):
         name = paths.get_filename_basename(path)
-        agents[name] = read_agent(name, serialization.read_toml_file(path, flags = runoptions.CallFlags(exit_on_failure = True)))
+        agents[name] = read_agent(name, serialization.read_toml_file(path, flags = runoptions.CallFlags(exit_on_failure = True)), shared)
     return agents
+
+# The requests that test the agents without being shown to the model; DefinitionError when one
+# expects an agent or tool there is not
+def load_unseen_requests(agents):
+    unseen = [_build(UnseenRequest, "unseen request", data) for data in _read_parts_file("unseen").get("requests", [])]
+    for expected in unseen:
+        if expected.agent and expected.agent not in agents:
+            raise DefinitionError('"%s" expects the unknown agent %s' % (expected.request, expected.agent))
+        if expected.tool and not (expected.agent and agents[expected.agent].get_tool(expected.tool)):
+            raise DefinitionError('"%s" expects the unknown tool %s' % (expected.request, expected.tool))
+    return unseen

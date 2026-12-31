@@ -125,8 +125,9 @@ where = ["Shared"]
 include = ["joybox*"]
 
 [tool.setuptools.package-data]
-# Each tool's and emulator's program.toml and config-file templates, and each command's help text
-"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml"]
+# Each tool's and emulator's program.toml and config-file templates, each command's help text,
+# and the agents
+"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml", "agentparts/*.toml"]
 
 [tool.coverage.run]
 branch = true

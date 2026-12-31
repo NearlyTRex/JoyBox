@@ -13,56 +13,28 @@ description = "Count the games missing one kind of media on every platform"
 function = "count_missing_media"
 changes = false
 
-[tools.count_missing_media.params.asset]
-kind = "choice"
-description = "Kind of media; a trailer or gameplay clip is Video, a cover is BoxFront"
-values = "assets"
-required = true
+[tools.count_missing_media.params]
+asset = "asset"
 
 [tools.list_missing_media]
 description = "List the games on one platform missing one kind of media"
 function = "list_missing_media"
 changes = false
 
-[tools.list_missing_media.params.asset]
-kind = "choice"
-description = "Kind of media; a trailer or gameplay clip is Video, a cover is BoxFront"
-values = "assets"
-required = true
-
-[tools.list_missing_media.params.platform]
-kind = "choice"
-description = "Platform or store of the games"
-values = "platforms"
-required = true
+[tools.list_missing_media.params]
+asset = "asset"
+platform = "platform"
 
 [tools.fetch_missing_media]
 description = "Search for missing media for games on one platform, show the choices and save the one the person picks"
 function = "fetch_missing_media"
 sites = ["www.youtube.com", "store.steampowered.com", "www.steamgriddb.com"]
 
-[tools.fetch_missing_media.params.asset]
-kind = "choice"
-description = "Kind of media; only these can be searched for"
-values = ["Video", "BoxFront"]
-required = true
-
-[tools.fetch_missing_media.params.platform]
-kind = "choice"
-description = "Platform or store of the games"
-values = "platforms"
-required = true
-
-[tools.fetch_missing_media.params.game]
-kind = "text"
-description = "Part of one game's name, only when the person named a game"
-when_omitted = "any game missing it"
-
-[tools.fetch_missing_media.params.count]
-kind = "number"
-description = "How many games to do; always set it when the person says a number, such as 3 games"
-maximum = 20
-when_omitted = "5 games"
+[tools.fetch_missing_media.params]
+asset = { use = "asset", description = "Kind of media; only these can be searched for", values = ["Video", "BoxFront"] }
+platform = "platform"
+game = { kind = "text", description = "Part of one game's name, only when the person named a game", when_omitted = "any game missing it" }
+count = { kind = "number", description = "How many games to do; always set it when the person says a number, such as 3 games", maximum = 20, when_omitted = "5 games" }
 
 [[samples]]
 request = "find videos for my missing switch games"

@@ -2,8 +2,9 @@
 import pytest
 
 # Local imports
-from joybox import config, cryption, lockerchange, lockerindex, runoptions
-from joybox.agents import calls, functions, limits, locker
+from agent_helpers import call, preview
+from joybox import config, cryption, lockerchange, lockerindex
+from joybox.agents import calls, locker
 from locker_helpers import configure_lockers, write
 
 
@@ -29,19 +30,6 @@ def root(isolated_settings, tmp_path, monkeypatch):
     monkeypatch.setattr(lockerindex.lockersync, "read_saved_hash_map", lambda locker_type: {REMOTE_ONLY: {"size": 50}})
     monkeypatch.setattr(locker.locker, "get_configured_lockers", lambda: [LOCAL])
     return tmp_path / "local"
-
-
-@pytest.fixture
-def context(root):
-    return functions.ToolContext(sites = (), limiter = limits.SiteLimiter(1), flags = runoptions.CallFlags())
-
-
-def call(context, function, **arguments):
-    return functions.call_function(function, context, arguments)
-
-
-def preview(context, function, **arguments):
-    return functions.preview_function(function, context, arguments)
 
 
 ###########################################################
@@ -101,6 +89,26 @@ def test_spare_copies_are_listed_without_the_one_to_keep(context, root):
 
     assert text.splitlines() == [
         "1 spare copy in Photos, 7 B in all", "  1. Photos/Backup/copy of a.jpg  7 B", "  keeping Photos/a.jpg"]
+
+
+@pytest.mark.parametrize("arguments, lines", [
+    ({"by": "year", "words": "taxes"}, [
+        "2 files for 'taxes' in the locker, from 2 years", "  2023: 1 file, 30 B", "  2024: 1 file, 20 B"]),
+    ({"by": "year", "kind": "document", "folder": "Documents"}, [
+        "4 document files in Documents, from 2 years", "  2023: 1 file, 30 B", "  2024: 1 file, 20 B", "  no year in the path: 2 files, 55 B"]),
+    ({"by": "kind", "folder": "Photos"}, ["1 file in Photos, from 1 kind", "  photo: 1 file, 7 B"]),
+])
+def test_files_are_counted_in_groups(context, arguments, lines):
+    assert call(context, "count_files", **arguments) == (True, "\n".join(lines))
+
+
+def test_a_long_count_is_cut_short_and_keeps_the_last_list(context, monkeypatch):
+    monkeypatch.setattr(locker, "MAX_COUNTED_GROUPS", 1)
+    call(context, "find_files", words = "notes")
+    _, text = call(context, "count_files", by = "folder")
+
+    assert text.splitlines()[1:] == ["  Documents: 2 files, 55 B", "  ... and 4 more"]
+    assert len(locker.get_workspace(context).items) == 1
 
 
 def test_the_backup_check_lists_what_is_waiting(context, monkeypatch):

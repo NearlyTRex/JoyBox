@@ -1,34 +1,29 @@
-# Finding, tidying and backing up the files in the lockers
+# Finding, opening and tidying the files in the lockers
 
-description = "Looks after files and folders in the lockers: finds documents, photos, music and other files, shows what takes up space, finds duplicates, moves, renames or gets rid of files, encrypts folders and runs or checks backups."
+description = "The person's own files: any paperwork such as taxes or insurance, records, photos, music or other things they have saved. Finds, counts, opens, copies, moves, renames and gets rid of them, shows what takes up space, and puts decrypted copies in the public folder."
 guidelines = [
-    "Files are named by their number in the last list. To change files the person describes, first use find_files, then the tool that changes them.",
+    "Files are named by their number in the last list. For files the person describes, first use find_files, then the tool that opens, copies or changes them.",
+    "How many and which years are answered with count_files. Where, find, show and do I have are answered with find_files.",
     "Search with the one to three most telling words, such as a name or a year, not the whole sentence.",
     "Delete, remove, trash and get rid of all mean recycle_files. Choose only the numbers that fit what the person asked for.",
+    "To decrypt or unencrypt a file, or put it in Public, first use find_files, then publish_files. Only Public holds unencrypted files.",
     "Never ask whether to go ahead with a change: the person always sees it and says yes or no before it happens.",
     "After a search or list that answers the question, use done. Change files only when the person asked for that.",
 ]
 max_steps = 8
+use_tools = ["find_files", "restore_files"]
 
-[tools.find_files]
-description = "Find files and folders by words in their name or path"
-function = "find_files"
+[tools.count_files]
+description = "Answer how many files there are, or which years they are from, with totals by year, folder or kind; does not say where they are"
+function = "count_files"
 changes = false
 max_calls = 6
 
-[tools.find_files.params.words]
-kind = "text"
-description = "The most telling words, separated by spaces"
-required = true
-
-[tools.find_files.params.folder]
-kind = "text"
-description = "Folder to look in, only when the person named one"
-
-[tools.find_files.params.kind]
-kind = "choice"
-description = "Kind of file, only when the person named one"
-values = ["photo", "video", "music", "document"]
+[tools.count_files.params]
+by = { kind = "choice", description = "What to count by; year for questions about years", values = ["year", "folder", "kind"], required = true }
+words = { kind = "text", description = "Words in the files' names or paths, only when the person said what they are about", when_omitted = "every file" }
+folder = "folder"
+kind = "file_kind"
 
 [tools.show_folder]
 description = "List what is in a folder with sizes, largest first; shows what takes up space"
@@ -36,61 +31,84 @@ function = "show_folder"
 changes = false
 max_calls = 6
 
-[tools.show_folder.params.folder]
-kind = "text"
-description = "Folder to list"
-when_omitted = "the whole locker"
+[tools.show_folder.params]
+folder = { use = "folder", description = "Folder to list" }
 
 [tools.list_largest_files]
 description = "List the largest single files"
 function = "list_largest_files"
 changes = false
 
-[tools.list_largest_files.params.folder]
-kind = "text"
-description = "Folder to look in, only when the person named one"
-when_omitted = "the whole locker"
-
-[tools.list_largest_files.params.count]
-kind = "number"
-description = "How many to list, only when the person says a number"
-maximum = 100
-when_omitted = "20 files"
+[tools.list_largest_files.params]
+folder = "folder"
+count = { kind = "number", description = "How many to list, only when the person says a number", maximum = 100, when_omitted = "20 files" }
 
 [tools.find_duplicates]
 description = "Find files stored more than once and list the spare copies"
 function = "find_duplicates"
 changes = false
 
-[tools.find_duplicates.params.folder]
-kind = "text"
-description = "Folder to look in, only when the person named one"
-when_omitted = "the whole locker"
+[tools.find_duplicates.params]
+folder = "folder"
 
-[tools.check_backup]
-description = "Check which files are not backed up yet"
-function = "check_backup"
+[tools.open_items]
+description = "Open files or folders from the last list with their usual application"
+function = "open_items"
 changes = false
-max_calls = 1
 
-[tools.list_missing_files]
-description = "List files that are only in the remote locker and not on this computer"
-function = "list_missing_files"
+[tools.open_items.params]
+items = "items"
+
+[tools.show_in_file_manager]
+description = "Open the file manager or file explorer where files or folders from the last list are"
+function = "show_in_file_manager"
 changes = false
+
+[tools.show_in_file_manager.params]
+items = "items"
+
+[tools.show_details]
+description = "Show the size, date, full path and backup state of files from the last list"
+function = "show_details"
+changes = false
+
+[tools.show_details.params]
+items = "items"
+
+[tools.list_recent_files]
+description = "List the newest files, the last ones changed or added"
+function = "list_recent_files"
+changes = false
+
+[tools.list_recent_files.params]
+folder = "folder"
+kind = "file_kind"
+count = { kind = "number", description = "How many to list, only when the person says a number", maximum = 100, when_omitted = "20 files" }
+
+[tools.copy_out]
+description = "Copy files or folders from the last list to the Desktop or Downloads, keeping the originals"
+function = "copy_out"
+
+[tools.copy_out.params]
+items = "items"
+to = { kind = "choice", description = "Where to", values = ["Desktop", "Downloads"], when_omitted = "Downloads" }
+
+[tools.zip_items]
+description = "Zip files or folders from the last list into one file, such as to send them"
+function = "zip_items"
+
+[tools.zip_items.params]
+items = "items"
+name = { kind = "text", description = "A short name for the zip file", required = true }
+to = { kind = "choice", description = "Where to", values = ["Desktop", "Downloads"], when_omitted = "Downloads" }
 
 [tools.move_files]
 description = "Move files or folders from the last list into a folder, in every locker"
 function = "move_files"
 
-[tools.move_files.params.items]
-kind = "text"
-description = "Numbers from the last list, such as 2 or 1,3-5, or all"
-required = true
-
-[tools.move_files.params.folder]
-kind = "text"
-description = "Folder to move them into, by its path, such as Documents/Taxes"
-required = true
+[tools.move_files.params]
+items = "items"
+folder = { kind = "text", description = "Folder to move them into, by its path, such as Documents/Taxes", required = true }
 
 [tools.rename_file]
 description = "Rename one file or folder from the last list, in every locker"
@@ -110,40 +128,45 @@ required = true
 description = "Get rid of files or folders from the last list by moving them to the recycle bin in every locker"
 function = "recycle_files"
 
-[tools.recycle_files.params.items]
-kind = "text"
-description = "Numbers from the last list, such as 2 or 1,3-5, or all"
-required = true
+[tools.recycle_files.params]
+items = "items"
 
-[tools.restore_files]
-description = "Download files from the last list that are only in the remote locker back to this computer"
-function = "restore_files"
+[tools.publish_files]
+description = "Put decrypted copies of files from the last list in Public, the folder for unencrypted files on the server"
+function = "publish_files"
 
-[tools.restore_files.params.items]
-kind = "text"
-description = "Numbers from the last list, such as 2 or 1,3-5, or all"
-required = true
+[tools.publish_files.params]
+items = "items"
 
-[tools.back_up]
-description = "Back up new and changed files to the remote locker"
-command = ["master_backup", "--no-preview", "--no_encryption_check"]
-max_calls = 1
+[tools.list_public]
+description = "List the unencrypted files in Public"
+function = "list_public"
+changes = false
 
-[tools.encrypt_folder]
-description = "Encrypt the files of one folder that the Hetzner locker still stores unencrypted"
-command = ["locker_crypt_tool", "-l", "Hetzner", "-e", "--no-preview"]
-max_calls = 1
+[tools.find_recycled]
+description = "Find files that were deleted, thrown out or removed by mistake, in the recycle bin, to put them back"
+function = "find_recycled"
+changes = false
 
-[tools.encrypt_folder.params.folder]
-kind = "text"
-description = "Path of the folder, such as Documents/Taxes"
-flag = "--path"
-required = true
+[tools.find_recycled.params]
+words = { kind = "text", description = "Words in the files' names, only when the person said which", when_omitted = "everything in it" }
+
+[tools.put_back]
+description = "Put files from the last find_recycled list back where they were"
+function = "put_back"
+
+[tools.put_back.params]
+items = "items"
 
 [[samples]]
 request = "find passport"
 tool = "find_files"
 arguments = { words = "passport" }
+
+[[samples]]
+request = "how many photos do i have from each year"
+tool = "count_files"
+arguments = { by = "year", kind = "photo" }
 
 [[samples]]
 request = "get rid of anything called oxenfree"
@@ -160,14 +183,6 @@ tool = "find_duplicates"
 arguments = { folder = "Photos" }
 
 [[samples]]
-request = "are all my files backed up?"
-tool = "check_backup"
-
-[[samples]]
-request = "back up my files"
-tool = "back_up"
-
-[[samples]]
-request = "encrypt the Documents folder"
-tool = "encrypt_folder"
-arguments = { folder = "Documents" }
+request = "undelete the lease"
+tool = "find_recycled"
+arguments = { words = "lease" }

@@ -37,5 +37,15 @@ def test_a_password_that_was_not_copied_fails(tool):
     assert tool.exit_code() == 1
 
 
+@pytest.mark.parametrize("forgets, message", [(True, "Forgot the kept secrets"), (False, "Unable to forget")])
+def test_kept_secrets_are_forgotten_without_making_a_password(tool, monkeypatch, caplog, forgets, message):
+    caplog.set_level("INFO")
+    monkeypatch.setattr(password_tool.secretcache, "forget_secrets", lambda: forgets)
+
+    assert tool.main("-f") is forgets
+    assert message in caplog.text
+    assert tool.copied == []
+
+
 def test_the_entry_points_run_main(monkeypatch):
     assert_entry_points(monkeypatch, password_tool)

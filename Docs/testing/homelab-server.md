@@ -38,7 +38,7 @@ ssh -i ~/.ssh/joybox_autoinstall -p 2222 you@localhost
 
 ```bash
 hostname                           # the hostname you configured
-sudo ufw status                    # only 22, 11434 and 11435 allowed
+sudo ufw status                    # only 22 allowed
 systemctl status ollama            # active, once first boot has finished
 systemctl status ollama-helper     # active
 curl -s localhost:11435/hardware   # no gpus in the VM, and its RAM

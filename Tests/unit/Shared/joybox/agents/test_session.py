@@ -4,7 +4,7 @@ import pytest
 # Local imports
 from agent_helpers import AGENT_DATA, ScriptedModel, make_agent, step
 from joybox import llmchat
-from joybox.agents import session
+from joybox.agents import definitions, session
 
 
 ###########################################################
@@ -21,7 +21,7 @@ def runs(monkeypatch):
     handled = []
 
     class FakeRun:
-        def __init__(self, agent, choose, flags):
+        def __init__(self, agent, choose, flags, memory):
             self.agent = agent
 
         def handle_request(self, request):
@@ -133,10 +133,21 @@ def test_a_named_agent_is_used_without_asking(agents, runs):
     assert runs == [("widgets", "fix it")]
 
 
-def test_a_request_nothing_suits_shows_what_can_be_done(agents, runs, capsys):
-    assert session.handle_request(agents, ScriptedModel({"agent": "none"}), "write a poem") is False
+@pytest.mark.parametrize("answer, ran", [("y", [("gadgets", "mend it")]), ("Yes", [("gadgets", "mend it")]), ("", []), ("n", []), (None, [])])
+def test_an_unsure_model_offers_its_closest_agent(agents, runs, lines, answer, ran):
+    model = ScriptedModel({"agent": "none"}, {"agent": "gadgets"})
+    lines.append(answer)
+
+    assert session.handle_request(agents, model, "mend it") is bool(ran)
+    assert runs == ran
+    assert model.asked[1][1]["properties"]["agent"]["enum"] == ["widgets", "gadgets"]
+    assert "none" not in model.asked[1][0][0]["content"]
+
+
+def test_a_request_nothing_suits_shows_what_can_be_done(agents, runs, lines, capsys):
+    assert session.handle_request(agents, ScriptedModel({"agent": "none"}, {}), "write a poem") is False
     assert runs == []
-    assert "Update the tools (asks first)" in capsys.readouterr().out
+    assert "  widgets: Looks after widgets." in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("error", [llmchat.RequestFailed("cut short"), OSError("gone")])
@@ -163,12 +174,29 @@ def test_a_follow_up_goes_on_with_the_same_run(agents, runs, lines):
     assert '"find it", for widgets' in history[1]
 
 
+def test_agents_share_what_their_tools_keep(agents, monkeypatch):
+    kept = []
+    monkeypatch.setattr(session.engine.AgentRun, "handle_request", lambda run, request: kept.append(run.memory) or True)
+    history = session.History()
+    for name in agents:
+        session.handle_request(agents, ScriptedModel(), "fix it", name, history)
+
+    assert [memory is history.memory for memory in kept] == [True, True]
+
+
 ###########################################################
-# Checking samples
+# Checking agents
 ###########################################################
 
-def test_samples_pass_whatever_order_choices_come_in(agents):
-    assert session.check_samples(agents, ScriptedModel({"agent": "widgets"}, SAMPLE_STEP)) is True
+@pytest.fixture
+def unseen(monkeypatch):
+    requests = []
+    monkeypatch.setattr(session.definitions, "load_unseen_requests", lambda agents: requests)
+    return requests
+
+
+def test_samples_pass_whatever_order_choices_come_in(agents, unseen):
+    assert session.check_agents(agents, ScriptedModel({"agent": "widgets"}, SAMPLE_STEP)) is True
 
 
 @pytest.mark.parametrize("answers", [
@@ -178,8 +206,30 @@ def test_samples_pass_whatever_order_choices_come_in(agents):
     [{"agent": "widgets"}, step("update", names = ["A"])],
     [OSError("gone")],
 ])
-def test_a_wrong_answer_fails_the_samples(agents, answers):
-    assert session.check_samples(agents, ScriptedModel(*answers)) is False
+def test_a_wrong_answer_fails_the_samples(agents, unseen, answers):
+    assert session.check_agents(agents, ScriptedModel(*answers)) is False
+
+
+@pytest.mark.parametrize("expected, answers, passes", [
+    (("widgets", "count"), [{"agent": "widgets"}, step("count", asset = "Label")], True),
+    (("widgets", "count"), [{"agent": "widgets"}, step("update")], False),
+    (("widgets", ""), [{"agent": "widgets"}], True),
+    (("widgets", "count"), [{"agent": "none"}], False),
+    (("", ""), [{"agent": "none"}], True),
+    (("", ""), [{"agent": "gadgets"}], False),
+])
+def test_an_unseen_request_needs_the_right_agent_and_tool(agents, unseen, expected, answers, passes):
+    unseen.append(definitions.UnseenRequest("tally them", *expected))
+
+    assert session.check_agents(agents, ScriptedModel({"agent": "widgets"}, SAMPLE_STEP, *answers)) is passes
+
+
+@pytest.mark.parametrize("right, passes", [(4, True), (3, False)])
+def test_a_model_may_miss_a_few_unseen_requests(agents, unseen, right, passes):
+    unseen += [definitions.UnseenRequest("sing")] * 5
+    answers = [{"agent": "none"}] * right + [{"agent": "gadgets"}] * (5 - right)
+
+    assert session.check_agents(agents, ScriptedModel({"agent": "widgets"}, SAMPLE_STEP, *answers)) is passes
 
 
 ###########################################################
@@ -201,7 +251,7 @@ def test_listing_needs_no_model(connected, monkeypatch, capsys):
     assert "gadgets: Looks after widgets." in capsys.readouterr().out
 
 
-def test_testing_runs_the_samples(connected, runs):
+def test_testing_runs_the_samples(connected, runs, unseen):
     assert session.run_session(session.SessionOptions(test_agents = True)) is True
     assert runs == []
 

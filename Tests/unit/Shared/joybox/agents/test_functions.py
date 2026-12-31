@@ -24,8 +24,9 @@ def test_a_function_without_a_preview_shows_nothing_more():
     assert functions.preview_function("count_missing_media", context, {}) == []
 
 
-def test_every_locker_function_that_changes_files_has_a_preview():
-    tools = definitions.load_agents()["locker"].tools
+def test_every_function_that_changes_locker_files_has_a_preview():
+    agents = definitions.load_agents()
+    tools = [tool for name in ("locker", "backup") for tool in agents[name].tools]
 
     assert {tool.function for tool in tools if tool.function and tool.changes} == set(functions.PREVIEWS)
 

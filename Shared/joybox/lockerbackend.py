@@ -1,6 +1,7 @@
 # Imports
 import os
 import os.path
+import posixpath
 import contextlib
 import threading
 import concurrent.futures
@@ -14,6 +15,7 @@ from joybox import fileops
 from joybox import filebulk
 from joybox import hashutil
 from joybox import cryption
+from joybox import lockerinfo
 from joybox import runoptions
 from joybox import sync
 from joybox import synclisting
@@ -407,6 +409,25 @@ class RemoteBackend(LockerBackend):
         enc_name = cryption.generate_encrypted_filename(paths.get_filename_file(rel_path))
         return (paths.join_paths(dir_rel, enc_name) if dir_rel else enc_name).replace("\\", "/")
 
+    # Whether files may be stored as they are at these paths: on an encrypted locker only encrypted
+    # ones may, except in its Public folder; logs the first that may not
+    def is_storable_as_is(self, rel_paths):
+        if not self.locker_info.is_encrypted():
+            return True
+        for rel_path in rel_paths:
+            normalized = posixpath.normpath(rel_path.replace("\\", "/")).lstrip("/")
+            if not cryption.is_file_encrypted(normalized) and not normalized.startswith(lockerinfo.PUBLIC_FOLDER + "/"):
+                logger.log_error("'%s' is not encrypted, so it is not stored in locker %s outside %s" % (rel_path, self.remote.name, lockerinfo.PUBLIC_FOLDER))
+                return False
+        return True
+
+    # The paths the files of a local file or folder get when uploaded to a path
+    def _get_upload_paths(self, src_full_path, dest_rel_path):
+        if not paths.is_path_directory(src_full_path):
+            return [dest_rel_path]
+        inner = paths.build_file_list(src_full_path, options = paths.ListingOptions(use_relative_paths = True))
+        return [posixpath.join(dest_rel_path, path.replace("\\", "/")) for path in inner]
+
     # MD5, size and mtime of every non-excluded file, listed by rclone from the remote
     def list_files_with_hashes(
         self,
@@ -448,6 +469,9 @@ class RemoteBackend(LockerBackend):
         local_root = None,
         transfer_options = fileops.TransferOptions(show_progress = True),
         flags = runoptions.CallFlags()):
+
+        if not self.is_storable_as_is(self._get_upload_paths(src_full_path, dest_rel_path)):
+            return False
 
         # A directory becomes the destination directory, and a file keeping its name
         # goes into the destination's parent, since rclone copies into a directory
@@ -517,6 +541,8 @@ class RemoteBackend(LockerBackend):
 
     # Upload the files listed relative to src_root with one --files-from copy, leaving the sidecar alone; False on failure
     def upload_files_from_list(self, src_root, src_rels, show_progress = False, flags = runoptions.CallFlags()):
+        if not self.is_storable_as_is(src_rels):
+            return False
         files_from_ok, files_from = fileops.create_temporary_file(suffix = ".txt")
         if not files_from_ok:
             logger.log_error("Failed to create temporary file")
@@ -643,6 +669,8 @@ class RemoteBackend(LockerBackend):
             return self.copy_plain_from(src_backend, src_rel_path, dest_rel_path, show_progress = show_progress, flags = flags)
 
         # Conversions are staged locally first
+        if conversion.type == config.CryptionType.DECRYPT and not self.is_storable_as_is([dest_rel_path]):
+            return False
         return self.upload_converted_from(
             src_backend, src_rel_path, dest_rel_path, conversion,
             show_progress = show_progress, flags = flags)
@@ -650,6 +678,8 @@ class RemoteBackend(LockerBackend):
     # Copy a file unconverted: remote to remote without landing locally, or uploaded from a local locker
     def copy_plain_from(self, src_backend, src_rel_path, dest_rel_path, show_progress = True, flags = runoptions.CallFlags()):
         if isinstance(src_backend, RemoteBackend):
+            if not self.is_storable_as_is([dest_rel_path]):
+                return False
             return sync.copy_remote_to_remote(
                 src_remote = src_backend.remote.join(src_rel_path),
                 dest_remote = self.remote.join(dest_rel_path),

@@ -4,6 +4,7 @@
 # Imports
 import collections
 import dataclasses
+import datetime
 import mimetypes
 import posixpath
 import re
@@ -32,6 +33,16 @@ FILE_KINDS = {
         "text/", "application/pdf", "application/msword", "application/rtf", "application/epub",
         "application/vnd.openxmlformats", "application/vnd.oasis", "application/vnd.ms-"),
 }
+
+# What files can be counted by besides their folder, and what one is counted as when its path does
+# not say
+GROUP_YEAR = "year"
+GROUP_KIND = "kind"
+NO_YEAR = "no year in the path"
+OTHER_KIND = "other"
+
+# A year in a name, alone or starting a date such as 20190704, but not a decade or a picture size
+YEAR_PATTERN = re.compile(r"(?<!\d)((?:19|20)\d\d)(?:(?=[01]\d[0-3]\d(?!\d))|(?![\dsx]))")
 
 # Words of a request that say nothing about a file's name
 FILLER_WORDS = frozenset(("a", "all", "an", "and", "any", "for", "from", "in", "my", "of", "on", "the", "to", "with"))
@@ -96,6 +107,26 @@ def get_search_words(text):
 def is_file_kind(path, kind):
     guessed = mimetypes.guess_type(path)[0] or ""
     return guessed.startswith(FILE_KINDS[kind])
+
+# The kind of file a path is, or OTHER_KIND
+def get_file_kind(path):
+    return next((kind for kind in FILE_KINDS if is_file_kind(path, kind)), OTHER_KIND)
+
+# The year a path says it is from, or NO_YEAR: the innermost folder's that has one, else the
+# file name's; one yet to come is not a year
+def get_path_year(path):
+    *folders, name = path.split("/")
+    for part in [*reversed(folders), name]:
+        for year in YEAR_PATTERN.findall(part):
+            if int(year) <= datetime.date.today().year:
+                return year
+    return NO_YEAR
+
+# What a path is counted as under one of the groupings
+def get_path_group(path, grouping):
+    if grouping == GROUP_YEAR:
+        return get_path_year(path)
+    return get_file_kind(path) if grouping == GROUP_KIND else posixpath.dirname(path)
 
 # The words a path has, and the shortest leading part of it that has them all: a folder when its
 # name is what matched, else the file
@@ -164,9 +195,9 @@ class LockerIndex:
                 return matches
         return []
 
-    # The files and folders whose path has the most of the words, a folder standing for all in it
-    # when its own name matched; largest first
-    def search(self, text, folder = "", kind = None):
+    # The paths that have the most of the words, by the item that matched: a folder standing for
+    # all in it when its own name did
+    def _match_paths(self, text, folder = "", kind = None):
         words = get_search_words(text)
         best = 1
         found = collections.defaultdict(list)
@@ -179,7 +210,23 @@ class LockerIndex:
                 found.clear()
             if count == best:
                 found[path if kind else item_path].append(path)
-        return sorted(self._build_items(found), key = lambda item: (-item.size, item.path))
+        return found
+
+    # The files and folders whose path has the most of the words, largest first
+    def search(self, text, folder = "", kind = None):
+        return sorted(self._build_items(self._match_paths(text, folder, kind)), key = lambda item: (-item.size, item.path))
+
+    # How many files there are and their size, by group: those a search for the words finds, or
+    # every one under the folder without words
+    def count_files(self, grouping, text = "", folder = "", kind = None):
+        if text:
+            found = [path for matched in self._match_paths(text, folder, kind).values() for path in matched]
+        else:
+            found = [path for path in self.get_paths_under(folder) if not kind or is_file_kind(path, kind)]
+        sizes = collections.defaultdict(list)
+        for path in found:
+            sizes[get_path_group(path, grouping)].append(self.files[path].size)
+        return {group: (len(group_sizes), sum(group_sizes)) for group, group_sizes in sizes.items()}
 
     # What is directly in a folder, or in the locker for "": its folders and files, largest first
     def list_folder(self, folder = ""):
@@ -193,6 +240,11 @@ class LockerIndex:
     def list_largest_files(self, folder = "", count = 20):
         largest = sorted(self.get_paths_under(folder), key = lambda path: (-self.files[path].size, path))
         return [self.get_item(path) for path in largest[:count]]
+
+    # The files changed last under a folder, the newest first
+    def list_recent_files(self, folder = "", kind = None, count = 20):
+        found = [path for path in self.get_paths_under(folder) if not kind or is_file_kind(path, kind)]
+        return [self.get_item(path) for path in sorted(found, key = lambda path: (-self.files[path].mtime, path))[:count]]
 
     ###########################################################
     # Comparing

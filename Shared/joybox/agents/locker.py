@@ -23,6 +23,9 @@ from joybox.agents import calls
 # The most items a list shows; the rest are counted, and still covered by "all"
 MAX_LISTED_ITEMS = 30
 
+# The most groups a count shows; the rest are only in its total
+MAX_COUNTED_GROUPS = 100
+
 # The most files found for which their encrypted names are shown as well
 MAX_ENCRYPTED_NAMES = 5
 
@@ -32,13 +35,21 @@ MAX_RESTORED_FILES = 20
 # The folder whose games have metadata, saves and artwork stored elsewhere under the same name
 GAMES_FOLDER = config.LockerFolderType.GAMING.val()
 
-# What a run remembers between its tools: the index of the lockers, the last list shown, and
-# anything to be careful of when changing what is in it
+# What a session remembers between its tools: the index of the lockers, the last list shown,
+# anything to be careful of when changing what is in it, and the recycle bin's index when that is
+# what the list is of
 @dataclasses.dataclass
 class Workspace:
     index: lockerindex.LockerIndex | None = None
     items: list = dataclasses.field(default_factory = list)
     warning: str | None = None
+    recycled: lockerindex.LockerIndex | None = None
+
+    # Drop the index and list a change has made stale
+    def forget(self):
+        self.index = None
+        self.items = []
+        self.recycled = None
 
 ###########################################################
 # Workspace
@@ -67,8 +78,11 @@ def find_folder(index, name):
     return folders[0]
 
 # The items a selection such as "1,3-5" or "all" names in the last list, without those inside
-# a folder also chosen; refused when it names none or one not in the list
-def select_items(workspace, selection):
+# a folder also chosen; refused when it names none or one not in the list, or the list is of the
+# recycle bin and that was not what was meant
+def select_items(workspace, selection, recycled = False):
+    if workspace.recycled and not recycled:
+        raise calls.CallRefused("the last list is of the recycle bin; list or find the files again")
     if not workspace.items:
         raise calls.CallRefused("list or find files first; numbers refer to the last list")
     if selection.strip().lower() == "all":
@@ -95,6 +109,7 @@ def count_of(number, singular, plural):
 def show_items(workspace, title, items, notes = ()):
     workspace.items = list(items)
     workspace.warning = None
+    workspace.recycled = None
     lines = [title]
     lines += ["  %d. %s" % (number, item.describe()) for number, item in enumerate(items[:MAX_LISTED_ITEMS], start = 1)]
     if len(items) > MAX_LISTED_ITEMS:
@@ -137,6 +152,34 @@ def find_files(context, words, folder = "", kind = None):
         notes.append("Nothing has every word; these have only some of them")
     text = show_items(workspace, "Found %s for '%s'" % (count_of(len(items), "match", "matches"), words), items, notes)
     workspace.warning = "Careful: these only partly match '%s'" % words if is_partial else None
+    return True, text
+
+# Lines giving each group's number of files and size: years in order and other groups the most
+# files first, with the files of no known year last
+def describe_groups(groups, by):
+    def get_order(group):
+        return (group == lockerindex.NO_YEAR, 0 if by == lockerindex.GROUP_YEAR else -groups[group][0], group)
+
+    ordered = sorted(groups, key = get_order)
+    lines = [
+        "  %s: %s, %s" % (group or "the locker itself", count_of(groups[group][0], "file", "files"), strings.format_size(groups[group][1]))
+        for group in ordered[:MAX_COUNTED_GROUPS]]
+    if len(ordered) > MAX_COUNTED_GROUPS:
+        lines.append("  ... and %d more" % (len(ordered) - MAX_COUNTED_GROUPS))
+    return lines
+
+# Count files by year, folder or kind, only those about some words when given. The last list
+# stays as it was
+def count_files(context, by, words = "", folder = "", kind = None):
+    workspace = get_workspace(context)
+    path = find_folder(workspace.index, folder)
+    groups = workspace.index.count_files(by, words, path, kind)
+    noun = "%s file" % kind if kind else "file"
+    title = "%s%s in %s, from %s" % (
+        count_of(sum(count for count, _ in groups.values()), noun, noun + "s"), " for '%s'" % words if words else "",
+        path or "the locker", count_of(len(set(groups) - {lockerindex.NO_YEAR}), by, by + "s"))
+    text = "\n".join([title, *describe_groups(groups, by)])
+    terminal.say(text)
     return True, text
 
 # List what is directly in a folder with sizes, the largest first
@@ -196,8 +239,7 @@ def list_missing_files(context):
 # Carry out changes in every configured locker, then forget the index and list they made stale
 def apply_changes(context, workspace, changes):
     failed = lockerchange.change_locker_paths(changes, locker.get_configured_lockers(), context.flags)
-    workspace.index = None
-    workspace.items = []
+    workspace.forget()
     if failed:
         return False, "Not everything was changed in: %s." % ", ".join(str(locker_type) for locker_type in failed)
     return True, "Done in every locker. The list numbers no longer apply."
@@ -274,8 +316,7 @@ def rename_file(context, item, name):
     workspace = get_workspace(context)
     chosen, dest = get_rename(workspace, item, name)
     succeeded = lockerrename.rename_locker_path(chosen.path, dest, flags = context.flags)
-    workspace.index = None
-    workspace.items = []
+    workspace.forget()
     return succeeded, "Renamed to %s." % dest if succeeded else "It was not renamed in every locker."
 
 ###########################################################
@@ -316,6 +357,5 @@ def restore_files(context, items):
         lockerbackend.get_backend_for_locker(lockerinfo.LockerInfo(locker_type))
         for locker_type in (lockerinfo.get_primary_remote_locker_type(), config.LockerType.LOCAL))
     restored = [item for item in chosen if restore_file(remote_backend, local_backend, item.path, context.flags)]
-    workspace.index = None
-    workspace.items = []
+    workspace.forget()
     return len(restored) == len(chosen), "Brought back %d of %d files." % (len(restored), len(chosen))

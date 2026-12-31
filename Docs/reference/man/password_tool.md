@@ -25,6 +25,9 @@ The password goes straight to the clipboard and is never shown. Each profile is 
 
 Every password has at least one character of each kind its profile lists.
 
+`-f` makes no password. It forgets the secrets JoyBox read from 1Password and kept in memory,
+which later runs use without asking for `[UserData.Protection] secret_cache_minutes`.
+
 ## Options
 
 ### General
@@ -33,6 +36,7 @@ Every password has at least one character of each kind its profile lists.
 |--------|-------------|
 | `-t, --profile <profile>` | Rules the password follows. Default: `Strong`. Allowed: `Strong`, `Maximum`, `Hetzner`, `Simple`, `Pin`. |
 | `-l, --length <length>` | Number of characters; the profile's usual length when not given. |
+| `-f, --forget_secrets` | Instead, forget the 1Password secrets kept from earlier runs. |
 
 ## Examples
 
@@ -52,6 +56,12 @@ password_tool -t Simple
 
 ```bash
 password_tool -l 32
+```
+
+### Have 1Password asked again
+
+```bash
+password_tool -f
 ```
 
 ## Notes

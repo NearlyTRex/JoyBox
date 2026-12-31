@@ -3,6 +3,8 @@
 
 # Imports
 import dataclasses
+import functools
+import math
 
 # Local imports
 from joybox import llmchat
@@ -18,6 +20,9 @@ from joybox.ollama import server
 
 # The router's answer when no agent suits a request
 NO_AGENT = "none"
+
+# The share of the unseen requests a model has to get right to pass
+MIN_UNSEEN_SHARE = 0.8
 
 # How a command line asks for agents: the request, the agent and model to use when not the
 # chosen ones, whether this computer's Ollama may stand in for the server, and whether to list or
@@ -64,6 +69,11 @@ def connect_model(model = None, allow_local = False):
 # Agents
 ###########################################################
 
+# Print what each agent is for, in a line each
+def print_agent_names(agents):
+    for agent in agents.values():
+        terminal.say("  %s: %s" % (agent.name, agent.description))
+
 # Every agent, its functions checked too; None, logged, when a definition is wrong
 def load_checked_agents():
     try:
@@ -85,9 +95,11 @@ def print_agents(agents):
             terminal.say('  e.g. "%s"' % sample.request)
 
 # The agent the model picks for a request, told of the one before it so a follow-up goes to the
-# same agent; None when none suits it
-def pick_agent(agents, choose, request, previous = None):
-    lines = ["Pick the agent for the person's request. Answer %s if none of them can do it." % NO_AGENT]
+# same agent; None when none suits it, which it can only say when allowed to
+def pick_agent(agents, choose, request, previous = None, allow_none = True):
+    lines = ["Pick the agent for the person's request."]
+    if allow_none:
+        lines[0] += " Answer %s if none of them can do it." % NO_AGENT
     for agent in agents.values():
         lines.append("- %s: %s" % (agent.name, agent.description))
         lines += ['    e.g. "%s"' % sample.request for sample in agent.samples]
@@ -96,37 +108,51 @@ def pick_agent(agents, choose, request, previous = None):
             previous[1], previous[0]))
     schema = {
         "type": "object",
-        "properties": {"agent": {"type": "string", "enum": [*agents, NO_AGENT]}},
+        "properties": {"agent": {"type": "string", "enum": [*agents, *([NO_AGENT] if allow_none else [])]}},
         "required": ["agent"],
         "additionalProperties": False}
     choice = choose([{"role": "system", "content": "\n".join(lines)}, {"role": "user", "content": request}], schema)
     return agents.get(choice.get("agent"))
 
+# The agent for a request the model found none for: its closest guess, when the person says that
+# is the one; None when they do not
+def confirm_closest_agent(agents, choose, request, previous = None):
+    guess = pick_agent(agents, choose, request, previous, allow_none = False)
+    if not guess:
+        return None
+    terminal.say("%s: %s" % (guess.name, guess.description))
+    answer = terminal.read_line("Not sure who that is for. Try the %s agent? [y/N] " % guess.name)
+    return guess if (answer or "").strip().lower() in ("y", "yes") else None
+
 ###########################################################
 # Requests
 ###########################################################
 
-# What a session carries from one request to the next: each agent's conversation, and the last
-# agent's name with the request it was given
+# What a session carries from one request to the next: each agent's conversation, the last
+# agent's name with the request it was given, and what tools keep, such as the last list shown
 @dataclasses.dataclass
 class History:
     runs: dict = dataclasses.field(default_factory = dict)
     previous: tuple | None = None
+    memory: dict = dataclasses.field(default_factory = dict)
 
 # Send a request to the named agent, or the one the model picks, carrying on its conversation
 # when it has one; False when none suits it, it failed or the model gave no usable answer
 def handle_request(agents, choose, request, agent_name = None, history = None, flags = runoptions.CallFlags()):
     history = history or History()
     try:
-        agent = agents.get(agent_name) if agent_name else pick_agent(agents, choose, request, history.previous)
+        if agent_name:
+            agent = agents.get(agent_name)
+        else:
+            agent = pick_agent(agents, choose, request, history.previous) or confirm_closest_agent(agents, choose, request, history.previous)
         if not agent:
-            terminal.notice("No agent can do that yet. These can help:")
-            print_agents(agents)
+            terminal.notice("No agent can do that yet. These can help; say 'help' or use --list for examples:")
+            print_agent_names(agents)
             return False
         terminal.status("agent: %s" % agent.name)
         history.previous = (agent.name, request)
         if agent.name not in history.runs:
-            history.runs[agent.name] = engine.AgentRun(agent, choose, flags)
+            history.runs[agent.name] = engine.AgentRun(agent, choose, flags, memory = history.memory)
         return history.runs[agent.name].handle_request(request)
     except (OSError, llmchat.RequestFailed) as e:
         logger.log_error("The model gave no usable answer: %s" % e)
@@ -149,40 +175,62 @@ def handle_requests_interactively(agents, choose, agent_name = None, flags = run
 def sort_arguments(arguments):
     return {name: sorted(value) if isinstance(value, list) else value for name, value in arguments.items()}
 
+# The model's first step on a request once it is with an agent
+def choose_first_step(choose, agent, request):
+    messages = [{"role": "system", "content": engine.build_system_prompt(agent)}, {"role": "user", "content": request}]
+    return choose(messages, calls.build_step_schema(agent))
+
 # What the model gets wrong about a sample request, running nothing; None when it picks the
 # agent and makes the expected call
 def find_sample_mistake(agents, choose, agent, sample):
     picked = pick_agent(agents, choose, sample.request)
     if picked != agent:
         return "went to %s, not %s" % (picked.name if picked else NO_AGENT, agent.name)
-    messages = [{"role": "system", "content": engine.build_system_prompt(agent)}, {"role": "user", "content": sample.request}]
-    step = choose(messages, calls.build_step_schema(agent))
+    step = choose_first_step(choose, agent, sample.request)
     if step.get("action") != sample.tool or sort_arguments(step.get("arguments") or {}) != sort_arguments(sample.arguments):
         return "asked for %s" % step
     return None
 
-# Whether the model gets a sample request right, printing the result
-def check_sample(agents, choose, agent, sample):
+# What the model gets wrong about an unseen request, running nothing; None when it picks the
+# expected agent, or none, and starts with the expected tool
+def find_unseen_mistake(agents, choose, expected):
+    picked = pick_agent(agents, choose, expected.request)
+    if picked != agents.get(expected.agent):
+        return "went to %s, not %s" % (picked.name if picked else NO_AGENT, expected.agent or NO_AGENT)
+    if not picked or not expected.tool:
+        return None
+    step = choose_first_step(choose, picked, expected.request)
+    return None if step.get("action") == expected.tool else "asked for %s" % step
+
+# Whether the model gets a request right, going by a function that finds its mistake, printing
+# the result
+def check_request(request, find_mistake):
     try:
-        mistake = find_sample_mistake(agents, choose, agent, sample)
+        mistake = find_mistake()
     except (OSError, llmchat.RequestFailed) as e:
         mistake = "no usable answer, %s" % e
     if mistake:
-        terminal.notice('FAIL "%s": %s' % (sample.request, mistake))
+        terminal.notice('FAIL "%s": %s' % (request, mistake))
         return False
-    terminal.say('ok   "%s"' % sample.request)
+    terminal.say('ok   "%s"' % request)
     return True
 
-# Check every sample request against the model; False when any goes wrong
-def check_samples(agents, choose):
-    results = [check_sample(agents, choose, agent, sample) for agent in agents.values() for sample in agent.samples]
-    terminal.say("%d of %d sample requests passed" % (sum(results), len(results)))
-    return all(results)
+# Check the model against every sample request, and against requests it is not shown; False when
+# a sample goes wrong or too few of the others go right
+def check_agents(agents, choose):
+    unseen = definitions.load_unseen_requests(agents)
+    samples = [
+        check_request(sample.request, functools.partial(find_sample_mistake, agents, choose, agent, sample))
+        for agent in agents.values() for sample in agent.samples]
+    terminal.say("%d of %d sample requests passed" % (sum(samples), len(samples)))
+    results = [check_request(expected.request, functools.partial(find_unseen_mistake, agents, choose, expected)) for expected in unseen]
+    terminal.say("%d of %d unseen requests passed; %d are enough" % (sum(results), len(results), math.ceil(len(results) * MIN_UNSEEN_SHARE)))
+    return all(samples) and sum(results) >= len(results) * MIN_UNSEEN_SHARE
 
 # Test the agents, handle the one request given, or take requests until the person quits
 def run_connected_session(agents, choose, options, flags = runoptions.CallFlags()):
     if options.test_agents:
-        return check_samples(agents, choose)
+        return check_agents(agents, choose)
     if options.request:
         return handle_request(agents, choose, options.request, options.agent, flags = flags)
     return handle_requests_interactively(agents, choose, options.agent, flags)

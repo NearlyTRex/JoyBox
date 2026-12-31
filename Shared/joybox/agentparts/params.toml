@@ -1,0 +1,44 @@
+# Parameters several tools take. A tool uses one with params.<name> = "<part>", or
+# { use = "<part>", ... } to change some of its settings
+
+[platform]
+kind = "choice"
+description = "Platform or store of the games"
+values = "platforms"
+required = true
+
+[platforms]
+kind = "choice"
+description = "Stores or platforms, only the ones the person named"
+flag = "-s"
+values = "platforms"
+several = true
+when_omitted = "every store and platform"
+
+[asset]
+kind = "choice"
+description = "Kind of media; a trailer or gameplay clip is Video, a cover is BoxFront"
+values = "assets"
+required = true
+
+[programs]
+kind = "choice"
+description = "Programs to update"
+flag = "-k"
+several = true
+required = true
+
+[folder]
+kind = "text"
+description = "Folder to look in, only when the person named one"
+when_omitted = "the whole locker"
+
+[file_kind]
+kind = "choice"
+description = "Kind of file, only when the person named one"
+values = ["photo", "video", "music", "document"]
+
+[items]
+kind = "text"
+description = "Numbers from the last list, such as 2 or 1,3-5, or all"
+required = true
