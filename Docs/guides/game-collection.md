@@ -86,6 +86,30 @@ build_game_json_files     -c Nintendo -s "Nintendo 64" -n "Super Mario 64" -v
 build_game_metadata_files -c Nintendo -s "Nintendo 64" -n "Super Mario 64" -v
 ```
 
+## Playing from Heroic
+
+Epic Games, GOG and Amazon Games are in Heroic through its own stores. The computer games JoyBox
+installs itself (Itchio, Humble Bundle, Puppet Combo, Disc and the rest, but not Steam) can be
+added beside them, with their covers and a Heroic category for each platform:
+
+```bash
+# once: let Heroic ask JoyBox to run a game
+python3 bootstrap.py -a setup -t local_ubuntu --components heroic
+
+# with Heroic closed, now and whenever games or covers are added
+setup_heroic_library
+```
+
+Play on one of these games installs it when it is not installed yet, restores its save, runs it
+and backs up its save afterwards, as [`launch_game_json`](../reference/man/launch_game_json.md)
+does. Heroic lists them all as installed, because it cannot install games from outside its own
+stores.
+
+Uninstalling one in Heroic only drops it from the list. The next `setup_heroic_library` removes
+its files, keeping its saves, and lists it again.
+
+Reference: [`setup_heroic_library`](../reference/man/setup_heroic_library.md).
+
 ## Renaming a game
 
 `rename_game` renames a game everywhere its name appears: its files, saves and assets in every
@@ -122,6 +146,7 @@ References: [`sort_game_metadata`](../reference/man/sort_game_metadata.md) ·
 | [`build_game_hash_files`](../reference/man/build_game_hash_files.md) | Record file hashes for game files |
 | [`download_game_metadata_assets`](../reference/man/download_game_metadata_assets.md) | Download artwork / video assets |
 | [`scan_game_files`](../reference/man/scan_game_files.md) | Run the whole pipeline end to end |
+| [`setup_heroic_library`](../reference/man/setup_heroic_library.md) | Put JoyBox's computer games in Heroic |
 | [`rename_game`](../reference/man/rename_game.md) | Rename a game in the lockers and every record |
 | [`sort_game_metadata`](../reference/man/sort_game_metadata.md) | Normalize metadata files |
 | [`publish_game_metadata_files`](../reference/man/publish_game_metadata_files.md) | Render metadata to HTML |

@@ -9,11 +9,13 @@ from joybox import serialization
 from joybox import logger
 from joybox import jsondata
 from joybox import webpage
-from joybox import heroic
 from joybox import storepaths
 from joybox import strings
 from joybox import metadataentry
 from joybox import paths
+from joybox.heroic import app
+from joybox.heroic import signins
+from joybox.heroic import store
 
 # Store search and store page
 STORE_SEARCH_URL = "https://store.epicgames.com/en-US/browse?sortBy=relevancy&sortDir=DESC&q="
@@ -91,7 +93,7 @@ def _create_owned_game_data(entry):
     }
 
 # Epic store
-class Epic(heroic.HeroicStoreBase):
+class Epic(store.HeroicStoreBase):
 
     TYPE = config.StoreType.EPIC
     PLATFORM = config.Platform.COMPUTER_EPIC_GAMES
@@ -109,7 +111,7 @@ class Epic(heroic.HeroicStoreBase):
         config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_NAME,
     })
     MANIFEST_STORE = "epic"
-    HEROIC_RUNNER = heroic.RUNNER_LEGENDARY
+    HEROIC_RUNNER = app.RUNNER_LEGENDARY
 
     # Constructor
     def __init__(self):
@@ -282,7 +284,7 @@ class Epic(heroic.HeroicStoreBase):
         # Run list command
         list_output = self.run_query_command(
             cmd = list_cmd,
-            options = heroic.create_tool_options(self.HEROIC_RUNNER),
+            options = signins.create_tool_options(self.HEROIC_RUNNER),
             flags = flags.having(pretend_run = False))
         if not list_output:
             logger.log_error("Unable to find epic purchases")
@@ -342,7 +344,7 @@ class Epic(heroic.HeroicStoreBase):
         # Run info command
         info_output = self.run_query_command(
             cmd = info_cmd,
-            options = heroic.create_tool_options(self.HEROIC_RUNNER),
+            options = signins.create_tool_options(self.HEROIC_RUNNER),
             flags = flags.having(pretend_run = False))
         if not info_output or "No game information available" in info_output:
             logger.log_error("Unable to find epic information for '%s'" % identifier)

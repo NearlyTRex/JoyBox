@@ -174,3 +174,13 @@ def source_file(tmp_path):
     target = tmp_path / "source.txt"
     target.write_text("payload")
     return str(target)
+
+
+# Heroic's config folder, in a home of its own
+@pytest.fixture
+def heroic_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising = False)
+    folder = tmp_path / ".var/app/com.heroicgameslauncher.hgl/config/heroic"
+    folder.mkdir(parents = True)
+    return folder

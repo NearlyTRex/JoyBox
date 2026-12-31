@@ -12,14 +12,16 @@ from joybox import programs
 from joybox import runoptions
 from joybox import serialization
 from joybox import jsondata
-from joybox import heroic
 from joybox import strings
+from joybox.heroic import app
+from joybox.heroic import signins
+from joybox.heroic import store
 
 # Nile library list line: optional installed marker, title, id, optional genres
 nile_library_line = re.compile(r"^(?:\(INSTALLED\) )?(?P<title>.*) ID: (?P<appid>\S+)(?: GENRES: .*)?$")
 
 # Amazon store: Nile lists and downloads its games, Heroic installs and launches them
-class Amazon(heroic.HeroicStoreBase):
+class Amazon(store.HeroicStoreBase):
 
     TYPE = config.StoreType.AMAZON
     PLATFORM = config.Platform.COMPUTER_AMAZON_GAMES
@@ -37,7 +39,7 @@ class Amazon(heroic.HeroicStoreBase):
         config.StoreIdentifierType.PAGE: config.JSON_KEY_STORE_NAME,
     })
     MANIFEST_STORE = "prime"
-    HEROIC_RUNNER = heroic.RUNNER_NILE
+    HEROIC_RUNNER = app.RUNNER_NILE
 
     # Constructor
     def __init__(self):
@@ -106,7 +108,7 @@ class Amazon(heroic.HeroicStoreBase):
         for nile_args in (["auth", "--refresh"], ["library", "sync"]):
             code = command.run_returncode_command(
                 cmd = script_cmd + ["--quiet"] + nile_args,
-                options = heroic.create_tool_options(self.HEROIC_RUNNER),
+                options = signins.create_tool_options(self.HEROIC_RUNNER),
                 flags = flags)
             if code != 0:
                 return None
@@ -120,7 +122,7 @@ class Amazon(heroic.HeroicStoreBase):
         # Run list command
         list_output = self.run_query_command(
             cmd = list_cmd,
-            options = heroic.create_tool_options(self.HEROIC_RUNNER),
+            options = signins.create_tool_options(self.HEROIC_RUNNER),
             flags = flags)
         if len(list_output) == 0:
             logger.log_error("Unable to find amazon purchases")
@@ -222,7 +224,7 @@ class Amazon(heroic.HeroicStoreBase):
         # Run info command
         info_output = self.run_query_command(
             cmd = info_cmd,
-            options = heroic.create_tool_options(self.HEROIC_RUNNER),
+            options = signins.create_tool_options(self.HEROIC_RUNNER),
             flags = flags)
         if len(info_output) == 0:
             logger.log_error("Unable to find amazon information for '%s'" % identifier)
@@ -252,11 +254,11 @@ class Amazon(heroic.HeroicStoreBase):
         download_dir,
         flags = runoptions.CallFlags()):
         with fileops.temporary_directory(flags = flags) as config_dir:
-            if not config_dir or not heroic.copy_nile_config(config_dir, flags = flags):
+            if not config_dir or not signins.copy_nile_config(config_dir, flags = flags):
                 return False
             code = command.run_returncode_command(
                 cmd = self.build_download_cmd(tool_cmd, identifier, download_dir),
-                options = heroic.create_tool_options(self.HEROIC_RUNNER, config_dir),
+                options = signins.create_tool_options(self.HEROIC_RUNNER, config_dir),
                 flags = flags)
         return code == 0
 

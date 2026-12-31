@@ -1,0 +1,34 @@
+# Help text for the setup_heroic_library command, read by joybox/arguments
+
+description = "Put JoyBox's computer games in the Heroic Games Launcher, with their covers."
+details = """
+Adds the computer games of every platform JoyBox installs itself, such as Itchio, Humble
+Bundle and Puppet Combo, to Heroic's library. Each game is listed with its title and box
+front, and is in a Heroic category named after its platform. Only games that are marked
+playable and have files in the locker are added. Epic Games, GOG and Amazon Games are left
+to Heroic's own stores, and Steam games to Steam.
+
+Pressing Play on one of these games in Heroic has JoyBox do what `launch_game_json` does:
+install the game when it is not installed yet, restore its save, run it, and back up its
+save when it ends. Heroic's Stop button ends the game without that last step.
+
+Run it again after adding games or covers. Games that were uninstalled in Heroic since the
+last run have their JoyBox install removed, and are then listed again so they can be played
+later. Their saves and their files in the locker are kept. Games added to Heroic by hand
+are left alone."""
+section = "Setup & Installation"
+see_also = [
+    "launch_heroic_game",
+    "launch_game_json",
+    "download_game_metadata_assets",
+    "setup_game_assets",
+]
+notes = [
+    "Install the bootstrap's `heroic` component first (`python3 bootstrap.py -a setup -t local_ubuntu --components heroic`), which lets Heroic ask JoyBox to run a game.",
+    "Heroic must be closed, as it would overwrite the changes.",
+    "Heroic shows every one of these games as installed, because it can only start games that are not from its own stores. The first Play is what installs one.",
+]
+examples = [
+    ["Add or update the games", "setup_heroic_library"],
+    ["Preview without making changes", "setup_heroic_library -p -v"],
+]

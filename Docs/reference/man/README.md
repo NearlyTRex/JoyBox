@@ -100,6 +100,7 @@ available in the terminal as `<command> -h`.
 |---------|-------------|
 | [install_game_json](install_game_json.md) | Install a game described by its JSON file into the local game cache. |
 | [launch_game_json](launch_game_json.md) | Launch a game described by its JSON file, installing it and restoring its save first. |
+| [launch_heroic_game](launch_heroic_game.md) | Launch the game Heroic asks for, as the service behind its JoyBox games. |
 | [launch_moonlight](launch_moonlight.md) | Start the Moonlight game-streaming client installed by setup_tools. |
 | [launch_pegasus](launch_pegasus.md) | Start the Pegasus game frontend installed by setup_tools. |
 | [launch_sunshine](launch_sunshine.md) | Start the Sunshine game-streaming host installed by setup_tools. |
@@ -147,4 +148,5 @@ available in the terminal as `<command> -h`.
 | [password_tool](password_tool.md) | Copy a new random password to the clipboard, suited to where it will be used. |
 | [setup_game_assets](setup_game_assets.md) | Link the Pegasus frontend's asset folders to the artwork in the locker and create missing platform logos. |
 | [setup_game_emulators](setup_game_emulators.md) | Install, update, or rebuild the game emulators JoyBox manages. |
+| [setup_heroic_library](setup_heroic_library.md) | Put JoyBox's computer games in the Heroic Games Launcher, with their covers. |
 | [setup_tools](setup_tools.md) | Install, update, or rebuild the third-party tools JoyBox depends on. |

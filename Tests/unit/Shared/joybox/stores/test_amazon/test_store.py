@@ -64,7 +64,7 @@ def test_heroic_installs_and_launches_its_games(amazon_store):
 
 
 def test_saves_are_looked_for_in_heroics_prefix(amazon_store, monkeypatch):
-    monkeypatch.setattr(amazon.heroic, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
+    monkeypatch.setattr(amazon.app, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
 
     translation_map = amazon_store.build_path_translation_map(appid = "amzn1.a", appname = "a")
 
@@ -85,7 +85,7 @@ def test_nile_lists_with_heroics_sign_in(amazon_store, tools, recording_command)
 def test_nile_downloads_with_a_copy_of_the_sign_in(amazon_store, monkeypatch):
     copied = []
     ran = []
-    monkeypatch.setattr(amazon.heroic, "copy_nile_config", lambda dest_dir, flags: copied.append(dest_dir) or True)
+    monkeypatch.setattr(amazon.signins, "copy_nile_config", lambda dest_dir, flags: copied.append(dest_dir) or True)
     monkeypatch.setattr(amazon.command, "run_returncode_command", lambda cmd, options, flags: ran.append(options) or 0)
 
     assert amazon_store.run_download_command([NILE], "amzn1.a", "/out") is True
@@ -95,7 +95,7 @@ def test_nile_downloads_with_a_copy_of_the_sign_in(amazon_store, monkeypatch):
 
 
 def test_a_sign_in_that_cannot_be_copied_downloads_nothing(amazon_store, monkeypatch, recording_command):
-    monkeypatch.setattr(amazon.heroic, "copy_nile_config", lambda dest_dir, flags: False)
+    monkeypatch.setattr(amazon.signins, "copy_nile_config", lambda dest_dir, flags: False)
 
     assert amazon_store.run_download_command([NILE], "amzn1.a", "/out") is False
     assert recording_command.calls == []

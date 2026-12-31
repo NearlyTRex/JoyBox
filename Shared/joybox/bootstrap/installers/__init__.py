@@ -46,6 +46,8 @@ from joybox.bootstrap.installers.installer_gitkraken import (
     GitKraken)
 from joybox.bootstrap.installers.installer_hermes import (
     HermesAgent)
+from joybox.bootstrap.installers.installer_heroic import (
+    HeroicBridge)
 from joybox.bootstrap.installers.installer_keys import (
     Keys)
 from joybox.bootstrap.installers.installer_kanboard import (
@@ -157,6 +159,7 @@ __all__ = [
     "Flatpak",
     "GitKraken",
     "HermesAgent",
+    "HeroicBridge",
     "Keys",
     "Kanboard",
     "LlamaCpp",

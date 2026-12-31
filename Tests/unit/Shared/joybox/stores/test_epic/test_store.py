@@ -154,7 +154,7 @@ def test_heroic_installs_and_launches_its_games(epic_store):
 
 
 def test_saves_are_looked_for_in_heroics_prefix(epic_store, monkeypatch):
-    monkeypatch.setattr(epic.heroic, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
+    monkeypatch.setattr(epic.app, "get_wine_prefix_dir", lambda appname: "/prefix/" + appname)
 
     translation_map = epic_store.build_path_translation_map(appid = "1", appname = "Sugar")
 

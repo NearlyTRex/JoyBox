@@ -7,20 +7,22 @@ from joybox import command
 from joybox import commandbase
 from joybox import programs
 from joybox import runoptions
-from joybox import heroic
 from joybox import logger
 from joybox import serialization
 from joybox import fileops
 from joybox import paths
 from joybox import webrequests
+from joybox.heroic import app
+from joybox.heroic import signins
+from joybox.heroic import store
 
 # Page LGOGDownloader opens with a Galaxy token to start its gog.com session
 GOG_ACCOUNT_URL = "https://www.gog.com/account/settings/personal"
 
 # Signing LGOGDownloader in to GOG, with Heroic's sign-in or its own
-class GogLogin(heroic.HeroicStoreBase):
+class GogLogin(store.HeroicStoreBase):
 
-    HEROIC_RUNNER = heroic.RUNNER_GOG
+    HEROIC_RUNNER = app.RUNNER_GOG
 
     ############################################################
     # Connection
@@ -44,7 +46,7 @@ class GogLogin(heroic.HeroicStoreBase):
     def hand_over_sign_in(self, flags = runoptions.CallFlags()):
         if flags.pretend_run:
             return True
-        credentials = heroic.get_gog_credentials() if self.has_saved_login() else None
+        credentials = signins.get_gog_credentials() if self.has_saved_login() else None
         if not credentials:
             return False
         tokens_file = self.get_lgog_tokens_file()

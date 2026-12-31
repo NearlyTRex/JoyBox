@@ -143,6 +143,7 @@ python3 bootstrap.py -t local_ubuntu --list-components
 | `gh` | GitHub CLI; run `gh auth login` afterwards, since `github_tool` uses its sign-in |
 | `gitkraken` | GitKraken |
 | `hermes` | Hermes Agent |
+| `heroic` | Lets Heroic start the games JoyBox installs, as a user socket (see [Playing from Heroic](../guides/game-collection.md#playing-from-heroic)) |
 | `llvm` | Current stable LLVM from apt.llvm.org beside the distribution's clang: `clang++-23`, clang-tidy, clang-format, lld, llvm-cov and libc++ |
 | `nightly` | Nightly channel downloads and game scan, as a user timer; set by `[UserData.Nightly]` (see [Configuration](../reference/configuration.md#nightly-jobs)) |
 | `ollama` | Ollama local LLM runtime |
