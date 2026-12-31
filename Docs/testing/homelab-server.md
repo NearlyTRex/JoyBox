@@ -55,8 +55,8 @@ ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -p 2222 you@
 **5. Try the API.** Only SSH is forwarded to the VM, so tunnel the port through it:
 
 ```bash
-ssh -i ~/.ssh/joybox_autoinstall -p 2222 -L 11434:localhost:11434 you@localhost
-curl http://localhost:11434/api/tags     # in another terminal
+ssh -i ~/.ssh/joybox_autoinstall -p 2222 -L 11454:localhost:11434 you@localhost
+curl http://localhost:11454/api/tags     # in another terminal
 ```
 
 **6. Start over** after changing the overlay or settings: rebuild the image, then throw the disk
