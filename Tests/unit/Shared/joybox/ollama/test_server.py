@@ -30,7 +30,8 @@ def test_the_server_is_probed_at_the_configured_base(monkeypatch):
         server.webrequests, "is_url_reachable", lambda url: probed.append(url) or True)
 
     assert server.is_running() is True
-    assert probed == ["http://box:1234"]
+    assert server.is_running("http://other:1234") is True
+    assert probed == ["http://box:1234", "http://other:1234"]
 
 
 @pytest.mark.parametrize("api_base, local", [
@@ -224,12 +225,20 @@ def test_an_api_base_without_a_host_has_no_report(monkeypatch, helper_request):
 
 def test_a_tunnel_that_is_down_is_started(tunneled, monkeypatch, recording_command):
     answers = [False, False, True]
-    monkeypatch.setattr(server, "is_running", lambda: answers.pop(0))
+    monkeypatch.setattr(server, "is_running", lambda api_base = None: answers.pop(0))
     monkeypatch.setattr(server.runtime, "sleep_program", lambda seconds: None)
     monkeypatch.setattr(server.tunnel, "start", lambda: True)
 
     assert server.start_serve() is True
     assert recording_command.ran() is False
+
+
+def test_a_tunnel_to_a_server_that_is_off_is_not_started(tunneled, monkeypatch, caplog):
+    monkeypatch.setattr(server.tunnel, "is_host_reachable", lambda host: False)
+    monkeypatch.setattr(server.tunnel, "start", lambda: pytest.fail("started"))
+
+    assert server.start_tunnel() is False
+    assert "testuser@llm cannot be reached" in caplog.text
 
 
 def test_the_listing_prints_the_server_hardware(monkeypatch):
@@ -249,7 +258,8 @@ def started(monkeypatch):
     state = {"probes": [], "sleeps": 0}
     monkeypatch.setattr(server, "get_ssh_host", lambda: "")
     monkeypatch.setattr(server, "get_api_base", lambda: "http://localhost:11434")
-    monkeypatch.setattr(server, "is_running", lambda: state["probes"].pop(0))
+    monkeypatch.setattr(server, "is_running", lambda api_base = None: state["probes"].pop(0))
+    monkeypatch.setattr(server.shutil, "which", lambda name: "/usr/bin/" + name)
     monkeypatch.setattr(
         server.runtime, "sleep_program",
         lambda seconds: state.__setitem__("sleeps", state["sleeps"] + 1))
@@ -280,6 +290,15 @@ def test_a_server_that_never_answers_fails_to_start(started):
     assert started["sleeps"] == 10
 
 
+def test_a_server_that_is_not_installed_is_not_waited_for(monkeypatch, started, caplog):
+    started["probes"] = [False]
+    monkeypatch.setattr(server.shutil, "which", lambda name: None)
+
+    assert server.start_serve() is False
+    assert started["sleeps"] == 0
+    assert "not installed" in caplog.text
+
+
 def test_a_remote_server_that_is_not_answering_is_not_started(monkeypatch, started):
     started["probes"] = [False]
     monkeypatch.setattr(server, "get_api_base", lambda: "http://box:11434")
@@ -303,6 +322,71 @@ def test_ensure_running_starts_a_stopped_server(monkeypatch, started):
 
 
 ###########################################################
+# Falling back to this computer
+###########################################################
+
+LOCAL = server.OLLAMA_API_BASE_DEFAULT
+TUNNEL_END = "http://localhost:11444"
+
+
+# Which addresses answer, and whether the tunnel and the local server start when asked
+@pytest.fixture
+def servers(tunneled, monkeypatch):
+    state = {"answering": set(), "tunnel": False, "local": False, "started": []}
+
+    def start(name):
+        state["started"].append(name)
+        return state[name]
+
+    monkeypatch.setattr(server, "is_running", lambda api_base = None: (api_base or server.get_api_base()) in state["answering"])
+    monkeypatch.setattr(server, "start_tunnel", lambda: start("tunnel"))
+    monkeypatch.setattr(server, "start_local_serve", lambda api_base = None: start("local"))
+    return state
+
+
+@pytest.mark.parametrize("answering, tunnel, local, found, started", [
+    ({TUNNEL_END, LOCAL}, False, False, TUNNEL_END, []),
+    ({LOCAL}, True, False, TUNNEL_END, ["tunnel"]),
+    ({LOCAL}, False, False, LOCAL, ["tunnel"]),
+    (set(), False, True, LOCAL, ["tunnel", "local"]),
+    (set(), False, False, None, ["tunnel", "local"]),
+])
+def test_this_computer_is_used_only_when_the_server_is_down(servers, answering, tunnel, local, found, started):
+    servers.update(answering = answering, tunnel = tunnel, local = local)
+
+    assert server.find_running_api_base(allow_local = True) == found
+    assert servers["started"] == started
+
+
+@pytest.mark.parametrize("tunnel, found", [(True, TUNNEL_END), (False, None)])
+def test_this_computer_is_not_used_unless_allowed(servers, tunnel, found):
+    servers.update(answering = {LOCAL}, tunnel = tunnel)
+
+    assert server.find_running_api_base() == found
+    assert servers["started"] == ["tunnel"]
+
+
+def test_using_this_computer_instead_is_said(servers, caplog):
+    caplog.set_level("INFO")
+    servers["answering"] = {LOCAL}
+
+    server.find_running_api_base(allow_local = True)
+
+    assert "Using Ollama on this computer instead of the server at testuser@llm" in caplog.text
+
+
+@pytest.mark.parametrize("starts", [True, False])
+def test_a_local_server_has_nothing_to_fall_back_to(servers, tunneled, monkeypatch, caplog, starts):
+    tunneled["autoinstall_ssh_host"] = ""
+    monkeypatch.setattr(server, "get_api_base", lambda: LOCAL)
+    servers["local"] = starts
+
+    assert server.find_running_api_base(allow_local = True) == (LOCAL if starts else None)
+    assert servers["started"] == ["local"]
+    assert "instead" not in caplog.text
+
+
+###########################################################
 # Installed models
 ###########################################################
 
@@ -321,8 +405,9 @@ def test_installed_models_are_read_from_the_tags_endpoint(monkeypatch):
     monkeypatch.setattr(server.webrequests, "get_remote_json", get_remote_json)
 
     models = server.list_installed_models()
+    server.list_installed_models("http://other")
 
-    assert requested == ["http://box/api/tags"]
+    assert requested == ["http://box/api/tags", "http://other/api/tags"]
     assert [m["name"] for m in models] == ["alpha:7b", "zeta:1b"]
     assert models[0]["size_gb"] == 0
     assert models[0]["family"] == ""

@@ -1,5 +1,6 @@
 # Imports
 import os
+import socket
 
 # Local imports
 from joybox import command
@@ -26,6 +27,23 @@ KEY_FIELD = "autoinstall_ssh_key"
 
 # The key's file in the runtime directory
 KEY_FILE_NAME = "joybox-llm-key"
+
+# How long the server gets to accept a connection before it counts as off
+REACH_TIMEOUT_SECONDS = 2
+
+# Whether the server accepts connections on the address and port ssh would use for it, which
+# needs no key; a server behind a proxy cannot be tried from here, so it counts as reachable
+def is_host_reachable(host):
+    output = command.run_output_command(["ssh", "-T", "-G", host]) or ""
+    config = {name: value for name, _, value in (line.partition(" ") for line in output.splitlines())}
+    if "proxyjump" in config or "proxycommand" in config:
+        return True
+    try:
+        address = (config.get("hostname", host), int(config.get("port", 22)))
+        with socket.create_connection(address, timeout = REACH_TIMEOUT_SECONDS):
+            return True
+    except OSError:
+        return False
 
 # Whether the server's key comes from the settings, rather than from ssh's own configuration
 def is_key_set():

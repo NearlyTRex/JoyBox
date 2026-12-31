@@ -60,7 +60,14 @@ you> are all my files backed up
 ## Choosing the model
 
 The smallest chat model installed on the server is used unless `[Tools.Ollama] ollama_agent_model`
-or `-m` names one. Check a model against every sample request, without running anything:
+or `-m` names one.
+
+When the configured server is off or cannot be reached, `ask_joybox` stops and says so. Add `-l`
+(`--allow_local`) to use Ollama on this computer instead, starting it if needed; the server is still
+used when it is up. If `ollama_agent_model` is not installed here, the smallest chat model that is
+gets used, so pull one to have ready: `ollama pull qwen2.5-coder:7b`.
+
+Check a model against every sample request, without running anything:
 
 ```bash
 ask_joybox --test -m qwen2.5-coder:7b

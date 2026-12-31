@@ -1,4 +1,5 @@
 # Imports
+import contextlib
 import os
 import stat
 
@@ -79,6 +80,53 @@ def test_ssh_picks_the_key_when_none_is_set(session, isolated_settings):
     assert tunnel.get_ssh_command(HOST) == ["ssh", HOST]
     assert tunnel.start() is False
     assert not session.exists()
+
+
+###########################################################
+# Reaching the server
+###########################################################
+
+# The addresses connected to, and the errors those connections meet
+@pytest.fixture
+def connections(monkeypatch):
+    state = {"tried": [], "errors": []}
+
+    def create_connection(address, timeout):
+        state["tried"].append(address)
+        for error in state["errors"]:
+            raise error
+        return contextlib.nullcontext()
+
+    monkeypatch.setattr(tunnel.socket, "create_connection", create_connection)
+    return state
+
+
+@pytest.mark.parametrize("config, address", [
+    ("hostname 10.0.0.5\nport 2222\n", ("10.0.0.5", 2222)),
+    ("", (HOST, 22)),
+])
+def test_the_server_is_tried_where_ssh_would_connect(connections, monkeypatch, config, address):
+    command = RecordingCommand(monkeypatch, output = config)
+
+    assert tunnel.is_host_reachable(HOST) is True
+    assert command.only() == ["ssh", "-T", "-G", HOST]
+    assert connections["tried"] == [address]
+
+
+@pytest.mark.parametrize("error", [TimeoutError("off"), OSError("No route to host")])
+def test_a_server_that_is_off_is_not_reachable(connections, monkeypatch, error):
+    RecordingCommand(monkeypatch, output = "hostname 10.0.0.5\nport 22\n")
+    connections["errors"].append(error)
+
+    assert tunnel.is_host_reachable(HOST) is False
+
+
+@pytest.mark.parametrize("option", ["proxyjump gate", "proxycommand nc gate 22"])
+def test_a_server_behind_a_proxy_is_left_to_ssh(connections, monkeypatch, option):
+    RecordingCommand(monkeypatch, output = "hostname 10.0.0.5\nport 22\n%s\n" % option)
+
+    assert tunnel.is_host_reachable(HOST) is True
+    assert connections["tried"] == []
 
 
 ###########################################################

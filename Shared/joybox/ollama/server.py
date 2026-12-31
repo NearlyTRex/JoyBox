@@ -1,4 +1,5 @@
 # Imports
+import shutil
 import urllib.parse
 
 # Local imports
@@ -22,9 +23,9 @@ OLLAMA_API_BASE_DEFAULT = "http://localhost:11434"
 def get_api_base() -> str:
     return settings.get_optional_text("Tools.Ollama", "ollama_api_base") or OLLAMA_API_BASE_DEFAULT
 
-# Check if Ollama is running
-def is_running():
-    return webrequests.is_url_reachable(get_api_base())
+# Check if Ollama is running, at the configured address unless given one
+def is_running(api_base = None):
+    return webrequests.is_url_reachable(api_base or get_api_base())
 
 # Get the SSH destination of the server, when it is reached through a tunnel
 # The server's API then listens on its own localhost, and the base URL is the
@@ -107,11 +108,39 @@ def get_server_hardware():
     return hw
 
 # Wait up to ten seconds for Ollama to answer
-def wait_until_running():
+def wait_until_running(api_base = None):
     for _ in range(10):
         runtime.sleep_program(1)
-        if is_running():
+        if is_running(api_base):
             return True
+    return False
+
+# Bring up the tunnel to a server that is on; False when there is no tunnel, the server is off
+# or nothing answers through it
+def start_tunnel():
+    if not is_tunneled():
+        return False
+    if not tunnel.is_host_reachable(get_ssh_host()):
+        logger.log_warning("%s cannot be reached; it may be off or on another network" % get_ssh_host())
+        return False
+    if not tunnel.start() or not wait_until_running():
+        return False
+    logger.log_info("Ollama server at %s is answering" % get_api_base())
+    return True
+
+# Start Ollama on this machine in the background
+def start_local_serve(api_base = None):
+    if not shutil.which("ollama"):
+        logger.log_error("Ollama is not installed on this computer")
+        return False
+    logger.log_info("Starting Ollama server...")
+    options = commandbase.create_command_options()
+    options.set_is_daemon(True)
+    command.run_returncode_command(["ollama", "serve"], options = options)
+    if wait_until_running(api_base):
+        logger.log_info("Ollama server started")
+        return True
+    logger.log_error("Ollama server failed to start")
     return False
 
 # Start Ollama serve in the background
@@ -120,22 +149,13 @@ def start_serve():
     if is_running():
         return True
     if not is_local_server():
-        if is_tunneled() and tunnel.start() and wait_until_running():
-            logger.log_info("Ollama server at %s is answering" % get_api_base())
+        if start_tunnel():
             return True
         logger.log_error("Ollama server at %s is not answering" % get_api_base())
         if is_tunneled():
             logger.log_info("It is reached through an SSH tunnel to %s; check it with: systemctl --user status ollama-tunnel" % get_ssh_host())
         return False
-    logger.log_info("Starting Ollama server...")
-    options = commandbase.create_command_options()
-    options.set_is_daemon(True)
-    command.run_returncode_command(["ollama", "serve"], options = options)
-    if wait_until_running():
-        logger.log_info("Ollama server started")
-        return True
-    logger.log_error("Ollama server failed to start")
-    return False
+    return start_local_serve()
 
 # Ensure Ollama is running, starting it if needed
 def ensure_running():
@@ -143,9 +163,24 @@ def ensure_running():
         return True
     return start_serve()
 
+# Address of an Ollama server that answers: the configured one, else this machine's when that is
+# allowed; None, logged, when neither does
+# Only for work any server can do, since the two have different models and hardware.
+def find_running_api_base(allow_local = False):
+    if is_running():
+        return get_api_base()
+    if is_local_server() or not allow_local:
+        return get_api_base() if start_serve() else None
+    if start_tunnel():
+        return get_api_base()
+    logger.log_info("Using Ollama on this computer instead of the server at %s" % (get_ssh_host() or get_api_base()))
+    if is_running(OLLAMA_API_BASE_DEFAULT) or start_local_serve(OLLAMA_API_BASE_DEFAULT):
+        return OLLAMA_API_BASE_DEFAULT
+    return None
+
 # Models the Ollama server reports through /api/tags, with size and details, sorted by name; empty when unreachable
-def list_installed_models():
-    result = webrequests.get_remote_json(get_api_base() + "/api/tags")
+def list_installed_models(api_base = None):
+    result = webrequests.get_remote_json((api_base or get_api_base()) + "/api/tags")
     if not result or "models" not in result:
         return []
     models = []
