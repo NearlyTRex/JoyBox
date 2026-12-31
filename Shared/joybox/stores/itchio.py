@@ -36,6 +36,12 @@ GAME_DETAIL_LABELS = (
     ("Genre", "genre"),
 )
 
+# Info panel line label giving what kind of thing the page sells; video games have no such line
+GAME_CATEGORY_LABEL = "Category"
+
+# The kinds of thing filed as tabletop
+TABLETOP_CATEGORIES = ("Physical game", "Book", "Other")
+
 # Itchio store
 class Itchio(storebase.StoreBase):
 
@@ -68,7 +74,7 @@ class Itchio(storebase.StoreBase):
     ############################################################
 
     # Check if purchases can be imported
-    def can_import_purchases(self):
+    def can_import_purchases(self) -> bool:
         return True
 
     # Check if purchases can be downloaded
@@ -78,6 +84,10 @@ class Itchio(storebase.StoreBase):
     ############################################################
     # Connection
     ############################################################
+
+    # Saved browser cookie file, one for the account whichever subcategory a game is under
+    def get_cookie_file(self):
+        return webcookies.get_cookie_file(config.StoreType.ITCHIO.val().lower())
 
     # Get files the purchase listing's saved sign-in is kept in
     def get_login_files(self):
@@ -122,6 +132,27 @@ class Itchio(storebase.StoreBase):
 
         # Return purchases
         return self.make_purchases(purchases_data)
+
+    # Video games and tabletop games are listed together, and filed apart
+    def get_purchase_subcategories(self) -> tuple[config.Subcategory | str, ...]:
+        return (config.Subcategory.COMPUTER_ITCHIO, config.Subcategory.COMPUTER_ITCHIO_TABLETOP)
+
+    # Tabletop when the purchase's page says it sells a tabletop kind of thing, else video games
+    def get_purchase_subcategory(
+        self,
+        purchase,
+        flags = runoptions.CallFlags()) -> config.Subcategory | str:
+        page_category = self.scrape_latest_metadata(
+            identifier = purchase.get_value(config.JSON_KEY_STORE_APPURL),
+            scrape_func = lambda web_driver: self._scrape_page_category(
+                web_driver,
+                purchase.get_value(config.JSON_KEY_STORE_APPURL),
+                flags = flags),
+            store_label = "Itch.io",
+            flags = flags)
+        if page_category in TABLETOP_CATEGORIES:
+            return config.Subcategory.COMPUTER_ITCHIO_TABLETOP
+        return config.Subcategory.COMPUTER_ITCHIO
 
     # Scrape the purchase dicts in a headless browser; None when it cannot connect, scrape or disconnect
     def _scrape_purchases_headless(
@@ -222,8 +253,8 @@ class Itchio(storebase.StoreBase):
             store_label = "Itch.io",
             flags = flags)
 
-    # Load the game page with the saved cookie and read its metadata; ScrapeFailed when it does not load
-    def _scrape_metadata_page(self, web_driver, identifier, flags = runoptions.CallFlags()):
+    # Load the game page with the saved cookie and open its info panel; ScrapeFailed when it does not load
+    def _load_game_page(self, web_driver, identifier, flags = runoptions.CallFlags()):
 
         # Load url with cookie
         success = webcookies.load_cookie_website(
@@ -234,9 +265,6 @@ class Itchio(storebase.StoreBase):
         if not success:
             raise webpage.ScrapeFailed("Failed to load URL: %s" % identifier)
 
-        # Create metadata entry
-        metadata_entry = metadataentry.MetadataEntry()
-
         # Load more information if necessary
         element_more_information = webpage.wait_for_element(
             driver = web_driver,
@@ -246,7 +274,20 @@ class Itchio(storebase.StoreBase):
             webpage.click_element(element_more_information)
             runtime.sleep_program(3)
 
+    # Kind of thing the game page sells; empty when the page does not say
+    def _scrape_page_category(self, web_driver, identifier, flags = runoptions.CallFlags()):
+        self._load_game_page(web_driver, identifier, flags = flags)
+        for game_detail_line in self._get_game_detail_lines(web_driver, flags = flags):
+            if strings.does_string_start_with_substring(game_detail_line, GAME_CATEGORY_LABEL):
+                return strings.trim_substring_from_start(game_detail_line, GAME_CATEGORY_LABEL).strip()
+        return ""
+
+    # Load the game page and read its metadata; ScrapeFailed when it does not load
+    def _scrape_metadata_page(self, web_driver, identifier, flags = runoptions.CallFlags()):
+        self._load_game_page(web_driver, identifier, flags = flags)
+
         # Read description and details
+        metadata_entry = metadataentry.MetadataEntry()
         self._read_game_description(web_driver, metadata_entry, flags = flags)
         self._read_game_details(web_driver, metadata_entry, flags = flags)
         return metadata_entry
@@ -266,19 +307,18 @@ class Itchio(storebase.StoreBase):
 
     # Apply each line of the page's info panel to the entry
     def _read_game_details(self, web_driver, metadata_entry, flags = runoptions.CallFlags()):
+        for game_detail_line in self._get_game_detail_lines(web_driver, flags = flags):
+            self._apply_game_detail_line(metadata_entry, game_detail_line)
 
-        # Look for game details
+    # Lines of the page's info panel; empty when it has none
+    def _get_game_detail_lines(self, web_driver, flags = runoptions.CallFlags()):
         element_game_details = webpage.get_element(
             parent = web_driver,
             locator = webpage.ElementLocator({"class": "game_info_panel_widget"}),
             flags = flags.having(exit_on_failure = False))
         if not element_game_details:
-            return
-        raw_game_details = webpage.get_element_text(element_game_details)
-        if not raw_game_details:
-            return
-        for game_detail_line in raw_game_details.split("\n"):
-            self._apply_game_detail_line(metadata_entry, game_detail_line)
+            return []
+        return (webpage.get_element_text(element_game_details) or "").split("\n")
 
     # Set release, developer/publisher or genre from one info panel line, by its first matching label
     def _apply_game_detail_line(self, metadata_entry, game_detail_line):
@@ -366,3 +406,14 @@ class Itchio(storebase.StoreBase):
         return None
 
     ############################################################
+
+# The same itch.io account's tabletop games; Itchio lists and imports the purchases of both
+class ItchioTabletop(Itchio):
+
+    TYPE = config.StoreType.ITCHIO_TABLETOP
+    PLATFORM = config.Platform.COMPUTER_ITCHIO_TABLETOP
+    SUBCATEGORY = config.Subcategory.COMPUTER_ITCHIO_TABLETOP
+
+    # Check if purchases can be imported
+    def can_import_purchases(self) -> bool:
+        return False

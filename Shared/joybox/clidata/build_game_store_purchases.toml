@@ -10,7 +10,9 @@ Import: every purchase with no matching JSON file and not on the store's ignore 
 shown and you are asked whether to import it (`y`), skip it (`n`) or ignore it for good
 (`i`). On import you choose the entry name, suggested from the store's title, and a
 JSON file seeded with the purchase data is created along with a metadata entry that
-carries the store URL when one is known.
+carries the store URL when one is known. Itch.io lists video games and tabletop games
+together, so `Itchio` handles both and also asks whether each new one goes under `Itchio`
+or `Itchio Tabletop`, suggested from the game's page.
 
 Update: every purchase that matches an existing JSON file has that file refreshed from
 the store, and its metadata entry filled in if it is missing downloadable fields."""

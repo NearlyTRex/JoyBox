@@ -120,3 +120,16 @@ def test_a_metadata_entry_that_cannot_be_updated_stops_the_update(updates):
     updates["update_metadata_ok"] = False
 
     assert run_update() is False
+
+
+def test_a_purchase_is_refreshed_under_the_subcategory_it_is_filed_in(updates):
+    tabletop = config.Subcategory.COMPUTER_ITCHIO_TABLETOP
+    updates["store"] = FakeStore(
+        purchases = [a_purchase()],
+        purchase_subcategories = (config.Subcategory.COMPUTER_ITCHIO, tabletop))
+    updates["matches_by_dir"] = {"/json/%s" % tabletop: updates["matches"]}
+    updates["matches"] = []
+
+    assert run_update() is True
+    assert updates["updated_json"][0]["game"].subcategory == tabletop
+    assert updates["updated_metadata"][0]["game"].subcategory == tabletop

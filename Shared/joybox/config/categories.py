@@ -31,6 +31,7 @@ class Subcategory(types.EnumType):
     COMPUTER_GOG                        = "GOG"
     COMPUTER_HUMBLE_BUNDLE              = "Humble Bundle"
     COMPUTER_ITCHIO                     = "Itchio"
+    COMPUTER_ITCHIO_TABLETOP            = "Itchio Tabletop"
     COMPUTER_LEGACY_GAMES               = "Legacy Games"
     COMPUTER_PUPPET_COMBO               = "Puppet Combo"
     COMPUTER_RED_CANDLE                 = "Red Candle"
@@ -140,6 +141,7 @@ subcategory_map = {
         Subcategory.COMPUTER_GOG,
         Subcategory.COMPUTER_HUMBLE_BUNDLE,
         Subcategory.COMPUTER_ITCHIO,
+        Subcategory.COMPUTER_ITCHIO_TABLETOP,
         Subcategory.COMPUTER_LEGACY_GAMES,
         Subcategory.COMPUTER_PUPPET_COMBO,
         Subcategory.COMPUTER_RED_CANDLE,

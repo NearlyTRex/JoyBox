@@ -2,6 +2,7 @@
 import types
 
 # Local imports
+from joybox import config
 from joybox import paths
 from joybox import settings
 
@@ -52,6 +53,10 @@ class StoreIdentity:
     # The subcategory its games are filed under
     def get_subcategory(self):
         return self.SUBCATEGORY
+
+    # The subcategories its purchases are filed under, its own first
+    def get_purchase_subcategories(self) -> tuple[config.Subcategory | str, ...]:
+        return (self.get_subcategory(),)
 
     # The key its section of a game's json file is stored under
     def get_key(self):

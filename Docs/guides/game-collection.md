@@ -24,6 +24,9 @@ download_game_metadata_assets -c Computer -s Steam -t BoxFront -e -v   # -e skip
 
 Process every store at once by dropping `-s` (and `-c`).
 
+Itch.io purchases are split into two subcategories: `Itchio` for video games and `Itchio Tabletop`
+for tabletop games and books. Import both with `-s Itchio`, which asks where each new one goes.
+
 Epic Games, GOG and Amazon Games share one sign-in with the Heroic Games Launcher. Sign in to
 each in Heroic, and the tools that list, describe and download their games use it:
 

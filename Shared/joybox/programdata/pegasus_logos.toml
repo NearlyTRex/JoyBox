@@ -8,6 +8,7 @@
 "Computer - GOG" = { logo = "gog" }
 "Computer - Humble Bundle" = { caption = "Humble Bundle" }
 "Computer - Itchio" = { caption = "itch.io" }
+"Computer - Itchio Tabletop" = { caption = "itch.io Tabletop" }
 "Computer - Legacy Games" = { caption = "Legacy Games" }
 "Computer - Puppet Combo" = { caption = "Puppet Combo" }
 "Computer - Red Candle" = { caption = "Red Candle" }

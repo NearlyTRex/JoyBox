@@ -28,7 +28,9 @@ class FakeStore:
         latest_url = None,
         latest_version = "1.0",
         saved_login = True,
-        listable = True):
+        listable = True,
+        purchase_subcategories = None,
+        suggested_subcategory = None):
         self.purchases = purchases if purchases is not None else []
         self.saved_login = saved_login
         self.listable = listable
@@ -40,6 +42,8 @@ class FakeStore:
         self.latest_version = latest_version
         self.downloads = []
         self.logged_in = False
+        self.purchase_subcategories = purchase_subcategories or (self.get_subcategory(),)
+        self.suggested_subcategory = suggested_subcategory or self.get_subcategory()
 
     def get_type(self):
         return "FakeStore"
@@ -55,6 +59,12 @@ class FakeStore:
 
     def get_subcategory(self):
         return config.subcategory_map[config.Category.COMPUTER][0]
+
+    def get_purchase_subcategories(self):
+        return self.purchase_subcategories
+
+    def get_purchase_subcategory(self, purchase, **kwargs):
+        return self.suggested_subcategory
 
     def get_info_identifier_key(self):
         return self.identifier_key

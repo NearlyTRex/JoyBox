@@ -7,6 +7,7 @@ from .epic import Epic
 from .gog import GOG
 from .humblebundle import HumbleBundle
 from .itchio import Itchio
+from .itchio import ItchioTabletop
 from .legacy import Legacy
 from .puppetcombo import PuppetCombo
 from .redcandle import RedCandle
@@ -22,6 +23,7 @@ STORE_CLASSES = [
     GOG,
     HumbleBundle,
     Itchio,
+    ItchioTabletop,
     Legacy,
     PuppetCombo,
     RedCandle,

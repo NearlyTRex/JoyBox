@@ -543,6 +543,7 @@ class StoreType(EnumType):
     EPIC                    = "Epic"
     HUMBLE_BUNDLE           = "HumbleBundle"
     ITCHIO                  = "Itchio"
+    ITCHIO_TABLETOP         = "ItchioTabletop"
     LEGACY                  = "Legacy"
     PUPPET_COMBO            = "PuppetCombo"
     RED_CANDLE              = "RedCandle"

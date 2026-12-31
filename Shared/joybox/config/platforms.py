@@ -13,6 +13,7 @@ class Platform(types.EnumType):
     COMPUTER_GOG                        = categories.Category.COMPUTER + " - " + categories.Subcategory.COMPUTER_GOG
     COMPUTER_HUMBLE_BUNDLE              = categories.Category.COMPUTER + " - " + categories.Subcategory.COMPUTER_HUMBLE_BUNDLE
     COMPUTER_ITCHIO                     = categories.Category.COMPUTER + " - " + categories.Subcategory.COMPUTER_ITCHIO
+    COMPUTER_ITCHIO_TABLETOP            = categories.Category.COMPUTER + " - " + categories.Subcategory.COMPUTER_ITCHIO_TABLETOP
     COMPUTER_LEGACY_GAMES               = categories.Category.COMPUTER + " - " + categories.Subcategory.COMPUTER_LEGACY_GAMES
     COMPUTER_PUPPET_COMBO               = categories.Category.COMPUTER + " - " + categories.Subcategory.COMPUTER_PUPPET_COMBO
     COMPUTER_RED_CANDLE                 = categories.Category.COMPUTER + " - " + categories.Subcategory.COMPUTER_RED_CANDLE
@@ -125,6 +126,7 @@ transform_platforms = [
     Platform.COMPUTER_GOG,
     Platform.COMPUTER_HUMBLE_BUNDLE,
     Platform.COMPUTER_ITCHIO,
+    Platform.COMPUTER_ITCHIO_TABLETOP,
     Platform.COMPUTER_LEGACY_GAMES,
     Platform.COMPUTER_PUPPET_COMBO,
     Platform.COMPUTER_RED_CANDLE,
@@ -152,6 +154,7 @@ letter_platforms = [
     Platform.COMPUTER_GOG,
     Platform.COMPUTER_HUMBLE_BUNDLE,
     Platform.COMPUTER_ITCHIO,
+    Platform.COMPUTER_ITCHIO_TABLETOP,
     Platform.COMPUTER_LEGACY_GAMES,
     Platform.COMPUTER_PUPPET_COMBO,
     Platform.COMPUTER_RED_CANDLE,
@@ -245,41 +248,23 @@ def add_computer_platform(platform, store_key):
             fillonce = json_keys_fillonce_computer,
             merge = json_keys_merge_computer + [store_key]))
 
-# Computer - Amazon Games
-add_computer_platform(Platform.COMPUTER_AMAZON_GAMES, keys.JSON_KEY_AMAZON)
-
-# Computer - Disc
-add_computer_platform(Platform.COMPUTER_DISC, keys.JSON_KEY_DISC)
-
-# Computer - Epic Games
-add_computer_platform(Platform.COMPUTER_EPIC_GAMES, keys.JSON_KEY_EPIC)
-
-# Computer - GOG
-add_computer_platform(Platform.COMPUTER_GOG, keys.JSON_KEY_GOG)
-
-# Computer - Humble Bundle
-add_computer_platform(Platform.COMPUTER_HUMBLE_BUNDLE, keys.JSON_KEY_HUMBLE)
-
-# Computer - Itchio
-add_computer_platform(Platform.COMPUTER_ITCHIO, keys.JSON_KEY_ITCHIO)
-
-# Computer - Legacy Games
-add_computer_platform(Platform.COMPUTER_LEGACY_GAMES, keys.JSON_KEY_LEGACY)
-
-# Computer - Puppet Combo
-add_computer_platform(Platform.COMPUTER_PUPPET_COMBO, keys.JSON_KEY_PUPPETCOMBO)
-
-# Computer - Red Candle
-add_computer_platform(Platform.COMPUTER_RED_CANDLE, keys.JSON_KEY_REDCANDLE)
-
-# Computer - Square Enix
-add_computer_platform(Platform.COMPUTER_SQUARE_ENIX, keys.JSON_KEY_SQUAREENIX)
-
-# Computer - Steam
-add_computer_platform(Platform.COMPUTER_STEAM, keys.JSON_KEY_STEAM)
-
-# Computer - Zoom
-add_computer_platform(Platform.COMPUTER_ZOOM, keys.JSON_KEY_ZOOM)
+# Computer, each platform with its store's json key
+for computer_platform, computer_store_key in {
+    Platform.COMPUTER_AMAZON_GAMES: keys.JSON_KEY_AMAZON,
+    Platform.COMPUTER_DISC: keys.JSON_KEY_DISC,
+    Platform.COMPUTER_EPIC_GAMES: keys.JSON_KEY_EPIC,
+    Platform.COMPUTER_GOG: keys.JSON_KEY_GOG,
+    Platform.COMPUTER_HUMBLE_BUNDLE: keys.JSON_KEY_HUMBLE,
+    Platform.COMPUTER_ITCHIO: keys.JSON_KEY_ITCHIO,
+    Platform.COMPUTER_ITCHIO_TABLETOP: keys.JSON_KEY_ITCHIO,
+    Platform.COMPUTER_LEGACY_GAMES: keys.JSON_KEY_LEGACY,
+    Platform.COMPUTER_PUPPET_COMBO: keys.JSON_KEY_PUPPETCOMBO,
+    Platform.COMPUTER_RED_CANDLE: keys.JSON_KEY_REDCANDLE,
+    Platform.COMPUTER_SQUARE_ENIX: keys.JSON_KEY_SQUAREENIX,
+    Platform.COMPUTER_STEAM: keys.JSON_KEY_STEAM,
+    Platform.COMPUTER_ZOOM: keys.JSON_KEY_ZOOM
+}.items():
+    add_computer_platform(computer_platform, computer_store_key)
 
 # Microsoft MSX
 add_platform(

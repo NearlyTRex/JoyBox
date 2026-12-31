@@ -294,3 +294,34 @@ def test_a_purchase_without_a_name_is_not_looked_up_by_name(collection):
 
     initial = collection["created_json"][0]["initial_data"]
     assert initial["fakestore"][config.JSON_KEY_STORE_APPURL] is None
+
+
+###########################################################
+# A store whose purchases are filed under two subcategories
+###########################################################
+
+SPLIT = (config.Subcategory.COMPUTER_ITCHIO, config.Subcategory.COMPUTER_ITCHIO_TABLETOP)
+
+
+@pytest.mark.parametrize("answers,expected", [
+    (["y", "Name"], SPLIT[1]),
+    (["y", "Name", "Itchio"], SPLIT[0]),
+    (["y", "Name", "nonsense", "itchio tabletop"], SPLIT[1]),
+])
+def test_a_split_stores_purchase_goes_where_chosen_or_suggested(collection, answers, expected):
+    collection["store"] = FakeStore(
+        purchases = [a_purchase()], purchase_subcategories = SPLIT, suggested_subcategory = SPLIT[1])
+    collection["answers"] = answers
+
+    assert run_import() is True
+    assert collection["created_json"][0]["game"].subcategory == expected
+    assert collection["created_metadata"][0]["game"].subcategory == expected
+
+
+@pytest.mark.parametrize("subcategory", SPLIT)
+def test_a_purchase_under_either_subcategory_is_not_offered_again(collection, subcategory):
+    collection["store"] = FakeStore(purchases = [a_purchase()], purchase_subcategories = SPLIT)
+    collection["matches_by_dir"] = {"/json/%s" % subcategory: ["/json/Half-Life 2.json"]}
+
+    assert run_import() is True
+    assert collection["created_json"] == []

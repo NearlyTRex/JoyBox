@@ -23,6 +23,7 @@ def collection(monkeypatch):
         "store": FakeStore(),
         "ignores": {},
         "matches": [],
+        "matches_by_dir": {},
         "answers": ["y", "Chosen Name"],
         "created_json": [],
         "created_metadata": [],
@@ -37,9 +38,10 @@ def collection(monkeypatch):
     monkeypatch.setattr(
         purchase, "get_game_json_ignore_entries", lambda **kwargs: state["ignores"])
     monkeypatch.setattr(
-        purchase.serialization, "search_json_files", lambda **kwargs: state["matches"])
+        purchase.serialization, "search_json_files",
+        lambda src, **kwargs: state["matches_by_dir"].get(src, state["matches"]))
     monkeypatch.setattr(
-        purchase.environment, "get_json_metadata_dir", lambda *args: "/json")
+        purchase.environment, "get_json_metadata_dir", lambda *args: "/json/%s" % args[-1])
     monkeypatch.setattr(
         purchase.prompts, "prompt_for_value",
         lambda message, default_value = None, **kwargs: (

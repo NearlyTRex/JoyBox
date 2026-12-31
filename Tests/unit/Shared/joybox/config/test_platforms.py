@@ -153,7 +153,11 @@ def test_computer_platform_merges_one_store_key(platform):
 
 
 def test_each_store_key_belongs_to_one_computer_platform():
-    store_keys = [section(platform)[keys.PLATFORM_KEY_MERGE_JSON][-1] for platform in COMPUTER_PLATFORMS]
+    # Tabletop games are the same itch.io account's, so they share its key.
+    store_keys = [
+        section(platform)[keys.PLATFORM_KEY_MERGE_JSON][-1]
+        for platform in COMPUTER_PLATFORMS if platform != config.Platform.COMPUTER_ITCHIO_TABLETOP]
+    assert section(config.Platform.COMPUTER_ITCHIO_TABLETOP)[keys.PLATFORM_KEY_MERGE_JSON][-1] == keys.JSON_KEY_ITCHIO
     assert sorted(store_keys) == sorted(keys.json_keys_store)
 
 

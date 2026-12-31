@@ -55,6 +55,12 @@ def login_all_game_stores(
 def _get_store_categories(store_obj):
     return gameid.GameCategories(store_obj.get_supercategory(), store_obj.get_category(), store_obj.get_subcategory())
 
+# The categories of each subcategory a store's purchases are filed under
+def _get_purchase_categories(store_obj):
+    return [
+        _get_store_categories(store_obj)._replace(subcategory = subcategory)
+        for subcategory in store_obj.get_purchase_subcategories()]
+
 # The store for these categories when it can import purchases; None otherwise
 def get_importable_store(game_categories):
 
@@ -106,7 +112,7 @@ def _load_store_purchases(
         return None
     return (store_obj,) + loaded
 
-# The purchase's info identifier and the store's JSON files matching its app id, name or url; None when it has no identifier or is ignored
+# The purchase's info identifier, and the categories and path of each JSON file matching its app id, name or url; None when it has no identifier or is ignored
 def _search_purchase_json_files(store_obj, purchase, ignores, flags = runoptions.CallFlags()):
     purchase_identifiers = [
         purchase.get_value(config.JSON_KEY_STORE_APPID),
@@ -122,11 +128,14 @@ def _search_purchase_json_files(store_obj, purchase, ignores, flags = runoptions
         return None
 
     # Find matching json files
-    json_matches = serialization.search_json_files(
-        src = environment.get_json_metadata_dir(*_get_store_categories(store_obj)),
-        search_values = purchase_identifiers,
-        search_keys = config.json_keys_store_appdata,
-        flags = flags.having(verbose = False))
+    json_matches = []
+    for game_categories in _get_purchase_categories(store_obj):
+        json_files = serialization.search_json_files(
+            src = environment.get_json_metadata_dir(*game_categories),
+            search_values = purchase_identifiers,
+            search_keys = config.json_keys_store_appdata,
+            flags = flags.having(verbose = False))
+        json_matches += [(game_categories, json_file) for json_file in json_files]
     return info_identifier, json_matches
 
 # Log the purchase's app id, name, url and name, then ask whether to import, skip or ignore it
@@ -169,6 +178,22 @@ def _prompt_entry_name(purchase_name):
         return None
     return entry_name
 
+# The categories to file the purchase under, asking when the store has more than one subcategory
+def _prompt_purchase_categories(
+    store_obj,
+    purchase,
+    flags = runoptions.CallFlags()):
+    choices = {
+        game_categories.subcategory.val().lower(): game_categories
+        for game_categories in _get_purchase_categories(store_obj)}
+    if len(choices) == 1:
+        return _get_store_categories(store_obj)
+    choice = prompts.prompt_for_choice(
+        "Choose subcategory (%s)" % ", ".join(game_categories.subcategory.val() for game_categories in choices.values()),
+        choices = choices,
+        default_value = store_obj.get_purchase_subcategory(purchase, flags = flags).val())
+    return choices[choice]
+
 # The purchase's app url, looked up from the store by name and saved on the purchase when it had none
 def _fill_purchase_appurl(
     store_obj,
@@ -188,26 +213,26 @@ def _fill_purchase_appurl(
 def _create_purchase_entries(
     store_obj,
     purchase,
-    entry_name,
+    game,
     purchase_appurl,
     flags = runoptions.CallFlags()):
 
     # Create json file
     success = create_game_json_file(
-        game = _get_store_categories(store_obj).named(entry_name),
+        game = game,
         initial_data = {store_obj.get_key(): purchase.get_data_copy()},
         flags = flags)
     if not success:
-        logger.log_error("Unable to create json file for game '%s'" % entry_name)
+        logger.log_error("Unable to create json file for game '%s'" % game.name)
         return False
 
     # Create metadata entry
     success = create_game_metadata_entry(
-        game = _get_store_categories(store_obj).named(entry_name),
+        game = game,
         game_url = purchase_appurl,
         flags = flags)
     if not success:
-        logger.log_error("Unable to add metadata entry for game '%s'" % entry_name)
+        logger.log_error("Unable to add metadata entry for game '%s'" % game.name)
         return False
     return True
 
@@ -243,7 +268,8 @@ def _import_purchase(
 
     # Create json file and metadata entry
     purchase_appurl = _fill_purchase_appurl(store_obj, purchase, flags)
-    return _create_purchase_entries(store_obj, purchase, entry_name, purchase_appurl, flags)
+    game = _prompt_purchase_categories(store_obj, purchase, flags).named(entry_name)
+    return _create_purchase_entries(store_obj, purchase, game, purchase_appurl, flags)
 
 # Prompt for each store purchase with no JSON file or ignore entry: import it as a JSON file and metadata entry, skip it, or ignore it
 def import_game_store_purchases(
@@ -314,15 +340,15 @@ def _update_purchase(
     if not found:
         return True
     _, json_matches = found
-    json_file = None
-    if json_matches:
-        json_file = json_matches[0]
+    if not json_matches:
+        return True
+    game_categories, json_file = json_matches[0]
     if not paths.is_path_file(json_file):
         return True
 
     # Update json file and metadata entry
     return _update_purchase_entries(
-        game = _get_store_categories(store_obj).named(paths.get_filename_basename(json_file)),
+        game = game_categories.named(paths.get_filename_basename(json_file)),
         keys = keys,
         force = force,
         flags = flags)
