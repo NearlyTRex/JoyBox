@@ -343,8 +343,6 @@ def _update_purchase(
     if not json_matches:
         return True
     game_categories, json_file = json_matches[0]
-    if not paths.is_path_file(json_file):
-        return True
 
     # Update json file and metadata entry
     return _update_purchase_entries(
