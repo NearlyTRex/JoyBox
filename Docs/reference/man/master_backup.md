@@ -30,11 +30,12 @@ For each destination it:
    locker settings, files are encrypted into a staging tree in the cache directory and
    uploaded in batches of about 4 GiB. An unencrypted copy left under a file's real name
    then moves to the destination's `.recycle_bin`.
-3. Refreshes the destination's hash sidecar from the local content, once, when the
+3. Records the files it uploaded or recycled in the destination's hash sidecar, when the
    source is a local locker and the destination is an SFTP remote.
 4. Lists an encrypted destination and warns about files still stored unencrypted, which
-   the comparison takes for up to date. Once it finds none it waits 30 days before
-   looking again. `--no_encryption_check` skips it.
+   the comparison takes for up to date, and about backed up files that are no longer
+   there. Once every file is encrypted it waits 30 days before looking again.
+   `--no_encryption_check` skips it.
 
 Each destination's configured `excluded_dirs` are left out of both the comparison and
 the upload. This is the unattended form of `locker_sync_tool`.
@@ -47,7 +48,7 @@ the upload. This is the unattended form of `locker_sync_tool`.
 |--------|-------------|
 | `-l, --local_locker <All\|Local\|Hetzner\|External>` | Locker to back up from; its content is treated as authoritative. Default: `Local`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `-r, --remote_lockers <remote_lockers>` | Comma-separated locker names to back up to; an unknown name stops the run. Default: `Hetzner`. |
-| `--no_rebuild_sidecars` | Do not refresh the SFTP destinations' hash sidecars after uploading. |
+| `--no_rebuild_sidecars` | Do not record the uploaded files in the SFTP destinations' hash sidecars. |
 | `--recycle_orphans` | Move destination files that are missing from the source into the destination's `.recycle_bin`; by default they are kept. |
 | `--skip_cache` | Rebuild every hash map instead of reusing one cached within the last 24 hours. |
 | `--no_encryption_check` | Do not look for files an encrypted destination still stores unencrypted. |
@@ -102,8 +103,8 @@ master_backup --skip_cache
   reuse it.
 - `--recycle_orphans` moves orphans into the destination's `.recycle_bin`; nothing is hard-deleted.
   The recycle bin itself is never compared.
-- The sidecar refresh is skipped for a destination when any of its uploads failed, so the next run
-  finds and retries the missing files.
+- Only files that were uploaded are recorded in the sidecar, so the next run finds and retries any
+  that failed.
 - The Hetzner rclone remote needs `disable_hashcheck = true`, since SFTP cannot run `md5sum` to
   verify transfers; the rclone config JoyBox generates sets it.
 
@@ -113,8 +114,8 @@ master_backup --skip_cache
   reviewing each change in an editor
 - [rebuild_hash_sidecars](rebuild_hash_sidecars.md) — Rebuild a remote locker's hash sidecar
   database from local content
-- [find_missing_hash_sidecars](find_missing_hash_sidecars.md) — List files on a remote locker that
-  have no entry in its hash sidecar database
+- [find_missing_hash_sidecars](find_missing_hash_sidecars.md) — Compare the files on a remote locker
+  with the entries in its hash sidecar database
 - [sync_tool](sync_tool.md) — Run an rclone operation between the local locker and a remote locker
 - [backup_tool](backup_tool.md) — Copy, encrypt, decrypt or archive a directory tree into another
   directory

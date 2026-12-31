@@ -34,8 +34,8 @@ Files are decrypted when going from a locker marked `encrypted` to one that is n
 Each secondary's configured `excluded_dirs` are left out of both the comparison and the
 writes, and its `.recycle_bin` is never compared.
 
-After a successful sync, when the primary is a local locker and the secondary is an
-SFTP remote, the secondary's hash sidecar is refreshed from the local content. For an
+When the primary is a local locker and the secondary is an SFTP remote, the files that
+were transferred or recycled are recorded in the secondary's hash sidecar. For an
 unattended, additive local-to-remote backup use `master_backup`.
 
 ## Options
@@ -108,6 +108,6 @@ locker_sync_tool --clear_cache
   unattended run
 - [rebuild_hash_sidecars](rebuild_hash_sidecars.md) — Rebuild a remote locker's hash sidecar
   database from local content
-- [find_missing_hash_sidecars](find_missing_hash_sidecars.md) — List files on a remote locker that
-  have no entry in its hash sidecar database
+- [find_missing_hash_sidecars](find_missing_hash_sidecars.md) — Compare the files on a remote locker
+  with the entries in its hash sidecar database
 - [sync_tool](sync_tool.md) — Run an rclone operation between the local locker and a remote locker

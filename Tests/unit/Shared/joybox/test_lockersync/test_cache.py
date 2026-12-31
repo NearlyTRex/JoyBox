@@ -1,5 +1,5 @@
 # Local imports
-from joybox import config, lockersync
+from joybox import config, lockerinfo, lockersync, serialization
 
 
 ###########################################################
@@ -61,9 +61,23 @@ def test_an_excluded_cache_is_still_named_for_its_locker(cache_dir):
 def test_a_moved_path_the_primary_lacks_leaves_the_cache_unwritten(tmp_path):
     cache_file = tmp_path / "hashmap.json"
     secondary = {"Game.zip": {"hash": "aaaa"}}
+    action = {"type": config.SyncActionType.COPY, "src": "Vanished.zip", "dest": "Vanished.zip"}
+    stored, dropped = lockersync.get_synced_changes({}, ["Vanished.zip"], [action])
 
-    lockersync.update_cached_secondary_hashes(
-        secondary, {}, ["Vanished.zip"], [{"type": config.SyncActionType.COPY, "src": "Vanished.zip", "dest": "Vanished.zip"}], str(cache_file))
+    lockersync.update_cached_secondary_hashes(secondary, stored, dropped, str(cache_file))
 
     assert secondary == {"Game.zip": {"hash": "aaaa"}}
     assert not cache_file.exists()
+
+
+def test_one_lockers_cached_maps_can_be_forgotten(cache_dir, isolated_settings):
+    hetzner = lockerinfo.LockerInfo(config.LockerType.HETZNER)
+    forgotten = [
+        lockersync.get_cache_file("Hetzner", excludes) for excludes in ((), lockersync.get_secondary_sync_excludes(hetzner))]
+    kept = lockersync.get_cache_file("Local")
+    for cache_file in [*forgotten, kept]:
+        serialization.write_text_file(cache_file, "{}")
+
+    lockersync.clear_locker_cache(config.LockerType.HETZNER)
+
+    assert [str(path) for path in cache_dir.iterdir()] == [kept]

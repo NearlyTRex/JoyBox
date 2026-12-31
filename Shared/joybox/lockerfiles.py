@@ -224,6 +224,18 @@ def was_recently_encrypted(locker_type):
     age_days = (runtime.get_current_timestamp() - paths.get_file_mod_time(check_file)) / 86400
     return 0 <= age_days < PLAIN_CHECK_DAYS
 
+# Warn about files a locker's hash sidecar has that are not among the listed ones, such as those
+# deleted in a file browser, which syncs take for stored
+def warn_about_lost_files(backend, files, locker_type, flags = runoptions.CallFlags()):
+    known = backend.list_files_with_hashes_from_sidecar(flags = flags) or {}
+    reserved = get_reserved_names(backend.locker_info)
+    lost = [
+        path for path in synctransfers.get_sidecar_files_not_stored([file.rel_path for file in files], known)
+        if path.split("/")[0] not in reserved]
+    if lost:
+        logger.log_warning("%d files backed up to locker %s are no longer stored there, such as '%s'" % (len(lost), locker_type, lost[0]))
+        logger.log_warning("To upload them again: find_missing_hash_sidecars -l %s --remove_stale, then back up" % locker_type)
+
 # Warn about files an encrypted remote locker still stores unencrypted, which syncs take for up
 # to date; whether there are none
 def check_locker_encryption(locker_type, flags = runoptions.CallFlags()):
@@ -237,6 +249,7 @@ def check_locker_encryption(locker_type, flags = runoptions.CallFlags()):
     if files is None:
         logger.log_warning("Unable to look for unencrypted files in locker %s" % locker_type)
         return False
+    warn_about_lost_files(backend, files, locker_type, flags)
     plain_files = [file for file in files if not file.is_encrypted()]
     if not plain_files:
         logger.log_info("Every file in locker %s is encrypted" % locker_type)

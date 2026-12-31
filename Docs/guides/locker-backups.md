@@ -8,8 +8,8 @@ Once your [cloud lockers](cloud-lockers.md) are configured, `master_backup` is t
 ## Back up Local → remotes
 
 Pushes the authoritative **Local** locker out to the remotes. Additive by default (it never
-deletes on the remote), one confirmation then unattended. It batches uploads and refreshes the
-remote hash sidecar (`.locker_hashes.db`) automatically after a successful sync.
+deletes on the remote), one confirmation then unattended. It batches uploads and records them in
+the remote hash sidecar (`.locker_hashes.db`).
 
 ```bash
 # Default: Local -> Hetzner
@@ -31,7 +31,7 @@ master_backup -r "Hetzner,External"
 | `-r`, `--remote_lockers` | `Hetzner` | Comma-separated destinations |
 | `--recycle_orphans` | off | Move remote files missing from source into `.recycle_bin` (turns additive backup into a mirror) |
 | `--skip_cache` | off | Rebuild hash maps fresh, ignoring the 24h cache |
-| `--no_rebuild_sidecars` | off | Skip refreshing the remote hash sidecar afterwards |
+| `--no_rebuild_sidecars` | off | Skip recording the uploads in the remote hash sidecar |
 | `--no_encryption_check` | off | Skip looking for files still stored unencrypted |
 
 Full breakdown: [`master_backup`](../reference/man/master_backup.md).
@@ -42,7 +42,7 @@ SFTP remotes (Hetzner) can't do reliable server-side hashing, so JoyBox keeps a
 `.locker_hashes.db` SQLite manifest at the remote root as the source of truth for diffing. It lists
 every file by its real name, so an encrypted locker stores it encrypted, as `.locker_hashes.db.enc`.
 One left unencrypted from before is replaced the next time it is updated.
-`master_backup` refreshes it automatically, so you rarely touch it directly. When you do:
+`master_backup` keeps it up to date, so you rarely touch it directly. When you do:
 
 ```bash
 # Rebuild a remote's sidecar from local content — run AFTER a sync, never before
@@ -50,6 +50,9 @@ rebuild_hash_sidecars -l Local -d Hetzner -v
 
 # Find files on the remote that aren't in the sidecar
 find_missing_hash_sidecars -l Hetzner -v
+
+# Files deleted on the remote by hand: let the next backup upload them again
+find_missing_hash_sidecars -l Hetzner --remove_stale
 ```
 
 References: [`rebuild_hash_sidecars`](../reference/man/rebuild_hash_sidecars.md) ·

@@ -80,7 +80,7 @@ def test_the_preview_lists_the_sidecar_phase_only_when_rebuilding(previewed):
     assert "Orphan handling: keep (additive only)" in rebuilding
     assert rebuilding[-1].startswith("Phase 3")
     assert "Orphan handling: recycle to .recycle_bin" in skipping
-    assert "Rebuild hash sidecars: No" in skipping
+    assert "Update hash sidecars: No" in skipping
     assert not skipping[-1].startswith("Phase 3")
 
 

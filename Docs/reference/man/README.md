@@ -34,7 +34,7 @@ available in the terminal as `<command> -h`.
 | [backup_game_files](backup_game_files.md) | Download store purchases whose build has changed and upload them, encrypted, to a locker. |
 | [backup_tool](backup_tool.md) | Copy, encrypt, decrypt or archive a directory tree into another directory. |
 | [crypt_tool](crypt_tool.md) | Encrypt or decrypt files in place with GPG. |
-| [find_missing_hash_sidecars](find_missing_hash_sidecars.md) | List files on a remote locker that have no entry in its hash sidecar database. |
+| [find_missing_hash_sidecars](find_missing_hash_sidecars.md) | Compare the files on a remote locker with the entries in its hash sidecar database. |
 | [github_tool](github_tool.md) | Archive your GitHub repositories into the locker, or sync your forks with upstream. |
 | [locker_crypt_tool](locker_crypt_tool.md) | Encrypt or decrypt files already stored in a locker, recycling the old copies. |
 | [locker_hash_tool](locker_hash_tool.md) | Record the XXH3 hash, size and modification time of every file in a locker directory. |
