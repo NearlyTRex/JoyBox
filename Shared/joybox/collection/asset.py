@@ -88,6 +88,11 @@ def _download_and_convert_asset(
     if not success:
         gamecollection.log_game_error(game_info, "Convert failed for asset %s " % (asset_type))
         return None
+
+    # Trim video
+    if asset_type == config.AssetType.VIDEO and not asset.trim_video(tmp_asset_file_converted, flags = flags):
+        gamecollection.log_game_error(game_info, "Trim failed for asset %s " % (asset_type))
+        return None
     return tmp_asset_file_converted
 
 # Find the asset url, make its locker dir and fetch it converted into the temp dir; None after logging a failure

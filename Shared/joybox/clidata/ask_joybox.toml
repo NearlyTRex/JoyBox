@@ -1,0 +1,35 @@
+# Help text for the ask_joybox command, read by joybox/arguments
+
+description = "Get common jobs done by asking for them in your own words, using a small local model."
+details = """
+A model on the Ollama server picks the agent that suits the request. That agent can only
+use the few tools its definition gives it: JoyBox commands with fixed arguments, and
+functions made for agents. It has no shell, and its arguments must be ones the definition
+allows, such as a real platform name.
+
+Anything that changes something is shown first, with the exact command, and runs only if
+you say yes. Requests to other sites are made one at a time, spaced out, and limited in
+number for each run. No agent can delete files.
+
+Agents are defined in `Shared/joybox/agentdata/`, one file each; the guide in
+`Docs/guides/agents.md` explains how to add one."""
+section = "AI"
+see_also = [
+    "ollama_tool",
+    "llm_chat",
+    "scan_game_files",
+    "download_game_metadata_assets",
+]
+notes = [
+    "Quote a request that has an apostrophe or other special character in it, or run `ask_joybox` alone and type it there.",
+    "The spacing between requests covers what an agent's own functions do. A JoyBox command it starts, such as `scan_game_files`, keeps its own pace.",
+    "Run `--test` after changing the model or an agent's definition.",
+]
+examples = [
+    ["Find videos for games that have none", "ask_joybox find videos for my missing switch games"],
+    ["Update the collection from two stores", "ask_joybox update my steam and gog games"],
+    ["Take requests one by one", "ask_joybox"],
+    ["See what can be asked for", "ask_joybox --list"],
+    ["See what a request would run", "ask_joybox -p update mame"],
+    ["Check a model against every sample request", "ask_joybox --test -m qwen2.5-coder:7b"],
+]

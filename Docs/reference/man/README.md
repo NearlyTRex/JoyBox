@@ -11,6 +11,7 @@ available in the terminal as `<command> -h`.
 
 | Command | Description |
 |---------|-------------|
+| [ask_joybox](ask_joybox.md) | Get common jobs done by asking for them in your own words, using a small local model. |
 | [claude_tool](claude_tool.md) | Run every file in a directory through Claude with a prompt template. |
 | [llm_chat](llm_chat.md) | Interactive chat with a local or cloud LLM, seeded with a prompt and files. |
 | [ollama_tool](ollama_tool.md) | Find, pull and manage Ollama models sized to this machine, and run a coding agent on one. |

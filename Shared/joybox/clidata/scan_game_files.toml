@@ -31,7 +31,7 @@ notes = [
     "The purchase step, and the asset step for games whose store has no asset, ask questions, so the run is interactive.",
     "Stores that are not signed in, or whose purchases cannot be listed, are skipped and named at the end of the purchase step; sign in with `login_game_stores`.",
     "Publishing always writes whole categories; `-s` does not narrow it.",
-    "Unrecognised names in `-c` or `-s` are dropped silently, and if none are left every category or subcategory is processed.",
+    "An unrecognised name in `-c` or `-s` stops the run before anything is scanned.",
 ]
 examples = [
     ["Run the pipeline for everything in the local locker", "scan_game_files -l Local"],

@@ -272,3 +272,60 @@ def test_an_existing_asset_is_not_overwritten_by_the_transfer(conversions):
 def test_only_youtube_itself_counts_as_youtube(url, expected):
     # A prefix check would also take a host that merely starts the same way
     assert asset.is_youtube_url(url) is expected
+
+
+###########################################################
+# Trimming videos
+###########################################################
+
+@pytest.fixture
+def ffmpeg(monkeypatch):
+    state = {"tool": "/tools/ffmpeg", "report": "  Duration: 00:03:05.10, start: 0", "code": 0, "ran": [], "moved": []}
+    monkeypatch.setattr(asset.programs, "find_tool_program", lambda name: state["tool"])
+    monkeypatch.setattr(asset.command, "run_output_command", lambda cmd, options, flags: state["report"])
+    monkeypatch.setattr(asset.command, "run_returncode_command", lambda cmd, options, flags: state["ran"].append(cmd) or state["code"])
+    monkeypatch.setattr(asset.fileops, "move_file_or_directory", lambda src, dest, flags: state["moved"].append((src, dest)) or True)
+    return state
+
+
+@pytest.mark.parametrize("report, seconds", [
+    ("  Duration: 01:02:03.45, start: 0", 3723),
+    ("  Duration: N/A", 0),
+    (None, 0),
+])
+def test_a_videos_length_is_read_from_ffmpeg(ffmpeg, report, seconds):
+    ffmpeg["report"] = report
+
+    assert asset.get_video_seconds("/tmp/v.mp4") == seconds
+
+
+def test_a_long_video_is_cut_with_a_fade_out(ffmpeg):
+    assert asset.trim_video("/tmp/v.mp4") is True
+    cmd = ffmpeg["ran"][0]
+
+    assert cmd[cmd.index("-t") + 1] == "120"
+    assert cmd[cmd.index("-vf") + 1] == "fade=t=out:st=118:d=2"
+    assert cmd[cmd.index("-af") + 1] == "afade=t=out:st=118:d=2"
+    assert ffmpeg["moved"] == [("/tmp/v.mp4.trimmed.mp4", "/tmp/v.mp4")]
+
+
+@pytest.mark.parametrize("report", ["Duration: 00:02:00.00", "Duration: N/A"])
+def test_a_short_video_or_one_of_unknown_length_is_left_alone(ffmpeg, report):
+    ffmpeg["report"] = report
+
+    assert asset.trim_video("/tmp/v.mp4") is True
+    assert ffmpeg["ran"] == []
+
+
+def test_a_video_is_left_alone_without_ffmpeg(ffmpeg):
+    ffmpeg["tool"] = None
+
+    assert asset.trim_video("/tmp/v.mp4") is True
+    assert ffmpeg["ran"] == []
+
+
+def test_a_failed_trim_keeps_the_original(ffmpeg):
+    ffmpeg["code"] = 1
+
+    assert asset.trim_video("/tmp/v.mp4") is False
+    assert ffmpeg["moved"] == []

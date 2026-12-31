@@ -34,6 +34,7 @@ Which VM tool is for which server: [Testing](testing/README.md).
 | Guide | What it covers |
 |-------|----------------|
 | [Using the Tools](guides/using-the-tools.md) | The flags every command shares, and how games are selected |
+| [Agents](guides/agents.md) | Asking for common jobs in your own words with `ask_joybox`, and adding agents |
 | [Tools & Emulators](guides/tools-emulators.md) | Installing the third-party tools and emulators the commands use |
 | [Cloud Lockers](guides/cloud-lockers.md) | Setting up remote lockers: the rclone remote and the `~/JoyBox.ini` keys |
 | [Locker Backups](guides/locker-backups.md) | Pushing the local locker to remotes with `master_backup`, and hash sidecars |

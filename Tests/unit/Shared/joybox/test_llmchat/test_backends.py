@@ -1,4 +1,5 @@
 # Imports
+import io
 import json
 import urllib.error
 
@@ -411,3 +412,37 @@ def test_a_failed_claude_reply_leaves_no_trace(claude, monkeypatch):
 
 def test_the_backend_options_do_not_show_the_key():
     assert "example" not in repr(llmchat.BackendOptions("openai", api_key = "example"))
+
+
+###########################################################
+# Schema-held replies
+###########################################################
+
+def choose(schema = None):
+    return llmchat.OllamaBackend("http://box:11434").choose("m", [{"role": "user", "content": "hi"}], schema or {"type": "object"})
+
+
+def test_a_choice_is_held_to_its_schema_and_parsed(server):
+    server["response"] = reply(b'{"message": {"content": "{\\"action\\": \\"done\\"}"}}')
+
+    assert choose({"type": "object", "title": "step"}) == {"action": "done"}
+    request = sent(server["requests"][0])
+    assert request["format"] == {"type": "object", "title": "step"}
+    assert request["stream"] is False
+    assert request["options"]["temperature"] == 0
+
+
+@pytest.mark.parametrize("body", [
+    b"", b"[]", b"{}", b'{"message": {"content": "{\\"cut"}}', b'{"message": {"content": "[1]"}}'])
+def test_a_choice_that_is_not_an_object_is_refused(server, body):
+    server["response"] = reply(body)
+
+    with pytest.raises(llmchat.RequestFailed, match = "not the JSON"):
+        choose()
+
+
+def test_a_server_that_refuses_a_choice_says_why(server):
+    server["error"] = urllib.error.HTTPError("http://box", 400, "Bad", {}, io.BytesIO(b"no such model"))
+
+    with pytest.raises(llmchat.RequestFailed, match = "no such model"):
+        choose()

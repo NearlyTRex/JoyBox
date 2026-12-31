@@ -15,6 +15,7 @@ dynamic = ["dependencies"]
 [project.scripts]
 3ds_rom_tool = "joybox.cli.threeds_rom_tool:run"
 analyze_game_json_files = "joybox.cli.analyze_game_json_files:run"
+ask_joybox = "joybox.cli.ask_joybox:run"
 audio_conversion_tool = "joybox.cli.audio_conversion_tool:run"
 audio_metadata_tool = "joybox.cli.audio_metadata_tool:run"
 backup_game_files = "joybox.cli.backup_game_files:run"
@@ -123,7 +124,7 @@ include = ["joybox*"]
 
 [tool.setuptools.package-data]
 # Each tool's and emulator's program.toml and config-file templates, and each command's help text
-"joybox" = ["programdata/**/*", "clidata/*.toml"]
+"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml"]
 
 [tool.coverage.run]
 branch = true

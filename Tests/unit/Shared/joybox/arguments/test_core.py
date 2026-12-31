@@ -470,3 +470,12 @@ def test_a_positional_integer_takes_its_default_when_omitted(argv, given, expect
     argv(*given)
 
     assert parser.parse_args().count == expected
+
+
+@pytest.mark.parametrize("words", [[], ["update", "my", "games"]])
+def test_words_left_on_the_command_line_are_kept_in_order(argv, words):
+    parser = build()
+    parser.add_words_argument("request", description = "What to do")
+    argv(*words)
+
+    assert parser.parse_known_args()[0].request == words

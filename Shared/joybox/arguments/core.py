@@ -233,6 +233,13 @@ class ArgumentParserCore:
         description = None):
         return self._add_typed_argument(args, str, default, required, description)
 
+    # Declare the words left on the command line as one positional list, empty when there are none
+    def add_words_argument(self, name, description = None):
+        return self._add_argument((name,), description,
+            nargs = "*",
+            type = str,
+            help = description)
+
     # Add string list argument
     # With several_per_flag, "-c a b" and "-c a -c b" both give ["a", "b"]
     def add_string_list_argument(
