@@ -1,4 +1,5 @@
 # Imports
+import re
 import urllib.parse
 
 # Local imports
@@ -89,6 +90,42 @@ def clean_asset(
 
     # Should be successful
     return True
+
+# A video's length in seconds as FFMpeg reports it; 0 when it cannot be read
+def get_video_seconds(video_file, flags = runoptions.CallFlags()):
+    ffmpeg_tool = programs.find_tool_program("FFMpeg")
+    if not ffmpeg_tool:
+        return 0
+    output = command.run_output_command(
+        cmd = [ffmpeg_tool, "-hide_banner", "-i", video_file],
+        options = commandbase.create_command_options(include_stderr = True),
+        flags = flags)
+    match = re.search(r"Duration: (\d+):(\d+):(\d+)", output or "")
+    if not match:
+        return 0
+    hours, minutes, seconds = (int(part) for part in match.groups())
+    return hours * 3600 + minutes * 60 + seconds
+
+# Cut a video longer than the asset limit down to it in place, fading out picture and sound; False
+# when FFMpeg fails, and a shorter video or one of unknown length is left as it is
+def trim_video(video_file, flags = runoptions.CallFlags()):
+    if get_video_seconds(video_file, flags = flags) <= config.ASSET_VIDEO_MAX_SECONDS:
+        return True
+    ffmpeg_tool = programs.find_tool_program("FFMpeg")
+    trimmed_file = video_file + ".trimmed.mp4"
+    fade = "fade=t=out:st=%d:d=%d" % (
+        config.ASSET_VIDEO_MAX_SECONDS - config.ASSET_VIDEO_FADE_SECONDS, config.ASSET_VIDEO_FADE_SECONDS)
+    code = command.run_returncode_command(
+        cmd = [
+            ffmpeg_tool, "-y", "-i", video_file,
+            "-t", str(config.ASSET_VIDEO_MAX_SECONDS),
+            "-vf", fade, "-af", "a" + fade,
+            trimmed_file],
+        options = commandbase.create_command_options(blocking_processes = [ffmpeg_tool]),
+        flags = flags)
+    if code != 0:
+        return False
+    return fileops.move_file_or_directory(src = trimmed_file, dest = video_file, flags = flags)
 
 # Turn an image asset into a JPEG at the destination, then move the source there unless it already exists
 def convert_asset(

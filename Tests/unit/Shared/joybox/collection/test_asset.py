@@ -69,6 +69,7 @@ def assets(monkeypatch, tmp_path):
         "download_ok": True,
         "convert_ok": True,
         "clean_ok": True,
+        "trim_ok": True,
         "backup_ok": True,
         "steps": [],
         "made_dirs": [],
@@ -112,6 +113,9 @@ def assets(monkeypatch, tmp_path):
     monkeypatch.setattr(asset.asset, "download_asset", step("download", "download_ok"))
     monkeypatch.setattr(asset.asset, "convert_asset", step("convert", "convert_ok"))
     monkeypatch.setattr(asset.asset, "clean_asset", step("clean", "clean_ok"))
+    monkeypatch.setattr(
+        asset.asset, "trim_video",
+        lambda video_file, flags: state["steps"].append(("trim", video_file)) or state["trim_ok"])
     monkeypatch.setattr(
         asset.locker, "convert_to_relative_path", lambda path: path.replace("/locker/", ""))
 
@@ -205,6 +209,18 @@ def test_an_asset_passes_through_download_convert_and_clean(assets):
     assert assets["steps"][1][1]["asset_src"] == original
     assert assets["steps"][1][1]["asset_dest"] == converted
     assert assets["steps"][2][1]["asset_file"] == converted
+
+
+def test_a_video_is_trimmed_before_it_is_cleaned(assets):
+    assert download(asset_type = config.AssetType.VIDEO) is True
+    assert [name for name, _ in assets["steps"]] == ["download", "convert", "trim", "clean"]
+
+
+def test_a_video_that_cannot_be_trimmed_is_not_backed_up(assets):
+    assets["trim_ok"] = False
+
+    assert download(asset_type = config.AssetType.VIDEO) is False
+    assert assets["backups"] == []
 
 
 def test_an_asset_is_backed_up_to_its_locker_path(assets):

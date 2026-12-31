@@ -29,6 +29,10 @@ BACKEND_OLLAMA = "ollama"
 BACKEND_OPENAI = "openai"
 BACKEND_CLAUDE = "claude"
 
+# Room for one step's reply, and the window for an agent's prompt, tools and results
+CHOICE_MAX_TOKENS = 512
+CHOICE_CONTEXT_TOKENS = 16384
+
 # A backend answered, but with an error instead of a reply
 class RequestFailed(Exception):
     pass
@@ -95,6 +99,26 @@ class OllamaBackend:
                 if body.get("done"):
                     break
         return "".join(parts)
+
+    # Ask for one whole reply held to a JSON schema and return it parsed; RequestFailed when the
+    # server refuses or the reply was cut short
+    def choose(self, model, messages, schema):
+        request = urllib.request.Request(
+            f"{self.endpoint}/api/chat",
+            data = serialization.format_json_string({
+                "model": model, "messages": messages, "stream": False, "think": False, "format": schema,
+                "options": {"temperature": 0, "num_predict": CHOICE_MAX_TOKENS, "num_ctx": CHOICE_CONTEXT_TOKENS}}).encode(),
+            headers = {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout = 300) as response:
+                body = serialization.parse_json_or_none(response.read().decode())
+        except urllib.error.HTTPError as e:
+            raise RequestFailed(e.read().decode(errors = "replace")) from e
+        reply = body.get("message", {}).get("content") if isinstance(body, dict) else None
+        choice = serialization.parse_json_or_none(reply or "")
+        if not isinstance(choice, dict):
+            raise RequestFailed("the reply was not the JSON asked for")
+        return choice
 
 # Any OpenAI-compatible endpoint, including llama.cpp's server
 class OpenAIBackend:

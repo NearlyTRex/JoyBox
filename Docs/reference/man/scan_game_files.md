@@ -113,8 +113,7 @@ scan_game_files -l Local -p -v
 - Stores that are not signed in, or whose purchases cannot be listed, are skipped and named at the
   end of the purchase step; sign in with `login_game_stores`.
 - Publishing always writes whole categories; `-s` does not narrow it.
-- Unrecognised names in `-c` or `-s` are dropped silently, and if none are left every category or
-  subcategory is processed.
+- An unrecognised name in `-c` or `-s` stops the run before anything is scanned.
 
 ## See also
 

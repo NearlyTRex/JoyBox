@@ -1,0 +1,66 @@
+# Keeping the game collection's JSON and metadata up to date
+
+description = "Updates the game collection's JSON files and metadata from game stores and local files, and signs in to game stores."
+guidelines = [
+    "New purchases, new games and refreshing the collection all mean update_collection.",
+    "Use scan_local_files only when the person says local files, new dumps or no stores.",
+    "When the person names no store or platform, or says all, everything or whole, leave platforms out.",
+    "Only sign in when the person asks to.",
+]
+max_steps = 4
+
+[tools.update_collection]
+description = "Import store purchases and update JSON files and metadata"
+command = ["scan_game_files", "-l", "Local", "-m", "--no-preview"]
+max_calls = 1
+
+[tools.update_collection.params.platforms]
+kind = "choice"
+description = "Stores or platforms to update, only the ones the person named"
+flag = "-s"
+values = "platforms"
+several = true
+when_omitted = "every store and platform"
+
+[tools.scan_local_files]
+description = "Update JSON files and metadata from the games in the local locker, leaving the stores alone"
+command = ["scan_game_files", "-l", "Local", "-m", "--skip_purchases", "--create_playlists", "--no-preview"]
+max_calls = 1
+
+[tools.scan_local_files.params.platforms]
+kind = "choice"
+description = "Platforms to scan, only the ones the person named"
+flag = "-s"
+values = "platforms"
+several = true
+when_omitted = "every platform"
+
+[tools.sign_in]
+description = "Sign in to one game store"
+command = ["login_game_stores", "-c", "Computer", "--no-preview"]
+
+[tools.sign_in.params.store]
+kind = "choice"
+description = "Store to sign in to"
+flag = "-s"
+values = ["Amazon Games", "Epic Games", "GOG", "Humble Bundle", "Itchio", "Steam"]
+required = true
+
+[[samples]]
+request = "update my steam and gog games"
+tool = "update_collection"
+arguments = { platforms = ["Steam", "GOG"] }
+
+[[samples]]
+request = "refresh my whole game collection"
+tool = "update_collection"
+
+[[samples]]
+request = "i dumped some new ps2 discs, add my local files"
+tool = "scan_local_files"
+arguments = { platforms = ["Sony PlayStation 2"] }
+
+[[samples]]
+request = "log me in to humble"
+tool = "sign_in"
+arguments = { store = "Humble Bundle" }
