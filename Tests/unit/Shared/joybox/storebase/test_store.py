@@ -425,6 +425,13 @@ def test_the_base_store_has_no_purchases():
     assert SampleStore().get_latest_purchases() == []
 
 
+def test_purchases_are_filed_under_the_stores_own_subcategory():
+    store = SampleStore()
+
+    assert store.get_purchase_subcategories() == (store.get_subcategory(),)
+    assert store.get_purchase_subcategory(None) == store.get_subcategory()
+
+
 def test_the_purchases_cache_dir_is_created(monkeypatch, tmp_path):
     cache_dir = str(tmp_path / "Purchases")
     monkeypatch.setattr(storebase.store.environment, "get_cache_purchases_dir", lambda: cache_dir)

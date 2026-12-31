@@ -39,8 +39,8 @@ lists** via `-c/--categories` and `-s/--subcategories` — the guide and manpage
 
 ### Store subcategories (under `Computer`)
 
-`Amazon Games`, `Disc`, `Epic Games`, `GOG`, `Humble Bundle`, `Itchio`, `Legacy Games`,
-`Puppet Combo`, `Red Candle`, `Square Enix`, `Steam`, `Zoom`.
+`Amazon Games`, `Disc`, `Epic Games`, `GOG`, `Humble Bundle`, `Itchio`, `Itchio Tabletop`,
+`Legacy Games`, `Puppet Combo`, `Red Candle`, `Square Enix`, `Steam`, `Zoom`.
 
 ### Lockers
 

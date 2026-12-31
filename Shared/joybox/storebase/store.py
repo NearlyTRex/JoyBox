@@ -207,6 +207,14 @@ class StoreBase(signin.StoreSignIn, web.StoreWebMixin):
         del flags
         return []
 
+    # Which of the purchase subcategories a new purchase looks to belong under; the store's own in the base
+    def get_purchase_subcategory(
+        self,
+        purchase,
+        flags = runoptions.CallFlags()) -> config.Subcategory | str:
+        del purchase, flags
+        return self.get_subcategory()
+
     ############################################################
     # Json
     ############################################################

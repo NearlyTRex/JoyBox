@@ -32,6 +32,13 @@ def store_list(isolated_settings):
     return list(stores.get_store_list())
 
 
+# Stores with an account of their own; one built on another store lists that store's games under another platform
+@pytest.fixture
+def account_list(store_list):
+    import joybox.stores as stores
+    return [store for store in store_list if type(store).__base__ not in stores.STORE_CLASSES]
+
+
 def test_the_registry_is_populated(store_list):
     assert len(store_list) > 5
 
@@ -49,10 +56,10 @@ def test_store_names_are_unique(store_list):
     assert not duplicates, f"duplicate store names: {duplicates}"
 
 
-def test_store_keys_are_unique(store_list):
+def test_store_keys_are_unique(account_list):
     # The key names the section inside a game's json, so a collision would put
     # two stores' data in one place.
-    keys = [store.get_key() for store in store_list]
+    keys = [store.get_key() for store in account_list]
     duplicates = sorted({key for key in keys if keys.count(key) > 1})
 
     assert not duplicates, f"duplicate store keys: {duplicates}"
@@ -267,11 +274,11 @@ def test_every_capability_is_answered_with_a_boolean(store_list, capability):
     assert not not_booleans, "%s answered %r" % (capability, not_booleans)
 
 
-def test_a_store_that_downloads_can_also_import(store_list):
+def test_a_store_that_downloads_can_also_import(account_list):
     # Downloading a purchase means knowing it exists, so the pair cannot be
     # the other way round.
     unimportable = [
-        store.get_name() for store in store_list if store.can_download_purchases() and not store.can_import_purchases()]
+        store.get_name() for store in account_list if store.can_download_purchases() and not store.can_import_purchases()]
 
     assert not unimportable, "stores that download purchases they cannot import: %s" % unimportable
 
@@ -301,12 +308,12 @@ def test_a_store_remembers_being_logged_in(store_list):
     assert remembered == {store.get_name(): [True, False] for store in store_list}
 
 
-def test_every_store_names_its_own_cookie_file(store_list, monkeypatch):
+def test_every_account_has_its_own_cookie_file(account_list, monkeypatch):
     # Two stores sharing a cookie file would sign each other out.
     from joybox import webpage
 
     monkeypatch.setattr(webpage.runtime, "get_cookie_directory", lambda: "/cookies")
-    cookie_files = [store.get_cookie_file() for store in store_list]
+    cookie_files = [store.get_cookie_file() for store in account_list]
 
     assert len(set(cookie_files)) == len(cookie_files)
 

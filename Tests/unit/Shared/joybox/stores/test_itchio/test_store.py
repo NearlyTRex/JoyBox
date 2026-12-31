@@ -7,6 +7,7 @@ import pytest
 # Local imports
 from joybox import config
 from joybox.stores import itchio
+from itchio_helpers import FakeElement, GAME_URL
 
 
 ###########################################################
@@ -84,3 +85,46 @@ def test_a_failed_login_is_not_remembered(itchio_store, browser):
 
 def test_the_sign_in_is_the_saved_cookie(itchio_store):
     assert itchio_store.get_login_files() == [itchio_store.get_cookie_file()]
+
+
+###########################################################
+# Tabletop games
+###########################################################
+
+def test_tabletop_games_share_the_account_and_leave_importing_to_itchio(itchio_store):
+    tabletop = itchio.ItchioTabletop()
+
+    assert tabletop.get_platform() == config.Platform.COMPUTER_ITCHIO_TABLETOP
+    assert tabletop.get_subcategory() == config.Subcategory.COMPUTER_ITCHIO_TABLETOP
+    assert tabletop.get_key() == itchio_store.get_key()
+    assert tabletop.get_cookie_file() == itchio_store.get_cookie_file()
+    assert tabletop.can_import_purchases() is False
+    assert tabletop.can_download_purchases() is True
+
+
+def test_purchases_are_filed_as_video_or_tabletop_games(itchio_store):
+    assert itchio_store.get_purchase_subcategories() == (
+        config.Subcategory.COMPUTER_ITCHIO, config.Subcategory.COMPUTER_ITCHIO_TABLETOP)
+
+
+@pytest.mark.parametrize("details,expected", [
+    ("Status Released\nCategory Physical game\nGenre Role Playing", config.Subcategory.COMPUTER_ITCHIO_TABLETOP),
+    ("Category Book", config.Subcategory.COMPUTER_ITCHIO_TABLETOP),
+    ("Category Other", config.Subcategory.COMPUTER_ITCHIO_TABLETOP),
+    ("Category Tool", config.Subcategory.COMPUTER_ITCHIO),
+    ("Status Released\nPlatforms Windows", config.Subcategory.COMPUTER_ITCHIO),
+    ("", config.Subcategory.COMPUTER_ITCHIO),
+])
+def test_the_game_page_suggests_where_a_purchase_goes(itchio_store, browser, details, expected):
+    browser.add(FakeElement("game_info_panel_widget", text = details))
+    purchase = itchio_store.make_purchases([{config.JSON_KEY_STORE_APPURL: GAME_URL}])[0]
+
+    assert itchio_store.get_purchase_subcategory(purchase) == expected
+    assert browser.connects == [True]
+
+
+def test_a_page_that_will_not_load_suggests_video_games(itchio_store, browser):
+    browser.load_ok = False
+    purchase = itchio_store.make_purchases([{config.JSON_KEY_STORE_APPURL: GAME_URL}])[0]
+
+    assert itchio_store.get_purchase_subcategory(purchase) == config.Subcategory.COMPUTER_ITCHIO
