@@ -351,15 +351,15 @@ def rename_hash_sidecar_entries(
         return store_hash_database(remote.at(remote_db_path), temp_db_path, renamed, flags)
 
 # Drop the removed paths from the remote's hash database and add the entries given, uploading
-# it back; nothing to do without a database
+# it back; without a database one is made for the entries, if any
 def replace_hash_sidecar_entries(remote, removed, entries, flags = runoptions.CallFlags()):
     database = remote.at(get_hash_database_path(remote.path))
     with temporary_hash_database(flags = flags) as temp_db_path:
         if not temp_db_path or not fetch_existing_hash_database(database, temp_db_path, flags):
             return False
-        if not paths.is_path_file(temp_db_path):
+        if not paths.is_path_file(temp_db_path) and not entries:
             return True
-        with opened_hash_database(temp_db_path) as hash_db:
+        with opened_hash_database(temp_db_path, initialize = True) as hash_db:
             for file_path in removed:
                 hash_db.delete_hash(file_path)
         return store_hash_database(database, temp_db_path, entries, flags)
@@ -566,9 +566,34 @@ def get_files_missing_from_sidecar(remote_files, sidecar_files, subpath, is_encr
             missing.append(rel_path)
     return missing
 
-# List the remote locker's files, under the subpath relative to its root if given, that have
-# no entry in its hash sidecar database; quits when the remote is not configured
-def find_missing_hash_sidecars(locker_type, subpath = "", report_file = None, flags = runoptions.CallFlags()):
+# The sidecar files, under subpath when given, that the remote no longer stores under their
+# real or encrypted name; remote files are relative to subpath
+def get_sidecar_files_not_stored(remote_files, sidecar_files, subpath = ""):
+    prefix = subpath.replace("\\", "/").strip("/") + "/" if subpath else ""
+    stored = {prefix + rel_path for rel_path in remote_files}
+    return sorted(
+        path for path in sidecar_files
+        if path.startswith(prefix) and path not in stored and cryption.generate_encrypted_path(path) not in stored)
+
+# Log the sidecar entries whose files are gone and, when asked, drop them so the next sync
+# uploads those files again; whether any were dropped
+def _handle_sidecar_files_not_stored(gone, locker_root, is_removing, flags = runoptions.CallFlags()):
+    if not gone:
+        logger.log_info("Every hash sidecar entry has its file")
+        return False
+    logger.log_warning("Hash sidecar entries whose files are no longer stored:")
+    reports.write_list_report(items = gone, max_display = 20, flags = flags)
+    if not is_removing:
+        logger.log_warning("Backups take these for stored; drop the entries with --remove_stale")
+        return False
+    if not replace_hash_sidecar_entries(locker_root, gone, [], flags):
+        logger.log_error("Unable to drop the entries from the hash sidecar", quit_program = True)
+    return True
+
+# Compare the remote locker's files, under the subpath relative to its root if given, with its
+# hash sidecar both ways: files with no entry, and entries with no file, which are dropped when
+# asked. Whether any were dropped; quits when the remote is not configured
+def find_missing_hash_sidecars(locker_type, subpath = "", report_file = None, remove_stale = False, flags = runoptions.CallFlags()):
     remote_info = lockerinfo.LockerInfo(locker_type)
     locker_root = sync.get_locker_remote(remote_info)
     remote = locker_root
@@ -585,6 +610,13 @@ def find_missing_hash_sidecars(locker_type, subpath = "", report_file = None, fl
     sidecar_files = _list_sidecar_files_for_sidecar_check(locker_root, flags = flags)
     missing = get_files_missing_from_sidecar(remote_files, sidecar_files, subpath, bool(remote_info.is_encrypted()))
     _report_missing_sidecar_files(missing, report_file = report_file, flags = flags)
+
+    # An empty listing of a whole locker is likelier a wrong path than a locker with every file deleted
+    if not remote_files and sidecar_files:
+        logger.log_error("Nothing is stored at %s; leaving the hash sidecar alone" % remote.path)
+        return False
+    return _handle_sidecar_files_not_stored(
+        get_sidecar_files_not_stored(remote_files, sidecar_files, subpath), locker_root, remove_stale, flags)
 
 ###########################################################
 # Rebuilding hash sidecars

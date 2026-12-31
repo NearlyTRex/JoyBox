@@ -5,6 +5,7 @@ import os
 import pytest
 
 # Local imports
+from joybox import cryption
 from joybox import fileops
 from joybox import hashutil
 from joybox import logger
@@ -276,3 +277,14 @@ def test_files_missing_from_the_sidecar_are_matched_under_the_subpath(subpath, e
     sidecar_files = {"a.zip": {}, "Games/b.zip": {}}
 
     assert synctransfers.get_files_missing_from_sidecar(["a.zip", "b.zip"], sidecar_files, subpath) == expected
+
+
+@pytest.mark.parametrize("subpath, stored, expected", [
+    ("", ["a.zip", "Games/b.zip"], ["Games2/c.zip"]),
+    ("Games", ["b.zip"], []),
+    ("Games/", ["c.zip"], ["Games/b.zip"]),
+    ("", [cryption.generate_encrypted_path("Games/b.zip")], ["Games2/c.zip", "a.zip"])])
+def test_sidecar_files_not_stored_are_found_under_the_subpath(subpath, stored, expected):
+    sidecar_files = {"a.zip": {}, "Games/b.zip": {}, "Games2/c.zip": {}}
+
+    assert synctransfers.get_sidecar_files_not_stored(stored, sidecar_files, subpath) == expected

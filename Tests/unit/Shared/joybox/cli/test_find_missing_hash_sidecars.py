@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox import cryption
+from joybox import lockersync
 from joybox import synclisting
 from joybox import syncremotes
 from joybox import synctransfers
@@ -48,12 +49,18 @@ def tool(monkeypatch, isolated_settings):
     harness.remote = {"Game.zip": {"hash": "aaaa"}}
     harness.sidecar = {"Game.zip": {"hash": "aaaa"}}
     harness.reported = []
+    harness.dropped = []
+    harness.can_drop = True
+    harness.cleared = []
     tool_module = find_missing_hash_sidecars
     monkeypatch.setattr(tool_module.synctransfers.lockerinfo, "LockerInfo", FakeLockerInfo)
     monkeypatch.setattr(syncremotes, "is_remote_configured", lambda name, remote_type: True)
     monkeypatch.setattr(synclisting, "list_files_with_hashes", lambda **kwargs: harness.remote)
     monkeypatch.setattr(synctransfers, "list_files_with_hashes_from_sidecar", lambda remote, **kwargs: harness.sidecar)
     monkeypatch.setattr(tool_module.synctransfers.reports, "write_list_report", lambda items, **kwargs: harness.reported.extend(items))
+    monkeypatch.setattr(synctransfers, "replace_hash_sidecar_entries",
+        lambda remote, removed, entries, flags: harness.dropped.extend(removed) or harness.can_drop)
+    monkeypatch.setattr(lockersync, "clear_locker_cache", lambda locker_type, **kwargs: harness.cleared.append(locker_type))
     return harness
 
 
@@ -124,6 +131,47 @@ def test_a_fully_covered_remote_reports_nothing(tool):
 
     assert tool.reported == []
     assert tool.errors == []
+
+
+###########################################################
+# Entries whose files are gone
+###########################################################
+
+@pytest.fixture
+def stale(tool):
+    tool.sidecar = {"Game.zip": {}, "Deleted.zip": {}}
+    return tool
+
+
+def test_an_entry_without_a_file_is_reported_and_kept(stale):
+    stale.run()
+
+    assert stale.reported == ["Deleted.zip"]
+    assert (stale.dropped, stale.cleared) == ([], [])
+
+
+def test_entries_without_a_file_are_dropped_when_asked(stale):
+    stale.run("--remove_stale")
+
+    assert stale.dropped == ["Deleted.zip"]
+    assert stale.cleared == [config.LockerType.HETZNER]
+
+
+def test_entries_that_cannot_be_dropped_exit_with_an_error(stale):
+    stale.can_drop = False
+
+    assert stale.exit_code("--remove_stale") != 0
+    assert stale.errors == ["Unable to drop the entries from the hash sidecar"]
+    assert stale.cleared == []
+
+
+def test_an_empty_listing_drops_nothing(stale):
+    stale.remote = {}
+
+    stale.run("--remove_stale")
+
+    assert stale.errors == ["Nothing is stored at /Locker; leaving the hash sidecar alone"]
+    assert (stale.dropped, stale.cleared) == ([], [])
 
 
 def test_entry_points_run_main(monkeypatch):

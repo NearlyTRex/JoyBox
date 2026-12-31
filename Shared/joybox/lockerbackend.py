@@ -125,14 +125,10 @@ class LockerBackend(ABC):
             (succeeded if ok else failed).append(dest_rel)
         return (succeeded, failed)
 
-    # No-op for lockers without a hash sidecar; always True
-    def update_sidecar_from_local(
-        self,
-        local_root_path,
-        excludes = None,
-        clear_first = False,
-        flags = runoptions.CallFlags()) -> bool:
-        del local_root_path, excludes, clear_first, flags
+    # Record synced files in the locker's hash sidecar: those now stored, as hash map entries by
+    # path, and the paths no longer to be known. Always True for a locker without one
+    def update_sidecar(self, stored, dropped, flags = runoptions.CallFlags()) -> bool:
+        del stored, dropped, flags
         return True
 
 # Relative and full paths of the files under root_path that no exclude pattern matches
@@ -594,26 +590,12 @@ class RemoteBackend(LockerBackend):
         finally:
             fileops.remove_file(files_from, flags = runoptions.CallFlags())
 
-    # Rebuild the remote's hash sidecar from the plaintext local copy, optionally clearing it first; False when the clear fails
-    def update_sidecar_from_local(
-        self,
-        local_root_path,
-        excludes = None,
-        clear_first = False,
-        flags = runoptions.CallFlags()):
-
-        # Optionally clear the existing sidecar first (one-time purge of stale entries).
-        # Rebuilding on top of a sidecar that could not be cleared would keep the stale ones.
-        if clear_first and not synctransfers.clear_hash_sidecar_files(remote = self.remote, flags = flags):
-            logger.log_error("Failed to clear the hash sidecar on %s" % self.remote.name)
-            return False
-
-        # Rebuild the sidecar from authoritative local (plaintext) content
-        return synctransfers.upload_hash_sidecar_files(
+    # Record synced files in the remote's hash sidecar; one that could not be hashed is left out
+    def update_sidecar(self, stored, dropped, flags = runoptions.CallFlags()):
+        return synctransfers.replace_hash_sidecar_entries(
             remote = self.remote,
-            local_path = local_root_path,
-            local_root = self.remote.path,
-            excludes = excludes,
+            removed = dropped,
+            entries = [dict(data, file_path = rel_path) for rel_path, data in stored.items() if data.get("hash")],
             flags = flags)
 
     # Move a file, by its stored (possibly encrypted) name, into the remote's recycle folder

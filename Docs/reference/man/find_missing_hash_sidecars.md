@@ -4,7 +4,7 @@
 
 [← Command index](README.md)
 
-List files on a remote locker that have no entry in its hash sidecar database.
+Compare the files on a remote locker with the entries in its hash sidecar database.
 
 ## Synopsis
 
@@ -25,7 +25,12 @@ Hetzner locker: `locker_sync_tool` and `master_backup` compare against the sidec
 so a file missing from it is treated as absent from the remote.
 
 The first 20 missing paths are logged along with the total; `--report` writes the
-complete list to a file. The tool only reads; fix gaps with `rebuild_hash_sidecars`.
+complete list to a file. Fix such gaps with `rebuild_hash_sidecars`.
+
+It also reports the reverse: entries whose file is no longer stored, such as one deleted
+in a file browser. Backups take those for stored and never upload them again.
+`--remove_stale` drops the entries, and the next `master_backup` uploads the files that
+are still in the local locker. Without it the tool only reads.
 
 ## Options
 
@@ -36,6 +41,7 @@ complete list to a file. The tool only reads; fix gaps with `rebuild_hash_sideca
 | `-l, --locker_type <All\|Local\|Hetzner\|External>` | Remote locker to check. Default: `Hetzner`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
 | `--path <path>` | Subtree relative to the locker root to list, e.g. `Gaming/Roms`; the whole locker when empty. |
 | `-r, --report <report>` | File to write the complete list of missing paths to; when omitted only the first 20 are logged. |
+| `--remove_stale` | Drop the sidecar entries whose files are no longer stored, so the next backup uploads those files again. |
 
 ### Common options
 
@@ -47,6 +53,12 @@ complete list to a file. The tool only reads; fix gaps with `rebuild_hash_sideca
 | `--no-preview` | Skip the preview confirmation prompt. |
 
 ## Examples
+
+### Have files deleted from the Hetzner locker uploaded again by the next backup
+
+```bash
+find_missing_hash_sidecars --remove_stale
+```
 
 ### Check the whole Hetzner locker
 

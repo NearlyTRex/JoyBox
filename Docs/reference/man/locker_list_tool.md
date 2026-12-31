@@ -84,5 +84,5 @@ locker_list_tool -l External -e
   recycling the old copies
 - [locker_rename_tool](locker_rename_tool.md) — Rename a file or folder in the lockers, keeping
   their hash records in step
-- [find_missing_hash_sidecars](find_missing_hash_sidecars.md) — List files on a remote locker that
-  have no entry in its hash sidecar database
+- [find_missing_hash_sidecars](find_missing_hash_sidecars.md) — Compare the files on a remote locker
+  with the entries in its hash sidecar database

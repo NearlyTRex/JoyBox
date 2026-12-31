@@ -1,5 +1,6 @@
 # Imports
 from joybox import config
+from joybox import lockersync
 from joybox import runoptions
 from joybox import system
 from joybox import synctransfers
@@ -22,22 +23,31 @@ def build_parser():
         args = ("-r", "--report"),
         default = "",
         description = "File to write the complete list of missing paths to; when omitted only the first 20 are logged")
+    parser.add_boolean_argument(
+        args = ("--remove_stale",),
+        description = "Drop the sidecar entries whose files are no longer stored, so the next backup uploads those files again")
     parser.add_common_arguments()
     return parser
 
-# List the remote locker's files, under the subpath if given, that have no entry in its hash sidecar database
+# Compare a remote locker's files, under the subpath if given, with the entries in its hash sidecar database
 def main():
 
     # Parse arguments, check requirements and set up logging
     parser = build_parser()
     args = setup.start_command(parser)
 
-    # Find files missing from the hash sidecar
-    synctransfers.find_missing_hash_sidecars(
+    # Compare the files with the hash sidecar
+    flags = runoptions.CallFlags.of(args)
+    has_removed = synctransfers.find_missing_hash_sidecars(
         locker_type = args.locker_type,
         subpath = args.path,
         report_file = args.report,
-        flags = runoptions.CallFlags.of(args))
+        remove_stale = args.remove_stale,
+        flags = flags)
+
+    # A cached hash map would go on counting the dropped files as stored
+    if has_removed:
+        lockersync.clear_locker_cache(args.locker_type, flags = flags)
 
 # Run through the shared error handling
 def run():

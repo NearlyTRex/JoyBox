@@ -96,8 +96,8 @@ class RecordingMixin:
         self.recycled.append(rel_path)
         return self.result
 
-    def update_sidecar_from_local(self, **kwargs):
-        self.sidecar_updates.append(kwargs)
+    def update_sidecar(self, stored, dropped, **kwargs):
+        self.sidecar_updates.append((stored, dropped))
         return self.sidecar_result
 
 

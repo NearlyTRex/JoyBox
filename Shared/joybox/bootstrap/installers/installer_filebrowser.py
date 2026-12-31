@@ -5,6 +5,7 @@ import posixpath
 import re
 
 # Local imports
+from joybox import lockerinfo
 from joybox import settings
 from joybox import runoptions
 from joybox import logger
@@ -16,10 +17,11 @@ from . import installer_dockerapp
 # always overwrites. It arrives through Docker's own gateway, an address in the ranges
 # Docker gives its networks.
 #
-# Public is the one place it can write. The rest of the locker is there to look
-# at and download from: mounted read-only, with an empty directory over the
-# server's backups, and listed as it is opened rather than indexed, since walking
-# the whole locker over sshfs would never finish.
+# Public is for working in. The locker is writable so its files can be deleted,
+# with read-only empty directories over the server's backups and over .ssh, whose
+# authorized_keys would otherwise let a break-in here log in to the Storage Box.
+# It is listed as it is opened rather than indexed, since walking the whole locker
+# over sshfs would never finish.
 #
 # The admin account is synced from JoyBox.ini on every start: created on the
 # first, its password reset on the rest, so the ini stays the source of truth.
@@ -36,10 +38,11 @@ services:
       - "127.0.0.1:${FILEBROWSER_PORT_HTTP}:80"
     volumes:
       - ${FILEBROWSER_ROOT}:/srv
-      - ${FILEBROWSER_LOCKER_ROOT}:/locker:ro
+      - ${FILEBROWSER_LOCKER_ROOT}:/locker
       - data:/home/filebrowser/data
     tmpfs:
       - ${FILEBROWSER_BACKUPS_MASK}:ro,size=4k
+      - /locker/.ssh:ro,size=4k
     environment:
       FILEBROWSER_CONFIG: /home/filebrowser/config.yaml
       FILEBROWSER_ADMIN_PASSWORD: ${FILEBROWSER_ADMIN_PASS}
@@ -61,7 +64,6 @@ configs:
             name: Locker
             config:
               defaultEnabled: true
-              readOnly: true
               private: true
               rules:
                 - folderPath: "/"
@@ -191,7 +193,8 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
         if not self.check_required_settings():
             return False
 
-        # The cover over the backups needs a directory to sit on, which a
-        # read-only mount cannot be given later
+        # Each cover needs a directory to sit on, which the container's own user
+        # may not be allowed to make
         self.connection.make_directory(self.get_backup_root())
+        self.connection.make_directory(posixpath.join(str(self.env_values["locker_root"]), lockerinfo.SSH_FOLDER))
         return super().install()

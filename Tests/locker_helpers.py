@@ -70,6 +70,7 @@ class FakeBox:
         self.failing = set()
         self.steps = []
         self.sidecar = []
+        self.known = {}
         root.mkdir(parents = True, exist_ok = True)
         monkeypatch.setattr(syncremotes, "is_remote_configured", lambda remote_name, remote_type: True)
         monkeypatch.setattr(sync, "run_remote_query", self.query)
@@ -79,6 +80,7 @@ class FakeBox:
         monkeypatch.setattr(sync, "run_transfer", self.check)
         monkeypatch.setattr(sync, "recycle_files_on_remote", self.recycle)
         monkeypatch.setattr(synctransfers, "replace_hash_sidecar_entries", self.replace_sidecar)
+        monkeypatch.setattr(synctransfers, "list_files_with_hashes_from_sidecar", lambda remote, flags: self.known)
 
     def step(self, name):
         self.steps.append(name)

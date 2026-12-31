@@ -69,6 +69,14 @@ def clear_cache():
     if paths.does_path_exist(cache_dir):
         fileops.remove_directory_contents(src = cache_dir)
 
+# Forget one locker's cached hash maps, whatever excludes they were built with
+def clear_locker_cache(locker_type, flags = runoptions.CallFlags()):
+    locker_info = lockerinfo.LockerInfo(locker_type)
+    for excludes in ((), get_secondary_sync_excludes(locker_info), locker_info.get_protected_dirs()):
+        cache_file = get_cache_file(locker_info.get_locker_name(), excludes)
+        if paths.is_path_file(cache_file):
+            fileops.remove_file(cache_file, flags = flags)
+
 ###########################################################
 # Hash Map Building
 ###########################################################
@@ -506,7 +514,7 @@ def build_secondary_hash_map(sec_name, sec_backend, sec_excludes, skip_cache = F
     return secondary_hashes
 
 # How lockers are synced: ignoring the hash map cache, asking through the editor, recycling files the
-# primary lacks when not asking, and refreshing the hash sidecars afterwards
+# primary lacks when not asking, and recording what changed in the hash sidecars
 @dataclasses.dataclass(frozen = True)
 class LockerSyncOptions:
     skip_cache: bool = False
@@ -541,43 +549,44 @@ def get_sync_passphrase(primary_info, sec_info):
         return sec_info.get_passphrase()
     return None
 
-# Update a secondary's cached hash map to reflect what was just moved, so a re-run within the
-# cache window does not re-detect the same files: uploaded files now match the primary, and
-# recycled ones and renamed uploads, which match no primary entry of their name, are dropped
-def update_cached_secondary_hashes(secondary_hashes, primary_hashes, succeeded, approved_actions, cache_file, flags = runoptions.CallFlags()):
-    recycled_paths = set(
+# What a sync changed on the secondary: hash map entries for the files it now stores as the
+# primary has them, and the paths to forget, being recycled files and renamed uploads, which
+# match no primary entry of their name
+def get_synced_changes(primary_hashes, succeeded, approved_actions):
+    dropped_paths = set(
         a.get("path", "") for a in approved_actions
         if normalize_action_type(a) == config.SyncActionType.RECYCLE)
-    renamed_paths = set(
+    dropped_paths |= set(
         a.get("dest", "") for a in approved_actions
         if a.get("dest", a.get("src", "")) != a.get("src", ""))
-    updated = 0
-    for rel in succeeded:
-        if rel in recycled_paths or rel in renamed_paths:
-            if secondary_hashes.pop(rel, None) is not None:
-                updated += 1
-        elif rel in primary_hashes:
-            secondary_hashes[rel] = primary_hashes[rel]
-            updated += 1
-    if updated:
+    stored = {rel: primary_hashes[rel] for rel in succeeded if rel in primary_hashes and rel not in dropped_paths}
+    return stored, [rel for rel in succeeded if rel in dropped_paths]
+
+# Update a secondary's cached hash map to reflect what was just moved, so a re-run within the
+# cache window does not re-detect the same files
+def update_cached_secondary_hashes(secondary_hashes, stored, dropped, cache_file, flags = runoptions.CallFlags()):
+    known_dropped = [rel for rel in dropped if rel in secondary_hashes]
+    for rel in known_dropped:
+        del secondary_hashes[rel]
+    secondary_hashes.update(stored)
+    if stored or known_dropped:
         serialization.write_json_file(
             src = cache_file,
             json_data = secondary_hashes,
             flags = runoptions.CallFlags(verbose = flags.verbose))
 
-# Refresh a secondary's hash sidecar once, from authoritative local content: only when the
-# primary is local (correct plaintext) and the secondary a remote that hashes only in a
-# sidecar (e.g. SFTP). Returns whether the refresh, when there was one, succeeded.
-def refresh_secondary_sidecar(primary_backend, sec_backend, sec_name, excludes, flags = runoptions.CallFlags()):
+# Record what a sync changed in a secondary's hash sidecar: only when the primary is local
+# (hashes of the plain content) and the secondary a remote that hashes only in a sidecar
+# (e.g. SFTP). Returns whether the update, when there was one, succeeded.
+def update_secondary_sidecar(primary_backend, sec_backend, sec_name, stored, dropped, flags = runoptions.CallFlags()):
     if not isinstance(primary_backend, lockerbackend.LocalBackend) or not is_sidecar_only_backend(sec_backend):
         return True
-    logger.log_info("Refreshing hash sidecar for %s..." % sec_name)
-    if sec_backend.update_sidecar_from_local(
-        local_root_path = primary_backend.get_root_path(),
-        excludes = excludes,
-        flags = flags):
+    if not stored and not dropped:
         return True
-    logger.log_error("Failed to refresh hash sidecar for %s" % sec_name)
+    logger.log_info("Updating hash sidecar for %s..." % sec_name)
+    if sec_backend.update_sidecar(stored, dropped, flags = flags):
+        return True
+    logger.log_error("Failed to update hash sidecar for %s" % sec_name)
     return False
 
 # Plan a sync onto a secondary: the actions its hash map differs from the primary's by, as approved;
@@ -602,7 +611,7 @@ def get_secondary_sync_excludes(sec_info):
     return sec_info.get_excluded_dirs() + [RECYCLE_FOLDER + "/**"]
 
 # Run the approved actions onto a secondary in batches, then update its cached hash map;
-# whether every action held
+# whether every action held, and what they changed as get_synced_changes gives it
 def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, approved_actions, flags = runoptions.CallFlags()):
     primary_info, primary_backend, primary_hashes = primary
     sec_name = sec_info.get_locker_name()
@@ -616,16 +625,15 @@ def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, appro
         flags = flags)
     if not success:
         logger.log_error("Sync failed for %s" % sec_name)
-        if flags.exit_on_failure:
-            return False
-    if succeeded and not flags.pretend_run:
-        update_cached_secondary_hashes(
-            secondary_hashes, primary_hashes, succeeded, approved_actions,
-            get_cache_file(sec_name, get_secondary_sync_excludes(sec_info)), flags)
-    return success
+    if flags.pretend_run:
+        return success, ({}, [])
+    stored, dropped = get_synced_changes(primary_hashes, succeeded, approved_actions)
+    update_cached_secondary_hashes(
+        secondary_hashes, stored, dropped, get_cache_file(sec_name, get_secondary_sync_excludes(sec_info)), flags)
+    return success, (stored, dropped)
 
-# Sync the primary onto one secondary, returning whether every step held. A failed transfer
-# leaves the sidecar alone, so the next run re-detects and retries the missing files.
+# Sync the primary onto one secondary, returning whether every step held. A file that failed
+# is not recorded in the sidecar, so the next run finds it again
 def sync_secondary(primary, sec_info, sec_backend, options = LockerSyncOptions(), flags = runoptions.CallFlags()):
     sec_name = sec_info.get_locker_name()
     sec_excludes = get_secondary_sync_excludes(sec_info)
@@ -637,10 +645,10 @@ def sync_secondary(primary, sec_info, sec_backend, options = LockerSyncOptions()
         primary, sec_info, secondary_hashes, options, flags)
     if not approved_actions:
         return True
-    if not apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, approved_actions, flags):
-        return False
-    return not options.rebuild_sidecars or refresh_secondary_sidecar(
-        primary[1], sec_backend, sec_name, sec_info.get_excluded_dirs(), flags)
+    success, (stored, dropped) = apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, approved_actions, flags)
+    is_recorded = not options.rebuild_sidecars or update_secondary_sidecar(
+        primary[1], sec_backend, sec_name, stored, dropped, flags)
+    return success and is_recorded
 
 # Sync the primary, as (info, backend, hash map), onto each secondary in turn, stopping at the
 # first failure when exit_on_failure; True when every secondary synced

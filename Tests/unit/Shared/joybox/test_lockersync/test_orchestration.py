@@ -364,19 +364,37 @@ def test_an_emptied_plan_syncs_nothing(lockers, monkeypatch):
 
 
 ###########################################################
-# Refreshing the sidecar
+# Recording what was synced in the sidecar
 ###########################################################
 
-def test_a_sidecar_remote_is_refreshed_from_the_local_primary(lockers):
-    primary = lockers.local("Local", {"Game.zip": entry()})
-    secondary = lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP, excluded_dirs = ["Cache/**"])
+def test_a_sidecar_records_only_the_files_that_were_uploaded(lockers, monkeypatch):
+    lockers.local("Local", {"Game.zip": entry("game"), "Skipped.zip": entry("skipped")})
+    secondary = lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP)
+    monkeypatch.setattr(
+        lockersync.editorprompt, "open_editor", lambda content, **kwargs: content.replace("COPY Skipped.zip", "# COPY Skipped.zip"))
 
-    assert run("Local", ["Hetzner"]) is True
-    assert secondary.sidecar_updates[0]["local_root_path"] == primary.get_root_path()
-    assert secondary.sidecar_updates[0]["excludes"] == ["Cache/**"]
+    assert run("Local", ["Hetzner"], interactive = True) is True
+    assert secondary.sidecar_updates == [({"Game.zip": entry("game")}, [])]
 
 
-def test_a_failed_sidecar_refresh_fails_the_sync(lockers):
+def test_a_recycled_orphan_leaves_the_sidecar(lockers):
+    lockers.local("Local", {"Game.zip": entry()})
+    secondary = lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP)
+    secondary.sidecar = {"Game.zip": entry(), "Old.zip": entry()}
+
+    assert run("Local", ["Hetzner"], recycle_orphans = True) is True
+    assert secondary.sidecar_updates == [({}, ["Old.zip"])]
+
+
+def test_a_pretend_sync_records_nothing(lockers):
+    lockers.local("Local", {"Game.zip": entry()})
+    secondary = lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP)
+
+    assert run("Local", ["Hetzner"], flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert secondary.sidecar_updates == []
+
+
+def test_a_failed_sidecar_update_fails_the_sync(lockers):
     lockers.local("Local", {"Game.zip": entry()})
     lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP).sidecar_result = False
     second = lockers.local("External")
@@ -385,7 +403,7 @@ def test_a_failed_sidecar_refresh_fails_the_sync(lockers):
     assert len(second.batched) == 1
 
 
-def test_a_failed_sidecar_refresh_stops_at_once_when_asked(lockers):
+def test_a_failed_sidecar_update_stops_at_once_when_asked(lockers):
     lockers.local("Local", {"Game.zip": entry()})
     lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP).sidecar_result = False
     second = lockers.local("External")
@@ -394,7 +412,7 @@ def test_a_failed_sidecar_refresh_stops_at_once_when_asked(lockers):
     assert second.listed == []
 
 
-def test_a_sidecar_is_not_refreshed_after_a_failed_transfer(lockers):
+def test_a_file_that_failed_is_not_recorded(lockers):
     lockers.local("Local", {"Game.zip": entry()})
     secondary = lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP)
     secondary.result = False
@@ -403,7 +421,7 @@ def test_a_sidecar_is_not_refreshed_after_a_failed_transfer(lockers):
     assert secondary.sidecar_updates == []
 
 
-def test_a_sidecar_refresh_can_be_skipped(lockers):
+def test_a_sidecar_update_can_be_skipped(lockers):
     lockers.local("Local", {"Game.zip": entry()})
     secondary = lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP)
     run("Local", ["Hetzner"], rebuild_sidecars = False)
@@ -411,7 +429,7 @@ def test_a_sidecar_refresh_can_be_skipped(lockers):
     assert secondary.sidecar_updates == []
 
 
-def test_a_hashing_remote_has_no_sidecar_to_refresh(lockers):
+def test_a_hashing_remote_has_no_sidecar_to_update(lockers):
     lockers.local("Local", {"Game.zip": entry()})
     secondary = lockers.remote("Remote")
     run("Local", ["Remote"])
@@ -419,7 +437,7 @@ def test_a_hashing_remote_has_no_sidecar_to_refresh(lockers):
     assert secondary.sidecar_updates == []
 
 
-def test_a_remote_primary_does_not_refresh_sidecars(lockers):
+def test_a_remote_primary_does_not_update_sidecars(lockers):
     # Only local content is known to be the plaintext the sidecar describes.
     lockers.remote("Remote", {"Game.zip": entry()})
     secondary = lockers.remote("Hetzner", remote_type = config.RemoteType.SFTP)

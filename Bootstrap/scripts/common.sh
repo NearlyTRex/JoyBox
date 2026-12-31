@@ -535,6 +535,10 @@ setup_local_storage() {
     mkdir -p "$mount_path/Backups"
     chown -R "$username":"$username" "$mount_path"
 
+    # Like the sshfs mount this stands in for, any local user may write, which
+    # deleting from FileBrowser's container takes
+    chmod 777 "$mount_path" "$mount_path/Music" "$mount_path/Music/Audiobook"
+
     # Seed placeholder media so library scans have something to find. Silence is
     # fine - the point is that the scanners see a real file, not that it plays.
     if command -v ffmpeg &>/dev/null; then

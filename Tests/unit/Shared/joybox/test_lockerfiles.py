@@ -189,6 +189,15 @@ def test_a_check_that_cannot_list_the_locker_is_not_taken_for_a_clean_one(box, c
     assert not os.path.exists(lockerfiles.get_plain_check_file(HETZNER))
 
 
+def test_backed_up_files_that_are_gone_are_warned_about(box, caplog):
+    box.known = {NOTES: {}, "Docs/gone.txt": {}, "Public/shared.txt": {}}
+
+    lockerfiles.check_locker_encryption(HETZNER)
+
+    assert "1 files backed up to locker Hetzner are no longer stored there, such as 'Docs/gone.txt'" in caplog.text
+    assert "find_missing_hash_sidecars -l Hetzner --remove_stale" in caplog.text
+
+
 def test_lockers_that_are_not_encrypted_remotes_are_not_checked(box, external, isolated_settings):
     assert lockerfiles.check_locker_encryption(EXTERNAL) is True
     isolated_settings.set_value("UserData.Share", "locker_hetzner_encrypted", "False")

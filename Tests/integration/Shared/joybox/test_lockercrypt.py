@@ -8,12 +8,15 @@ import pytest
 # Local imports
 from joybox import config
 from joybox import cryption
+from joybox import editorprompt
 from joybox import lockercrypt
 from joybox import lockerfiles
+from joybox import lockersync
 from joybox import masterbackup
 from joybox import rcloneremotes
 from joybox import runoptions
 from joybox import syncremotes
+from joybox import synctransfers
 from sync_helpers import make_database, read_database
 
 pytestmark = [
@@ -127,6 +130,34 @@ def test_a_backup_reads_the_encrypted_sidecar_and_clears_an_outdated_plain_copy(
     before = sorted((path, path.stat().st_mtime_ns) for path in box.rglob("*"))
     assert masterbackup.run_master_backup(skip_cache = True) is True
     assert sorted((path, path.stat().st_mtime_ns) for path in box.rglob("*")) == before
+
+
+def test_a_file_deleted_outside_joybox_is_uploaded_again_once_its_entry_is_dropped(box, tmp_path):
+    stored_file = box / cryption.generate_encrypted_path("Docs/new.txt")
+    write(tmp_path / "local/Docs/new.txt", "new")
+    assert masterbackup.run_master_backup(skip_cache = True) is True
+    stored_file.unlink()
+
+    assert masterbackup.run_master_backup(skip_cache = True) is True
+    assert not stored_file.exists()
+
+    assert synctransfers.find_missing_hash_sidecars(HETZNER, remove_stale = True) is True
+    assert masterbackup.run_master_backup(skip_cache = True) is True
+    assert stored_file.exists()
+
+
+def test_a_file_skipped_in_the_editor_is_offered_again(box, tmp_path, monkeypatch):
+    write(tmp_path / "local/Docs/new.txt", "new")
+    write(tmp_path / "local/Docs/other.txt", "other")
+    offered = []
+    monkeypatch.setattr(
+        editorprompt, "open_editor",
+        lambda content, **kwargs: offered.append(content) or content.replace("COPYENCRYPT Docs/new.txt", "# skipped"))
+
+    assert lockersync.sync_lockers(config.LockerType.LOCAL, [HETZNER], lockersync.LockerSyncOptions(skip_cache = True)) is True
+    assert lockersync.sync_lockers(config.LockerType.LOCAL, [HETZNER], lockersync.LockerSyncOptions(skip_cache = True)) is True
+    assert ["Docs/new.txt" in content for content in offered] == [True, True]
+    assert ["Docs/other.txt" in content for content in offered] == [True, False]
 
 
 def test_the_listing_shows_locker_files_only(box, tmp_path):

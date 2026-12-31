@@ -505,4 +505,4 @@ def test_a_remote_without_a_name_falls_back_to_local(tmp_path, monkeypatch):
 
 def test_a_local_backend_reports_no_sidecar_work(locker):
     # Only a remote keeps a sidecar; the local tree is its own index.
-    assert locker.update_sidecar_from_local("/anywhere") is True
+    assert locker.update_sidecar({}, []) is True

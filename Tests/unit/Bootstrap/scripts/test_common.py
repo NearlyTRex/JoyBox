@@ -553,6 +553,13 @@ def test_local_storage_has_the_layout_the_apps_expect(shell_sandbox):
     assert "ffmpeg is not installed" in result.stdout
 
 
+def test_local_storage_can_be_written_to_from_a_container(shell_sandbox):
+    run(shell_sandbox, "setup_local_storage deploy")
+
+    paths = ["/mnt/storage", "/mnt/storage/Music", "/mnt/storage/Music/Audiobook"]
+    assert [mode(shell_sandbox, path) for path in paths] == [0o777] * 3
+
+
 def test_local_storage_is_seeded_with_placeholder_media_once(shell_sandbox):
     shell_sandbox.stub("ffmpeg", script = 'echo audio > "${@: -1}"\n')
 

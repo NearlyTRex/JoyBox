@@ -18,11 +18,12 @@ For each destination it:
    locker settings, files are encrypted into a staging tree in the cache directory and
    uploaded in batches of about 4 GiB. An unencrypted copy left under a file's real name
    then moves to the destination's `.recycle_bin`.
-3. Refreshes the destination's hash sidecar from the local content, once, when the
+3. Records the files it uploaded or recycled in the destination's hash sidecar, when the
    source is a local locker and the destination is an SFTP remote.
 4. Lists an encrypted destination and warns about files still stored unencrypted, which
-   the comparison takes for up to date. Once it finds none it waits 30 days before
-   looking again. `--no_encryption_check` skips it.
+   the comparison takes for up to date, and about backed up files that are no longer
+   there. Once every file is encrypted it waits 30 days before looking again.
+   `--no_encryption_check` skips it.
 
 Each destination's configured `excluded_dirs` are left out of both the comparison and
 the upload. This is the unattended form of `locker_sync_tool`."""
@@ -38,7 +39,7 @@ notes = [
     "Hash maps are cached per locker for 24 hours, including the source's. Files changed locally since the cached map was built are not seen until it expires, so use `--skip_cache` after recent changes.",
     "A pretend run still hashes local lockers and writes their cache, so the real run that follows can reuse it.",
     "`--recycle_orphans` moves orphans into the destination's `.recycle_bin`; nothing is hard-deleted. The recycle bin itself is never compared.",
-    "The sidecar refresh is skipped for a destination when any of its uploads failed, so the next run finds and retries the missing files.",
+    "Only files that were uploaded are recorded in the sidecar, so the next run finds and retries any that failed.",
     "The Hetzner rclone remote needs `disable_hashcheck = true`, since SFTP cannot run `md5sum` to verify transfers; the rclone config JoyBox generates sets it.",
 ]
 examples = [

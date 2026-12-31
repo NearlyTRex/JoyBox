@@ -12,7 +12,7 @@ from joybox import runtime
 
 # Run a master backup: the local locker is the authoritative source, and each remote
 # locker is an additive backup destination. Delegates to the locker sync orchestrator
-# (run non-interactively) which also refreshes remote hash sidecars where needed.
+# (run non-interactively) which also records the uploads in remote hash sidecars where needed.
 def run_master_backup(
     local_locker_type = config.LockerType.LOCAL,
     remote_locker_types = None,
@@ -33,8 +33,8 @@ def run_master_backup(
     logger.log_info("Mode: %s" % ("mirror (recycle orphans)" if recycle_orphans else "additive (keep remote copies)"))
 
     # Delegate to the locker sync orchestrator (non-interactive, additive by default).
-    # Excludes are applied per-destination inside sync_lockers, and the single
-    # post-sync sidecar refresh runs there too (once per destination that needs one).
+    # Excludes are applied per-destination inside sync_lockers, and the hash sidecar of each
+    # destination that needs one is updated there too.
     return lockersync.sync_lockers(
         primary_locker_type = local_locker_type,
         secondary_locker_types = remote_locker_types,
@@ -73,12 +73,12 @@ def get_master_backup_preview(local_locker_type, remote_locker_types, recycle_or
         "Source (authoritative): %s" % local_name,
         "Destinations: %s" % ", ".join([lt.val() for lt in remote_locker_types]),
         "Orphan handling: %s" % ("recycle to .recycle_bin" if recycle_orphans else "keep (additive only)"),
-        "Rebuild hash sidecars: %s" % ("Yes" if rebuild_sidecars else "No"),
+        "Update hash sidecars: %s" % ("Yes" if rebuild_sidecars else "No"),
         "Phase 1: hash source + each destination, compute differences",
         "Phase 2: upload new/changed files to each destination",
     ]
     if rebuild_sidecars:
-        details.append("Phase 3: refresh remote hash sidecars (e.g. Hetzner)")
+        details.append("Phase 3: record the uploads in remote hash sidecars (e.g. Hetzner)")
     return details
 
 # Run a master backup and log its outcome; quits with status 1 when it fails

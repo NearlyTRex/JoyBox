@@ -10,7 +10,7 @@ from joybox import runoptions
 from joybox import syncremotes
 from joybox import config, lockerbackend
 from joybox.cryption import Conversion
-from lockerbackend_helpers import REMOTE_NAME, REMOTE_PATH, FakeLockerInfo, FakeLocalBackend, backend, called, only
+from lockerbackend_helpers import REMOTE_NAME, REMOTE_PATH, FakeLockerInfo, FakeLocalBackend, backend, only
 
 
 ###########################################################
@@ -413,40 +413,25 @@ def test_run_flags_reach_the_recycle(remote):
 
 
 ###########################################################
-# Refreshing the sidecar
+# Recording synced files in the sidecar
 ###########################################################
 
-def test_the_sidecar_is_rebuilt_from_local_content(remote):
-    assert backend().update_sidecar_from_local("/locker", excludes = ["Cache/**"], flags = runoptions.CallFlags(pretend_run = True)) is True
+def test_synced_files_are_recorded_in_the_sidecar(remote):
+    stored = {"Game.zip": {"hash": "aaaa", "size": 1}, "Unreadable.zip": {"hash": "", "size": 1}}
 
-    passed = only(remote, "upload_hash_sidecar_files")
-    assert passed["local_path"] == "/locker"
+    assert backend().update_sidecar(stored, ["Old.zip"], flags = runoptions.CallFlags(verbose = True)) is True
+
+    passed = only(remote, "replace_hash_sidecar_entries")
     assert passed["remote"].path == REMOTE_PATH
-    assert passed["local_root"] == REMOTE_PATH
-    assert passed["excludes"] == ["Cache/**"]
-    assert passed["flags"].pretend_run is True
-    assert called(remote, "clear_hash_sidecar_files") == []
+    assert passed["entries"] == [{"file_path": "Game.zip", "hash": "aaaa", "size": 1}]
+    assert passed["removed"] == ["Old.zip"]
+    assert passed["flags"].verbose is True
 
 
-def test_a_failed_sidecar_rebuild_is_reported(remote):
+def test_a_failed_sidecar_update_is_reported(remote):
     remote["result"] = False
 
-    assert backend().update_sidecar_from_local("/locker") is False
-
-
-def test_a_sidecar_can_be_cleared_before_rebuilding(remote):
-    assert backend().update_sidecar_from_local("/locker", clear_first = True) is True
-
-    names = [call["name"] for call in remote["calls"]]
-    assert names.index("clear_hash_sidecar_files") < names.index("upload_hash_sidecar_files")
-
-
-def test_a_sidecar_that_cannot_be_cleared_is_not_rebuilt_on_top_of(remote):
-    # Rebuilding over it would keep the stale entries clearing was for.
-    remote["results"]["clear_hash_sidecar_files"] = False
-
-    assert backend().update_sidecar_from_local("/locker", clear_first = True) is False
-    assert called(remote, "upload_hash_sidecar_files") == []
+    assert backend().update_sidecar({}, ["Old.zip"]) is False
 
 
 ###########################################################

@@ -209,6 +209,12 @@ def test_replacing_entries_drops_the_removed_and_adds_the_new(remote, temp_dirs)
     assert sorted(read_database(remote.store)) == ["a", "other"]
 
 
+def test_adding_entries_without_a_database_makes_one(remote, temp_dirs):
+    assert synctransfers.replace_hash_sidecar_entries(
+        LOCATION, [], [{"file_path": "a", "hash": "p", "size": 2, "mtime": 2.0}]) is True
+    assert list(read_database(remote.store)) == ["a"]
+
+
 def test_replacing_entries_needs_a_readable_database(remote, temp_dirs, quiet):
     assert synctransfers.replace_hash_sidecar_entries(LOCATION, ["a"], []) is True
     make_database(remote.store, [])

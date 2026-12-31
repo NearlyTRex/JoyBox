@@ -108,17 +108,23 @@ def test_a_root_beside_the_backups_is_accepted(admin, docker_app, root):
 
 
 ###########################################################
-# The read-only view of the locker
+# The locker, whose files can be deleted
 ###########################################################
 
-def test_the_locker_is_read_only_twice_over():
+def test_locker_files_can_be_deleted_but_not_shared():
     compose = yaml.safe_load(installer_filebrowser.DOCKER_COMPOSE_TEMPLATE)
     sources = yaml.safe_load(compose["configs"]["config"]["content"])["server"]["sources"]
     locker = [source for source in sources if source["path"] == "/locker"][0]
 
-    assert "${FILEBROWSER_LOCKER_ROOT}:/locker:ro" in compose["services"]["filebrowser"]["volumes"]
-    assert locker["config"]["readOnly"] is True
+    assert "${FILEBROWSER_LOCKER_ROOT}:/locker" in compose["services"]["filebrowser"]["volumes"]
+    assert "readOnly" not in locker["config"]
     assert locker["config"]["private"] is True
+
+
+def test_the_backups_and_ssh_keys_are_covered_read_only():
+    compose = yaml.safe_load(installer_filebrowser.DOCKER_COMPOSE_TEMPLATE)
+
+    assert compose["services"]["filebrowser"]["tmpfs"] == ["${FILEBROWSER_BACKUPS_MASK}:ro,size=4k", "/locker/.ssh:ro,size=4k"]
 
 
 def test_the_locker_is_listed_rather_than_indexed():
@@ -128,11 +134,12 @@ def test_the_locker_is_listed_rather_than_indexed():
     assert [source["config"].get("rules") for source in sources] == [None, [{"folderPath": "/", "viewable": True}]]
 
 
-def test_the_backups_are_covered_and_have_somewhere_to_be_covered(app):
+def test_the_covers_have_somewhere_to_sit(app):
     assert app.installer.install()
 
     assert "FILEBROWSER_BACKUPS_MASK=/locker/Backups\n" in app.env()
-    assert "/mnt/storage/Backups" in [call[1][0] for call in app.connection.calls if call[0] == "make_directory"]
+    made = [call[1][0] for call in app.connection.calls if call[0] == "make_directory"]
+    assert {"/mnt/storage/Backups", "/mnt/storage/.ssh"} <= set(made)
 
 
 @pytest.mark.parametrize("backup_root, mask", [

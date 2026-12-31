@@ -1,6 +1,6 @@
 # Help text for the find_missing_hash_sidecars command, read by joybox/arguments
 
-description = "List files on a remote locker that have no entry in its hash sidecar database."
+description = "Compare the files on a remote locker with the entries in its hash sidecar database."
 details = """
 Lists every file on the remote locker (or under `--path`) with rclone, reads the
 `.locker_hashes.db` sidecar from the locker root, and reports each remote file whose
@@ -13,7 +13,12 @@ Hetzner locker: `locker_sync_tool` and `master_backup` compare against the sidec
 so a file missing from it is treated as absent from the remote.
 
 The first 20 missing paths are logged along with the total; `--report` writes the
-complete list to a file. The tool only reads; fix gaps with `rebuild_hash_sidecars`."""
+complete list to a file. Fix such gaps with `rebuild_hash_sidecars`.
+
+It also reports the reverse: entries whose file is no longer stored, such as one deleted
+in a file browser. Backups take those for stored and never upload them again.
+`--remove_stale` drops the entries, and the next `master_backup` uploads the files that
+are still in the local locker. Without it the tool only reads."""
 section = "Backups & Lockers"
 see_also = [
     "rebuild_hash_sidecars",
@@ -25,6 +30,7 @@ notes = [
     "The locker must be a configured rclone remote; the tool stops otherwise.",
 ]
 examples = [
+    ["Have files deleted from the Hetzner locker uploaded again by the next backup", "find_missing_hash_sidecars --remove_stale"],
     ["Check the whole Hetzner locker", "find_missing_hash_sidecars"],
     ["Check one subtree", "find_missing_hash_sidecars --path \"Gaming/Roms\" -v"],
     ["Write the full list of missing files to a report", "find_missing_hash_sidecars -r /tmp/missing_sidecars.txt"],

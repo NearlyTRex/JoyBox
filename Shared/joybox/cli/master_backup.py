@@ -22,7 +22,7 @@ def build_parser():
         description = "Comma-separated locker names to back up to; an unknown name stops the run")
     parser.add_boolean_argument(
         args = ("--no_rebuild_sidecars",),
-        description = "Do not refresh the SFTP destinations' hash sidecars after uploading")
+        description = "Do not record the uploaded files in the SFTP destinations' hash sidecars")
     parser.add_boolean_argument(
         args = ("--recycle_orphans",),
         description = "Move destination files that are missing from the source into the destination's `.recycle_bin`; by default they are kept")
