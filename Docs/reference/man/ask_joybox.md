@@ -19,6 +19,8 @@ use the few tools its definition gives it: JoyBox commands with fixed arguments,
 functions made for agents. It has no shell, and its arguments must be ones the definition
 allows, such as a real platform name.
 
+When the configured server is off, `--allow_local` uses Ollama on this computer instead.
+
 Anything that changes something is shown first, with the exact command, and runs only if
 you say yes. Requests to other sites are made one at a time, spaced out, and limited in
 number for each run. No agent can delete files; getting rid of one moves it to the
@@ -44,6 +46,7 @@ Agents are defined in `Shared/joybox/agentdata/`, one file each; the guide in
 |--------|-------------|
 | `-a, --agent <agent>` | Use this agent instead of letting the model pick one. |
 | `-m, --model <model>` | Ollama model to use; `[Tools.Ollama] ollama_agent_model`, or the smallest installed one, when omitted. |
+| `-l, --allow_local` | Use Ollama on this computer when the configured server is down, starting it if needed. |
 | `--list` | List the agents, what they can do and sample requests, then exit. |
 | `--test` | Check that the model picks the right agent and call for every sample request, running none of them. |
 
@@ -90,6 +93,12 @@ ask_joybox --list
 
 ```bash
 ask_joybox -p update mame
+```
+
+### Use this computer when the server is off
+
+```bash
+ask_joybox -l update mame
 ```
 
 ### Check a model against every sample request

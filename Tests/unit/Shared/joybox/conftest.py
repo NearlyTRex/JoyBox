@@ -95,6 +95,7 @@ def tunneled(monkeypatch):
         server.settings, "get_value",
         lambda section, field, default_value = None, throw_exception = True: values.get(field, default_value))
     monkeypatch.setattr(server, "get_api_base", lambda: "http://localhost:11444")
+    monkeypatch.setattr(server.tunnel, "is_host_reachable", lambda host: True)
     return values
 
 

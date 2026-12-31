@@ -32,10 +32,10 @@ def test_unquoted_words_are_one_request(tool, sessions):
 
 
 def test_every_option_reaches_the_session(tool, sessions):
-    tool.main("-a", "media", "-m", "small", "--list", "--test", "-v")
+    tool.main("-a", "media", "-m", "small", "-l", "--list", "--test", "-v")
 
     assert sessions.calls[0]["options"] == session.SessionOptions(
-        agent = "media", model = "small", list_agents = True, test_agents = True)
+        agent = "media", model = "small", allow_local = True, list_agents = True, test_agents = True)
     assert sessions.calls[0]["flags"].verbose is True
 
 

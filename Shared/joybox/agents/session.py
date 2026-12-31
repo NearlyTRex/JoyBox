@@ -20,12 +20,14 @@ from joybox.ollama import server
 NO_AGENT = "none"
 
 # How a command line asks for agents: the request, the agent and model to use when not the
-# chosen ones, and whether to list or test the agents instead
+# chosen ones, whether this computer's Ollama may stand in for the server, and whether to list or
+# test the agents instead
 @dataclasses.dataclass(frozen = True)
 class SessionOptions:
     request: str = ""
     agent: str | None = None
     model: str | None = None
+    allow_local: bool = False
     list_agents: bool = False
     test_agents: bool = False
 
@@ -34,19 +36,24 @@ class SessionOptions:
 ###########################################################
 
 # The model agents run on: the ini's, else the smallest installed one that can chat; None when
-# the server has none
-def find_agent_model():
+# the server has none. The ini's is for the configured server, so another may not have it
+def find_agent_model(api_base):
+    installed = server.list_installed_models(api_base)
     model = settings.get_optional_text("Tools.Ollama", "ollama_agent_model")
-    if model:
+    if model and (api_base == server.get_api_base() or model in [entry["name"] for entry in installed]):
         return model
-    models = [entry for entry in server.list_installed_models() if "embed" not in entry["name"] and "bert" not in entry["family"]]
+    models = [entry for entry in installed if "embed" not in entry["name"] and "bert" not in entry["family"]]
     return min(models, key = lambda entry: entry["size_bytes"])["name"] if models else None
 
 # A function asking the model for a step that fits a schema; None, logged, when it cannot be reached
-def connect_model(model = None):
-    if not server.ensure_running():
+def connect_model(model = None, allow_local = False):
+    api_base = server.find_running_api_base(allow_local)
+    if not api_base:
+        if not allow_local and not server.is_local_server():
+            logger.log_info("Add --allow_local to use Ollama on this computer when the server is down")
         return None
-    connection = llmchat.connect_backend(llmchat.BACKEND_OLLAMA, model = model or find_agent_model())
+    connection = llmchat.connect_backend(
+        llmchat.BACKEND_OLLAMA, endpoint = api_base, model = model or find_agent_model(api_base))
     backend, model = connection or (None, None)
     if not isinstance(backend, llmchat.OllamaBackend):
         return None
@@ -191,5 +198,5 @@ def run_session(options, flags = runoptions.CallFlags()):
     if options.agent and options.agent not in agents:
         logger.log_error("Unknown agent %s. Available: %s" % (options.agent, ", ".join(agents)))
         return False
-    choose = connect_model(options.model)
+    choose = connect_model(options.model, options.allow_local)
     return bool(choose) and run_connected_session(agents, choose, options, flags)
