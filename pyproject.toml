@@ -126,8 +126,8 @@ include = ["joybox*"]
 
 [tool.setuptools.package-data]
 # Each tool's and emulator's program.toml and config-file templates, each command's help text,
-# the agents, and the style of the windows
-"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml", "agentparts/*.toml", "gui/*.qss"]
+# the agents, and the style and icon of the windows
+"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml", "agentparts/*.toml", "gui/*.qss", "gui/*.svg"]
 
 [tool.coverage.run]
 branch = true

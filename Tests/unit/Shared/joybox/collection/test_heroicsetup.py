@@ -11,6 +11,7 @@ from joybox import archive
 from joybox import chd
 from joybox import config
 from joybox import fileops
+from joybox import iso
 from joybox import runoptions
 from joybox import symlinks
 from joybox.collection import heroicsetup
@@ -206,3 +207,12 @@ def test_a_disc_a_stopped_install_left_is_unmounted_first(home, monkeypatch):
     assert os.path.exists(managed_game.get_setup_dir())
     assert heroicsetup.remove_setup_files(managed_game, FLAGS) is True
     assert not os.path.exists(managed_game.get_setup_dir())
+
+
+def test_a_disc_whose_mount_died_is_released_after_the_install(install, discs, fake_proton, monkeypatch):
+    released = []
+    monkeypatch.setattr(iso, "release_dead_mount", lambda mount_dir, flags: released.append(mount_dir))
+
+    _, managed_game = install(files = ("A Game (USA).chd",))
+
+    assert released == [os.path.join(managed_game.get_setup_dir(), "A Game (USA)")]

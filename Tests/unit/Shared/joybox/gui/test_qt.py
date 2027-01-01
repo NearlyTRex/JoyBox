@@ -40,6 +40,12 @@ def test_windows_always_has_a_screen(monkeypatch):
     assert qt.find_display_problem() == ""
 
 
+def test_the_windows_have_an_icon(on_window):
+    dialog, _ = qt.create_dialog("Title", "Subtitle")
+
+    assert not dialog.windowIcon().pixmap(32, 32).isNull()
+
+
 ###########################################################
 # Covers
 ###########################################################

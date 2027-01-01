@@ -38,7 +38,8 @@ def _set_windows_program_options(program_options, program_path):
     program_options.set_cwd(os.path.expanduser("~"))
     program_options.add_blocking_processes([program_path])
 
-# Extract a step's archive, or copy or move its files to a case-insensitive destination
+# Extract a step's archive, or copy or move its files to a case-insensitive destination, where
+# files from a disc become writable as games save over their own
 def _run_file_step(step_type, src, dest, skip_existing, skip_identical, flags):
     if step_type == "extract":
         return archive.extract_archive(
@@ -47,7 +48,7 @@ def _run_file_step(step_type, src, dest, skip_existing, skip_identical, flags):
             skip_existing = skip_existing,
             flags = flags)
     transfer = filebulk.smart_copy if step_type == "copy" else filebulk.smart_move
-    return transfer(
+    transferred = transfer(
         src = src,
         dest = dest,
         transfer_options = fileops.TransferOptions(
@@ -55,6 +56,7 @@ def _run_file_step(step_type, src, dest, skip_existing, skip_identical, flags):
             skip_identical = skip_identical,
             case_sensitive_paths = False),
         flags = flags)
+    return transferred and fileops.make_writable(dest, flags = flags)
 
 # A launchable or setup program from a computer game's JSON: executable, working directory, Wine settings
 # and whether it runs natively or under DOSBox-X or ScummVM

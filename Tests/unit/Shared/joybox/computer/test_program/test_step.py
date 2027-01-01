@@ -127,7 +127,7 @@ def full_step(kind):
     ("move", "smart_move"),
 ])
 def test_a_transfer_step_resolves_both_ends(actions, kind, action):
-    assert full_step(kind).run(TOKEN_MAP, flags = runoptions.CallFlags(verbose = True)) == "result"
+    assert full_step(kind).run(TOKEN_MAP, flags = runoptions.CallFlags(verbose = True)) is True
     name, kwargs = actions[0]
 
     assert name == action
@@ -161,3 +161,15 @@ def test_a_lowercase_step_works_on_its_directory(actions):
 def test_an_unknown_step_does_nothing(actions, kind):
     assert full_step(kind).run(TOKEN_MAP) is True
     assert actions == []
+
+
+@pytest.mark.parametrize("kind", ["copy", "move"])
+def test_read_only_files_from_a_disc_become_writable(tmp_path, kind):
+    source = tmp_path / "disc" / "ULTIMA4"
+    source.mkdir(parents = True)
+    (source / "PARTY.SAV").write_text("new game")
+    (source / "PARTY.SAV").chmod(0o444)
+    entry = step(**{"from": str(tmp_path / "disc"), "to": str(tmp_path / "game"), "type": kind})
+
+    assert entry.run({}) is True
+    assert (tmp_path / "game" / "ULTIMA4" / "PARTY.SAV").stat().st_mode & 0o200

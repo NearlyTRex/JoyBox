@@ -16,6 +16,9 @@ from joybox import serialization
 # The colors, fonts and spacing of the windows
 STYLE_FILE = os.path.join(os.path.dirname(__file__), "style.qss")
 
+# The icon of the windows
+ICON_FILE = os.path.join(os.path.dirname(__file__), "icon.svg")
+
 # Size a game's cover is scaled to fit
 COVER_SIZE = (190, 270)
 
@@ -54,6 +57,7 @@ def get_application():
     if application is None:
         application = widgets.QApplication(["joybox"])
         application.setApplicationDisplayName("JoyBox")
+        application.setWindowIcon(get_qt().gui.QIcon(ICON_FILE))
         application.setStyle("Fusion")
         application.setStyleSheet(serialization.read_text_file(STYLE_FILE))
     return application

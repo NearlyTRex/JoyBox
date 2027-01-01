@@ -67,6 +67,14 @@ def is_path_file(path):
         return False
     return os.path.isfile(path)
 
+# Whether a folder is a mount whose program has died, which can be neither read nor removed
+def is_dead_mount(path):
+    try:
+        os.stat(path)
+    except OSError as e:
+        return e.errno == errno.ENOTCONN
+    return False
+
 # Check if path is a directory
 def is_path_directory(path):
     if not is_path_valid(path):

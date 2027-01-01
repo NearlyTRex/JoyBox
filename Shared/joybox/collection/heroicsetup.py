@@ -9,6 +9,7 @@ from joybox import commandbase
 from joybox import computer
 from joybox import config
 from joybox import fileops
+from joybox import iso
 from joybox import logger
 from joybox import paths
 from joybox import prefixlayout
@@ -65,13 +66,15 @@ def _mount_discs(managed_game, disc_files, flags):
         sandboxdrives.mount_disc_image(disc_file, _get_disc_dir(disc_file), options, flags = flags)
         for disc_file in disc_files)
 
-# Take each disc image's drive letter away and unmount it; False when one could not be
+# Take each disc image's drive letter away and unmount it, one whose program died too; False when
+# one could not be
 def _unmount_discs(managed_game, disc_files, flags):
     options = _create_drive_options(managed_game)
+    released = [iso.release_dead_mount(_get_disc_dir(disc_file), flags) for disc_file in disc_files]
     results = [
         sandboxdrives.unmount_disc_image(disc_file, _get_disc_dir(disc_file), options, flags = flags)
         for disc_file in disc_files if paths.is_path_directory(_get_disc_dir(disc_file))]
-    return all(results)
+    return all(released + results)
 
 ###########################################################
 # Installers

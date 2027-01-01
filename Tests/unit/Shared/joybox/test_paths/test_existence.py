@@ -1,4 +1,5 @@
 # Imports
+import errno
 import os
 import sys
 import time
@@ -237,3 +238,20 @@ def test_an_invalid_name_reported_by_windows_is_not_valid(monkeypatch):
 
     monkeypatch.setattr(paths.os, "lstat", lstat)
     assert paths.is_path_valid("C:/Games/bad?name.exe") is False
+
+
+@pytest.mark.parametrize("error, expected", [
+    (OSError(errno.ENOTCONN, "Transport endpoint is not connected"), True),
+    (FileNotFoundError(errno.ENOENT, "No such file or directory"), False),
+])
+def test_a_mount_whose_program_died_is_told_from_a_missing_folder(monkeypatch, error, expected):
+    def fail(path):
+        raise error
+    with monkeypatch.context() as patch:
+        patch.setattr(paths.os, "stat", fail)
+        dead = paths.is_dead_mount("/mnt/disc")
+    assert dead is expected
+
+
+def test_a_readable_folder_is_no_dead_mount(tmp_path):
+    assert paths.is_dead_mount(str(tmp_path)) is False
