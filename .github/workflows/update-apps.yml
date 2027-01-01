@@ -16,7 +16,7 @@ concurrency:
 jobs:
   update:
     name: Update
-    uses: NearlyTRex/Workflows/.github/workflows/scheduled-update.yml@035ac3ccfb60957cd1ae5ed8185d054a904dbdc5 # v0.2.43
+    uses: NearlyTRex/Workflows/.github/workflows/scheduled-update.yml@5ef8eaf74468d5aaef6d063220b7266b9af190cf # v0.2.44
     permissions:
       contents: write
       pull-requests: write
