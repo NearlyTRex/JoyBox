@@ -9,8 +9,18 @@ from joybox import steamlookups
 
 ############################################################
 
-# YouTube results for the game's trailer; empty for any asset type but video
+# What to call a platform in a search: computer stores are all PC, and others go without their store
+def get_platform_search_name(game_platform):
+    if game_platform == config.Platform.COMPUTER_ITCHIO_TABLETOP:
+        return "tabletop"
+    platform_name = str(game_platform)
+    if platform_name.startswith("Computer - "):
+        return "PC"
+    return platform_name.rsplit(" - ", maxsplit = 1)[-1]
+
+# YouTube videos of the game, looked for as a trailer and as gameplay on its platform; empty for any asset type but video
 def find_metadata_assets_from_youtube(
+    game_platform,
     game_name,
     asset_type,
     flags = runoptions.CallFlags()):
@@ -20,8 +30,10 @@ def find_metadata_assets_from_youtube(
         return []
 
     # Return search results
-    return google.find_videos(
-        search_name = gamenaming.derive_regular_name_from_game_name(game_name, custom_suffix = " trailer"),
+    regular_name = gamenaming.derive_regular_name_from_game_name(game_name)
+    return google.find_game_videos(
+        game_name = regular_name,
+        search_names = ["%s trailer" % regular_name, "%s %s gameplay" % (regular_name, get_platform_search_name(game_platform))],
         flags = flags)
 
 ############################################################
@@ -65,6 +77,7 @@ def find_metadata_assets_from_steamgriddb(
 
 # Candidates from YouTube, Steam and SteamGridDB, in that order
 def gather_metadata_asset_candidates(
+    game_platform,
     game_name,
     asset_type,
     flags = runoptions.CallFlags()):
@@ -74,6 +87,7 @@ def gather_metadata_asset_candidates(
 
     # Try searching YouTube
     search_results += find_metadata_assets_from_youtube(
+        game_platform = game_platform,
         game_name = game_name,
         asset_type = asset_type,
         flags = flags)
@@ -116,6 +130,7 @@ def find_metadata_asset(
 
     # Show possible assets to the user
     search_results = gather_metadata_asset_candidates(
+        game_platform = game_platform,
         game_name = game_name,
         asset_type = asset_type,
         flags = flags)

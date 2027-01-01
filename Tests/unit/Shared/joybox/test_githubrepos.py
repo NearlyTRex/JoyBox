@@ -1,6 +1,5 @@
 # Imports
 import os
-import types
 
 # Third-party imports
 import pytest
@@ -89,20 +88,3 @@ def test_the_token_is_never_logged(monkeypatch, tmp_path, caplog):
 def test_repository_names_split_on_commas():
     assert githubrepos.split_repository_names("a,b") == ["a", "b"]
     assert githubrepos.split_repository_names("") == []
-
-
-###########################################################
-# Fork updates
-###########################################################
-
-def test_only_forks_are_updated(monkeypatch):
-    updated = []
-    monkeypatch.setattr(githubrepos.network, "update_github_repository", lambda **kwargs: updated.append(kwargs["repository"].github_repo) or True)
-    repositories = [
-        types.SimpleNamespace(name = "own", fork = False, default_branch = "main"),
-        types.SimpleNamespace(name = "forked", fork = True, default_branch = "main"),
-    ]
-
-    githubrepos.update_github_forks(repositories, ACCOUNT)
-
-    assert updated == ["forked"]

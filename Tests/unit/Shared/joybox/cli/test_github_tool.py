@@ -32,7 +32,7 @@ def tool(monkeypatch):
     harness = CommandHarness(monkeypatch, github_tool)
     harness.listed = []
     harness.archived = []
-    harness.updated = []
+    harness.synced = []
     harness.result = True
 
     def list_repositories(**kwargs):
@@ -43,15 +43,15 @@ def tool(monkeypatch):
         harness.archived.append(kwargs)
         return harness.result
 
-    def update(**kwargs):
-        harness.updated.append(kwargs)
+    def sync(repositories, flags):
+        harness.synced.append(repositories)
         return harness.result
 
     monkeypatch.setattr(githubrepos, "get_signed_in_account",
         lambda username, flags: githubrepos.GithubAccount(username or SIGNED_IN_USER, SIGNED_IN_TOKEN))
     monkeypatch.setattr(network, "get_github_repositories", list_repositories)
     monkeypatch.setattr(network, "archive_github_repository", archive)
-    monkeypatch.setattr(network, "update_github_repository", update)
+    monkeypatch.setattr(githubrepos.githubforks, "sync_forks", sync)
     return harness
 
 
@@ -63,7 +63,7 @@ def test_archive_zips_every_repository_under_the_user(tool, tmp_path):
     assert all(call["clone"] == network.CloneOptions(recursive = True, clean = True) for call in tool.archived)
     assert {call["repository"].github_token for call in tool.archived} == {SIGNED_IN_TOKEN}
     assert tool.archived[0]["locker_type"] == config.LockerType.HETZNER
-    assert tool.updated == []
+    assert tool.synced == []
 
 
 def test_a_missing_archive_dir_stops_before_listing(tool, tmp_path):
@@ -80,10 +80,13 @@ def test_an_explicit_user_and_filters_are_passed_through(tool):
     assert call["repository_filter"] == network.RepositoryFilter(["a", "b"], ["c"])
 
 
-def test_update_merges_upstream_into_forks_only(tool):
-    tool.run("--no-preview", "-a", "Update")
+@pytest.mark.parametrize("result", [True, False])
+def test_update_syncs_the_forks_and_fails_when_one_could_not_be(tool, monkeypatch, result):
+    tool.result = result
+    monkeypatch.setattr("sys.argv", ["github_tool", "--no-preview", "-a", "Update"])
 
-    assert [(call["repository"].github_repo, call["repository"].github_branch) for call in tool.updated] == [("forked", "master")]
+    assert github_tool.main() is result
+    assert tool.synced == [REPOSITORIES]
     assert tool.listed[0]["repository_filter"] == network.RepositoryFilter([], [])
     assert tool.archived == []
 
@@ -92,10 +95,8 @@ def test_failed_repositories_are_warned_about(tool, tmp_path):
     tool.result = False
 
     tool.run("--no-preview", "-d", str(tmp_path))
-    tool.run("--no-preview", "-a", "Update")
 
-    assert tool.warnings == [
-        "Unable to archive repository own", "Unable to archive repository forked", "Unable to update repository forked"]
+    assert tool.warnings == ["Unable to archive repository own", "Unable to archive repository forked"]
 
 
 def test_the_archive_preview_names_the_archive_dir(tool, tmp_path):
@@ -112,8 +113,7 @@ def test_a_cancelled_preview_changes_nothing(tool):
 
     tool.run("-a", "Update")
 
-    assert tool.updated == []
-
+    assert tool.synced == []
 
 
 def test_entry_points_run_main(monkeypatch):

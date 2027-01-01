@@ -9,11 +9,11 @@ from joybox import serialization
 from joybox import command
 from joybox import commandbase
 from joybox import programs
-from joybox import strings
 from joybox import rumble
 from joybox import paths
 from joybox import containers
 from joybox import fileops
+from joybox import videomatches
 
 # Hard safety cap on concurrent fragment downloads. yt-dlp's -N runs multiple
 # fragment downloads per video in parallel; too many parallel connections gets
@@ -79,8 +79,11 @@ def _build_video_search_command(youtube_tool, search_name, num_results):
         "--ignore-errors"
     ]
 
-# AssetSearchResults for the usable yt-dlp output lines whose titles resemble the name
-def _build_video_search_results(search_name, search_output):
+# Most videos of a game taken from one search, so films that share its name leave room for the others
+MAX_VIDEOS_PER_SEARCH = 8
+
+# AssetSearchResults for the usable yt-dlp output lines
+def _build_video_search_results(search_output):
     search_results = []
     for line in (search_output or "").splitlines():
 
@@ -89,10 +92,6 @@ def _build_video_search_results(search_name, search_output):
         if not line_info:
             continue
         line_title, line_channel, line_duration, line_duration_str, line_url = line_info
-
-        # Ignore dissimilar videos
-        if not strings.are_strings_moderately_similar(search_name, line_title):
-            continue
 
         # Add search result
         search_result = containers.AssetSearchResult()
@@ -103,7 +102,7 @@ def _build_video_search_results(search_name, search_output):
         search_results.append(search_result)
     return search_results
 
-# YouTube search results via yt-dlp whose titles resemble the name, shortest first; empty when yt-dlp is missing
+# YouTube search results via yt-dlp; empty when yt-dlp is missing
 def find_videos(
     search_name,
     num_results = 20,
@@ -124,11 +123,23 @@ def find_videos(
             blocking_processes = [youtube_tool]),
         flags = flags)
 
-    # Build search results
-    search_results = _build_video_search_results(search_name, search_output)
-
     # Return search results
-    return sorted(search_results, key=lambda d: d.get_duration())
+    return _build_video_search_results(search_output)
+
+# Videos of a game found by several searches, one after the other: those with its name in the
+# title, best suited first and shorter ones before longer
+def find_game_videos(game_name, search_names, flags = runoptions.CallFlags()):
+    def get_rank(video):
+        return (-videomatches.score_title(game_name, video.get_title()), video.get_duration())
+    seen = set()
+    picked = []
+    for search_name in search_names:
+        videos = [video for video in find_videos(search_name, flags = flags) if video.get_url() not in seen]
+        seen.update(video.get_url() for video in videos)
+        matching = [video for video in videos if videomatches.is_name_in_title(game_name, video.get_title())]
+        logger.log_info("YouTube gave %d new videos for '%s', %d with the game's name" % (len(videos), search_name, len(matching)))
+        picked += sorted(matching, key = get_rank)[:MAX_VIDEOS_PER_SEARCH]
+    return sorted(picked, key = get_rank)
 
 # The yt-dlp flat-playlist command printing "id<TAB>url" for each entry of the url
 def _build_playlist_list_command(youtube_tool, video_url, cookie_source):

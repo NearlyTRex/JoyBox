@@ -5,6 +5,7 @@ import dataclasses
 from joybox import command
 from joybox import commandbase
 from joybox import config
+from joybox import githubforks
 from joybox import logger
 from joybox import network
 from joybox import paths
@@ -90,20 +91,9 @@ def archive_github_repositories(
         if not success:
             logger.log_warning("Unable to archive repository %s" % github_repository.name)
 
-# Merge upstream into each repository that is a fork, warning about each one that fails
-def update_github_forks(github_repositories, account, flags = runoptions.CallFlags()):
-    for github_repository in github_repositories:
-        if not github_repository.fork:
-            continue
-        success = network.update_github_repository(
-            repository = account.get_repository(github_repository.name, github_repository.default_branch),
-            flags = flags)
-        if not success:
-            logger.log_warning("Unable to update repository %s" % github_repository.name)
-
 # After an optional preview, archive each of the user's repositories the filter selects into
 # the locker as a zip, or sync each selected fork with its upstream; the user is the one the
-# GitHub CLI is signed in as unless given
+# GitHub CLI is signed in as unless given. False when a fork could not be synced
 def run_github_action(
     action,
     github_username = None,
@@ -118,8 +108,8 @@ def run_github_action(
         repository_filter = repository_filter,
         flags = flags)
     if show_preview and not _confirm_github_action(action, account.username, github_repositories, archive_options.base_dir):
-        return
+        return True
     if action == config.GithubActionType.ARCHIVE:
         archive_github_repositories(github_repositories, account, archive_options, flags = flags)
-    else:
-        update_github_forks(github_repositories, account, flags = flags)
+        return True
+    return githubforks.sync_forks(github_repositories, flags = flags)

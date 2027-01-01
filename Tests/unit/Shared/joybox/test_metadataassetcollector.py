@@ -27,7 +27,7 @@ def sources(monkeypatch):
             return [FakeResult(url) for url in results]
         return find
 
-    monkeypatch.setattr(metadataassetcollector.google, "find_videos", recorder("videos", ["https://vid/1"]))
+    monkeypatch.setattr(metadataassetcollector.google, "find_game_videos", recorder("videos", ["https://vid/1"]))
     monkeypatch.setattr(metadataassetcollector.steamlookups, "find_steam_assets", recorder("steam", ["https://steam/1"]))
     monkeypatch.setattr(metadataassetcollector.steamlookups, "find_steam_griddb_covers", recorder("griddb", ["https://grid/1"]))
     monkeypatch.setattr(metadataassetcollector.logger, "log_info", lambda message, **kwargs: None)
@@ -43,7 +43,7 @@ def answer(monkeypatch, value):
 ###########################################################
 
 def test_boxfront_searches_steam_and_griddb(sources):
-    results = metadataassetcollector.find_metadata_assets_from_youtube("Doom (USA)", config.AssetType.BOXFRONT)
+    results = metadataassetcollector.find_metadata_assets_from_youtube("PC", "Doom (USA)", config.AssetType.BOXFRONT)
     results += metadataassetcollector.find_metadata_assets_from_steam("Doom (USA)", config.AssetType.BOXFRONT)
     results += metadataassetcollector.find_metadata_assets_from_steamgriddb("Doom (USA)", config.AssetType.BOXFRONT)
 
@@ -53,12 +53,23 @@ def test_boxfront_searches_steam_and_griddb(sources):
 
 
 def test_video_searches_youtube_trailers_and_steam(sources):
-    results = metadataassetcollector.find_metadata_assets_from_youtube("Doom", config.AssetType.VIDEO)
+    results = metadataassetcollector.find_metadata_assets_from_youtube(config.Platform.COMPUTER_DISC, "Doom (USA)", config.AssetType.VIDEO)
     results += metadataassetcollector.find_metadata_assets_from_steam("Doom", config.AssetType.VIDEO)
     results += metadataassetcollector.find_metadata_assets_from_steamgriddb("Doom", config.AssetType.VIDEO)
 
     assert [url.get_url() for url in results] == ["https://vid/1", "https://steam/1"]
-    assert sources[0][1]["search_name"] == "Doom trailer"
+    assert sources[0][1]["game_name"] == "Doom"
+    assert sources[0][1]["search_names"] == ["Doom trailer", "Doom PC gameplay"]
+
+
+@pytest.mark.parametrize("platform, search_name", [
+    (config.Platform.COMPUTER_STEAM, "PC"),
+    (config.Platform.COMPUTER_ITCHIO_TABLETOP, "tabletop"),
+    (config.Platform.SONY_PLAYSTATION, "Sony PlayStation"),
+    (config.Platform.SONY_PLAYSTATION_NETWORK_PS3, "PlayStation 3"),
+])
+def test_a_platform_is_searched_for_without_its_store(platform, search_name):
+    assert metadataassetcollector.get_platform_search_name(platform) == search_name
 
 
 def test_other_asset_types_search_nothing(sources):

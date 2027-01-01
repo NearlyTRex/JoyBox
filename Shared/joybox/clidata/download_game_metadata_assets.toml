@@ -6,7 +6,8 @@ For each selected game with a JSON file, finds a URL for the `-t` asset type. St
 games ask their store first. When the store has no working URL, and for games without a
 store, candidates are listed and you pick one by number, paste your own URL, or press
 Enter to skip: box fronts come from Steam and SteamGridDB, and videos
-from YouTube and Steam.
+from YouTube and Steam. YouTube is searched for a trailer and for gameplay, and lists the
+videos with the game's name in their title, likeliest first.
 
 The file is downloaded to a temporary directory, converted and cleaned to the asset
 type's format (`.jpg` for images, `.png` for labels, `.mp4` for video), then backed up

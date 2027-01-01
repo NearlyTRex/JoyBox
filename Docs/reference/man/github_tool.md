@@ -25,7 +25,10 @@ timestamped zip. With `--clean` the `.git` folder is left out, so the zip holds 
 the working tree.
 
 `Update` asks GitHub to merge the upstream changes into the default branch of each of
-your forks (the merge-upstream API). Repositories that are not forks are skipped.
+your forks, then that branch into the fork's `dev` branch, when it has one with commits
+of its own. A `dev` that only has upstream's commits is left alone, and so are
+repositories that are not forks. Merges with conflicts are not made; they are listed at
+the end, and the command exits with an error.
 
 It uses the GitHub CLI's sign-in, so run `gh auth login` once first. No GitHub token is
 kept in `~/JoyBox.ini`.
@@ -36,7 +39,7 @@ kept in `~/JoyBox.ini`.
 
 | Option | Description |
 |--------|-------------|
-| `-a, --action <Archive\|Update>` | What to do with each repository: back it up as a zip, or merge upstream into a fork. Default: `Archive`. Allowed: `Archive`, `Update`. |
+| `-a, --action <Archive\|Update>` | What to do with each repository: back it up as a zip, or sync a fork with upstream. Default: `Archive`. Allowed: `Archive`, `Update`. |
 | `-u, --github_username <github_username>` | GitHub user whose repositories are used; the one `gh` is signed in as when omitted. |
 
 ### Output
@@ -96,6 +99,12 @@ github_tool -e LargeRepo -c -l Local
 github_tool -a Update
 ```
 
+### See which branches of one fork would be synced
+
+```bash
+github_tool -a Update -i Legendary -p
+```
+
 ### Preview an archive run
 
 ```bash
@@ -108,6 +117,8 @@ github_tool -p -v
   given to it by hand needs the `repo` and `workflow` scopes.
 - Repository names in `--include_repos` and `--exclude_repos` must match exactly, including case.
 - A repository that fails to archive or update is reported and the rest still run.
+- To finish a merge listed as having conflicts, merge the default branch into `dev` in a clone of
+  the fork, and push.
 - For `Archive`, `--archive_base_dir` must already exist and Git must be installed with
   `setup_tools`.
 
