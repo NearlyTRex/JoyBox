@@ -44,7 +44,6 @@ from .psngetpkginfo import PSNGetPkgInfo
 from .psvstrip import PSVStrip
 from .psvtools import PSVTools
 from .pylnk import PyLnk
-from .pysimplegui import PySimpleGUI
 from .pysteamgriddb import PySteamGridDB
 from .python import Python
 from .rclone import RClone
@@ -118,7 +117,6 @@ TOOL_CLASSES = (
     PSVStrip,
     PSVTools,
     PyLnk,
-    PySimpleGUI,
     PySteamGridDB,
     Python,
     RClone,

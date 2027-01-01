@@ -4,7 +4,7 @@
 
 [← Command index](README.md)
 
-Launch the game Heroic asks for, as the service behind its JoyBox games.
+Get the game Heroic asks for ready to play, as the service behind its JoyBox games.
 
 ## Synopsis
 
@@ -14,9 +14,13 @@ launch_heroic_game [options]
 
 ## Description
 
-Reads the id of a game from standard input and launches that game as `launch_game_json`
-does, installing it and restoring its save first. The ids are those `setup_heroic_library`
-gave the games it put in Heroic; any other is refused.
+Reads the id of a game and a stage from standard input. Before Heroic runs a game (`before`)
+it installs the game when needed and restores its save; afterwards (`after`) it backs the save
+up. The ids are those `setup_heroic_library` gave the games it put in Heroic; any other is
+refused.
+
+Installing shows a window with the step it is at, and everything it logs under Show details. A
+game with several programs asks which one to play each time.
 
 The bootstrap's `heroic` component runs it for each game started from Heroic, with the
 connection to Heroic as its input and output. When its input is closed, as when the game is
@@ -41,7 +45,7 @@ stopped in Heroic, it exits at once and the service ends the game.
 
 ## Examples
 
-### Dry run: type a game's id, then press Enter
+### Dry run: type a game's id and a stage, then press Enter
 
 ```bash
 launch_heroic_game -p -v

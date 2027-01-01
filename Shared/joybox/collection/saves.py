@@ -13,9 +13,15 @@ from joybox import storebase
 from joybox import hashutil
 from joybox import strings
 from joybox import runtime
+from joybox.heroic import app
+from joybox.heroic import library
 from .savepaths import collect_install_saves
+from .heroicemulators import find_scummvm_save_dir
+from .savepaths import collect_prefix_saves
 from .savepaths import copy_store_save_files
+from .savepaths import find_install_dir_under
 from .savepaths import get_cached_install_saves
+from .savepaths import get_install_save_paths
 from .savepaths import get_save_excludes
 from .savepaths import get_save_root_dir
 from .savepaths import get_store_path_entries
@@ -323,22 +329,68 @@ def restore_store_game_save(
 
     # Check for an archive and somewhere to put it
     store_obj, store_identifier = stores.get_store_for_game(game_info)
-    archive_dir = game_info.get_local_save_dir()
-    if not store_obj or not paths.does_directory_contain_files(archive_dir):
+    if not store_obj or not paths.does_directory_contain_files(game_info.get_local_save_dir()):
         return True
     restore_dirs = store_obj.get_save_restore_dirs(
         store_identifier, cloud_saves = game_info.get_store_cloud_saves())
     if not restore_dirs:
         return True
+    return restore_missing_saves(game_info, store_obj.get_type(), restore_dirs, flags = flags)
 
-    # Extract the archive and copy what is missing
+# Copy what the folders given by root token are missing from the game's newest save archive; True
+# when there is no archive
+def restore_missing_saves(game_info, store_type, restore_dirs, flags = runoptions.CallFlags()):
+    archive_dir = game_info.get_local_save_dir()
+    if not paths.does_directory_contain_files(archive_dir):
+        return True
     logger.log_info(f"Restoring missing saves for {game_info.get_name()}")
     with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return False
         if not extract_save_archive(game_info, get_latest_save_archive(archive_dir), tmp_dir, flags):
             return False
-        return restore_archived_saves(game_info, store_obj.get_type(), tmp_dir, restore_dirs, flags)
+        return restore_archived_saves(game_info, store_type, tmp_dir, restore_dirs, flags)
+
+# The folders a game in Heroic saves in, by root token. ScummVM saves in one of its own, which its
+# archives have in the place of the install folder
+def _get_heroic_save_folders(game_info, managed_game):
+    folders = app.get_active_prefix_folders(managed_game.game_id)
+    save_dir = find_scummvm_save_dir(game_info, managed_game)
+    return {**folders, config.TOKEN_GAME_INSTALL_DIR: save_dir} if save_dir else folders
+
+# Put the saves missing from a game's prefix and install folder in Heroic back from its newest archive
+def restore_heroic_game_save(game_info, managed_game, flags = runoptions.CallFlags()):
+    restore_dirs = _get_heroic_save_folders(game_info, managed_game)
+    if get_install_save_paths(game_info) and config.TOKEN_GAME_INSTALL_DIR not in restore_dirs:
+        install_dir = find_install_dir_under(game_info, managed_game.get_install_dir())
+        if install_dir:
+            restore_dirs[config.TOKEN_GAME_INSTALL_DIR] = install_dir
+    return restore_missing_saves(game_info, game_info.get_main_store_type(), restore_dirs, flags = flags)
+
+# Pack the saves in a game's prefix and install folder in Heroic; True when there are none. What a
+# failed install left is not packed, as it would stand in for the real save as the newest one
+def export_heroic_game_save(
+    game_info,
+    managed_game,
+    locker_type = None,
+    flags = runoptions.CallFlags()):
+    if not managed_game.installed:
+        return True
+    with fileops.temporary_directory(flags = flags) as tmp_dir:
+        if not tmp_dir:
+            return False
+        if not collect_prefix_saves(
+            game_info, _get_heroic_save_folders(game_info, managed_game), managed_game.get_install_dir(), tmp_dir,
+            flags = flags):
+            return False
+        if not is_save_dir_packable(tmp_dir):
+            return True
+        return pack_save_dir(
+            game_info = game_info,
+            input_save_dir = tmp_dir,
+            output_save_dir = game_info.get_local_save_dir(),
+            locker_type = locker_type,
+            flags = flags)
 
 # Unpack the game's newest save when it can be, else put saves missing from a computer game's
 # install folder back; True when there is nothing to restore
@@ -393,7 +445,8 @@ def import_all_game_save_paths(
         import_game_save_paths,
         flags = flags)
 
-# Restore the newest save of a game: unpacked for one JoyBox runs itself, or the files missing for one its store runs
+# Restore the newest save of a game: unpacked for one JoyBox runs itself, or the files missing for one
+# its store or Heroic runs
 def import_game_save(
     game_info,
     flags = runoptions.CallFlags()):
@@ -401,6 +454,9 @@ def import_game_save(
         return restore_store_game_save(
             game_info = game_info,
             flags = flags)
+    managed_game = library.find_managed_game(game_info)
+    if managed_game:
+        return restore_heroic_game_save(game_info, managed_game, flags = flags) if managed_game.installed else True
     return import_local_game_save(
         game_info = game_info,
         flags = flags)
@@ -412,11 +468,15 @@ def import_all_game_saves(
         import_game_save,
         flags = flags)
 
-# Pack the save from the store save paths for store games, otherwise from the local save dir
+# Pack the save from the game's prefix in Heroic when it runs there, from the store save paths for
+# store games, otherwise from the local save dir
 def export_game_save(
     game_info,
     locker_type = None,
     flags = runoptions.CallFlags()):
+    managed_game = library.find_managed_game(game_info)
+    if managed_game:
+        return export_heroic_game_save(game_info, managed_game, locker_type = locker_type, flags = flags)
     if stores.is_store_platform(game_info.get_platform()):
         return export_store_game_save(
             game_info = game_info,

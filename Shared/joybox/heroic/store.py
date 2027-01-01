@@ -129,12 +129,7 @@ class HeroicStoreBase(storebase.StoreBase):
         if not self.is_valid_launch_identifier(identifier):
             logger.log_warning("Launch identifier '%s' was not valid" % identifier)
             return False
-        if self._is_heroic_open(flags):
-            logger.log_warning("Heroic is already open, so saves are exported before the game ends; close Heroic first")
-        code = command.run_returncode_command(
-            cmd = app.get_open_command(self.HEROIC_RUNNER, identifier, hidden = True),
-            flags = flags)
-        return code == 0
+        return app.run_game(self.HEROIC_RUNNER, identifier, flags = flags)
 
     # Whether Heroic is already open: it then takes over any command, which returns at once
     def _is_heroic_open(self, flags = runoptions.CallFlags()):

@@ -58,8 +58,10 @@ github_user = "joncampbell123"
 github_repo = "dosbox-x"
 starts_with = "dosbox-x-mingw64"
 ends_with = ".zip"
+# Each version also has builds without DOS in them (-osfree) and experimental ones (-ai), which the
+# latest release can be one of
+excludes = ["-osfree", "-ai"]
 search_file = "dosbox-x.exe"
-get_latest = true
 
 [[setup]]
 kind = "webpage_release"

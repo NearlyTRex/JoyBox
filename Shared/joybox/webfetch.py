@@ -4,6 +4,7 @@
 import dataclasses
 import importlib
 import re
+import typing
 import urllib.parse
 
 # Local imports
@@ -14,12 +15,13 @@ from joybox import strings
 from joybox import webpage
 
 # Which links or file names to pick: what they start and end with, and whether the latest
-# is wanted rather than the first
+# is wanted rather than the first. File names holding any of the excluded words are left out
 @dataclasses.dataclass(frozen = True)
 class UrlMatch:
     starts_with: str = ""
     ends_with: str = ""
     get_latest: bool = False
+    excludes: typing.Sequence[str] = ()
 
 # Get requests, imported on first use
 def _get_requests():

@@ -8,7 +8,9 @@ import urllib.parse
 # Local imports
 from joybox import command
 from joybox import config
+from joybox import logger
 from joybox import paths
+from joybox import runoptions
 from joybox import serialization
 from joybox import systemtools
 
@@ -17,14 +19,26 @@ HEROIC_FLATPAK_ID = "com.heroicgameslauncher.hgl"
 # Wine prefix Heroic shares between games unless its settings say otherwise
 HEROIC_SHARED_PREFIX_DIR = "~/Games/Heroic/Prefixes/shared"
 
+# Where Heroic puts games and their Wine prefixes unless its settings say otherwise
+HEROIC_GAMES_DIR = "~/Games/Heroic"
+HEROIC_PREFIXES_DIR = "~/Games/Heroic/Prefixes"
+
 # Where each of Heroic's runners records installed games, under its config folder
 RUNNER_LEGENDARY = "legendary"
 RUNNER_GOG = "gog"
 RUNNER_NILE = "nile"
+RUNNER_SIDELOAD = "sideload"
 INSTALL_RECORDS = {
     RUNNER_LEGENDARY: ("legendaryConfig", "legendary", "installed.json"),
     RUNNER_GOG: ("gog_store", "installed.json"),
     RUNNER_NILE: ("nile_config", "nile", "installed.json"),
+}
+
+# Where Heroic caches the games owned in each runner's store, and the key they are under
+OWNED_GAMES = {
+    RUNNER_LEGENDARY: ("legendary_library.json", "library"),
+    RUNNER_GOG: ("gog_library.json", "games"),
+    RUNNER_NILE: ("nile_library.json", "library"),
 }
 
 ###########################################################
@@ -57,15 +71,43 @@ def get_installed_game_dir(runner, appname):
         records, id_key, path_key = records.get("installed", []), "appName", "install_path"
     return next((record.get(path_key) or "" for record in records if record.get(id_key) == appname), "")
 
+# App names of the games owned in a runner's store, without DLC, as Heroic last listed them; empty
+# when it is not signed in there
+def list_owned_games(runner):
+    cache_file, games_key = OWNED_GAMES[runner]
+    library = _read_config_file("store_cache", cache_file) or {}
+    return [game["app_name"] for game in library.get(games_key, []) if not game.get("install", {}).get("is_dlc")]
+
+# File with the settings of one game
+def get_game_settings_file(appname):
+    return paths.join_paths(get_config_dir(), "GamesConfig", "%s.json" % appname)
+
+# Heroic's default settings; empty when it has saved none
+def _get_default_settings():
+    return (_read_config_file("config.json") or {}).get("defaultSettings") or {}
+
+# Folder Heroic installs games in
+def get_games_dir():
+    return paths.expand_path(_get_default_settings().get("defaultInstallPath") or HEROIC_GAMES_DIR)
+
+# Folder Heroic makes each game's Wine prefix in
+def get_prefixes_dir():
+    return paths.expand_path(_get_default_settings().get("defaultWinePrefix") or HEROIC_PREFIXES_DIR)
+
 # A Heroic setting for the game: its own value, then the default one; None when neither is set
 def _get_game_setting(appname, key):
     game_settings = (_read_config_file("GamesConfig", "%s.json" % appname) or {}).get(appname) or {}
-    default_settings = (_read_config_file("config.json") or {}).get("defaultSettings") or {}
+    default_settings = _get_default_settings()
     return next((source[key] for source in (game_settings, default_settings) if source.get(key) not in (None, "")), None)
 
 # Wine prefix Heroic runs the game in: the one set, else the shared one
 def get_wine_prefix_dir(appname):
     return paths.expand_path(_get_game_setting(appname, "winePrefix") or HEROIC_SHARED_PREFIX_DIR)
+
+# The proton program Heroic runs the game with; empty when it is set to plain Wine or to nothing
+def get_proton_program(appname):
+    wine_version = _get_game_setting(appname, "wineVersion") or {}
+    return wine_version.get("bin") or "" if wine_version.get("type") == "proton" else ""
 
 # Whether Heroic syncs the game's saves with the store's cloud around a launch
 def is_cloud_sync_on(appname):
@@ -106,6 +148,16 @@ def get_open_command(runner, appname, hidden = False):
     heroic_args = ["--no-gui"] if hidden else []
     return [systemtools.get_flatpak_tool(), "run", HEROIC_FLATPAK_ID] + heroic_args + [
         "--no-sandbox", "heroic://launch?%s" % query]
+
+# Run the game through Heroic with its window hidden, returning when the game exits; an open Heroic
+# takes the command over, which then returns at once
+def run_game(runner, appname, flags = runoptions.CallFlags()):
+    if is_open():
+        logger.log_warning("Heroic is already open, so this returns before the game ends; close Heroic first")
+    code = command.run_returncode_command(
+        cmd = get_open_command(runner, appname, hidden = True),
+        flags = flags)
+    return code == 0
 
 # Command listing the Flatpaks that are running
 def get_running_command():

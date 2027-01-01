@@ -191,3 +191,10 @@ def run_setup_steps(family, name, offline = False, setup_params = None):
                 logger.log_error("Could not setup %s" % step.get("label", get_step_program(name, step)))
                 return False
     return True
+
+# Install one of the programs in an entry's data for a platform, whatever this OS is; False on failure
+def setup_program(family, name, program, platform, setup_params):
+    return all(
+        run_step(family, name, step, setup_params)
+        for step in programcatalog.get_setup_steps(family, name, False)
+        if get_step_program(name, step) == program and step.get("platform") == platform)

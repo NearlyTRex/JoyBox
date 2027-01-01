@@ -223,6 +223,7 @@ aptget[constants.EnvironmentType.LOCAL_UBUNTU] += [
     {"id": "libvirt-daemon-system", "category": "Libs"},
     {"id": "libvorbis-dev", "category": "Libs"},
     {"id": "libx11-dev", "category": "Libs"},
+    {"id": "libxcb-cursor0", "category": "Libs"},
     {"id": "libxext-dev", "category": "Libs"},
     {"id": "libxi-dev", "category": "Libs"},
     {"id": "libxkbfile-dev", "category": "Libs"},

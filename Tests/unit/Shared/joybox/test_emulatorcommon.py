@@ -71,12 +71,12 @@ def test_several_launch_files_ask_the_user_to_choose(launches, monkeypatch):
 
     def display_choices_window(**kwargs):
         shown.update(kwargs)
-        kwargs["run_func"]("disc2.iso")
+        return kwargs["choices"][1].value
     monkeypatch.setattr(gui, "display_choices_window", display_choices_window)
     info = FakeGameInfo(launch_file = ["disc1.iso", "disc2.iso"])
 
     emulatorcommon.simple_launch(info, LAUNCH_CMD)
-    assert shown["choice_list"] == ["disc1.iso", "disc2.iso"]
+    assert [(choice.name, choice.detail) for choice in shown["choices"]] == [("disc1", "disc1.iso"), ("disc2", "disc2.iso")]
     assert launches[0]["cmd"][1] == paths.join_paths(CACHE_DIR, "disc2.iso")
 
 

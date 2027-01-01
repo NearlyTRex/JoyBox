@@ -98,6 +98,7 @@ ASSET_KEY_HEIGHT = "height"
 ASSET_KEY_DURATION = "duration"
 
 # Computer program keys
+PROGRAM_KEY_NAME = "name"
 PROGRAM_KEY_EXE = "exe"
 PROGRAM_KEY_CWD = "cwd"
 PROGRAM_KEY_ENV = "env"

@@ -36,6 +36,9 @@ class FakeGameInfo:
     def get_platform(self):
         return self.platform
 
+    def get_category(self):
+        return config.Category.NINTENDO
+
     def get_name(self):
         return "Chrono Trigger (USA)"
 

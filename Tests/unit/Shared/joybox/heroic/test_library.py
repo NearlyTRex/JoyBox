@@ -37,3 +37,27 @@ def test_the_process_exits_once_the_client_is_gone(monkeypatch):
         thread.join(timeout = 10)
 
     assert exits == [signal.SIGTERM]
+
+
+###########################################################
+# Folders
+###########################################################
+
+def make_game(subcategory, title, name):
+    return library.LibraryGame(library.create_game_id(subcategory, name), title, subcategory, "/games/%s.json" % name, "")
+
+
+def test_each_game_gets_a_folder_of_its_own_and_keeps_it(heroic_dir, tmp_path, isolated_settings):
+    isolated_settings.set_value("UserData.Dirs", "cache_dir", str(tmp_path / "Cache"))
+    (tmp_path / "Games/Heroic/Prefixes/Taken").mkdir(parents = True)
+    disc, puppet = config.Subcategory.COMPUTER_DISC, config.Subcategory.COMPUTER_PUPPET_COMBO
+    games = [
+        make_game(disc, "Same", "Same (USA)"), make_game(puppet, "same", "Same (USA)"),
+        make_game(puppet, "Same", "Same (Japan)"), make_game(disc, "Taken", "Taken (USA)")]
+
+    managed_games = library.assign_folders(games)
+
+    assert [managed_game.folder for managed_game in managed_games] == [
+        "Same", "same (Puppet Combo)", games[2].game_id, "Taken (Disc)"]
+    assert library.write_manifest(managed_games) is True
+    assert library.assign_folders(games[::-1]) == managed_games[::-1]

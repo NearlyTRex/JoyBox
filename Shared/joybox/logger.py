@@ -1,4 +1,5 @@
 # Imports
+import contextlib
 import enum
 import functools
 import io
@@ -147,6 +148,14 @@ class Logger:
         self._logger.addHandler(handler)
         self._current_log_file = log_file
 
+    # Have a handler receive what is logged
+    def add_handler(self, handler):
+        self._logger.addHandler(handler)
+
+    # Stop a handler receiving what is logged
+    def remove_handler(self, handler):
+        self._logger.removeHandler(handler)
+
     def _format_message(self, message, game_supercategory, game_category, game_subcategory, game_name):
         context = format_game_context(game_supercategory, game_category, game_subcategory, game_name)
         if context:
@@ -199,6 +208,27 @@ def get_logger(name = "output"):
     if _state.logger is None:
         _state.logger = Logger(name)
     return _state.logger
+
+# A handler giving each record's level and message to a function
+class ForwardingHandler(logging.Handler):
+
+    def __init__(self, on_message):
+        super().__init__()
+        self.on_message = on_message
+
+    # Give the function a record
+    def emit(self, record):
+        self.on_message(record.levelno, record.getMessage())
+
+# Give a function everything logged within the block as well
+@contextlib.contextmanager
+def forwarding_messages(on_message):
+    handler = ForwardingHandler(on_message)
+    get_logger().add_handler(handler)
+    try:
+        yield
+    finally:
+        get_logger().remove_handler(handler)
 
 # Base name of the running script without its extension; "output" when there is none
 def get_script_name():

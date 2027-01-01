@@ -256,3 +256,11 @@ def test_changed_transfer_options_leave_the_first_alone():
 def test_transfer_options_cannot_be_changed_in_place():
     with pytest.raises(dataclasses.FrozenInstanceError):
         fileops.TransferOptions().skip_existing = True
+
+
+def test_a_failure_that_does_not_quit_still_says_why(tmp_path, caplog):
+    src = str(tmp_path / "absent.txt")
+
+    assert fileops.transfer_file(src, str(tmp_path / "dest.txt")) is False
+    assert "Unable to transfer %s" % src in caplog.text
+    assert "No such file or directory" in caplog.text

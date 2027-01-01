@@ -13,7 +13,13 @@ from joybox import locker
 from joybox import stores
 from joybox import gui
 from joybox import gameinfo
+from joybox import progress
 from joybox import prompts
+from joybox.heroic import library
+from .heroicinstall import install_heroic_game
+from .heroicinstall import is_heroic_game_installed
+from .heroicinstall import uninstall_heroic_game
+from .sources import require_source_files
 
 ###########################################################
 
@@ -53,86 +59,46 @@ def is_local_game_installed(game_info):
     cache_dir = game_info.get_local_cache_dir()
     return paths.does_directory_contain_files(cache_dir)
 
-# Quit with a popup unless the locker holds the game's ROM files
-def _require_source_files(game_info, game_rom_dir, locker_type = None):
-    if not locker.does_path_contain_files(game_rom_dir, locker_type = locker_type):
-        gui.display_error_popup(
-            title_text = "Source files unavailable",
-            message_text = "Source files are not available\n%s\n%s" % (game_info.get_name(), game_info.get_platform()))
-
-# Install the downloaded files into the cache behind a loading window, transformed when the platform needs it
+# Install the downloaded files into the cache, transformed when the platform needs it; False on failure
 def _cache_game_from_dir(
     game_info,
     source_dir,
     keep_setup_files = False,
     flags = runoptions.CallFlags()):
-    game_platform = game_info.get_platform()
-    game_label = "%s\n%s" % (game_info.get_name(), game_platform)
-
-    # Check if transformation is required
-    transform_required = platforms.is_transform_platform(game_platform)
-    message_text = "Adding game to cache\n%s" % game_label
-    if transform_required:
-        message_text = "Transforming and adding game to cache\n%s" % game_label
-
-    # Install game, transformed when required
-    def install_cached_game():
-        if transform_required:
-            return install_local_transformed_game(
-                game_info = game_info,
-                source_dir = source_dir,
-                keep_setup_files = keep_setup_files,
-                flags = flags)
-        return install_local_untransformed_game(
+    if platforms.is_transform_platform(game_info.get_platform()):
+        return install_local_transformed_game(
             game_info = game_info,
             source_dir = source_dir,
+            keep_setup_files = keep_setup_files,
             flags = flags)
-    gui.display_loading_window(
-        title_text = "Installing to cache",
-        message_text = message_text,
-        failure_text = "Unable to install game to cache",
-        style = gui.WindowStyle(image_file = game_info.get_boxfront_asset()),
-        run_func = install_cached_game)
+    return install_local_untransformed_game(
+        game_info = game_info,
+        source_dir = source_dir,
+        flags = flags)
 
-# Quit with a popup unless the cache now holds the game (a pretend run caches nothing)
-def _require_game_cached(game_info, flags = runoptions.CallFlags()):
-    if not flags.pretend_run and not is_local_game_installed(game_info):
-        gui.display_error_popup(
-            title_text = "Failed to cache game",
-            message_text = "Game could not be cached\n%s\n%s" % (game_info.get_name(), game_info.get_platform()))
-
-# Decrypt the ROM files into a temp dir, install them into the cache from there and check they landed
+# Decrypt the ROM files into a temp dir and install them into the cache from there; False on failure
 def _download_and_cache_game(
     game_info,
     game_rom_dir,
     locker_type = None,
     keep_setup_files = False,
     flags = runoptions.CallFlags()):
-
-    # Download into a temporary directory and install from there
     with fileops.temporary_directory(flags = flags) as tmp_dir_result:
         if not tmp_dir_result:
             return False
-
-        # Download files
-        success, _ = locker.sync_from_remote_decrypted(
+        progress.report_step("Downloading")
+        success = locker.download_folder_decrypted(
             src = game_rom_dir,
             dest = tmp_dir_result,
             locker_type = locker_type,
             flags = flags)
         if not success:
             return False
-
-        # Install files
-        _cache_game_from_dir(
+        return _cache_game_from_dir(
             game_info = game_info,
             source_dir = tmp_dir_result,
             keep_setup_files = keep_setup_files,
             flags = flags)
-
-    # Check if game is now installed
-    _require_game_cached(game_info, flags = flags)
-    return True
 
 # Decrypt the game's ROM files from one locker into a temp dir and copy them, transformed when the platform needs it, into the local cache
 def install_local_game(
@@ -152,15 +118,21 @@ def install_local_game(
         return True
 
     # Check if source files are available
-    _require_source_files(game_info, game_rom_dir, locker_type = locker_type)
+    require_source_files(game_info, game_rom_dir, locker_type = locker_type)
 
-    # Download and install game
-    return _download_and_cache_game(
-        game_info = game_info,
-        game_rom_dir = game_rom_dir,
-        locker_type = locker_type,
-        keep_setup_files = keep_setup_files,
-        flags = flags)
+    # Download and install game behind a window
+    return gui.display_task_window(
+        texts = gui.TaskTexts(
+            title = game_info.get_name(),
+            subtitle = "Installing for %s" % game_info.get_platform(),
+            failure = "The game could not be installed."),
+        run_func = lambda: _download_and_cache_game(
+            game_info = game_info,
+            game_rom_dir = game_rom_dir,
+            locker_type = locker_type,
+            keep_setup_files = keep_setup_files,
+            flags = flags) or flags.pretend_run,
+        image_file = game_info.get_boxfront_asset())
 
 # Copy the source dir's files into the game's local cache; True when the cache then holds files
 def install_local_untransformed_game(
@@ -169,6 +141,7 @@ def install_local_untransformed_game(
     flags = runoptions.CallFlags()):
 
     # Copy game files
+    progress.report_step("Copying to the cache")
     success = filebulk.copy_contents(
         src = source_dir,
         dest = game_info.get_local_cache_dir(),
@@ -266,9 +239,13 @@ def uninstall_local_game(
 def is_game_installed(game_info):
     if stores.can_handle_installing(game_info.get_platform()):
         return is_store_game_installed(game_info)
+    managed_game = library.find_managed_game(game_info)
+    if managed_game:
+        return is_heroic_game_installed(managed_game)
     return is_local_game_installed(game_info)
 
-# Install through the store client for stores that install games, otherwise into the local cache from the locker
+# Install through the store client for stores that install games, otherwise from the locker: into
+# Heroic for the games it runs, else into the local cache
 def install_game(
     game_info,
     locker_type = None,
@@ -278,6 +255,9 @@ def install_game(
         return install_store_game(
             game_info = game_info,
             flags = flags)
+    managed_game = library.find_managed_game(game_info)
+    if managed_game:
+        return install_heroic_game(game_info, managed_game, locker_type = locker_type, flags = flags)
     return install_local_game(
         game_info = game_info,
         locker_type = locker_type,
@@ -295,7 +275,8 @@ def install_game_addons(
         game_info = game_info,
         flags = flags)
 
-# Uninstall through the store client for stores that install games, otherwise remove the local game's cache
+# Uninstall through the store client for stores that install games, otherwise remove the game from
+# Heroic or from the local cache
 def uninstall_game(
     game_info,
     flags = runoptions.CallFlags()):
@@ -303,6 +284,9 @@ def uninstall_game(
         return uninstall_store_game(
             game_info = game_info,
             flags = flags)
+    managed_game = library.find_managed_game(game_info)
+    if managed_game:
+        return uninstall_heroic_game(game_info, managed_game, flags = flags)
     return uninstall_local_game(
         game_info = game_info,
         flags = flags)

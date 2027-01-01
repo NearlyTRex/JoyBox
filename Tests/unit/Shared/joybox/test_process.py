@@ -462,3 +462,22 @@ def test_a_process_that_refuses_to_exit_does_not_stop_the_rest(psutil, monkeypat
     process.terminate_processes_with_argument("/tmp/profile")
     assert browser.terminated is True
     assert len(errors) == 1
+
+
+###########################################################
+# Programs this process started
+###########################################################
+
+def test_every_program_started_is_asked_to_end(monkeypatch):
+    class Gone(FakeProcess):
+        def terminate(self):
+            raise LookupError("gone")
+    children = [Gone("a"), FakeProcess("b")]
+    psutil = types.SimpleNamespace(
+        Process = lambda: types.SimpleNamespace(children = lambda recursive: children if recursive else []))
+    monkeypatch.setattr(process, "_get_psutil", lambda: psutil)
+    monkeypatch.setattr(process, "get_process_errors", lambda: (LookupError,))
+
+    process.stop_child_processes()
+
+    assert children[1].terminated is True

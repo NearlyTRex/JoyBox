@@ -28,6 +28,14 @@ def test_an_asset_matching_both_ends_is_chosen(github, downloads):
     assert downloads[0]["archive_url"].endswith("tool-1.2-linux.AppImage")
 
 
+def test_an_excluded_build_is_passed_over(github, downloads):
+    github["json"] = [
+        release_with("tool-1.3-osfree.zip"), release_with("tool-1.3-ai.zip", "tool-1.3.exe"), release_with("tool-1.2.zip")]
+
+    assert fetch(starts_with = "tool-", ends_with = ".zip", excludes = ["-osfree", "-ai"]) is True
+    assert downloads[0]["archive_url"].endswith("tool-1.2.zip")
+
+
 def test_a_prefix_alone_is_enough(github, downloads):
     github["json"] = [release_with("other.zip", "tool-1.2.zip")]
     fetch(starts_with = "tool-")

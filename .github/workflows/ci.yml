@@ -18,6 +18,8 @@ jobs:
     permissions:
       contents: read
     with:
+      # What Qt, which the windows are made with, loads from the system
+      commands: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libfontconfig1 libxkbcommon0 libdbus-1-3
       # The suite's pytest.ini lives in Tests/, but the rootdir must stay the
       # repository for the shell plugins; integration tests need programs
       # outside the process and stay local, but for the server apps below. A

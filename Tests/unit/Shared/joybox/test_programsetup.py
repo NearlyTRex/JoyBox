@@ -281,3 +281,20 @@ def test_every_program_step_gives_arguments_its_function_takes(family, name):
         bound.append(taken.bind(**programsetup.group_arguments(step["kind"], arguments)).arguments["flags"])
 
     assert bound == [PARAMS.flags] * len(steps)
+
+
+###########################################################
+# One program of several
+###########################################################
+
+@pytest.mark.parametrize("succeeded", [True, False])
+def test_one_program_is_installed_for_another_platform(monkeypatch, succeeded):
+    steps = [
+        {"kind": "a", "program": "One", "platform": "windows"}, {"kind": "b", "program": "One", "platform": "linux"},
+        {"kind": "c", "program": "Two", "platform": "windows"}]
+    ran = []
+    monkeypatch.setattr(programcatalog, "get_setup_steps", lambda family, name, offline: steps)
+    monkeypatch.setattr(programsetup, "run_step", lambda family, name, step, setup_params: ran.append(step["kind"]) or succeeded)
+
+    assert programsetup.setup_program("emulators", "Computer", "One", "windows", PARAMS) is succeeded
+    assert ran == ["a"]

@@ -75,7 +75,7 @@ class GameInfo(store.GameInfoStore):
         # If we have exactly one choice, use that
         if len(launch_programs) == 1:
             return launch_programs[0]
-        return _choose_launch_program(launch_programs)
+        return _choose_launch_program(launch_programs, self.get_name(), self.get_boxfront_asset())
 
     # Launch and installer programs under the store key whose store_subkey flag is set
     def find_store_matching_programs(self, store_key = None, store_subkey = None):
@@ -152,36 +152,17 @@ def scan_launch_programs(base_dir):
         launch_programs.append(runnable_program)
     return launch_programs
 
-# The launch program the user picks from a choices window; None when nothing is picked
-def _choose_launch_program(launch_programs):
+# A launch program as a choice: by the name its JSON gives it, else the folder it is in, else its file
+def _create_program_choice(program):
+    exe = program.get_exe() or ""
+    folder = paths.get_filename_file((program.get_cwd() or "").rstrip("/"))
+    return gui.Choice(program.get_value(config.PROGRAM_KEY_NAME) or folder or paths.get_filename_basename(exe), exe, program)
 
-    # Get launch info
-    def get_launch_info(game_exe):
-        for candidate in launch_programs:
-            if paths.join_paths(candidate.get_cwd(), candidate.get_exe()) == game_exe:
-                return candidate
-        return None
-
-    # Create launch program
-    launch_program = None
-
-    # Handle game selection
-    def handle_game_selection(selected_file):
-        nonlocal launch_program
-        launch_program = get_launch_info(selected_file)
-
-    # Build runnable choices list
-    runnable_choices = []
-    for candidate in launch_programs:
-        runnable_choices.append(paths.join_paths(candidate.get_cwd(), candidate.get_exe()))
-
-    # Display list of runnable files and let user decide which to run
-    gui.display_choices_window(
-        choice_list = runnable_choices,
-        title_text = "Select Program",
-        message_text = "Select program to run",
-        button_text = "Run program",
-        run_func = handle_game_selection)
-
-    # Return launch info
-    return launch_program
+# The launch program the user picks from a window; None when nothing is picked
+def _choose_launch_program(launch_programs, game_name, image_file):
+    return gui.display_choices_window(
+        choices = [_create_program_choice(program) for program in launch_programs],
+        title_text = "Select your game",
+        message_text = game_name,
+        button_text = "Play",
+        image_file = image_file)

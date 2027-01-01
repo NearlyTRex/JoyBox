@@ -126,8 +126,8 @@ include = ["joybox*"]
 
 [tool.setuptools.package-data]
 # Each tool's and emulator's program.toml and config-file templates, each command's help text,
-# and the agents
-"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml", "agentparts/*.toml"]
+# the agents, and the style of the windows
+"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml", "agentparts/*.toml", "gui/*.qss"]
 
 [tool.coverage.run]
 branch = true
@@ -182,7 +182,7 @@ dead_code_allowed = [
 approved_dependencies = [
     "anthropic", "beautifulsoup4", "coverage", "cryptography", "html-text", "img2pdf", "libwiipy",
     "lxml", "machfs", "mergedeep", "mutagen", "paramiko", "pillow", "psutil", "pyghidra",
-    "pygithub", "pylint", "pytest", "pytest-testrex", "pytest-xdist", "python-dateutil",
+    "pygithub", "pylint", "pyside6-essentials", "pytest", "pytest-testrex", "pytest-xdist", "python-dateutil",
     "python-magic", "pyuac", "pyyaml", "requests", "schedule", "screeninfo", "selenium",
     "setuptools", "thefuzz", "tqdm", "unidecode", "vdf", "webdriver-manager", "xmltodict", "xxhash",
 ]
@@ -241,7 +241,7 @@ component-cycles = 0
 god-modules = 0
 parameters = 0
 class-size = 0
-dead-code = 283
+dead-code = 274
 types = 0
 
 # Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser

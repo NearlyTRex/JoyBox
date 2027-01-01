@@ -110,12 +110,35 @@ from joybox.collection.purchase import (
     get_importable_store,
     get_purchase_output_dir,
     download_latest_store_build)
+from joybox.collection.heroicemulators import (
+    get_program_emulator,
+    find_game_emulator,
+    get_emulator_args,
+    get_emulator_file,
+    find_scummvm_save_dir,
+    add_game_emulator,
+    finish_game_emulator,
+    run_dos_installer,
+    choose_emulated_program)
+from joybox.collection.heroicinstall import (
+    is_heroic_game_installed,
+    find_program_file,
+    install_heroic_game,
+    uninstall_heroic_game)
+from joybox.collection.heroicsetup import (
+    list_program_folders,
+    adopt_program_folders,
+    install_downloaded_game,
+    remove_setup_files)
+from joybox.collection.sources import require_source_files
 from joybox.collection.heroicgames import (
     get_heroic_subcategories,
     list_heroic_games,
     find_heroic_uninstalled_games,
     setup_heroic_library,
-    launch_heroic_requested_game)
+    launch_heroic_requested_game,
+    build_heroic_settings,
+    prepare_heroic_game)
 from joybox.collection.savepaths import (
     is_computer_game,
     get_save_root_dir,
@@ -133,7 +156,9 @@ from joybox.collection.savepaths import (
     get_cached_install_saves,
     collect_install_saves,
     restore_install_saves,
-    restore_archived_saves)
+    restore_archived_saves,
+    find_install_dir_under,
+    collect_prefix_saves)
 from joybox.collection.saves import (
     is_save_dir_packable,
     is_save_dir_unpackable,
@@ -163,7 +188,10 @@ from joybox.collection.saves import (
     export_game_save,
     export_all_game_save,
     get_save_action_games,
-    run_save_action)
+    run_save_action,
+    restore_missing_saves,
+    restore_heroic_game_save,
+    export_heroic_game_save)
 from joybox.collection.uploading import (
     upload_game_files,
     upload_all_game_files,
@@ -355,9 +383,34 @@ __all__ = [
     "verify_game_files",
     "get_upload_game_roots",
     "upload_game_roots",
+    "get_program_emulator",
+    "find_game_emulator",
+    "get_emulator_args",
+    "get_emulator_file",
+    "find_scummvm_save_dir",
+    "add_game_emulator",
+    "finish_game_emulator",
+    "run_dos_installer",
+    "choose_emulated_program",
     "get_heroic_subcategories",
     "list_heroic_games",
     "find_heroic_uninstalled_games",
     "setup_heroic_library",
     "launch_heroic_requested_game",
+    "find_install_dir_under",
+    "collect_prefix_saves",
+    "restore_missing_saves",
+    "restore_heroic_game_save",
+    "export_heroic_game_save",
+    "build_heroic_settings",
+    "prepare_heroic_game",
+    "is_heroic_game_installed",
+    "find_program_file",
+    "install_heroic_game",
+    "uninstall_heroic_game",
+    "list_program_folders",
+    "adopt_program_folders",
+    "install_downloaded_game",
+    "remove_setup_files",
+    "require_source_files",
 ]

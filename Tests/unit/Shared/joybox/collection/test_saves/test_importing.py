@@ -77,6 +77,9 @@ class PlatformOnly:
     def get_platform(self):
         return self.platform
 
+    def get_category(self):
+        return config.Category.NINTENDO
+
 
 @pytest.fixture
 def routed(monkeypatch):

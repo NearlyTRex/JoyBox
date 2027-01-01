@@ -1,0 +1,51 @@
+QDialog, QMessageBox { background: #1b1e25; }
+QWidget { color: #e6e8ee; font-size: 14px; }
+QLabel#title { font-size: 22px; font-weight: 600; color: #ffffff; }
+QLabel#subtitle { color: #9aa1b2; }
+QLabel#step { font-size: 15px; }
+QLabel#status { color: #9aa1b2; font-size: 12px; }
+QLabel#note {
+    background: #2b2a1f; border: 1px solid #6e6230; border-radius: 6px;
+    color: #ffe08a; font-size: 15px; padding: 10px;
+}
+QLabel#error {
+    background: #331f24; border: 1px solid #7c3340; border-radius: 6px;
+    color: #ffb3bd; padding: 10px;
+}
+QProgressBar {
+    background: #2a2e38; border: none; border-radius: 5px;
+    max-height: 10px; min-height: 10px;
+}
+QProgressBar::chunk { background: #5b8cff; border-radius: 5px; }
+QPlainTextEdit#log {
+    background: #12141a; border: 1px solid #2d323e; border-radius: 6px;
+    color: #c3c8d4; font-family: monospace; font-size: 12px; padding: 6px;
+}
+QPushButton {
+    background: #2d323e; border: 1px solid #3a4050; border-radius: 6px;
+    min-width: 84px; padding: 8px 16px;
+}
+QPushButton:hover { background: #383e4d; }
+QPushButton:focus { border-color: #5b8cff; }
+QPushButton:disabled { color: #6b7182; }
+QPushButton#accept { background: #3f6fe0; border-color: #3f6fe0; color: #ffffff; font-weight: 600; }
+QPushButton#accept:hover { background: #5b8cff; }
+QPushButton#accept:disabled { background: #2d323e; border-color: #3a4050; color: #6b7182; }
+QPushButton#details { background: transparent; border: none; color: #8fb0ff; padding: 6px 0; text-align: left; }
+QPushButton#details:hover { color: #ffffff; }
+QLineEdit#search {
+    background: #12141a; border: 1px solid #2d323e; border-radius: 6px; padding: 8px 10px;
+}
+QLineEdit#search:focus { border-color: #5b8cff; }
+QListWidget#choices { background: transparent; border: none; outline: none; }
+QListWidget#choices::item {
+    background: #242832; border: 1px solid #2d323e; border-radius: 8px; margin: 3px 6px 3px 0;
+}
+QListWidget#choices::item:hover { background: #2d323e; }
+QListWidget#choices::item:selected { background: #2b3a5e; border-color: #5b8cff; }
+QLabel#choice_name { font-size: 15px; font-weight: 600; }
+QLabel#choice_detail { color: #9aa1b2; font-size: 12px; }
+QScrollBar:vertical { background: transparent; width: 10px; }
+QScrollBar::handle:vertical { background: #3a4050; border-radius: 5px; min-height: 30px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }

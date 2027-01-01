@@ -16,6 +16,7 @@ from joybox import runoptions
 from joybox import storebase
 from joybox import storepaths
 from joybox import stores
+from .heroicemulators import EMULATOR_FOLDER
 
 # Files that come with a game's install and never with its saves. Not .sys: PlayStation 2
 # memory cards hold an icon.sys per save
@@ -23,6 +24,10 @@ PROGRAM_FILE_EXTENSIONS = [".exe", ".dll", ".msi"]
 
 # Files a game's own folder holds at least one of
 LAUNCHABLE_FILE_EXTENSIONS = [".exe", ".com", ".bat"]
+
+# Parts of a prefix's user profile that hold no saves: temporary files, and the shortcuts and settings
+# Windows keeps of its own
+IGNORED_PROFILE_FOLDERS = ("AppData/Local/Temp/", "AppData/Roaming/Microsoft/Windows/", "Public/Desktop/")
 
 # Folders of a save archive's General folder and the root token each holds the files of; General
 # itself, the user profile, comes last as it holds the others
@@ -85,7 +90,9 @@ def find_install_save_matches(game_info, install_dir):
 # installdir's name, by the saves in it, and by being outermost; None when that leaves several
 def _search_cached_install_dir(game_info, cache_dir, install_name):
     programs = paths.build_file_list_by_extensions(cache_dir, extensions = LAUNCHABLE_FILE_EXTENSIONS)
-    folders = list(dict.fromkeys(paths.get_filename_directory(program) for program in programs))
+    emulator_dir = paths.join_paths(cache_dir, EMULATOR_FOLDER)
+    folders = list(dict.fromkeys(
+        paths.get_filename_directory(program) for program in programs if not paths.is_parent_path(emulator_dir, program)))
     named = [folder for folder in folders if os.path.basename(folder).lower() == os.path.basename(install_name).lower()]
     folders = named or folders
     if len(folders) > 1:
@@ -93,10 +100,13 @@ def _search_cached_install_dir(game_info, cache_dir, install_name):
     folders = [folder for folder in folders if not any(paths.is_parent_path(other, folder) for other in folders if other != folder)]
     return folders[0] if len(folders) == 1 else None
 
-# Folder of the game's files in its cache, which JoyBox runs it from: the JSON's installdir, else
-# found by searching; None when not cached, or with a warning when it can't be told
+# Folder of the game's files in its cache, which JoyBox runs it from; None when it is not there
 def find_cached_install_dir(game_info):
-    cache_dir = game_info.get_local_cache_dir()
+    return find_install_dir_under(game_info, game_info.get_local_cache_dir())
+
+# Folder of the game's files under the one standing in for its C drive: the JSON's installdir, else
+# found by searching; None when that is empty, or with a warning when it can't be told
+def find_install_dir_under(game_info, cache_dir):
     if not paths.does_directory_contain_files(cache_dir):
         return None
     install_dir = prefixlayout.resolve_path(
@@ -211,6 +221,28 @@ def copy_store_save_files(game_info, store_path_entries, dest_dir, flags = runop
     return copy_save_matches(game_info, matches, dest_dir, flags = flags)
 
 ############################################################
+
+# Copy the saves of a game that runs in a prefix of its own into a directory, laid out as a save
+# archive: its user and Public profiles, and its save paths in its install folder unless that one's
+# saves have a folder of their own among the given ones; False on failure
+def collect_prefix_saves(game_info, prefix_folders, install_dir, dest_dir, flags = runoptions.CallFlags()):
+    general_dir = paths.join_paths(dest_dir, config.SaveType.GENERAL)
+    for folder, token in ARCHIVE_ROOTS:
+        if token not in prefix_folders:
+            continue
+        for profile_file in paths.build_file_list(
+            prefix_folders[token], options = paths.ListingOptions(use_relative_paths = True, ignore_symlinks = True)):
+            save_file = paths.join_paths(folder, profile_file)
+            if save_file.startswith(IGNORED_PROFILE_FOLDERS):
+                continue
+            if not _copy_missing_save(paths.join_paths(prefix_folders[token], profile_file), general_dir, save_file, flags):
+                return False
+    if config.TOKEN_GAME_INSTALL_DIR in prefix_folders or not get_install_save_paths(game_info):
+        return True
+    found_dir = find_install_dir_under(game_info, install_dir)
+    matches = find_install_save_matches(game_info, found_dir) if found_dir else []
+    success, _ = copy_save_matches(game_info, matches, dest_dir, flags = flags)
+    return success
 
 # The saves in the cached install folder of a computer game; [] when it keeps none there
 def get_cached_install_saves(game_info):

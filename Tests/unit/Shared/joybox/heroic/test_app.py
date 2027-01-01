@@ -78,3 +78,25 @@ def test_heroic_is_open_when_its_flatpak_runs(monkeypatch, output, is_open):
     monkeypatch.setattr(app.command, "run_output_command", lambda cmd: output)
 
     assert app.is_open() is is_open
+
+
+###########################################################
+# Where Heroic puts games and what it runs them with
+###########################################################
+
+def test_heroics_folders_are_the_ones_set_in_it(heroic_dir, tmp_path):
+    assert app.get_games_dir() == str(tmp_path / "Games/Heroic")
+    assert app.get_prefixes_dir() == str(tmp_path / "Games/Heroic/Prefixes")
+
+    write_json(heroic_dir / "config.json", {"defaultSettings": {
+        "defaultInstallPath": "/games", "defaultWinePrefix": "/prefixes"}})
+
+    assert (app.get_games_dir(), app.get_prefixes_dir()) == ("/games", "/prefixes")
+
+
+@pytest.mark.parametrize("wine_version, expected", [
+    ({"type": "proton", "bin": "/p/proton"}, "/p/proton"), ({"type": "wine", "bin": "/w/wine"}, ""), (None, "")])
+def test_only_a_proton_version_has_a_proton_program(heroic_dir, wine_version, expected):
+    write_json(heroic_dir / "config.json", {"defaultSettings": {"wineVersion": wine_version}})
+
+    assert app.get_proton_program("joybox-a") == expected
