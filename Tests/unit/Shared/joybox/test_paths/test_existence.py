@@ -255,3 +255,12 @@ def test_a_mount_whose_program_died_is_told_from_a_missing_folder(monkeypatch, e
 
 def test_a_readable_folder_is_no_dead_mount(tmp_path):
     assert paths.is_dead_mount(str(tmp_path)) is False
+
+
+def test_a_file_stamp_tells_a_change_and_a_missing_file(tmp_path):
+    path = write(tmp_path / "save.dat")
+    stamp = paths.get_file_stamp(path)
+    os.utime(path, ns = (0, stamp[1] + 1))
+
+    assert paths.get_file_stamp(path) == [stamp[0], stamp[1] + 1]
+    assert paths.get_file_stamp(str(tmp_path / "missing")) == [0, 0]

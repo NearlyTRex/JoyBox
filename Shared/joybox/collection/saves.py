@@ -15,7 +15,13 @@ from joybox import strings
 from joybox import runtime
 from joybox.heroic import app
 from joybox.heroic import library
+from .savepaths import GAME_CHANGES_FOLDER
+from .savepaths import TOKEN_GAME_CHANGES
 from .savepaths import collect_install_saves
+from .heroic.changes import add_changed_save_paths
+from .heroic.changes import collect_changed_files
+from .heroic.changes import find_changed_files
+from .heroic.changes import find_unchanged_files
 from .heroic.emulators import find_scummvm_save_dir
 from .savepaths import collect_prefix_saves
 from .savepaths import copy_store_save_files
@@ -273,13 +279,16 @@ def import_store_game_save_paths(
     # Get current paths
     save_paths = list(game_info.get_store_paths() or [])
 
-    # Read save archives and add paths
+    # Read save archives and add paths, but for changes that no save path could name
+    changes_root = paths.join_paths(config.SaveType.GENERAL, GAME_CHANGES_FOLDER)
     for archive_file in paths.build_file_list(game_info.get_local_save_dir()):
         archive_paths = archive.list_archive(
             archive_file = archive_file,
             flags = flags)
         new_paths = []
         for archive_path in archive_paths:
+            if archive_path.startswith(changes_root):
+                continue
             new_path = storebase.convert_to_tokenized_path(
                 path = archive_path,
                 store_type = game_info.get_main_store_type())
@@ -337,9 +346,9 @@ def restore_store_game_save(
         return True
     return restore_missing_saves(game_info, store_obj.get_type(), restore_dirs, flags = flags)
 
-# Copy what the folders given by root token are missing from the game's newest save archive; True
-# when there is no archive
-def restore_missing_saves(game_info, store_type, restore_dirs, flags = runoptions.CallFlags()):
+# Copy what the folders given by root token are missing from the game's newest save archive, over
+# the replaceable files too; True when there is no archive
+def restore_missing_saves(game_info, store_type, restore_dirs, flags = runoptions.CallFlags(), replaceable = ()):
     archive_dir = game_info.get_local_save_dir()
     if not paths.does_directory_contain_files(archive_dir):
         return True
@@ -349,7 +358,7 @@ def restore_missing_saves(game_info, store_type, restore_dirs, flags = runoption
             return False
         if not extract_save_archive(game_info, get_latest_save_archive(archive_dir), tmp_dir, flags):
             return False
-        return restore_archived_saves(game_info, store_type, tmp_dir, restore_dirs, flags)
+        return restore_archived_saves(game_info, store_type, tmp_dir, restore_dirs, flags, replaceable)
 
 # The folders a game in Heroic saves in, by root token. ScummVM saves in one of its own, which its
 # archives have in the place of the install folder
@@ -358,17 +367,20 @@ def _get_heroic_save_folders(game_info, managed_game):
     save_dir = find_scummvm_save_dir(game_info, managed_game)
     return {**folders, config.TOKEN_GAME_INSTALL_DIR: save_dir} if save_dir else folders
 
-# Put the saves missing from a game's prefix and install folder in Heroic back from its newest archive
+# Put the saves missing from a game's prefix and install folder in Heroic back from its newest archive,
+# and over files that are still as they were installed
 def restore_heroic_game_save(game_info, managed_game, flags = runoptions.CallFlags()):
-    restore_dirs = _get_heroic_save_folders(game_info, managed_game)
+    restore_dirs = {**_get_heroic_save_folders(game_info, managed_game), TOKEN_GAME_CHANGES: managed_game.get_install_dir()}
     if get_install_save_paths(game_info) and config.TOKEN_GAME_INSTALL_DIR not in restore_dirs:
         install_dir = find_install_dir_under(game_info, managed_game.get_install_dir())
         if install_dir:
             restore_dirs[config.TOKEN_GAME_INSTALL_DIR] = install_dir
-    return restore_missing_saves(game_info, game_info.get_main_store_type(), restore_dirs, flags = flags)
+    return restore_missing_saves(
+        game_info, game_info.get_main_store_type(), restore_dirs, flags = flags,
+        replaceable = find_unchanged_files(managed_game))
 
-# Pack the saves in a game's prefix and install folder in Heroic; True when there are none. What a
-# failed install left is not packed, as it would stand in for the real save as the newest one
+# Pack the saves in a game's prefix and install folder in Heroic, adding the paths of new ones to its
+# JSON; True when there are none. What a failed install left is not packed, as it would stand in for the real save as the newest one
 def export_heroic_game_save(
     game_info,
     managed_game,
@@ -379,9 +391,13 @@ def export_heroic_game_save(
     with fileops.temporary_directory(flags = flags) as tmp_dir:
         if not tmp_dir:
             return False
+        changed_files = find_changed_files(game_info, managed_game)
+        add_changed_save_paths(game_info, managed_game, changed_files, flags = flags)
         if not collect_prefix_saves(
             game_info, _get_heroic_save_folders(game_info, managed_game), managed_game.get_install_dir(), tmp_dir,
             flags = flags):
+            return False
+        if not collect_changed_files(game_info, managed_game, changed_files, tmp_dir, flags = flags):
             return False
         if not is_save_dir_packable(tmp_dir):
             return True

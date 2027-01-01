@@ -29,9 +29,15 @@ LAUNCHABLE_FILE_EXTENSIONS = [".exe", ".com", ".bat"]
 # Windows keeps of its own
 IGNORED_PROFILE_FOLDERS = ("AppData/Local/Temp/", "AppData/Roaming/Microsoft/Windows/", "Public/Desktop/")
 
+# Folder of a save archive's General folder for what a game changed in its folder in Heroic beside
+# its save paths, and what stands for that folder
+GAME_CHANGES_FOLDER = "GameChanges"
+TOKEN_GAME_CHANGES = "GAME_CHANGES"
+
 # Folders of a save archive's General folder and the root token each holds the files of; General
 # itself, the user profile, comes last as it holds the others
 ARCHIVE_ROOTS = [
+    (GAME_CHANGES_FOLDER, TOKEN_GAME_CHANGES),
     (config.COMPUTER_FOLDER_GAMEDATA, config.TOKEN_GAME_INSTALL_DIR),
     (config.COMPUTER_FOLDER_PUBLIC, config.TOKEN_USER_PUBLIC_DIR),
     (config.COMPUTER_FOLDER_REGISTRY, config.TOKEN_USER_REGISTRY_DIR),
@@ -117,7 +123,7 @@ def find_install_dir_under(game_info, cache_dir):
     found_dir = _search_cached_install_dir(game_info, cache_dir, install_dir)
     if not found_dir:
         logger.log_warning(
-            f"Can't tell which folder {game_info.get_name()} is installed in, so saves there are missed; set its installdir")
+            f"Can't tell which folder {game_info.get_name()} is installed in, so its save paths there can't be used; set its installdir")
     return found_dir
 
 # The folder under a store's install dir named after the game, by its id, app name or title in
@@ -273,12 +279,14 @@ def restore_install_saves(game_info, flags = runoptions.CallFlags()):
         _copy_missing_save(paths.join_paths(game_data_dir, save_file), install_dir, save_file, flags)
         for save_file in save_files)
 
-# Copy one save file to its place under a folder, in the case already used there, unless it is there
-def _copy_missing_save(src, dest_dir, relative_path, flags = runoptions.CallFlags()):
+# Copy one save file to its place under a folder, in the case already used there, unless a file that
+# is not one of the replaceable ones is there
+def _copy_missing_save(src, dest_dir, relative_path, flags = runoptions.CallFlags(), replaceable = ()):
+    dest = storepaths.match_existing_case(dest_dir, relative_path)
     return filebulk.smart_copy(
         src = src,
-        dest = storepaths.match_existing_case(dest_dir, relative_path),
-        transfer_options = fileops.TransferOptions(skip_existing = True),
+        dest = dest,
+        transfer_options = fileops.TransferOptions(skip_existing = dest not in replaceable),
         flags = flags)
 
 # Archive folder holding the game's files under its store's install dir, when its installdir is there; else empty
@@ -301,12 +309,13 @@ def _split_archived_path(archived_path, install_root):
     return None, None
 
 # Copy an extracted save archive's files to the folders given by root token, never over a file
-# already there; those under any other root are left out
-def restore_archived_saves(game_info, store_type, archive_dir, restore_dirs, flags = runoptions.CallFlags()):
+# already there but the replaceable ones; those under any other root are left out
+def restore_archived_saves(
+    game_info, store_type, archive_dir, restore_dirs, flags = runoptions.CallFlags(), replaceable = ()):
     install_root = _get_archived_install_root(game_info, store_type)
     for save_file in paths.build_file_list(archive_dir, options = paths.ListingOptions(use_relative_paths = True)):
         token, relative_path = _split_archived_path(save_file, install_root)
         if token in restore_dirs and not _copy_missing_save(
-            paths.join_paths(archive_dir, save_file), restore_dirs[token], relative_path, flags):
+            paths.join_paths(archive_dir, save_file), restore_dirs[token], relative_path, flags, replaceable):
             return False
     return True

@@ -110,6 +110,15 @@ from joybox.collection.purchase import (
     get_importable_store,
     get_purchase_output_dir,
     download_latest_store_build)
+from joybox.collection.heroic.changes import (
+    has_install_record,
+    record_install,
+    remove_install_record,
+    get_install_record_file,
+    find_unchanged_files,
+    find_changed_files,
+    collect_changed_files,
+    add_changed_save_paths)
 from joybox.collection.heroic.emulators import (
     get_program_emulator,
     find_game_emulator,
@@ -413,4 +422,12 @@ __all__ = [
     "install_downloaded_game",
     "remove_setup_files",
     "require_source_files",
+    "has_install_record",
+    "record_install",
+    "remove_install_record",
+    "get_install_record_file",
+    "find_unchanged_files",
+    "find_changed_files",
+    "collect_changed_files",
+    "add_changed_save_paths",
 ]

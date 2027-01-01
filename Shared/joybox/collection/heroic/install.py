@@ -15,6 +15,9 @@ from joybox import symlinks
 from joybox.heroic import app
 from joybox.heroic import library
 from joybox.heroic import proton
+from .changes import has_install_record
+from .changes import record_install
+from .changes import remove_install_record
 from .setup import install_downloaded_game
 from .setup import list_program_folders
 from .setup import remove_setup_files
@@ -51,6 +54,8 @@ def find_program_file(managed_game, program):
 def _remove_game_files(game_info, managed_game, flags):
     prefix_dir = app.get_wine_prefix_dir(managed_game.game_id)
     if not export_heroic_game_save(game_info, managed_game, flags = flags) or not remove_setup_files(managed_game, flags):
+        return False
+    if not remove_install_record(managed_game, flags = flags):
         return False
     install_dir = managed_game.get_install_dir()
     drive_dir = proton.get_drive_dir(managed_game.game_id)
@@ -91,10 +96,12 @@ def _install_behind_window(game_info, managed_game, locker_type, flags):
     return remove_setup_files(managed_game, flags) and installed
 
 # Install the game from the locker into Heroic's games folder and its own prefix, unless it is there;
-# an installed game only gets its prefix back if that was removed
+# an installed game only gets its prefix back if that was removed, and its files recorded if they
+# were not
 def install_heroic_game(game_info, managed_game, locker_type = None, flags = runoptions.CallFlags()):
     if is_heroic_game_installed(managed_game):
-        return proton.create_prefix(managed_game.game_id, flags = flags)
+        return proton.create_prefix(managed_game.game_id, flags = flags) and (
+            has_install_record(managed_game) or record_install(managed_game, flags = flags))
     if locker_type == config.LockerType.ALL:
         logger.log_error("Installing reads from one locker; choose one instead of %s" % locker_type)
         return False
@@ -102,6 +109,7 @@ def install_heroic_game(game_info, managed_game, locker_type = None, flags = run
     return (
         _remove_game_files(game_info, managed_game, flags)
         and _install_behind_window(game_info, managed_game, locker_type, flags)
+        and record_install(managed_game, flags = flags)
         and library.set_game_installed(managed_game, True, flags = flags))
 
 # Uninstall the game from Heroic's folders after backing up its saves, and have Heroic run its

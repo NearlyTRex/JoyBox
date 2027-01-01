@@ -32,12 +32,13 @@ SAVES_FOLDER = "Saves"
 DOSBOX_CONFIG_FILE = "dosbox.conf"
 DOSBOX_GAME_CONFIG_FILE = "dosbox_game.conf"
 DOSBOX_SETUP_CONFIG_FILE = "dosbox_setup.conf"
+SCUMMVM_CONFIG_FILE = "scummvm.ini"
 
 # What Heroic starts each with, from its folder in the game's. DOSBox-X reads a second file for the
 # program to run, as Heroic can't be given other arguments each time
 DOSBOX_ARGS = ["-fastlaunch", "-conf", "..\\" + DOSBOX_CONFIG_FILE, "-conf", "..\\" + DOSBOX_GAME_CONFIG_FILE]
 SCUMMVM_ARGS = [
-    "--config=..\\scummvm.ini",
+    "--config=..\\" + SCUMMVM_CONFIG_FILE,
     "--path=..\\" + config.COMPUTER_FOLDER_SCUMM,
     "--savepath=..\\" + SAVES_FOLDER,
     "--fullscreen",

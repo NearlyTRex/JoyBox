@@ -113,6 +113,12 @@ wherever Heroic is set to keep them. The install steps come from the game's JSON
 
 Heroic then runs the game itself, with the Proton version chosen for it there. JoyBox restores
 the game's missing saves before each Play and backs them up when it ends, also after Stop.
+
+Besides the user profile, files the game added or changed in its own folder since it was installed
+are backed up, but for programs, logs and anything over 64 MB. Their paths are added to `paths` in
+the game's JSON, once each, so one you remove there stays out. Putting saves back replaces a file
+only while it is still as it was installed.
+
 [`launch_game_json`](../reference/man/launch_game_json.md) starts these games through Heroic too.
 
 Installing shows a window with the step it is at, its progress, and any serial the installer asks

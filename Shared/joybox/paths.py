@@ -700,6 +700,14 @@ def get_file_mod_time(path):
     except OSError:
         return 0
 
+# A file's size and time in nanoseconds, which tell whether it was changed; zeros when unreadable
+def get_file_stamp(path):
+    try:
+        file_stat = os.stat(path)
+        return [file_stat.st_size, file_stat.st_mtime_ns]
+    except OSError:
+        return [0, 0]
+
 # Dict of the parts, directory, base name, extension, drive details, size and MIME type of a file
 def get_filename_info(path):
     info = {}
