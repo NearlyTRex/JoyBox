@@ -439,7 +439,7 @@ def list_release_assets(release_json_list):
     return named_assets
 
 # Find the first release asset whose name matches the given prefix and suffix
-def find_github_asset_url(release_json_list, starts_with, ends_with):
+def find_release_asset_url(release_json_list, starts_with, ends_with):
     starts_with = starts_with or ""
     ends_with = ends_with or ""
     if not starts_with and not ends_with:
@@ -449,33 +449,49 @@ def find_github_asset_url(release_json_list, starts_with, ends_with):
             return url
     return ""
 
-# Download URL of the first asset the match fits in the repo's releases, or only its latest; "" with an error when none
-def find_github_release_url(
-    github_user,
-    github_repo,
+# Download URL of the first asset the match fits in the releases an API lists, or only its latest; "" with an error when none
+def find_release_url(
+    releases_url,
     match,
     flags = runoptions.CallFlags()):
-
-    # Get github url
-    github_url = "https://api.github.com/repos/%s/%s/releases" % (github_user, github_repo)
     if match.get_latest:
-        github_url = "https://api.github.com/repos/%s/%s/releases/latest" % (github_user, github_repo)
+        releases_url += "/latest"
 
     # Get release json list
     release_json_list = webrequests.get_remote_json(
-        url = github_url,
+        url = releases_url,
         flags = flags)
     if not release_json_list:
-        logger.log_error("Unable to find github release information from '%s'" % github_url)
+        logger.log_error("Unable to find release information from '%s'" % releases_url)
         return ""
     if not isinstance(release_json_list, list):
         release_json_list = [release_json_list]
 
     # Find matching archive url
-    archive_url = find_github_asset_url(release_json_list, match.starts_with, match.ends_with)
+    archive_url = find_release_asset_url(release_json_list, match.starts_with, match.ends_with)
     if not archive_url:
-        logger.log_error("Unable to find any release from '%s' matching start='%s' and end='%s'" % (github_url, match.starts_with, match.ends_with))
+        logger.log_error("Unable to find any release from '%s' matching start='%s' and end='%s'" % (releases_url, match.starts_with, match.ends_with))
     return archive_url
+
+# Install the first asset the match fits in the releases an API lists, or only its latest
+def download_listed_release(
+    releases_url,
+    match,
+    target,
+    contents = ReleaseContents(),
+    flags = runoptions.CallFlags()):
+
+    # Find matching archive url
+    archive_url = find_release_url(
+        releases_url, match,
+        flags = flags)
+    if not archive_url:
+        return False
+
+    # Download release
+    return download_general_release(
+        archive_url = archive_url, target = target, contents = contents,
+        flags = flags)
 
 # Install the first GitHub release asset whose name the match fits, from all releases or only the latest
 def download_github_release(
@@ -485,17 +501,22 @@ def download_github_release(
     target,
     contents = ReleaseContents(),
     flags = runoptions.CallFlags()):
-
-    # Find matching archive url
-    archive_url = find_github_release_url(
-        github_user, github_repo, match,
+    return download_listed_release(
+        releases_url = "https://api.github.com/repos/%s/%s/releases" % (github_user, github_repo),
+        match = match, target = target, contents = contents,
         flags = flags)
-    if not archive_url:
-        return False
 
-    # Download release
-    return download_general_release(
-        archive_url = archive_url, target = target, contents = contents,
+# Install the first release asset whose name the match fits from the repo at a web
+# address on a Gitea or Forgejo server, whose API answers as GitHub's does
+def download_gitea_release(
+    repository_url,
+    match,
+    target,
+    contents = ReleaseContents(),
+    flags = runoptions.CallFlags()):
+    return download_listed_release(
+        releases_url = "%s/api/v1/repos/%s/%s/releases" % tuple(repository_url.rstrip("/").rsplit("/", 2)),
+        match = match, target = target, contents = contents,
         flags = flags)
 
 # Install the release a web page links to, the link chosen by the match

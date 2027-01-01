@@ -121,7 +121,7 @@ available in the terminal as `<command> -h`.
 | [nds_rom_tool](nds_rom_tool.md) | Decrypt or encrypt Nintendo DS ROMs in place with NDecrypt. |
 | [ps3_rom_tool](ps3_rom_tool.md) | Check that PlayStation 3 disc CHDs decrypt and extract with their disc keys. |
 | [psn_rom_tool](psn_rom_tool.md) | Rename PlayStation Network packages and license files to their content IDs. |
-| [psv_rom_tool](psv_rom_tool.md) | Strip, unstrip, trim, untrim or verify PlayStation Vita cartridge dumps (.psv). |
+| [psv_rom_tool](psv_rom_tool.md) | Convert, strip, trim, verify or extract PlayStation Vita cartridge dumps (.psv, .vci). |
 | [switch_rom_tool](switch_rom_tool.md) | Trim or untrim Nintendo Switch cartridge images (.xci). |
 | [wiiu_rom_tool](wiiu_rom_tool.md) | Decrypt or test-decrypt Nintendo Wii U NUS packages. |
 

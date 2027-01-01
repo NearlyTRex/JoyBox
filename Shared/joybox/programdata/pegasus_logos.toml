@@ -24,6 +24,7 @@
 "Microsoft Xbox 360 XIG" = { logo = "x360", caption = "Indie Games" }
 "Microsoft Xbox One" = { logo = "xbox", caption = "One" }
 "Microsoft Xbox One GOD" = { logo = "xbox", caption = "One Games on Demand" }
+"Microsoft Xbox Series" = { logo = "xbox", caption = "Series" }
 
 "Nintendo 3DS" = { logo = "3ds" }
 "Nintendo 3DS Apps" = { logo = "3ds", caption = "Apps" }

@@ -30,6 +30,7 @@ class Platform(types.EnumType):
     MICROSOFT_XBOX_360_XIG              = categories.Subcategory.MICROSOFT_XBOX_360_XIG.val()
     MICROSOFT_XBOX_ONE                  = categories.Subcategory.MICROSOFT_XBOX_ONE.val()
     MICROSOFT_XBOX_ONE_GOD              = categories.Subcategory.MICROSOFT_XBOX_ONE_GOD.val()
+    MICROSOFT_XBOX_SERIES               = categories.Subcategory.MICROSOFT_XBOX_SERIES.val()
 
     # Nintendo
     NINTENDO_3DS                        = categories.Subcategory.NINTENDO_3DS.val()
@@ -319,13 +320,21 @@ add_platform(
 add_platform(
     Platform.MICROSOFT_XBOX_ONE,
     categories.Category.MICROSOFT,
-    types.LaunchType.NO_LAUNCHER)
+    types.LaunchType.LAUNCH_FILE,
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Microsoft Xbox One GOD
 add_platform(
     Platform.MICROSOFT_XBOX_ONE_GOD,
     categories.Category.MICROSOFT,
     types.LaunchType.NO_LAUNCHER)
+
+# Microsoft Xbox Series
+add_platform(
+    Platform.MICROSOFT_XBOX_SERIES,
+    categories.Category.MICROSOFT,
+    types.LaunchType.LAUNCH_FILE,
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Nintendo 3DS
 add_platform(
@@ -815,8 +824,9 @@ add_platform(
 add_platform(
     Platform.SONY_PLAYSTATION_4,
     categories.Category.SONY,
-    types.LaunchType.NO_LAUNCHER,
-    addons = [types.AddonType.DLC, types.AddonType.UPDATES])
+    types.LaunchType.LAUNCH_FILE,
+    addons = [types.AddonType.DLC, types.AddonType.UPDATES],
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation Network - PlayStation 3
 add_platform(
@@ -832,8 +842,9 @@ add_platform(
 add_platform(
     Platform.SONY_PLAYSTATION_NETWORK_PS4,
     categories.Category.SONY,
-    types.LaunchType.NO_LAUNCHER,
-    addons = [types.AddonType.DLC, types.AddonType.UPDATES])
+    types.LaunchType.LAUNCH_FILE,
+    addons = [types.AddonType.DLC, types.AddonType.UPDATES],
+    json_keys = keys.PlatformJsonKeys(fillonce = [keys.JSON_KEY_LAUNCH_FILE]))
 
 # Sony PlayStation Network - PlayStation Portable
 add_platform(

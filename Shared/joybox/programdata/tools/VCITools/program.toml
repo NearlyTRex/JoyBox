@@ -1,0 +1,73 @@
+# VCITools: where its programs live and how they run, the files its setup writes
+# and the system files it checks. Read by joybox/programcatalog.py.
+
+# One download holds all six programs; the tool's own is vci2psv
+[config.VCITools]
+program = { windows = "VCITools/windows/vci2psv.exe", linux = "VCITools/linux/vci2psv" }
+run_sandboxed = { windows = false, linux = false }
+
+[config.GC2VCI]
+program = { windows = "VCITools/windows/gc2vci.exe", linux = "VCITools/linux/gc2vci" }
+run_sandboxed = { windows = false, linux = false }
+
+[config.GC2IMG]
+program = { windows = "VCITools/windows/gc2img.exe", linux = "VCITools/linux/gc2img" }
+run_sandboxed = { windows = false, linux = false }
+
+[config.ExtractGC]
+program = { windows = "VCITools/windows/extractgc.exe", linux = "VCITools/linux/extractgc" }
+run_sandboxed = { windows = false, linux = false }
+
+[config.GC2NoNpDrm]
+program = { windows = "VCITools/windows/gc2nonpdrm.exe", linux = "VCITools/linux/gc2nonpdrm" }
+run_sandboxed = { windows = false, linux = false }
+
+[config.NpDrm2NoNpDrm]
+program = { windows = "VCITools/windows/npdrm2nonpdrm.exe", linux = "VCITools/linux/npdrm2nonpdrm" }
+run_sandboxed = { windows = false, linux = false }
+
+[[setup]]
+kind = "gitea_release"
+platform = "windows"
+repository_url = "https://git.silica.codes/OEstriot/VCI-TOOLS"
+starts_with = "vci-tools"
+ends_with = "windows.zip"
+search_file = "vci2psv.exe"
+install_files = ["vci2psv.exe", "gc2vci.exe", "gc2img.exe", "extractgc.exe", "gc2nonpdrm.exe", "npdrm2nonpdrm.exe"]
+
+[[setup]]
+kind = "gitea_release"
+platform = "linux"
+repository_url = "https://git.silica.codes/OEstriot/VCI-TOOLS"
+starts_with = "vci-tools"
+ends_with = "linux.tar.gz"
+search_file = "vci2psv"
+install_files = ["vci2psv", "gc2vci", "gc2img", "extractgc", "gc2nonpdrm", "npdrm2nonpdrm"]
+chmod_files = [
+    { file = "vci2psv", perms = 755 },
+    { file = "gc2vci", perms = 755 },
+    { file = "gc2img", perms = 755 },
+    { file = "extractgc", perms = 755 },
+    { file = "gc2nonpdrm", perms = 755 },
+    { file = "npdrm2nonpdrm", perms = 755 },
+]
+
+[[setup_offline]]
+kind = "stored_release"
+platform = "windows"
+search_file = "vci2psv.exe"
+install_files = ["vci2psv.exe", "gc2vci.exe", "gc2img.exe", "extractgc.exe", "gc2nonpdrm.exe", "npdrm2nonpdrm.exe"]
+
+[[setup_offline]]
+kind = "stored_release"
+platform = "linux"
+search_file = "vci2psv"
+install_files = ["vci2psv", "gc2vci", "gc2img", "extractgc", "gc2nonpdrm", "npdrm2nonpdrm"]
+chmod_files = [
+    { file = "vci2psv", perms = 755 },
+    { file = "gc2vci", perms = 755 },
+    { file = "gc2img", perms = 755 },
+    { file = "extractgc", perms = 755 },
+    { file = "gc2nonpdrm", perms = 755 },
+    { file = "npdrm2nonpdrm", perms = 755 },
+]

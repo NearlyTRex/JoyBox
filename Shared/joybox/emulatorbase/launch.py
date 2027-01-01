@@ -2,6 +2,7 @@
 import re
 
 # Local imports
+from joybox import commandbase
 from joybox import config
 from joybox import emulatorcommon
 from joybox import gui
@@ -62,6 +63,16 @@ class EmulatorLaunch(EmulatorData):
         arguments = launch.get("args", []) + (launch.get("fullscreen_args", []) if fullscreen else [])
         return [programs.get_emulator_program(self.get_name())] + [self.fill_launch_argument(argument, values, game_info) for argument in arguments]
 
+    # Command options starting the program in its launch data's cwd, where {program_dir} is the
+    # program's folder; None when it names none
+    def get_launch_options(self):
+        cwd = programcatalog.get_launch(programcatalog.FAMILY_EMULATORS, self.get_name()).get("cwd")
+        if not cwd:
+            return None
+        options = commandbase.create_command_options()
+        options.set_cwd(cwd.replace("{program_dir}", programs.get_emulator_program_dir(self.get_name())))
+        return options
+
     # Start a game with the command from its launch data, after any work the launch needs,
     # optionally capturing video or a screenshot; False when it has no launch data
     def launch(
@@ -79,6 +90,7 @@ class EmulatorLaunch(EmulatorData):
         return emulatorcommon.simple_launch(
             game_info = game_info,
             launch_cmd = launch_cmd,
+            launch_options = self.get_launch_options(),
             capture_type = capture_type,
             capture_file = capture_file,
             flags = flags)

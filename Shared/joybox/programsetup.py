@@ -47,6 +47,7 @@ PROGRAM_PATH_CONFIG_VALUE = re.compile(r"^\{program_path_config:([A-Za-z0-9_]+)\
 STEP_KINDS = {
     "webpage_release": (release, "download_webpage_release"),
     "github_release": (release, "download_github_release"),
+    "gitea_release": (release, "download_gitea_release"),
     "general_release": (release, "download_general_release"),
     "appimage_build": (sourcebuild, "build_appimage_from_source"),
     "binary_build": (sourcebuild, "build_binary_from_source"),
@@ -61,6 +62,7 @@ STEP_KINDS = {
 STEP_OPTIONS = {
     "webpage_release": {"match": webfetch.UrlMatch, "target": release.InstallTarget, "contents": release.ReleaseContents},
     "github_release": {"match": webfetch.UrlMatch, "target": release.InstallTarget, "contents": release.ReleaseContents},
+    "gitea_release": {"match": webfetch.UrlMatch, "target": release.InstallTarget, "contents": release.ReleaseContents},
     "general_release": {"target": release.InstallTarget, "contents": release.ReleaseContents},
     "appimage_build": {
         "recipe": sourcebuild.SourceRecipe, "target": release.InstallTarget, "layout": sourcebuild.AppImageLayout},
@@ -73,7 +75,7 @@ STEP_OPTIONS = {
 }
 
 # Kinds that download a release or build one, filed under the backups dir
-RELEASE_KINDS = ("webpage_release", "github_release", "general_release", "appimage_build", "binary_build")
+RELEASE_KINDS = ("webpage_release", "github_release", "gitea_release", "general_release", "appimage_build", "binary_build")
 
 # Keys a step uses for itself rather than passing on
 STEP_KEYS = ("kind", "platform", "for", "program", "host", "label")

@@ -10,6 +10,11 @@ TOOL_PATHS = {
     "PS3Dec": "/tools/ps3dec",
     "PSVStrip": "/tools/psvstrip",
     "PSVTools": "/tools/psvtools.py",
+    "VCITools": "/tools/vci2psv",
+    "GC2VCI": "/tools/gc2vci",
+    "GC2IMG": "/tools/gc2img",
+    "ExtractGC": "/tools/extractgc",
+    "GC2NoNpDrm": "/tools/gc2nonpdrm",
     "PSNGetPkgInfo": "/tools/psngetpkginfo.py",
     "PythonVenvPython": "/tools/venv/python",
 }

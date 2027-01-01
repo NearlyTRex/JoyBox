@@ -264,8 +264,8 @@ def get_setup_steps(family, name, offline = False):
         return []
     return [dict(step) for step in entry["data"].get("setup_offline" if offline else "setup", [])]
 
-# Get a program's launch table by its name: args, and fullscreen_args added for a fullscreen
-# launch; empty when its data has none
+# Get a program's launch table by its name: args, fullscreen_args added for a fullscreen
+# launch, and the cwd it starts in; empty when its data has none
 def get_launch(family, name):
     entry = load_family(family).get(name)
     if not entry:

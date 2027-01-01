@@ -1,0 +1,66 @@
+# shadPS4: where its programs live and how they run, the files its setup writes
+# and the system files it checks. Read by joybox/programcatalog.py.
+
+# The platforms it plays
+platforms = ["SONY_PLAYSTATION_4", "SONY_PLAYSTATION_NETWORK_PS4"]
+
+[config.shadPS4]
+program = { windows = "shadPS4/windows/shadPS4.exe", linux = "shadPS4/linux/shadPS4.AppImage" }
+setup_dir = { windows = "shadPS4/windows/user", linux = "shadPS4/linux/shadPS4.AppImage.home/.local/share/shadPS4" }
+run_sandboxed = { windows = false, linux = false }
+
+[config.shadPS4.save_dir]
+windows = "shadPS4/windows/user/home/1000/savedata"
+linux = "shadPS4/linux/shadPS4.AppImage.home/.local/share/shadPS4/home/1000/savedata"
+
+[config.shadPS4.config_file]
+windows = "shadPS4/windows/user/config.json"
+linux = "shadPS4/linux/shadPS4.AppImage.home/.local/share/shadPS4/config.json"
+
+# It writes to a user folder where it starts when there is one, so these make its folders
+[[config_files]]
+path = "shadPS4/windows/user/portable.txt"
+
+[[config_files]]
+path = "shadPS4/linux/shadPS4.AppImage.home/.local/share/shadPS4/portable.txt"
+
+[[setup]]
+kind = "github_release"
+platform = "windows"
+github_user = "shadps4-emu"
+github_repo = "shadPS4"
+starts_with = "shadps4-win64-sdl"
+ends_with = ".zip"
+get_latest = true
+search_file = "shadPS4.exe"
+
+[[setup]]
+kind = "github_release"
+platform = "linux"
+github_user = "shadps4-emu"
+github_repo = "shadPS4"
+starts_with = "shadps4-linux-sdl"
+ends_with = ".zip"
+get_latest = true
+search_file = "Shadps4-sdl.AppImage"
+install_files = ["Shadps4-sdl.AppImage"]
+chmod_files = [{ file = "Shadps4-sdl.AppImage", perms = 755 }]
+rename_files = [{ from = "Shadps4-sdl.AppImage", to = "shadPS4.AppImage", ratio = 90 }]
+
+[[setup_offline]]
+kind = "stored_release"
+platform = "windows"
+search_file = "shadPS4.exe"
+
+[[setup_offline]]
+kind = "stored_release"
+platform = "linux"
+search_file = "Shadps4-sdl.AppImage"
+install_files = ["Shadps4-sdl.AppImage"]
+chmod_files = [{ file = "Shadps4-sdl.AppImage", perms = 755 }]
+rename_files = [{ from = "Shadps4-sdl.AppImage", to = "shadPS4.AppImage", ratio = 90 }]
+
+[launch]
+cwd = "{program_dir}"
+args = ["--game", "{game_file}"]
+fullscreen_args = ["--fullscreen", "true"]

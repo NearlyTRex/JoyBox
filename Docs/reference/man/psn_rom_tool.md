@@ -68,5 +68,5 @@ psn_rom_tool -i /path/to/psn -r -p -v
 
 - [ps3_rom_tool](ps3_rom_tool.md) — Check that PlayStation 3 disc CHDs decrypt and extract with
   their disc keys
-- [psv_rom_tool](psv_rom_tool.md) — Strip, unstrip, trim, untrim or verify PlayStation Vita
-  cartridge dumps (.psv)
+- [psv_rom_tool](psv_rom_tool.md) — Convert, strip, trim, verify or extract PlayStation Vita
+  cartridge dumps (.psv, .vci)

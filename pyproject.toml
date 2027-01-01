@@ -241,7 +241,7 @@ component-cycles = 0
 god-modules = 0
 parameters = 0
 class-size = 0
-dead-code = 284
+dead-code = 283
 types = 0
 
 # Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser

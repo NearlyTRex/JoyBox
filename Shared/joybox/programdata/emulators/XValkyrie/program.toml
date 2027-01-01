@@ -1,0 +1,30 @@
+# XValkyrie: where its programs live and how they run, the files its setup writes
+# and the system files it checks. Read by joybox/programcatalog.py.
+
+# The platforms it plays
+platforms = ["MICROSOFT_XBOX_ONE", "MICROSOFT_XBOX_SERIES"]
+
+# It runs on Windows alone, so Linux runs that build through Wine. Its settings and
+# saves are in the user's AppData, which has no option to move it.
+[config.XValkyrie]
+program = { windows = "XValkyrie/windows/xvboot.exe", linux = "XValkyrie/windows/xvboot.exe" }
+save_dir = { windows = "<none>", linux = "<none>" }
+run_sandboxed = { windows = false, linux = true }
+
+[[setup]]
+kind = "github_release"
+platform = "windows"
+github_user = "sammwyy"
+github_repo = "xvalkyrie"
+starts_with = "XValkyrie-Win-x86_64"
+ends_with = ".zip"
+search_file = "xvboot.exe"
+
+[[setup_offline]]
+kind = "stored_release"
+platform = "windows"
+search_file = "xvboot.exe"
+
+# It always opens in a window; F11 is its only way to fullscreen
+[launch]
+args = ["exec", "{game_file}"]

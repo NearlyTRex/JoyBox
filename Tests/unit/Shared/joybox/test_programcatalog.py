@@ -45,7 +45,7 @@ def test_a_program_file_holds_only_known_keys(family, name):
 @pytest.mark.parametrize("family, name", all_programs())
 def test_a_launch_table_holds_only_launch_arguments(family, name):
     launch = read_data(family, name).get("launch", {})
-    allowed = {"args", "fullscreen_args"} if family == programcatalog.FAMILY_EMULATORS else {"args", "cwd", "env"}
+    allowed = {"args", "fullscreen_args", "cwd"} if family == programcatalog.FAMILY_EMULATORS else {"args", "cwd", "env"}
 
     assert set(launch) <= allowed
     assert all(isinstance(argument, str) for argument in launch.get("args", []) + launch.get("fullscreen_args", []))

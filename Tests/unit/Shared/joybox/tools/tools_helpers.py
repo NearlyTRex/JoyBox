@@ -18,6 +18,7 @@ from fakes import flat_options
 SEAMS = {
     release: [
         "download_github_release",
+        "download_gitea_release",
         "download_general_release",
         "download_webpage_release",
         "setup_stored_release",

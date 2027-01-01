@@ -48,6 +48,7 @@ class Subcategory(types.EnumType):
     MICROSOFT_XBOX_360_XIG              = "Microsoft Xbox 360 XIG"
     MICROSOFT_XBOX_ONE                  = "Microsoft Xbox One"
     MICROSOFT_XBOX_ONE_GOD              = "Microsoft Xbox One GOD"
+    MICROSOFT_XBOX_SERIES               = "Microsoft Xbox Series"
 
     # Nintendo
     NINTENDO_3DS                        = "Nintendo 3DS"
@@ -157,7 +158,8 @@ subcategory_map = {
         Subcategory.MICROSOFT_XBOX_360_XBLA,
         Subcategory.MICROSOFT_XBOX_360_XIG,
         Subcategory.MICROSOFT_XBOX_ONE,
-        Subcategory.MICROSOFT_XBOX_ONE_GOD
+        Subcategory.MICROSOFT_XBOX_ONE_GOD,
+        Subcategory.MICROSOFT_XBOX_SERIES
     ],
     Category.NINTENDO: [
         Subcategory.NINTENDO_3DS,

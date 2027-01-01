@@ -1,9 +1,10 @@
 # Help text for the psv_rom_tool command, read by joybox/arguments
 
-description = "Strip, unstrip, trim, untrim or verify PlayStation Vita cartridge dumps (.psv)."
+description = "Convert, strip, trim, verify or extract PlayStation Vita cartridge dumps (.psv, .vci)."
 details = """
-Finds every `.psv` file under the input path (or takes the one file given) and applies
-one action to each. New files are written next to the source:
+Finds every dump the action reads under the input path (or takes the one file given) and
+applies the action to each. That is `.psv` unless stated. New files are written next to
+the source:
 
 - `-s` strips the dump with PSVStrip into `<name>_stripped.psv`.
 - `-u` rebuilds a full dump from a stripped one and the `<name>.psve` file next to it
@@ -12,21 +13,34 @@ one action to each. New files are written next to the source:
 - `-n` expands a trimmed dump back to full size with PSVTools into
   `<name>_untrimmed.psv`.
 - `-e` runs the PSVTools check on each dump and writes nothing.
+- `-b` converts each `.vci` into `<name>.psv`, and saves the cartridge's keys to
+  `<name>-keys.bin`.
+- `-c` converts each `.psv` into `<name>.vci`, using the keys in `<name>-keys.bin`.
+- `-m` writes the bare cartridge image in each `.psv` and `.vci` to `<name>.img`, with
+  its keys in `.bin` files.
+- `-f` extracts the files of every partition of each `.psv`, `.vci` and `.img` into the
+  folder `<name>_files`.
+- `-g` extracts the game in each `.psv` and `.vci` into the folder `<name>_nonpdrm`, in
+  NoNpDrm form with its licence as `work.bin`.
 
-With `-d` the source `.psv` is deleted after each successful strip, unstrip, trim or
-untrim."""
+The last five use VCI-TOOLS. With `-d` the source is deleted after each successful strip,
+unstrip, trim, untrim, `-b` or `-c`; the others always keep it."""
 section = "Game ROMs & Images"
 see_also = [
     "psn_rom_tool",
 ]
 notes = [
-    "Give one action. When several are given, only the first in the order `-s`, `-u`, `-t`, `-n`, `-e` is used.",
+    "Give one action. When several are given, only the first in the order `-s`, `-u`, `-t`, `-n`, `-e`, `-b`, `-c`, `-m`, `-f`, `-g` is used.",
     "Output files are also `.psv`, so running the tool again on the same folder processes them too.",
-    "PSVStrip, and PSVTools with the JoyBox Python environment, must be installed as JoyBox tools.",
+    "PSVStrip, VCITools, and PSVTools with the JoyBox Python environment, must be installed as JoyBox tools.",
+    "`-b` and `-c` skip a dump whose output file already exists.",
+    "The keys belong to one cartridge, and a `.psv` does not hold them. Keep the `-keys.bin` file `-b` writes, or that dump cannot be made a `.vci` again.",
 ]
 examples = [
     ["Verify every dump in a folder", "psv_rom_tool -i /path/to/psv -e"],
     ["Trim every dump and delete the untrimmed originals", "psv_rom_tool -i /path/to/psv -t -d"],
     ["Preview the trim without changing anything", "psv_rom_tool -i /path/to/psv -t -d -p -v"],
+    ["Convert every .vci to a .psv, keeping the originals", "psv_rom_tool -i /path/to/vci -b"],
+    ["Extract the files of one dump", "psv_rom_tool -i \"/path/to/Game (USA).vci\" -f"],
     ["Rebuild a full dump from a stripped one and its .psve", "psv_rom_tool -i \"/path/to/Game (USA).psv\" -u"],
 ]
