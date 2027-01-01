@@ -23,6 +23,15 @@ def fetch(**kwargs):
     return release.download_github_release(**programsetup.group_arguments("github_release", defaults))
 
 
+def fetch_gitea(**kwargs):
+    defaults = dict(
+        repository_url = "https://git.example/acme/tool",
+        starts_with = "", ends_with = "",
+        install_name = "Tool", install_dir = "/tools/Tool")
+    defaults.update(kwargs)
+    return release.download_gitea_release(**programsetup.group_arguments("gitea_release", defaults))
+
+
 def fetch_webpage(**kwargs):
     defaults = dict(
         webpage_url = "https://acme.example/downloads",

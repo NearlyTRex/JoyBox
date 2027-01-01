@@ -141,6 +141,14 @@ def test_a_psv_wrapper_without_its_script_reports_failure(venv_only, recording_c
     assert recording_command.ran() is False
 
 
+def test_a_conversion_that_wrote_nothing_keeps_the_source(installed, recording_command, tmp_path):
+    source = tmp_path / "Game.psv"
+    source.write_bytes(b"x")
+
+    assert playstation.strip_psv(str(source), str(tmp_path / "Game_stripped.psv"), delete_original = True) is False
+    assert source.exists()
+
+
 def test_unstripping_can_remove_the_stripped_source(installed, recording_command, existing_output, monkeypatch):
     removed = []
     monkeypatch.setattr(playstation.fileops, "remove_file", lambda src, **kwargs: removed.append(src))

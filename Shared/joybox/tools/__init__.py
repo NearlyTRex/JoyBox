@@ -62,6 +62,7 @@ from .threedsromtool import ThreeDSRomTool
 from .unar import Unar
 from .unrar import Unrar
 from .unzip import Unzip
+from .vcitools import VCITools
 from .vkd3d import VKD3D
 from .wad2bin import Wad2Bin
 from .wine import Wine
@@ -135,6 +136,7 @@ TOOL_CLASSES = (
     Unar,
     Unrar,
     Unzip,
+    VCITools,
     VKD3D,
     Wad2Bin,
     Wine,

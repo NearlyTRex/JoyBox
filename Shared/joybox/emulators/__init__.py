@@ -31,6 +31,7 @@ from .ppsspp import PPSSPP
 from .retroarch import RetroArch
 from .rpcs3 import RPCS3
 from .sameboy import SameBoy
+from .shadps4 import ShadPS4
 from .sheepshaver import SheepShaver
 from .snes9x import Snes9x
 from .stella import Stella
@@ -39,6 +40,7 @@ from .vita3k import Vita3K
 from .winuae import WinUAE
 from .xemu import Xemu
 from .xenia import Xenia
+from .xvalkyrie import XValkyrie
 from .yuzu import Yuzu
 
 # Every emulator class, in registration order
@@ -75,6 +77,7 @@ EMULATOR_CLASSES = (
     RetroArch,
     RPCS3,
     SameBoy,
+    ShadPS4,
     SheepShaver,
     Snes9x,
     Stella,
@@ -83,6 +86,7 @@ EMULATOR_CLASSES = (
     WinUAE,
     Xemu,
     Xenia,
+    XValkyrie,
     Yuzu,
 )
 

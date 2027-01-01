@@ -73,6 +73,7 @@ REPOSITORY = {"github_user": "Someone", "github_repo": "Tool"}
 @pytest.mark.parametrize("kind, function_name", [
     ("webpage_release", "download_webpage_release"),
     ("github_release", "download_github_release"),
+    ("gitea_release", "download_gitea_release"),
     ("general_release", "download_general_release"),
     ("appimage_build", "build_appimage_from_source"),
     ("binary_build", "build_binary_from_source"),

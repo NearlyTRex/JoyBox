@@ -185,6 +185,7 @@ tgdb_platforms[Platform.MICROSOFT_XBOX_360_XBLA]                  = ("15",)
 tgdb_platforms[Platform.MICROSOFT_XBOX_360_XIG]                   = ("15",)
 tgdb_platforms[Platform.MICROSOFT_XBOX_ONE]                       = ("4920",)
 tgdb_platforms[Platform.MICROSOFT_XBOX_ONE_GOD]                   = ("4920",)
+tgdb_platforms[Platform.MICROSOFT_XBOX_SERIES]                    = ("4981",)
 
 # Nintendo
 tgdb_platforms[Platform.NINTENDO_3DS]                             = ("4912",)
