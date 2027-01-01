@@ -16,7 +16,7 @@ def build_parser():
         args = ("-a", "--action"),
         arg_type = config.GithubActionType,
         default = config.GithubActionType.ARCHIVE,
-        description = "What to do with each repository: back it up as a zip, or merge upstream into a fork")
+        description = "What to do with each repository: back it up as a zip, or sync a fork with upstream")
     parser.add_string_argument(args = ("-u", "--github_username"), description = "GitHub user whose repositories are used; the one `gh` is signed in as when omitted")
     parser.add_group("Output")
     parser.add_string_argument(
@@ -51,7 +51,7 @@ def main():
         archive_base_dir = parser.get_checked_path("archive_base_dir")
 
     # Archive or update the repositories
-    githubrepos.run_github_action(
+    return githubrepos.run_github_action(
         action = args.action,
         github_username = args.github_username,
         repository_filter = network.RepositoryFilter(

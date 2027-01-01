@@ -20,10 +20,9 @@ from joybox import programs
 from joybox import locker
 from joybox import runoptions
 from joybox import platform_info, runtime
-from joybox import webrequests
 
 # Get github, imported on first use
-def _get_github():
+def get_github():
     return importlib.import_module("github")
 
 # How often curl retries a transient download failure, and how long it waits to connect
@@ -408,7 +407,7 @@ def get_github_repository(
     github_repo,
     github_token = None,
     flags = runoptions.CallFlags()):
-    github = _get_github()
+    github = get_github()
     try:
         if flags.verbose:
             logger.log_info("Getting github repository '%s/%s'" % (github_user, github_repo))
@@ -427,7 +426,7 @@ def get_github_repositories(
     github_token = None,
     repository_filter = RepositoryFilter(),
     flags = runoptions.CallFlags()):
-    github = _get_github()
+    github = get_github()
     try:
         if flags.verbose:
             logger.log_info("Getting github repositories for '%s'" % github_user)
@@ -471,60 +470,6 @@ def download_github_repository(
         clone = clone,
         env_vars = env_vars,
         flags = flags)
-
-# Log whether a merge-upstream response reports an update or an already current branch
-def log_github_update_response(repository, update_response):
-    if "message" not in update_response:
-        return
-    update_message = update_response["message"]
-    if "success" in update_message.lower():
-        logger.log_info("Repository '%s' - '%s' was successfully updated from upstream" % (repository.github_user, repository.github_repo))
-    if "branch is not behind" in update_message.lower():
-        logger.log_info("Repository '%s' - '%s' was already up to date with upstream" % (repository.github_user, repository.github_repo))
-
-# Headers for a GitHub REST API call authenticated with the token, pinned to the 2022-11-28 API version
-def get_github_api_headers(github_token):
-    return {
-        "Accept": "application/vnd.github+json",
-        "Authorization": "Bearer %s" % github_token,
-        "X-GitHub-Api-Version": "2022-11-28"
-    }
-
-# Sync a fork branch with its upstream through the GitHub merge-upstream API; False without a
-# token, which the API requires, or when the call fails
-def update_github_repository(
-    repository,
-    flags = runoptions.CallFlags()):
-
-    # The API refuses an unauthenticated merge
-    if not repository.github_token:
-        logger.log_error("Updating repository '%s' - '%s' from upstream needs a GitHub token" % (repository.github_user, repository.github_repo))
-        return False
-
-    # A pretend run must not merge anything
-    if flags.pretend_run:
-        logger.log_info("Would update repository '%s' - '%s' from upstream" % (repository.github_user, repository.github_repo))
-        return True
-
-    # Get update url
-    update_url = "https://api.github.com/repos/%s/%s/merge-upstream" % (repository.github_user, repository.github_repo)
-
-    # Post update json
-    update_response = webrequests.post_remote_json(
-        url = update_url,
-        headers = get_github_api_headers(repository.github_token),
-        data = {
-            "branch": repository.github_branch
-        },
-        flags = flags)
-    if not update_response:
-        return False
-
-    # Print response
-    log_github_update_response(repository, update_response)
-
-    # Should be successful
-    return True
 
 # Clone a GitHub repo, zip it with a timestamped name and back the zip up to the locker
 def archive_github_repository(

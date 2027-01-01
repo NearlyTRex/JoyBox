@@ -6,7 +6,6 @@ import pytest
 
 # Local imports
 from joybox import network
-from joybox import webrequests
 from joybox import runoptions
 from network_helpers import FakeRepo, names
 
@@ -298,75 +297,3 @@ def test_a_public_clone_runs_with_the_inherited_environment(installed, recording
     network.download_github_repository(network.GithubRepository("NearlyTRex", "Nile"), output_dir = str(tmp_path / "repo"))
 
     assert recording_command.options().get_env_var("GIT_CONFIG_KEY_0") is None
-
-
-###########################################################
-# Updating forks
-###########################################################
-
-@pytest.fixture
-def merge(monkeypatch):
-    state = {"response": {"message": "Successfully fetched and fast-forwarded from upstream"}, "calls": []}
-
-    def post(**kwargs):
-        state["calls"].append(kwargs)
-        return state["response"]
-
-    monkeypatch.setattr(webrequests, "post_remote_json", post)
-    return state
-
-
-def test_a_fork_is_merged_from_upstream_on_its_branch(merge):
-    assert network.update_github_repository(FORK) is True
-
-    call = merge["calls"][0]
-    assert call["url"] == "https://api.github.com/repos/NearlyTRex/Nile/merge-upstream"
-    assert call["data"] == {"branch": "dev"}
-    assert call["headers"]["Authorization"] == "Bearer %s" % GITHUB_TOKEN
-
-
-@pytest.mark.parametrize("message, expected", [
-    ("Successfully fetched and fast-forwarded from upstream", "successfully updated"),
-    ("This branch is not behind the upstream", "already up to date"),
-])
-def test_the_merge_outcome_is_reported(merge, monkeypatch, message, expected):
-    logged = []
-    monkeypatch.setattr(network.logger, "log_info", logged.append)
-    merge["response"] = {"message": message}
-
-    network.update_github_repository(FORK)
-
-    assert any(expected in line for line in logged)
-
-
-def test_a_merge_without_a_message_still_succeeds(merge):
-    merge["response"] = {"merge_type": "none"}
-
-    assert network.update_github_repository(FORK) is True
-
-
-def test_a_refused_merge_fails(merge):
-    merge["response"] = None
-
-    assert network.update_github_repository(FORK) is False
-
-
-def test_a_pretend_update_merges_nothing(merge):
-    assert network.update_github_repository(FORK, flags = runoptions.CallFlags(pretend_run = True)) is True
-    assert merge["calls"] == []
-
-
-def test_a_merge_without_a_token_is_refused_before_any_request(merge, monkeypatch):
-    errors = []
-    monkeypatch.setattr(network.logger, "log_error", errors.append)
-
-    assert network.update_github_repository(network.GithubRepository("NearlyTRex", "Nile", github_branch = "dev")) is False
-    assert merge["calls"] == []
-    assert errors == ["Updating repository 'NearlyTRex' - 'Nile' from upstream needs a GitHub token"]
-
-
-def test_api_headers_carry_the_token_and_pin_the_api_version():
-    headers = network.get_github_api_headers(GITHUB_TOKEN)
-
-    assert headers["Authorization"] == "Bearer %s" % GITHUB_TOKEN
-    assert headers["X-GitHub-Api-Version"] == "2022-11-28"

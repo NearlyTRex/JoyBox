@@ -112,22 +112,21 @@ def test_find_videos_with_no_output_returns_empty_list(ytdlp, recording_command,
     assert google.find_videos("Super Game") == []
 
 
-def test_find_videos_returns_similar_videos_shortest_first(ytdlp, recording_command):
+def test_find_videos_returns_every_usable_line_in_order(ytdlp, recording_command):
     recording_command.output = "\n".join([
         video_line(title = "Super Game trailer", channel = "Studio", duration = 120, duration_string = "2:00", url = "https://yt.test/long"),
         "not json",
         "",
         "[1, 2]",
-        video_line(title = "Unrelated cooking show", url = "https://yt.test/other", duration = 5),
-        video_line(title = "Super Game trailers", url = "https://yt.test/short", duration = 30.5),
+        video_line(title = "Something else", url = "https://yt.test/short", duration = 30.5),
     ])
     results = google.find_videos("Super Game trailer")
-    assert [result.get_url() for result in results] == ["https://yt.test/short", "https://yt.test/long"]
-    assert results[0].get_description() == "Super Game trailers (Unknown) [Unknown]"
-    assert results[0].get_duration() == 30.5
-    assert results[1].get_title() == "Super Game trailer"
-    assert results[1].get_description() == "Super Game trailer (Studio) [2:00]"
-    assert results[1].get_duration() == 120
+    assert [result.get_url() for result in results] == ["https://yt.test/long", "https://yt.test/short"]
+    assert results[0].get_title() == "Super Game trailer"
+    assert results[0].get_description() == "Super Game trailer (Studio) [2:00]"
+    assert results[0].get_duration() == 120
+    assert results[1].get_description() == "Something else (Unknown) [Unknown]"
+    assert results[1].get_duration() == 30.5
 
 
 @pytest.mark.parametrize("duration", [None, "", "1:00", True, [3]])
@@ -137,9 +136,8 @@ def test_find_videos_treats_non_numeric_duration_as_zero(ytdlp, recording_comman
         video_line(title = "Super Game", url = "https://yt.test/a", duration = duration, channel = None, duration_string = None),
     ])
     results = google.find_videos("Super Game")
-    assert [result.get_url() for result in results] == ["https://yt.test/a", "https://yt.test/b"]
-    assert results[0].get_duration() == 0
-    assert results[0].get_description() == "Super Game (Unknown) [Unknown]"
+    assert results[1].get_duration() == 0
+    assert results[1].get_description() == "Super Game (Unknown) [Unknown]"
 
 
 @pytest.mark.parametrize("fields", [
@@ -152,6 +150,32 @@ def test_find_videos_treats_non_numeric_duration_as_zero(ytdlp, recording_comman
 def test_find_videos_skips_entries_without_title_or_url(ytdlp, recording_command, fields):
     recording_command.output = video_line(**fields)
     assert google.find_videos("Super Game") == []
+
+###########################################################
+# find_game_videos
+###########################################################
+
+def test_a_games_videos_come_from_every_search_best_first(monkeypatch, caplog):
+    def video(title, url, duration):
+        result = google.containers.AssetSearchResult()
+        result.set_title(title)
+        result.set_url(url)
+        result.set_duration(duration)
+        return result
+
+    searches = {
+        "first": [video("Cooking show", "a", 5), video("Super Game part 1", "b", 900), video("Super Game Trailer (1998)", "c", 60)],
+        "second": [video("Super Game Trailer (1998)", "c", 60), video("SUPER GAME - official trailer", "d", 30)]}
+    monkeypatch.setattr(google, "find_videos", lambda search_name, flags: searches[search_name])
+    caplog.set_level("INFO")
+
+    assert [found.get_url() for found in google.find_game_videos("Super Game", ["first", "second"])] == ["d", "c", "b"]
+    assert "3 new videos for 'first', 2 with the game's name" in caplog.text
+    assert "1 new videos for 'second', 1 with the game's name" in caplog.text
+
+    monkeypatch.setattr(google, "MAX_VIDEOS_PER_SEARCH", 1)
+    assert [found.get_url() for found in google.find_game_videos("Super Game", ["first", "second"])] == ["d", "c"]
+
 
 ###########################################################
 # get_playlist_video_ids

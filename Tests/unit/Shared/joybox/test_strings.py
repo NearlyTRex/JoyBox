@@ -221,7 +221,6 @@ def test_custom_delimiters_are_honoured():
 
 def test_similarity_tiers_follow_the_ratio():
     assert strings.are_strings_highly_similar("abcdefghij", "abcdefghiz") is True
-    assert strings.are_strings_moderately_similar("abcdefghij", "abcdefghiz") is True
     assert strings.are_strings_possibly_similar("abcd", "abxy") is True
     assert strings.are_strings_possibly_similar("abcd", "wxyz") is False
 
