@@ -5,19 +5,23 @@ import dataclasses
 from joybox import command
 from joybox import commandbase
 from joybox import config
-from joybox import githubforks
 from joybox import logger
 from joybox import network
 from joybox import paths
 from joybox import prompts
 from joybox import runoptions
+from joybox.github import actions
+from joybox.github import forks
 
 ###########################################################
-# GitHub repository archives and fork updates
+# GitHub repository archives, and the actions run on a user's repositories
 ###########################################################
 
 # Host the GitHub CLI has to be signed in to
 GITHUB_HOST = "github.com"
+
+# Actions that have to be told which repositories, so that none changes every one by accident
+SWITCH_ACTIONS = (config.GithubActionType.ENABLE_ACTIONS, config.GithubActionType.DISABLE_ACTIONS)
 
 # A GitHub user and the access token to act as them
 @dataclasses.dataclass(frozen = True)
@@ -70,6 +74,8 @@ def _confirm_github_action(action, github_username, github_repositories, archive
     ]
     if action == config.GithubActionType.ARCHIVE:
         details.append("Archive dir: %s" % archive_base_dir)
+    if action == config.GithubActionType.DISABLE_ACTIONS:
+        details.append("Runs that are not over are cancelled")
     if not prompts.prompt_for_preview("GitHub %s" % action, details):
         logger.log_warning("Operation cancelled by user")
         return False
@@ -91,9 +97,15 @@ def archive_github_repositories(
         if not success:
             logger.log_warning("Unable to archive repository %s" % github_repository.name)
 
-# After an optional preview, archive each of the user's repositories the filter selects into
-# the locker as a zip, or sync each selected fork with its upstream; the user is the one the
-# GitHub CLI is signed in as unless given. False when a fork could not be synced
+# Stop the program when the action needs the repositories chosen and the filter takes every kind
+def _check_repositories_chosen(action, repository_filter):
+    is_narrowed = repository_filter.include_repos or repository_filter.exclude_own or repository_filter.exclude_forks
+    if action in SWITCH_ACTIONS and not is_narrowed:
+        logger.log_error("Choose the repositories with --repo_kind or --include_repos", quit_program = True)
+
+# After an optional preview, run the action on each repository the filter selects, as the user
+# the GitHub CLI is signed in as unless given. Listing jobs changes nothing, so it has no
+# preview. False when a repository failed, though an archive only warns
 def run_github_action(
     action,
     github_username = None,
@@ -101,15 +113,21 @@ def run_github_action(
     archive_options = ArchiveOptions(),
     show_preview = True,
     flags = runoptions.CallFlags()):
+    _check_repositories_chosen(action, repository_filter)
     account = get_signed_in_account(github_username, flags = flags)
     github_repositories = network.get_github_repositories(
         github_user = account.username,
         github_token = account.access_token,
         repository_filter = repository_filter,
         flags = flags)
+    if action == config.GithubActionType.LIST_JOBS:
+        return actions.list_jobs(github_repositories)
     if show_preview and not _confirm_github_action(action, account.username, github_repositories, archive_options.base_dir):
         return True
     if action == config.GithubActionType.ARCHIVE:
         archive_github_repositories(github_repositories, account, archive_options, flags = flags)
         return True
-    return githubforks.sync_forks(github_repositories, flags = flags)
+    if action == config.GithubActionType.UPDATE:
+        return forks.sync_forks(github_repositories, flags = flags)
+    return actions.set_actions_enabled(
+        github_repositories, action == config.GithubActionType.ENABLE_ACTIONS, flags = flags)

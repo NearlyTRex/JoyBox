@@ -389,11 +389,14 @@ class RepositoryFilter:
     include_repos: list | tuple = ()
     exclude_repos: list | tuple = ()
     exclude_forks: bool = False
+    exclude_own: bool = False
     exclude_private: bool = False
 
     # Whether a repository from the GitHub API passes every filter
     def selects(self, repo):
         if self.exclude_forks and repo.fork:
+            return False
+        if self.exclude_own and not repo.fork:
             return False
         if self.exclude_private and repo.private:
             return False

@@ -289,6 +289,15 @@ class DecompilerActionType(EnumType):
 class GithubActionType(EnumType):
     ARCHIVE                 = "Archive"
     UPDATE                  = "Update"
+    LIST_JOBS               = "ListJobs"
+    ENABLE_ACTIONS          = "EnableActions"
+    DISABLE_ACTIONS         = "DisableActions"
+
+# Which GitHub repositories an action is for
+class GithubRepositoryKind(EnumType):
+    ALL                     = "All"
+    OWN                     = "Own"
+    FORKS                   = "Forks"
 
 # Model archive action type
 class ModelActionType(EnumType):
