@@ -16,7 +16,7 @@ from joybox import runoptions
 from joybox import storebase
 from joybox import storepaths
 from joybox import stores
-from .heroicemulators import EMULATOR_FOLDER
+from .heroic.emulators import EMULATOR_FOLDER
 
 # Files that come with a game's install and never with its saves. Not .sys: PlayStation 2
 # memory cards hold an icon.sys per save

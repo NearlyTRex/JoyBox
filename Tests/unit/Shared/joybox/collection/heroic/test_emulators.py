@@ -14,7 +14,7 @@ from joybox import fileops
 from joybox import programs
 from joybox import programsetup
 from joybox import serialization
-from joybox.collection import heroicemulators, heroicgames, installing, saves
+from joybox.collection import heroic, installing, saves
 from joybox.heroic import library, proton
 
 ###########################################################
@@ -152,7 +152,7 @@ def test_an_emulator_that_is_not_there_is_downloaded(add_game, emulators, monkey
 
 
 @pytest.mark.parametrize("module, function", [
-    (fileops, "copy_file_or_directory"), (serialization, "write_text_file"), (heroicemulators, "_add_dos_discs")])
+    (fileops, "copy_file_or_directory"), (serialization, "write_text_file"), (heroic.emulators, "_add_dos_discs")])
 def test_what_cannot_be_written_fails_the_install(add_game, monkeypatch, module, function):
     game_info = add_game([DOS_PROGRAM], {"install": [DOS_INSTALLER]})
     monkeypatch.setattr(module, function, lambda *args, **kwargs: False)
@@ -165,14 +165,14 @@ def test_a_folder_that_cannot_be_made_fails_the_install(add_game, monkeypatch):
     monkeypatch.setattr(fileops, "make_directory", lambda *args, **kwargs: False)
 
     managed_game = library.find_managed_game(game_info)
-    assert heroicemulators.add_game_emulator(game_info, managed_game, []) is False
+    assert heroic.emulators.add_game_emulator(game_info, managed_game, []) is False
 
 
 def test_an_installer_whose_commands_cannot_be_written_is_not_run(add_game, fake_proton, monkeypatch):
     managed_game = library.find_managed_game(add_game([DOS_PROGRAM]))
     monkeypatch.setattr(serialization, "write_text_file", lambda *args, **kwargs: False)
 
-    assert heroicemulators.run_dos_installer(managed_game, computer.Program(DOS_INSTALLER), []) is None
+    assert heroic.emulators.run_dos_installer(managed_game, computer.Program(DOS_INSTALLER), []) is None
     assert fake_proton.runs == []
 
 
@@ -182,7 +182,7 @@ def test_an_installer_whose_commands_cannot_be_written_is_not_run(add_game, fake
 
 # Get the game ready as Heroic asks before running it; the program Heroic then runs
 def prepare(game_info):
-    assert heroicgames.prepare_heroic_game(game_info, library.find_managed_game(game_info), locker_type = LOCAL) is True
+    assert heroic.games.prepare_heroic_game(game_info, library.find_managed_game(game_info), locker_type = LOCAL) is True
     entry, = serialization.read_json_file(library.get_sideload_file())["games"]
     return entry["install"]["executable"]
 
@@ -224,7 +224,7 @@ def test_a_program_that_cannot_be_chosen_is_not_run(add_game, monkeypatch):
     managed_game = library.find_managed_game(add_game([DOS_PROGRAM]))
     monkeypatch.setattr(serialization, "write_text_file", lambda *args, **kwargs: False)
 
-    assert heroicemulators.choose_emulated_program(managed_game, computer.Program(DOS_PROGRAM)) is None
+    assert heroic.emulators.choose_emulated_program(managed_game, computer.Program(DOS_PROGRAM)) is None
 
 
 ###########################################################

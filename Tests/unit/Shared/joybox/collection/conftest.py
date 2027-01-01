@@ -11,7 +11,7 @@ from joybox import config
 from joybox import environment
 from joybox import gameinfo
 from joybox import gui
-from joybox.collection import heroicgames
+from joybox.collection import heroic
 from joybox.heroic import app
 from joybox.heroic import proton
 
@@ -75,6 +75,6 @@ def add_heroic_game(home, fake_proton, popups):
         game_info = gameinfo.GameInfo(json_file = environment.get_game_json_metadata_file(
             config.Supercategory.ROMS, config.Category.COMPUTER, subcategory, name))
         write_files(pathlib.Path(game_info.get_local_rom_dir()), *files)
-        assert heroicgames.setup_heroic_library(no_preview = True)
+        assert heroic.games.setup_heroic_library(no_preview = True)
         return game_info
     return add

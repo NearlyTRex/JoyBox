@@ -20,16 +20,16 @@ from joybox import serialization
 from joybox import stores
 from joybox.heroic import app
 from joybox.heroic import library
-from .heroicemulators import choose_emulated_program
-from .heroicemulators import find_game_emulator
-from .heroicemulators import get_emulator_args
-from .heroicemulators import get_program_emulator
-from .heroicinstall import find_program_file
-from .heroicinstall import install_heroic_game
-from .installing import is_game_installed
-from .installing import uninstall_game
-from .saves import export_heroic_game_save
-from .saves import restore_heroic_game_save
+from .emulators import choose_emulated_program
+from .emulators import find_game_emulator
+from .emulators import get_emulator_args
+from .emulators import get_program_emulator
+from .install import find_program_file
+from .install import install_heroic_game
+from ..installing import is_game_installed
+from ..installing import uninstall_game
+from ..saves import export_heroic_game_save
+from ..saves import restore_heroic_game_save
 
 # Computer platforms whose games their own store installs: Heroic's own ones, and Steam. Listed here
 # because asking the stores would load each one's account

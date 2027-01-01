@@ -5,7 +5,7 @@ import pytest
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox.cli import launch_heroic_game
 from joybox import config
-from joybox.collection import heroicgames
+from joybox.collection import heroic
 
 
 ###########################################################
@@ -25,7 +25,7 @@ def standard_input(monkeypatch, tmp_path):
 def test_the_game_is_read_from_standard_input(monkeypatch, standard_input, isolated_settings):
     tool = CommandHarness(monkeypatch, launch_heroic_game)
     requests = []
-    monkeypatch.setattr(heroicgames, "launch_heroic_requested_game",
+    monkeypatch.setattr(heroic.games, "launch_heroic_requested_game",
         lambda stream, locker_type, flags: requests.append((stream.readline(), locker_type)) or True)
 
     tool.run()
@@ -35,7 +35,7 @@ def test_the_game_is_read_from_standard_input(monkeypatch, standard_input, isola
 
 def test_a_refused_game_exits_with_an_error(monkeypatch, standard_input, isolated_settings):
     tool = CommandHarness(monkeypatch, launch_heroic_game)
-    monkeypatch.setattr(heroicgames, "launch_heroic_requested_game", lambda stream, locker_type, flags: False)
+    monkeypatch.setattr(heroic.games, "launch_heroic_requested_game", lambda stream, locker_type, flags: False)
 
     assert tool.exit_code() != 0
 

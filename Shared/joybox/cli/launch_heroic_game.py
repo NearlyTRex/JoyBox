@@ -9,7 +9,7 @@ from joybox import logger
 from joybox import runoptions
 from joybox import system
 from joybox import setup
-from joybox.collection import heroicgames
+from joybox.collection.heroic import games
 
 # Build the argument parser
 def build_parser():
@@ -30,7 +30,7 @@ def main():
     args = setup.start_command(parser)
 
     # Launch the game, reading unbuffered: Python cannot exit while a buffered read waits for more
-    success = heroicgames.launch_heroic_requested_game(
+    success = games.launch_heroic_requested_game(
         io.FileIO(sys.stdin.fileno(), closefd = False),
         locker_type = args.locker_type,
         flags = runoptions.CallFlags.of(args))

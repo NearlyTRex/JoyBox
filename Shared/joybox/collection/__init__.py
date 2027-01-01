@@ -110,7 +110,7 @@ from joybox.collection.purchase import (
     get_importable_store,
     get_purchase_output_dir,
     download_latest_store_build)
-from joybox.collection.heroicemulators import (
+from joybox.collection.heroic.emulators import (
     get_program_emulator,
     find_game_emulator,
     get_emulator_args,
@@ -120,18 +120,18 @@ from joybox.collection.heroicemulators import (
     finish_game_emulator,
     run_dos_installer,
     choose_emulated_program)
-from joybox.collection.heroicinstall import (
+from joybox.collection.heroic.install import (
     is_heroic_game_installed,
     find_program_file,
     install_heroic_game,
     uninstall_heroic_game)
-from joybox.collection.heroicsetup import (
+from joybox.collection.heroic.setup import (
     list_program_folders,
     adopt_program_folders,
     install_downloaded_game,
     remove_setup_files)
 from joybox.collection.sources import require_source_files
-from joybox.collection.heroicgames import (
+from joybox.collection.heroic.games import (
     get_heroic_subcategories,
     list_heroic_games,
     find_heroic_uninstalled_games,

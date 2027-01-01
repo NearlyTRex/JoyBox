@@ -20,10 +20,10 @@ from joybox import storepaths
 from joybox import symlinks
 from joybox import transform
 from joybox.heroic import proton
-from .heroicemulators import add_game_emulator
-from .heroicemulators import finish_game_emulator
-from .heroicemulators import get_program_emulator
-from .heroicemulators import run_dos_installer
+from .emulators import add_game_emulator
+from .emulators import finish_game_emulator
+from .emulators import get_program_emulator
+from .emulators import run_dos_installer
 
 # Files that install a game, and ones that are the game
 INSTALLER_EXTENSIONS = (".exe", ".msi")

@@ -16,9 +16,9 @@ from joybox import gameinfo
 from joybox import progress
 from joybox import prompts
 from joybox.heroic import library
-from .heroicinstall import install_heroic_game
-from .heroicinstall import is_heroic_game_installed
-from .heroicinstall import uninstall_heroic_game
+from .heroic.install import install_heroic_game
+from .heroic.install import is_heroic_game_installed
+from .heroic.install import uninstall_heroic_game
 from .sources import require_source_files
 
 ###########################################################

@@ -4,7 +4,7 @@ from joybox import logger
 from joybox import runoptions
 from joybox import system
 from joybox import setup
-from joybox.collection import heroicgames
+from joybox.collection.heroic import games
 
 # Build the argument parser
 def build_parser():
@@ -21,7 +21,7 @@ def main():
     args = setup.start_command(parser)
 
     # Setup library
-    if not heroicgames.setup_heroic_library(no_preview = args.no_preview, flags = runoptions.CallFlags.of(args)):
+    if not games.setup_heroic_library(no_preview = args.no_preview, flags = runoptions.CallFlags.of(args)):
         logger.log_error("Heroic's library was not set up", quit_program = True)
 
 # Run through the shared error handling

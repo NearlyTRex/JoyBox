@@ -14,7 +14,7 @@ from joybox import fileops
 from joybox import iso
 from joybox import runoptions
 from joybox import symlinks
-from joybox.collection import heroicsetup
+from joybox.collection import heroic
 from joybox.heroic import library, proton
 
 ###########################################################
@@ -35,7 +35,7 @@ def install(add_heroic_game):
         managed_game = library.find_managed_game(game_info)
         write_files(pathlib.Path(managed_game.get_setup_dir()), *files)
         assert proton.create_prefix(managed_game.game_id)
-        return heroicsetup.install_downloaded_game(game_info, managed_game, FLAGS), managed_game
+        return heroic.setup.install_downloaded_game(game_info, managed_game, FLAGS), managed_game
     return run
 
 
@@ -177,10 +177,10 @@ def test_tricks_a_game_needs_must_install(install, fake_proton):
 
 
 def test_a_games_folder_that_cannot_be_made_fails_the_install(install, monkeypatch):
-    monkeypatch.setattr(heroicsetup, "_prepare_prefix", lambda *args: False)
+    monkeypatch.setattr(heroic.setup, "_prepare_prefix", lambda *args: False)
     monkeypatch.setattr(fileops, "make_directory", lambda *args, **kwargs: False)
 
-    assert heroicsetup.install_downloaded_game(None, library.ManagedGame("joybox-a", "", "A"), FLAGS) is False
+    assert heroic.setup.install_downloaded_game(None, library.ManagedGame("joybox-a", "", "A"), FLAGS) is False
 
 
 @pytest.mark.parametrize("module, function", [
@@ -190,7 +190,7 @@ def test_a_folder_that_cannot_be_moved_to_heroics_fails(home, monkeypatch, modul
     write_files(pathlib.Path(proton.get_drive_dir("joybox-a")) / "Game", "Game.exe")
     monkeypatch.setattr(module, function, lambda *args, **kwargs: False)
 
-    assert heroicsetup.adopt_program_folders(managed_game, []) is False
+    assert heroic.setup.adopt_program_folders(managed_game, []) is False
 
 
 ###########################################################
@@ -203,9 +203,9 @@ def test_a_disc_a_stopped_install_left_is_unmounted_first(home, monkeypatch):
     results = [False, True]
     monkeypatch.setattr(chd, "unmount_disc_chd", lambda *args, **kwargs: results.pop(0))
 
-    assert heroicsetup.remove_setup_files(managed_game, FLAGS) is False
+    assert heroic.setup.remove_setup_files(managed_game, FLAGS) is False
     assert os.path.exists(managed_game.get_setup_dir())
-    assert heroicsetup.remove_setup_files(managed_game, FLAGS) is True
+    assert heroic.setup.remove_setup_files(managed_game, FLAGS) is True
     assert not os.path.exists(managed_game.get_setup_dir())
 
 

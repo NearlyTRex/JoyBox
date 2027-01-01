@@ -15,7 +15,7 @@ from joybox import environment
 from joybox import gameinfo
 from joybox import runoptions
 from joybox import stores
-from joybox.collection import heroicgames
+from joybox.collection import heroic
 from joybox.heroic import app
 from joybox.heroic import library
 
@@ -35,7 +35,7 @@ def list_entries():
 
 
 def set_up():
-    assert heroicgames.setup_heroic_library(no_preview = True) is True
+    assert heroic.games.setup_heroic_library(no_preview = True) is True
 
 
 ###########################################################
@@ -47,7 +47,7 @@ def test_the_listed_store_platforms_are_those_whose_store_installs_games():
         store_class.SUBCATEGORY for store_class in stores.STORE_CLASSES
         if store_class.can_handle_installing(None)}
 
-    assert set(heroicgames.STORE_INSTALLED_SUBCATEGORIES) == installing
+    assert set(heroic.games.STORE_INSTALLED_SUBCATEGORIES) == installing
 
 
 def test_only_playable_games_with_files_are_listed(home):
@@ -55,7 +55,7 @@ def test_only_playable_games_with_files_are_listed(home):
     add_games(PUPPET_COMBO, "Artbook (USA)", playable = "No")
     add_games(PUPPET_COMBO, "Lost Game (USA)", files = ())
 
-    assert [game.title for game in heroicgames.list_heroic_games(PUPPET_COMBO)] == ["Murder House"]
+    assert [game.title for game in heroic.games.list_heroic_games(PUPPET_COMBO)] == ["Murder House"]
 
 
 ###########################################################
@@ -136,12 +136,12 @@ def test_each_stores_category_holds_its_own_games(home, heroic_dir):
 
 def test_the_preview_counts_each_stores_games(home, heroic_dir, monkeypatch):
     previews = []
-    monkeypatch.setattr(heroicgames.prompts, "confirm_preview",
+    monkeypatch.setattr(heroic.games.prompts, "confirm_preview",
         lambda no_preview, operation, details: previews.append(details))
     add_games(PUPPET_COMBO, "Murder House (USA)")
     add_store_games(heroic_dir)
 
-    assert heroicgames.setup_heroic_library() is False
+    assert heroic.games.setup_heroic_library() is False
     assert previews == [[
         "Add or update 1 Puppet Combo games", "Put 1 games in the Epic Games category",
         "Put 2 games in the GOG category"]]
@@ -168,7 +168,7 @@ def test_an_unreadable_heroic_file_stops_it_rather_than_being_replaced(home):
         output_file.write("{broken")
 
     with pytest.raises(SystemExit):
-        heroicgames.setup_heroic_library(no_preview = True)
+        heroic.games.setup_heroic_library(no_preview = True)
 
     with open(library_file, encoding = "utf-8") as input_file:
         assert input_file.read() == "{broken"
@@ -177,7 +177,7 @@ def test_an_unreadable_heroic_file_stops_it_rather_than_being_replaced(home):
 def test_a_pretend_run_writes_nothing(home):
     add_games(PUPPET_COMBO, "Murder House (USA)")
 
-    assert heroicgames.setup_heroic_library(no_preview = True, flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert heroic.games.setup_heroic_library(no_preview = True, flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert not os.path.exists(library.get_library_dir())
     assert not os.path.exists(library.get_sideload_file())
@@ -187,19 +187,19 @@ def test_an_open_heroic_stops_it(home, monkeypatch):
     add_games(PUPPET_COMBO, "Murder House (USA)")
     monkeypatch.setattr(app, "is_open", lambda: True)
 
-    assert heroicgames.setup_heroic_library(no_preview = True) is False
+    assert heroic.games.setup_heroic_library(no_preview = True) is False
 
 
 def test_a_heroic_that_was_never_opened_stops_it(home):
     shutil.rmtree(app.get_config_dir())
 
-    assert heroicgames.setup_heroic_library(no_preview = True) is False
+    assert heroic.games.setup_heroic_library(no_preview = True) is False
 
 
 def test_no_games_at_all_does_not_empty_the_library(home):
     write_json(pathlib.Path(library.get_sideload_file()), {"games": [{"app_name": "joybox-a"}]})
 
-    assert heroicgames.setup_heroic_library(no_preview = True) is False
+    assert heroic.games.setup_heroic_library(no_preview = True) is False
     assert list_entries() == [{"app_name": "joybox-a"}]
 
 
@@ -208,7 +208,7 @@ def test_a_folder_that_cannot_be_written_leaves_the_library_alone(home, monkeypa
     add_games(PUPPET_COMBO, "Murder House (USA)")
     monkeypatch.setattr(library.fileops, function, lambda *args, **kwargs: False)
 
-    assert heroicgames.setup_heroic_library(no_preview = True) is False
+    assert heroic.games.setup_heroic_library(no_preview = True) is False
     assert not os.path.exists(library.get_sideload_file())
 
 
@@ -231,7 +231,7 @@ def uninstall_in_heroic(title):
 
 def test_a_game_uninstalled_in_heroic_loses_its_files_and_is_listed_again(home, monkeypatch):
     previews = []
-    monkeypatch.setattr(heroicgames.prompts, "confirm_preview",
+    monkeypatch.setattr(heroic.games.prompts, "confirm_preview",
         lambda no_preview, operation, details: previews.append(details) or True)
     add_games(PUPPET_COMBO, "Murder House (USA)", "Power Drill Massacre (USA)", "Never Installed (USA)")
     set_up()
@@ -263,10 +263,10 @@ def test_a_declined_or_failed_removal_changes_nothing(home, monkeypatch, confirm
     set_up()
     install_in_heroic("Murder House (USA)")
     uninstall_in_heroic("Murder House")
-    monkeypatch.setattr(heroicgames.prompts, "confirm_preview", lambda *args: confirmed)
-    monkeypatch.setattr(heroicgames, "uninstall_game", lambda *args, **kwargs: False)
+    monkeypatch.setattr(heroic.games.prompts, "confirm_preview", lambda *args: confirmed)
+    monkeypatch.setattr(heroic.games, "uninstall_game", lambda *args, **kwargs: False)
 
-    assert heroicgames.setup_heroic_library() is False
+    assert heroic.games.setup_heroic_library() is False
     assert len(list_entries()) == 1
 
 
@@ -277,10 +277,10 @@ def test_a_declined_or_failed_removal_changes_nothing(home, monkeypatch, confirm
 @pytest.mark.parametrize("request_line", [b"joybox-b before\n", b"/etc/passwd\n", b"\xff\n", b""])
 def test_anything_but_a_listed_game_is_refused(home, monkeypatch, request_line):
     monkeypatch.setattr(library, "exit_when_closed", lambda request_stream: None)
-    monkeypatch.setattr(heroicgames, "install_heroic_game", lambda *args, **kwargs: pytest.fail("installed"))
+    monkeypatch.setattr(heroic.games, "install_heroic_game", lambda *args, **kwargs: pytest.fail("installed"))
     library.write_manifest([library.ManagedGame("joybox-a", "/games/A.json", "A")])
 
-    assert heroicgames.launch_heroic_requested_game(io.BytesIO(request_line)) is False
+    assert heroic.games.launch_heroic_requested_game(io.BytesIO(request_line)) is False
 
 
 LAUNCH_ONE = {"disc": {"launch": [{"cwd": config.TOKEN_HDD_MAIN_ROOT + "/Game", "exe": "play.exe"}]}}
@@ -289,7 +289,7 @@ LAUNCH_ONE = {"disc": {"launch": [{"cwd": config.TOKEN_HDD_MAIN_ROOT + "/Game", 
 # Send what the client sends for the game at a stage
 def request(game_info, stage, **kwargs):
     game_id = library.find_managed_game(game_info).game_id
-    return heroicgames.launch_heroic_requested_game(
+    return heroic.games.launch_heroic_requested_game(
         io.BytesIO(("%s %s\n" % (game_id, stage)).encode()), config.LockerType.LOCAL, **kwargs)
 
 
@@ -328,7 +328,7 @@ def test_a_save_made_in_heroic_comes_back_after_a_reinstall(disc_game, fake_prot
     write_files(save_file.parent, save_file.name)
 
     assert request(disc_game, "after") is True
-    assert heroicgames.uninstall_game(disc_game) is True
+    assert heroic.games.uninstall_game(disc_game) is True
     assert not save_file.exists()
     assert list_entries()[0]["install"]["platform"] == "linux"
     assert request(disc_game, "before") is True
@@ -357,8 +357,8 @@ def test_a_program_that_is_not_there_says_so(disc_game, fake_proton, popups):
 
 
 @pytest.mark.parametrize("module, function, result", [
-    (library, "set_game_program", False), (heroicgames, "install_heroic_game", False),
-    (heroicgames, "restore_heroic_game_save", False), (gameinfo.GameInfo, "select_store_launch_program", None)])
+    (library, "set_game_program", False), (heroic.games, "install_heroic_game", False),
+    (heroic.games, "restore_heroic_game_save", False), (gameinfo.GameInfo, "select_store_launch_program", None)])
 def test_a_step_that_fails_stops_the_game_getting_ready(disc_game, monkeypatch, module, function, result):
     monkeypatch.setattr(module, function, lambda *args, **kwargs: result)
 
@@ -398,9 +398,9 @@ def test_settings_the_user_changed_in_heroic_are_kept(add_heroic_game):
 
 
 def test_an_override_given_as_text_is_used_as_is():
-    program = heroicgames.computer.Program({config.PROGRAM_KEY_OVERRIDES: "ddraw=n"})
+    program = heroic.games.computer.Program({config.PROGRAM_KEY_OVERRIDES: "ddraw=n"})
 
-    assert heroicgames.build_heroic_settings([program]) == {
+    assert heroic.games.build_heroic_settings([program]) == {
         "enviromentOptions": [{"key": "WINEDLLOVERRIDES", "value": "ddraw=n"}]}
 
 
@@ -419,5 +419,5 @@ def test_settings_that_cannot_be_written_leave_the_library_alone(home, monkeypat
     add_games(PUPPET_COMBO, "Murder House (USA)")
     monkeypatch.setattr(library, "write_game_settings", lambda *args, **kwargs: False)
 
-    assert heroicgames.setup_heroic_library(no_preview = True) is False
+    assert heroic.games.setup_heroic_library(no_preview = True) is False
     assert not os.path.exists(library.get_sideload_file())

@@ -16,7 +16,7 @@ from joybox import runtime
 from joybox.heroic import app
 from joybox.heroic import library
 from .savepaths import collect_install_saves
-from .heroicemulators import find_scummvm_save_dir
+from .heroic.emulators import find_scummvm_save_dir
 from .savepaths import collect_prefix_saves
 from .savepaths import copy_store_save_files
 from .savepaths import find_install_dir_under

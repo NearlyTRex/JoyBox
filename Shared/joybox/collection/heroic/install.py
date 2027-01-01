@@ -15,11 +15,11 @@ from joybox import symlinks
 from joybox.heroic import app
 from joybox.heroic import library
 from joybox.heroic import proton
-from .heroicsetup import install_downloaded_game
-from .heroicsetup import list_program_folders
-from .heroicsetup import remove_setup_files
-from .saves import export_heroic_game_save
-from .sources import require_source_files
+from .setup import install_downloaded_game
+from .setup import list_program_folders
+from .setup import remove_setup_files
+from ..saves import export_heroic_game_save
+from ..sources import require_source_files
 
 ###########################################################
 # Installed games

@@ -12,7 +12,7 @@ from joybox import computer
 from joybox import config
 from joybox import fileops
 from joybox import runoptions
-from joybox.collection import heroicinstall, installing, launching, savepaths, saves
+from joybox.collection import heroic, installing, launching, savepaths, saves
 from joybox.heroic import app, library, proton
 
 ###########################################################
@@ -74,8 +74,8 @@ def test_an_installer_that_installs_nothing_fails_the_install(game, fake_proton)
 
 
 @pytest.mark.parametrize("module, function", [
-    (fileops, "make_directory"), (heroicinstall.locker, "download_folder_decrypted"), (proton, "create_prefix"),
-    (heroicinstall, "export_heroic_game_save"), (heroicinstall, "remove_setup_files")])
+    (fileops, "make_directory"), (heroic.install.locker, "download_folder_decrypted"), (proton, "create_prefix"),
+    (heroic.install, "export_heroic_game_save"), (heroic.install, "remove_setup_files")])
 def test_a_failed_step_fails_the_install(game, monkeypatch, module, function):
     monkeypatch.setattr(module, function, lambda *args, **kwargs: False)
 
@@ -120,7 +120,7 @@ def test_the_program_is_found_on_the_c_drive_or_in_the_games_folder(game, folder
     write_files(pathlib.Path(base_dir) / "Game", "PLAY.EXE")
     program = computer.Program({"cwd": config.TOKEN_HDD_MAIN_ROOT + "/game", "exe": "play.exe"})
 
-    assert heroicinstall.find_program_file(managed_game, program) == os.path.join(base_dir, "Game/PLAY.EXE")
+    assert heroic.install.find_program_file(managed_game, program) == os.path.join(base_dir, "Game/PLAY.EXE")
 
 
 def test_launching_goes_through_heroic(game, monkeypatch):
