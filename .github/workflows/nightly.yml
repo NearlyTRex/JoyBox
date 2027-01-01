@@ -1,0 +1,47 @@
+name: Nightly
+
+# Every night, if main has changed since the last one, tags it and publishes its
+# source as a prerelease, once the checks pass. Run workflow does the same at any
+# time.
+on:
+  schedule:
+    - cron: "53 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  pending:
+    name: Pending
+    uses: NearlyTRex/Workflows/.github/workflows/nightly-check.yml@5ef8eaf74468d5aaef6d063220b7266b9af190cf # v0.2.44
+    permissions:
+      contents: read
+    with:
+      dated: true
+
+  check:
+    name: Check
+    needs: pending
+    if: needs.pending.outputs.pending == 'true'
+    uses: NearlyTRex/Workflows/.github/workflows/python-ci.yml@5ef8eaf74468d5aaef6d063220b7266b9af190cf # v0.2.44
+    permissions:
+      contents: read
+    # The unit test inputs of the python job in ci.yml
+    with:
+      test-command: >-
+        pytest -q -c Tests/pytest.ini --rootdir=. -n auto --dist loadfile Tests/unit
+        --lua-cov-source Bootstrap/wireplumber --lua-cov-fail-under 100
+      coverage-fail-under: "100"
+      shell-coverage-source: Bootstrap install.sh
+      shell-coverage-fail-under: "100"
+      shell-coverage-branch: true
+      shell-sandbox: true
+
+  nightly:
+    name: Nightly
+    needs: check
+    uses: NearlyTRex/Workflows/.github/workflows/nightly-release.yml@5ef8eaf74468d5aaef6d063220b7266b9af190cf # v0.2.44
+    permissions:
+      contents: write
+    with:
+      dated: true
