@@ -135,7 +135,7 @@ model_archive_tool -a Archive -m unsloth/gpt-oss-120b-GGUF
 
 - [ollama_tool](ollama_tool.md) — Find, pull and manage Ollama models sized to this machine, and run
   a coding agent on one
-- [github_tool](github_tool.md) — Archive your GitHub repositories into the locker, or sync your
-  forks with upstream
+- [github_tool](github_tool.md) — Archive your GitHub repositories into the locker, sync your forks
+  with upstream, or manage their Actions
 - [master_backup](master_backup.md) — Back up the local locker to one or more remote lockers in one
   unattended run

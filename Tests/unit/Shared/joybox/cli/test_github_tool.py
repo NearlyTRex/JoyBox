@@ -7,16 +7,16 @@ import pytest
 # Local imports
 from cli_helpers import CommandHarness, assert_entry_points
 from joybox import config
-from joybox import githubrepos
 from joybox import network
 from joybox.cli import github_tool
+from joybox.github import repos
 
 
 ###########################################################
 # Repository actions
 #
-# Archive zips every selected repository; Update only touches forks. A
-# repository that fails is warned about and the rest still run.
+# Archive zips every selected repository; Update only touches forks; the rest are about their
+# Actions. A repository that fails is warned about and the rest still run.
 ###########################################################
 
 SIGNED_IN_USER = "signed-in-user"
@@ -33,6 +33,8 @@ def tool(monkeypatch):
     harness.listed = []
     harness.archived = []
     harness.synced = []
+    harness.listed_jobs = []
+    harness.switched = []
     harness.result = True
 
     def list_repositories(**kwargs):
@@ -47,11 +49,21 @@ def tool(monkeypatch):
         harness.synced.append(repositories)
         return harness.result
 
-    monkeypatch.setattr(githubrepos, "get_signed_in_account",
-        lambda username, flags: githubrepos.GithubAccount(username or SIGNED_IN_USER, SIGNED_IN_TOKEN))
+    def list_jobs(repositories):
+        harness.listed_jobs.append(repositories)
+        return harness.result
+
+    def switch(repositories, enabled, flags):
+        harness.switched.append((repositories, enabled))
+        return harness.result
+
+    monkeypatch.setattr(repos.actions, "list_jobs", list_jobs)
+    monkeypatch.setattr(repos.actions, "set_actions_enabled", switch)
+    monkeypatch.setattr(repos, "get_signed_in_account",
+        lambda username, flags: repos.GithubAccount(username or SIGNED_IN_USER, SIGNED_IN_TOKEN))
     monkeypatch.setattr(network, "get_github_repositories", list_repositories)
     monkeypatch.setattr(network, "archive_github_repository", archive)
-    monkeypatch.setattr(githubrepos.githubforks, "sync_forks", sync)
+    monkeypatch.setattr(repos.forks, "sync_forks", sync)
     return harness
 
 
@@ -114,6 +126,37 @@ def test_a_cancelled_preview_changes_nothing(tool):
     tool.run("-a", "Update")
 
     assert tool.synced == []
+
+
+def test_listing_jobs_needs_no_preview(tool):
+    tool.run("-a", "ListJobs")
+
+    assert tool.listed_jobs == [REPOSITORIES]
+    assert tool.previews == []
+
+
+@pytest.mark.parametrize("action, enabled", [("EnableActions", True), ("DisableActions", False)])
+def test_actions_are_switched_for_the_chosen_repositories(tool, action, enabled):
+    tool.run("-a", action, "-i", "forked")
+
+    assert tool.switched == [(REPOSITORIES, enabled)]
+    [(_, details)] = tool.previews
+    assert ("Runs that are not over are cancelled" in details) is not enabled
+
+
+@pytest.mark.parametrize("action", ["EnableActions", "DisableActions"])
+def test_actions_are_never_switched_for_every_repository(tool, action):
+    assert tool.exit_code("--no-preview", "-a", action) != 0
+
+    assert (tool.listed, tool.switched) == ([], [])
+
+
+@pytest.mark.parametrize("kind, exclude_forks, exclude_own", [("All", False, False), ("Own", True, False), ("Forks", False, True)])
+def test_the_kind_of_repository_narrows_the_selection(tool, kind, exclude_forks, exclude_own):
+    tool.run("-a", "ListJobs", "-k", kind)
+
+    assert tool.listed[0]["repository_filter"] == network.RepositoryFilter(
+        [], [], exclude_forks = exclude_forks, exclude_own = exclude_own)
 
 
 def test_entry_points_run_main(monkeypatch):

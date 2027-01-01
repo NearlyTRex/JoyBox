@@ -4,7 +4,8 @@
 
 [← Command index](README.md)
 
-Archive your GitHub repositories into the locker, or sync your forks with upstream.
+Archive your GitHub repositories into the locker, sync your forks with upstream, or manage their
+Actions.
 
 ## Synopsis
 
@@ -15,8 +16,8 @@ github_tool [options]
 ## Description
 
 Lists the repositories owned by the GitHub user, public and private, optionally
-narrowed with `--include_repos` or `--exclude_repos`, and then runs one action on
-each.
+narrowed with `--include_repos`, `--exclude_repos` or `--repo_kind`, and then runs one
+action on each.
 
 `Archive` clones each repository with Git into a temporary directory, zips it, tests
 the zip, and backs it up to the locker as
@@ -30,6 +31,18 @@ of its own. A `dev` that only has upstream's commits is left alone, and so are
 repositories that are not forks. Merges with conflicts are not made; they are listed at
 the end, and the command exits with an error.
 
+When upstream has rewritten its history, `Update` replaces the fork's default branch with
+upstream's, and keeps the old version as a branch such as `old-main-20270101`. It does so
+only when the merge has conflicts and neither the default branch nor `dev` has commits of
+yours. The replaced branches are listed at the end.
+
+`ListJobs` lists the GitHub Actions jobs running and waiting across the repositories, the
+ones holding runners first. Your repositories share one limit on running jobs, so jobs in
+one hold up the others.
+
+`DisableActions` turns Actions off for the repositories and cancels their runs that are not
+over; `EnableActions` turns Actions on again. Both need `--repo_kind` or `--include_repos`.
+
 It uses the GitHub CLI's sign-in, so run `gh auth login` once first. No GitHub token is
 kept in `~/JoyBox.ini`.
 
@@ -39,7 +52,7 @@ kept in `~/JoyBox.ini`.
 
 | Option | Description |
 |--------|-------------|
-| `-a, --action <Archive\|Update>` | What to do with each repository: back it up as a zip, or sync a fork with upstream. Default: `Archive`. Allowed: `Archive`, `Update`. |
+| `-a, --action <action>` | What to do with each repository: back it up as a zip, sync a fork with upstream, list its running and waiting jobs, or turn its Actions on or off. Default: `Archive`. Allowed: `Archive`, `Update`, `ListJobs`, `EnableActions`, `DisableActions`. |
 | `-u, --github_username <github_username>` | GitHub user whose repositories are used; the one `gh` is signed in as when omitted. |
 
 ### Output
@@ -54,12 +67,13 @@ kept in `~/JoyBox.ini`.
 |--------|-------------|
 | `-i, --include_repos <include_repos>` | Comma-separated repository names to use, ignoring all others. |
 | `-e, --exclude_repos <exclude_repos>` | Comma-separated repository names to leave out. |
+| `-k, --repo_kind <All\|Own\|Forks>` | Use every repository, only your own, or only forks. Default: `All`. Allowed: `All`, `Own`, `Forks`. |
 
 ### Archive
 
 | Option | Description |
 |--------|-------------|
-| `-f, --force` | Not used by either action. |
+| `-f, --force` | Not used by any action. |
 | `-r, --recursive` | Clone submodules too (`git clone --recursive`). |
 | `-c, --clean` | Leave the `.git` folder out of the zip. |
 | `-l, --locker_type <All\|Local\|Hetzner\|External>` | Locker to back the zips up to. Default: `All`. Allowed: `All`, `Local`, `Hetzner`, `External`. |
@@ -105,6 +119,24 @@ github_tool -a Update
 github_tool -a Update -i Legendary -p
 ```
 
+### See which jobs are running and waiting
+
+```bash
+github_tool -a ListJobs
+```
+
+### Turn Actions off for every fork, cancelling their jobs
+
+```bash
+github_tool -a DisableActions -k Forks
+```
+
+### Turn Actions back on for one repository
+
+```bash
+github_tool -a EnableActions -i Legendary
+```
+
 ### Preview an archive run
 
 ```bash
@@ -117,6 +149,8 @@ github_tool -p -v
   given to it by hand needs the `repo` and `workflow` scopes.
 - Repository names in `--include_repos` and `--exclude_repos` must match exactly, including case.
 - A repository that fails to archive or update is reported and the rest still run.
+- `ListJobs` and `DisableActions` look for runs started in the last two days.
+- Archived repositories are left out when Actions are turned on or off.
 - To finish a merge listed as having conflicts, merge the default branch into `dev` in a clone of
   the fork, and push.
 - For `Archive`, `--archive_base_dir` must already exist and Git must be installed with

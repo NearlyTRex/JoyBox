@@ -67,6 +67,12 @@ def test_forks_are_excluded_on_request(github):
     assert names(network.get_github_repositories("testuser", repository_filter = network.RepositoryFilter(exclude_forks = True))) == ["JoyBox"]
 
 
+def test_only_forks_are_listed_on_request(github):
+    github["repos"] = [FakeRepo("JoyBox"), FakeRepo("SomeFork", fork = True)]
+
+    assert names(network.get_github_repositories("testuser", repository_filter = network.RepositoryFilter(exclude_own = True))) == ["SomeFork"]
+
+
 def test_forks_are_included_by_default(github):
     github["repos"] = [FakeRepo("JoyBox"), FakeRepo("SomeFork", fork = True)]
 
