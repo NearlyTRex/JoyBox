@@ -1,6 +1,5 @@
 # Imports
 import json
-import os
 
 # Third-party imports
 import pytest
@@ -117,10 +116,9 @@ def popups(monkeypatch):
 
 
 def choose(monkeypatch, popups, pick):
-    def display_choices_window(choice_list, title_text, message_text, button_text, run_func):
-        popups["choices"].append(choice_list)
-        if pick is not None:
-            run_func(pick)
+    def display_choices_window(choices, **kwargs):
+        popups["choices"].append([(choice.name, choice.detail) for choice in choices])
+        return None if pick is None else choices[pick].value
     monkeypatch.setattr(gameinfo.game.gui, "display_choices_window", display_choices_window)
 
 
@@ -134,14 +132,14 @@ def test_a_single_recorded_program_is_used(game_tree, store, popups, tmp_path):
 
 
 def test_the_chosen_program_is_the_one_picked(game_tree, store, popups, monkeypatch, tmp_path):
-    # A root level game.exe must not match a pick of bin/game.exe
-    game = build(game_tree, {"gog": {"launch": [program("game.exe"), program("game.exe", "bin")]}})
-    choose(monkeypatch, popups, os.path.join("bin", "game.exe"))
+    named = {**program("other.exe", "bin"), "name": "The Other One"}
+    game = build(game_tree, {"gog": {"launch": [program("game.exe"), program("game.exe", "HDD/bin/"), named]}})
+    choose(monkeypatch, popups, 1)
 
     chosen = game.select_store_launch_program(str(tmp_path))
 
-    assert popups["choices"] == [["game.exe", os.path.join("bin", "game.exe")]]
-    assert chosen.get_cwd() == "bin"
+    assert popups["choices"] == [[("game", "game.exe"), ("bin", "game.exe"), ("The Other One", "other.exe")]]
+    assert chosen.get_cwd() == "HDD/bin/"
 
 
 def test_closing_the_chooser_launches_nothing(game_tree, store, popups, monkeypatch, tmp_path):
@@ -291,10 +289,3 @@ def test_written_metadata_lands_in_the_metadata_file(game, monkeypatch):
 
     assert written["read"] == written["written"] == game.get_metadata_file()
     assert written["game"] == (game.get_platform(), game.get_name(), entry)
-
-
-def test_a_pick_outside_the_list_launches_nothing(game_tree, store, popups, monkeypatch, tmp_path):
-    game = build(game_tree, {"gog": {"launch": [program("a.exe"), program("b.exe")]}})
-    choose(monkeypatch, popups, "c.exe")
-
-    assert game.select_store_launch_program(str(tmp_path)) is None

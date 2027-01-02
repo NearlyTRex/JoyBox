@@ -67,6 +67,14 @@ def is_path_file(path):
         return False
     return os.path.isfile(path)
 
+# Whether a folder is a mount whose program has died, which can be neither read nor removed
+def is_dead_mount(path):
+    try:
+        os.stat(path)
+    except OSError as e:
+        return e.errno == errno.ENOTCONN
+    return False
+
 # Check if path is a directory
 def is_path_directory(path):
     if not is_path_valid(path):
@@ -691,6 +699,14 @@ def get_file_mod_time(path):
         return int(os.path.getmtime(path))
     except OSError:
         return 0
+
+# A file's size and time in nanoseconds, which tell whether it was changed; zeros when unreadable
+def get_file_stamp(path):
+    try:
+        file_stat = os.stat(path)
+        return [file_stat.st_size, file_stat.st_mtime_ns]
+    except OSError:
+        return [0, 0]
 
 # Dict of the parts, directory, base name, extension, drive details, size and MIME type of a file
 def get_filename_info(path):

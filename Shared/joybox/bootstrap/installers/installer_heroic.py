@@ -33,15 +33,15 @@ CollectMode=inactive-or-failed
 
 [Service]
 Environment=PATH=%h/.venv/bin:%h/.deno/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=%h/.venv/bin/launch_heroic_game
+ExecStart=%h/.venv/bin/handle_heroic_game
 StandardInput=socket
 StandardOutput=socket
 StandardError=socket
 TimeoutStopSec=10
 """
 
-# A systemd user socket that has JoyBox launch a game when Heroic asks. Heroic's sandbox can name
-# one of the games setup_heroic_library put in it and nothing else, unlike a Flatpak permission
+# A systemd user socket that has JoyBox get a game ready or back up its save when Heroic asks.
+# Heroic's sandbox can name one of its games in JoyBox's collection and nothing else, unlike a Flatpak permission
 # to run commands outside the sandbox
 class HeroicBridge(installer.Installer):
     def __init__(

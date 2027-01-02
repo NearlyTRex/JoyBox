@@ -38,6 +38,7 @@ def commands(monkeypatch, heroic_dir):
     ran = []
     monkeypatch.setattr(systemtools, "get_flatpak_tool", lambda: "flatpak")
     monkeypatch.setattr(command, "run_returncode_command", lambda cmd, flags: ran.append(cmd) or 0)
+    monkeypatch.setattr(command, "run_output_command", lambda cmd: "")
     return ran
 
 
@@ -53,10 +54,9 @@ def test_launching_runs_the_game_with_heroic_hidden(commands):
 def test_launching_warns_when_heroic_is_already_open(commands, monkeypatch, running, warned):
     warnings = []
     monkeypatch.setattr(logger, "log_warning", warnings.append)
-    store = SampleStore()
-    store.running = running
+    monkeypatch.setattr(command, "run_output_command", lambda cmd: running)
 
-    assert store.launch("amzn1.a") is True
+    assert SampleStore().launch("amzn1.a") is True
     assert len(warnings) == warned
 
 

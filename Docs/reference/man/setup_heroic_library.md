@@ -17,17 +17,31 @@ setup_heroic_library [options]
 Adds the computer games of every platform JoyBox installs itself, such as Itchio, Humble
 Bundle and Puppet Combo, to Heroic's library. Each game is listed with its title and box
 front, and is in a Heroic category named after its platform. Only games that are marked
-playable and have files in the locker are added. Epic Games, GOG and Amazon Games are left
-to Heroic's own stores, and Steam games to Steam.
+playable and have files in the locker are added. Steam games are left to Steam.
 
-Pressing Play on one of these games in Heroic has JoyBox do what `launch_game_json` does:
-install the game when it is not installed yet, restore its save, run it, and back up its
-save when it ends. Heroic's Stop button ends the game without that last step.
+Epic Games, GOG and Amazon Games are in Heroic through its own stores, and the games owned
+there are put in the categories `Epic Games`, `GOG` and `Amazon Games`. A game
+of another store, or one no longer owned, is taken out of those three. Your other
+categories, and games of your own in these, are kept.
 
-Run it again after adding games or covers. Games that were uninstalled in Heroic since the
-last run have their JoyBox install removed, and are then listed again so they can be played
-later. Their saves and their files in the locker are kept. Games added to Heroic by hand
-are left alone.
+Playing any of those from Heroic also restores its missing saves before and backs them up after,
+by a script set as Heroic's default one and for games that have settings of their own. With
+Heroic's cloud sync on for a game, its saves are only backed up.
+
+The first Play installs a game the way Heroic's own stores do: its files go in Heroic's games
+folder and it gets a Wine prefix of its own beside theirs. The install steps in the game's JSON
+are followed; a game without any has its archive unpacked or its `.exe` or `.msi` installers
+run. Heroic then runs the game itself, with its own Proton and the game's settings in Heroic.
+JoyBox restores the game's missing saves before each Play and backs them up when it ends.
+
+DOS and Windows 3.1 games get their own copy of DOSBox-X in their folder, and ScummVM games one of
+ScummVM, which Heroic runs as the game. They are copied from JoyBox's emulators, and downloaded
+there first when missing.
+
+Run it again after adding games or covers, or buying games in those stores. Games that
+were uninstalled in Heroic since the last run have what is left of their install removed, and
+are then listed again so they can be played later. Their saves and their files in the locker
+are kept. Games added to Heroic by hand are left alone.
 
 ## Options
 
@@ -59,13 +73,20 @@ setup_heroic_library -p -v
 - Install the bootstrap's `heroic` component first (`python3 bootstrap.py -a setup -t local_ubuntu
   --components heroic`), which lets Heroic ask JoyBox to run a game.
 - Heroic must be closed, as it would overwrite the changes.
+- Heroic's default Wine version must be a Proton one, as games are installed with it.
+- A script of your own on a game from Heroic's stores is kept, with a warning that its saves may not
+  be backed up.
+- Settings changed in Heroic are kept, except a game's launch scripts, and the DLL overrides and
+  arguments its JSON gives.
+- A store's games are the ones Heroic last listed, so open Heroic once after signing in or buying a
+  game.
 - Heroic shows every one of these games as installed, because it can only start games that are not
   from its own stores. The first Play is what installs one.
 
 ## See also
 
-- [launch_heroic_game](launch_heroic_game.md) — Launch the game Heroic asks for, as the service
-  behind its JoyBox games
+- [handle_heroic_game](handle_heroic_game.md) — Get a game ready for Heroic to play or back up its
+  save, as the service Heroic asks
 - [launch_game_json](launch_game_json.md) — Launch a game described by its JSON file, installing it
   and restoring its save first
 - [download_game_metadata_assets](download_game_metadata_assets.md) — Download one kind of artwork

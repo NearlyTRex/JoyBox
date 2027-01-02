@@ -380,3 +380,17 @@ def test_recorded_output_lands_in_one_output_log(tmp_path, monkeypatch):
         for handler in recorder.handlers[len(existing):]:
             handler.close()
             recorder.removeHandler(handler)
+
+
+###########################################################
+# Forwarding
+###########################################################
+
+def test_what_is_logged_in_the_block_is_forwarded_with_its_level():
+    messages = []
+    with logger.forwarding_messages(lambda level, message: messages.append((level, message))):
+        logger.log_info("one")
+        logger.log_error("two")
+    logger.log_info("three")
+
+    assert messages == [(logging.INFO, "one"), (logging.ERROR, "two")]

@@ -41,11 +41,9 @@ def _get_tqdm():
 # Error handlers
 ###########################################################
 
-# Report a file operation that failed, quitting when told to, and return False
+# Log a file operation that failed and why, quitting when told to, and return False
 def report_failure(message, error, flags = runoptions.CallFlags()):
-    if flags.exit_on_failure:
-        logger.log_error(message)
-        logger.log_error(error, quit_program = True)
+    logger.log_error("%s: %s" % (message, error), quit_program = flags.exit_on_failure)
     return False
 
 # Report a file a skip_on_error bulk copy or move could not handle, so a failing disk
@@ -299,6 +297,21 @@ def mark_as_executable(src, flags = runoptions.CallFlags()):
         return True
     except OSError as e:
         return report_failure("Unable to mark %s as executable" % src, e, flags)
+
+# Let the owner write to a file or everything in a directory, leaving links alone
+def make_writable(src, flags = runoptions.CallFlags()):
+    try:
+        if flags.verbose:
+            logger.log_info("Making %s writable" % src)
+        if flags.pretend_run:
+            return True
+        entries = [os.path.join(root, name) for root, dirs, files in os.walk(src) for name in dirs + files]
+        for path in [src] + entries:
+            if os.path.exists(path) and not os.path.islink(path):
+                os.chmod(path, os.stat(path).st_mode | stat.S_IWUSR)
+        return True
+    except OSError as e:
+        return report_failure("Unable to make %s writable" % src, e, flags)
 
 # Make a fresh temporary directory, inside the given one when set; returns (success, path or
 # error message), with a would-be path in pretend runs; the caller removes it

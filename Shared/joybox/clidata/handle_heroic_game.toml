@@ -1,0 +1,27 @@
+# Help text for the handle_heroic_game command, read by joybox/arguments
+
+description = "Get a game ready for Heroic to play or back up its save, as the service Heroic asks."
+details = """
+Reads the id of a game and a stage from standard input. Before Heroic runs a game (`before`)
+it installs the game when needed and restores its save; afterwards (`after`) it backs the save
+up. The ids are those `setup_heroic_library` gave the games it put in Heroic, or a store's own id and
+Heroic's name for the store, such as `1207659101_gog`; any other is refused.
+
+Installing shows a window with the step it is at, and everything it logs under Show details. A
+game with several programs asks which one to play each time.
+
+The bootstrap's `heroic` component runs it for each game started from Heroic, with the
+connection to Heroic as its input and output. When its input is closed, as when the game is
+stopped in Heroic, it exits at once and the service ends the game."""
+section = "Game Launching"
+see_also = [
+    "setup_heroic_library",
+    "launch_game_json",
+]
+notes = [
+    "It is not meant to be run by hand; use `launch_game_json` for that.",
+    "What it logs is in Heroic's log of the game, under the game's settings.",
+]
+examples = [
+    ["Dry run: type a game's id and a stage, then press Enter", "handle_heroic_game -p -v"],
+]

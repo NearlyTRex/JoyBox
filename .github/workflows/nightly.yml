@@ -28,6 +28,8 @@ jobs:
       contents: read
     # The unit test inputs of the python job in ci.yml
     with:
+      # What Qt, which the windows are made with, loads from the system
+      commands: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libfontconfig1 libxkbcommon0 libdbus-1-3
       test-command: >-
         pytest -q -c Tests/pytest.ini --rootdir=. -n auto --dist loadfile Tests/unit
         --lua-cov-source Bootstrap/wireplumber --lua-cov-fail-under 100

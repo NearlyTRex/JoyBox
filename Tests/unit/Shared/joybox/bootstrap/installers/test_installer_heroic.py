@@ -48,7 +48,7 @@ def test_the_socket_is_private_and_in_the_library_folder():
 def test_the_connection_is_the_services_input_and_output():
     unit = make()[0].build_units()[get_unit_file("joybox-heroic@.service")]
 
-    assert "ExecStart=%h/.venv/bin/launch_heroic_game\n" in unit
+    assert "ExecStart=%h/.venv/bin/handle_heroic_game\n" in unit
     assert all("Standard%s=socket" % name in unit for name in ("Input", "Output", "Error"))
 
 

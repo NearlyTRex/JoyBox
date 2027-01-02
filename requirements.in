@@ -23,6 +23,8 @@ paramiko
 pillow
 psutil
 PyGithub
+# Qt, for the windows joybox.gui shows; only its basic modules
+PySide6-Essentials
 python-dateutil
 python-magic
 PyYAML

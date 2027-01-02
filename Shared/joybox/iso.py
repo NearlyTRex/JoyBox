@@ -514,7 +514,8 @@ def _mount_iso_windows(iso_file, flags):
         flags = flags)
     return code == 0
 
-# Mount an iso on mount_dir with fuseiso; False when fuseiso is missing or fails
+# Mount an iso on mount_dir with fuseiso; False when fuseiso is missing or fails. Its threads crash
+# each other, so it gets only one (-s), and its own list of mounts (-n) goes unused
 def _mount_iso_linux(iso_file, mount_dir, flags):
 
     # Get tool
@@ -525,8 +526,10 @@ def _mount_iso_linux(iso_file, mount_dir, flags):
     # Get mount command
     mount_cmd = [
         iso_tool,
+        "-n",
         iso_file,
-        mount_dir
+        mount_dir,
+        "-s"
     ]
 
     # Run mount command
@@ -535,6 +538,10 @@ def _mount_iso_linux(iso_file, mount_dir, flags):
         flags = flags)
     return code == 0
 
+# Unmount mount_dir when the program behind it died, leaving an empty folder; False when that fails
+def release_dead_mount(mount_dir, flags = runoptions.CallFlags()):
+    return not paths.is_dead_mount(mount_dir) or _unmount_iso_linux(mount_dir, flags)
+
 # Mount an iso with Mount-DiskImage on Windows or fuseiso on Linux, unless it is already mounted; True when the mount holds files
 def mount_iso(
     iso_file,
@@ -542,6 +549,8 @@ def mount_iso(
     flags = runoptions.CallFlags()):
 
     # Check if mounted
+    if not release_dead_mount(mount_dir, flags):
+        return False
     if is_iso_mounted(iso_file, mount_dir):
         return True
 
@@ -608,6 +617,8 @@ def unmount_iso(
     flags = runoptions.CallFlags()):
 
     # Check if mounted
+    if not release_dead_mount(mount_dir, flags):
+        return False
     if not is_iso_mounted(iso_file, mount_dir):
         return True
 

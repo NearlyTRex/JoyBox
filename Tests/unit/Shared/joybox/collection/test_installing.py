@@ -35,6 +35,9 @@ class FakeGameInfo:
     def get_platform(self):
         return self.platform
 
+    def get_category(self):
+        return config.Category.NINTENDO
+
     def get_local_cache_dir(self):
         return self.local_cache_dir
 
@@ -445,10 +448,10 @@ def local(monkeypatch, tmp_path):
         state["tmp_count"] += 1
         return state["tmp_ok"], str(tmp_path / ("tmp%d" % state["tmp_count"]))
 
-    def sync_from_remote_decrypted(src, dest, locker_type = None, **kwargs):
+    def download_folder_decrypted(src, dest, locker_type = None, **kwargs):
         state["synced"].append((src, dest))
         state["sync_lockers"].append(locker_type)
-        return (True, dest) if state["sync_ok"] else (False, "")
+        return state["sync_ok"]
 
     def transform_game_file(source_dir, output_dir, **kwargs):
         state["transformed"].append(source_dir)
@@ -472,7 +475,7 @@ def local(monkeypatch, tmp_path):
         installing.locker, "does_path_contain_files",
         lambda path, locker_type = None: state["checked"].append((path, locker_type)) or state["source_available"])
     monkeypatch.setattr(installing.fileops, "create_temporary_directory", create_temporary_directory)
-    monkeypatch.setattr(installing.locker, "sync_from_remote_decrypted", sync_from_remote_decrypted)
+    monkeypatch.setattr(installing.locker, "download_folder_decrypted", download_folder_decrypted)
     monkeypatch.setattr(installing.transform, "transform_game_file", transform_game_file)
     monkeypatch.setattr(filebulk, "copy_contents", copy_contents)
     monkeypatch.setattr(
@@ -482,8 +485,8 @@ def local(monkeypatch, tmp_path):
         installing.platforms, "is_transform_platform", lambda platform: state["transform"])
     monkeypatch.setattr(installing.gui, "display_error_popup", display_error_popup)
     monkeypatch.setattr(
-        installing.gui, "display_loading_window",
-        lambda run_func, **kwargs: run_func())
+        installing.gui, "display_task_window",
+        lambda texts, run_func, image_file = None: bool(run_func()))
     return state
 
 
@@ -563,9 +566,7 @@ def test_a_game_that_did_not_reach_the_cache_fails_the_install(local):
     # Launching would otherwise start a game that is not there.
     local["populate"] = False
 
-    with pytest.raises(SystemExit):
-        installing.install_local_game(a_local_game(local))
-    assert local["popups"] == ["Failed to cache game"]
+    assert installing.install_local_game(a_local_game(local)) is False
 
 
 def test_a_pretend_install_is_not_reported_as_failed(local):

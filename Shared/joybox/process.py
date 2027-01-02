@@ -51,6 +51,14 @@ def kill_active_named_processes(process_names = ()):
         except get_process_errors() as e:
             logger.log_error(e)
 
+# Ask every program this process started, and those they started, to end
+def stop_child_processes():
+    for proc in _get_psutil().Process().children(recursive = True):
+        try:
+            proc.terminate()
+        except get_process_errors():
+            continue
+
 # Whether any of a process's arguments contains text; one that has exited or cannot be read has none
 def has_process_argument(proc, text):
     try:

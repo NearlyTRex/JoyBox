@@ -635,30 +635,50 @@ def sync_phrase(monkeypatch):
         locker.lockerinfo.LockerInfo, "get_passphrase", lambda self: SYNC_PHRASE)
 
 
-def test_a_decrypted_download_asks_for_decryption(backends, sync_phrase):
-    success, path = locker.sync_from_remote_decrypted("/remote/Games/Game.zip")
+@pytest.fixture
+def decrypting(backends, sync_phrase, monkeypatch, tmp_path):
+    # A downloaded game folder, and what decrypting it is asked for
+    dest = tmp_path / "download"
+    dest.mkdir()
+    (dest / "stored.enc").write_text("data")
+    state = {"dest": dest, "asked": [], "works": True}
+
+    def decrypt_files(src, passphrase, delete_original = False, **kwargs):
+        state["asked"].append((src, passphrase, delete_original))
+        if state["works"]:
+            (dest / "stored.enc").rename(dest / "Game.chd")
+
+    monkeypatch.setattr(locker.cryption, "decrypt_files", decrypt_files)
+    monkeypatch.setattr(locker.lockerinfo.LockerInfo, "is_encrypted", lambda self: self.locker_type == REMOTE)
+    return state
+
+
+def test_an_encrypted_lockers_folder_is_downloaded_then_decrypted(backends, decrypting):
+    dest = str(decrypting["dest"])
+
+    assert locker.download_folder_decrypted("/remote/Games/Game", dest) is True
     transfer = local_backend(backends).synced[0]
-
-    assert success is True
-    assert path == os.path.join(LOCAL_ROOT, "Games/Game.zip")
     assert transfer["src_backend"] is remote_backend(backends)
-    assert transfer["options"]["conversion"].type == config.CryptionType.DECRYPT
-    assert transfer["options"]["conversion"].passphrase == SYNC_PHRASE
+    assert transfer["dest"] == dest
+    assert decrypting["asked"] == [(dest, SYNC_PHRASE, True)]
 
 
-def test_a_decrypted_download_can_be_redirected(backends, sync_phrase):
-    success, path = locker.sync_from_remote_decrypted(
-        "/remote/Games/Game.zip", dest = "/locker/Staging/Game.zip", locker_type = REMOTE)
+def test_a_folder_left_partly_encrypted_is_a_failed_download(backends, decrypting):
+    decrypting["works"] = False
 
-    assert success is True
-    assert local_backend(backends).synced[0]["dest"] == "Staging/Game.zip"
-    assert path == os.path.join(LOCAL_ROOT, "Staging/Game.zip")
+    assert locker.download_folder_decrypted("/remote/Games/Game", str(decrypting["dest"])) is False
 
 
-def test_a_failed_decrypted_download_reports_no_path(backends, sync_phrase):
+def test_a_folder_that_did_not_download_is_not_decrypted(backends, decrypting):
     local_backend(backends).result = False
 
-    assert locker.sync_from_remote_decrypted("/remote/Games/Game.zip") == (False, "")
+    assert locker.download_folder_decrypted("/remote/Games/Game", str(decrypting["dest"])) is False
+    assert decrypting["asked"] == []
+
+
+def test_an_unencrypted_lockers_folder_is_left_as_it_is(backends, decrypting):
+    assert locker.download_folder_decrypted("/remote/Games/Game", str(decrypting["dest"]), OTHER) is True
+    assert decrypting["asked"] == []
 
 
 def test_an_encrypted_upload_asks_for_encryption(backends, sync_phrase, tmp_path):

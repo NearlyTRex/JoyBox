@@ -93,11 +93,11 @@ def launch(monkeypatch, tmp_path):
     monkeypatch.setattr(computer.games.platform_info, "is_linux_platform", lambda: True)
     monkeypatch.setattr(computer.games.platform_info, "is_windows_platform", lambda: False)
 
-    def loading_window(**kwargs):
+    def task_window(**kwargs):
         windows.append(kwargs)
-        kwargs["run_func"]()
+        return bool(kwargs["run_func"]())
 
-    monkeypatch.setattr(computer.games.gui, "display_loading_window", loading_window)
+    monkeypatch.setattr(computer.games.gui, "display_task_window", task_window)
     monkeypatch.setattr(
         computer.games.prefixlayout, "build_token_map",
         lambda **kwargs: tokens.append(kwargs) or {"$TOKEN": "x"})
@@ -134,12 +134,20 @@ def test_a_game_prefix_links_the_cache_and_saves(launch):
     assert (created["identity"].is_wine_prefix, created["identity"].is_sandboxie_prefix) == (True, False)
 
 
-def test_the_prefix_is_made_behind_a_loading_window(launch):
+def test_the_prefix_is_made_behind_a_window(launch):
     game, _, windows, _ = launch
     computer.launch_computer_game(game)
 
-    assert windows[0]["style"].image_file == "/assets/boxfront.png"
-    assert "Game" in windows[0]["message_text"]
+    assert windows[0]["image_file"] == "/assets/boxfront.png"
+    assert windows[0]["texts"].title == "Game"
+
+
+def test_a_game_whose_prefix_cannot_be_made_is_not_run(launch, monkeypatch):
+    game, _, _, _ = launch
+    monkeypatch.setattr(computer.games.gui, "display_task_window", lambda **kwargs: False)
+
+    assert computer.launch_computer_game(game) is False
+    assert game.program.calls == []
 
 
 @pytest.mark.parametrize("dos,win31,expected", [

@@ -34,6 +34,14 @@ def test_a_taken_drive_letter_is_skipped(wine_prefix, tmp_path):
     assert found == drive(wine_prefix, config.drives_regular[1])
 
 
+def test_a_letter_wine_keeps_for_a_real_disc_drive_is_skipped(wine_prefix):
+    os.symlink("/dev/sr0", drive(wine_prefix, config.drives_regular[0]) + ":")
+
+    found = sandboxdrives.find_first_available_real_drive_path(wine_prefix)
+
+    assert found == drive(wine_prefix, config.drives_regular[1])
+
+
 def test_a_full_prefix_offers_no_drive(wine_prefix, tmp_path):
     source = tmp_path / "disc"
     source.mkdir()

@@ -15,7 +15,8 @@ from joybox import symlinks
 
 ###########################################################
 
-# Real path of the first regular drive letter with nothing mounted in the prefix; None when all are taken
+# Real path of the first regular drive letter with nothing mounted in the prefix; None when all are
+# taken. Wine keeps the letters it links to the computer's own disc drives, as in "d::", for those
 def find_first_available_real_drive_path(options):
 
     # Check params
@@ -28,7 +29,7 @@ def find_first_available_real_drive_path(options):
         drive_path = prefixlayout.get_real_drive_path(
             options = options,
             drive = letter)
-        if not paths.does_path_exist(drive_path):
+        if drive_path and not paths.does_path_exist(drive_path) and not symlinks.resolve_symlink(drive_path + ":"):
             return drive_path
 
     # Nothing available

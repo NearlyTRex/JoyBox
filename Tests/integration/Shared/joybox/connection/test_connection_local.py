@@ -118,6 +118,7 @@ def test_remove_deletes_a_directory_tree(local_connection, tmp_path):
 # Permissions
 ###########################################################
 
+@pytest.mark.requires_binary("chmod")
 def test_change_permission_applies_the_mode(local_connection, tmp_path):
     target = str(tmp_path / "secret.env")
     local_connection.write_file(target, "TOKEN=abc")

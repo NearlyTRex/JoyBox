@@ -37,19 +37,13 @@ def select_launch_file(game_launch_file):
 
     # More than one potential list choice
     elif isinstance(game_launch_file, list) and len(game_launch_file) > 1:
-
-        # Handle game selection
-        def handle_game_selection(selected_file):
-            nonlocal selected_launch_file
-            selected_launch_file = selected_file
-
-        # Display choices
-        gui.display_choices_window(
-            choice_list = game_launch_file,
-            title_text = "Select Game",
-            message_text = "Select game to run",
-            button_text = "Run game",
-            run_func = handle_game_selection)
+        selected_launch_file = gui.display_choices_window(
+            choices = [
+                gui.Choice(paths.get_filename_basename(launch_file), launch_file, launch_file)
+                for launch_file in game_launch_file],
+            title_text = "Select your game",
+            message_text = "This comes with several games",
+            button_text = "Play") or ""
     return selected_launch_file
 
 # The launch command with the game name, file and directory tokens filled in

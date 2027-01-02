@@ -120,7 +120,7 @@ def test_linux_mounts_with_fuse(linux, fuse_tools, mount_states, recording_comma
     mount_states(False, True)
 
     assert iso.mount_iso("/Game.iso", str(mount)) is True
-    assert recording_command.only() == ["/tools/fuseiso", "/Game.iso", str(mount)]
+    assert recording_command.only() == ["/tools/fuseiso", "-n", "/Game.iso", str(mount), "-s"]
     assert mount.is_dir()
 
 
@@ -165,6 +165,42 @@ def test_an_unknown_platform_mounts_nothing(other_platform, mount_states,
 
     assert iso.mount_iso("/Game.iso", str(tmp_path / "mnt")) is False
     assert recording_command.ran() is False
+
+
+###########################################################
+# Mounts whose program died
+#
+# Such a folder can't be read or removed until it is unmounted.
+###########################################################
+
+@pytest.fixture
+def dead_mount(linux, fuse_tools, monkeypatch, tmp_path):
+    monkeypatch.setattr(iso.paths, "is_dead_mount", lambda path: True)
+    return str(tmp_path / "mnt")
+
+
+def test_a_dead_mount_is_released_before_mounting(dead_mount, mount_states, recording_command):
+    mount_states(False, True)
+
+    assert iso.mount_iso("/Game.iso", dead_mount) is True
+    assert [call["cmd"] for call in recording_command.calls] == [
+        ["/tools/fusermount", "-u", dead_mount],
+        ["/tools/fuseiso", "-n", "/Game.iso", dead_mount, "-s"]]
+
+
+def test_unmounting_releases_a_dead_mount(dead_mount, mount_states, recording_command):
+    mount_states(False)
+
+    assert iso.unmount_iso("/Game.iso", dead_mount) is True
+    assert recording_command.only() == ["/tools/fusermount", "-u", dead_mount]
+
+
+def test_a_dead_mount_that_stays_is_reported(dead_mount, monkeypatch):
+    from fakes import RecordingCommand
+    RecordingCommand(monkeypatch, returncode = 1)
+
+    assert iso.mount_iso("/Game.iso", dead_mount) is False
+    assert iso.unmount_iso("/Game.iso", dead_mount) is False
 
 
 ###########################################################

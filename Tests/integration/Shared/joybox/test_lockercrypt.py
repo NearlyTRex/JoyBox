@@ -9,6 +9,7 @@ import pytest
 from joybox import config
 from joybox import cryption
 from joybox import editorprompt
+from joybox import locker
 from joybox import lockercrypt
 from joybox import lockerfiles
 from joybox import lockersync
@@ -207,3 +208,21 @@ def test_the_listing_shows_locker_files_only(box, tmp_path):
 
     assert lockerfiles.report_locker_files(HETZNER, only_plain = True, report_file = str(report)) is True
     assert [line.split(None, 3)[3] for line in report.read_text().splitlines()] == ["Docs/sub/#1 [a] caf\u00e9.txt"]
+
+
+###########################################################
+# Installing a game
+###########################################################
+
+def test_a_games_folder_is_downloaded_with_its_real_names(box, tmp_path):
+    game = box / "Roms" / "Bad Milk (USA)"
+    write(game / "Bad Milk (USA).chd", "disc")
+    write(game / "Extras" / "Manual.pdf", "manual")
+    assert len(cryption.encrypt_files(str(game), "example", delete_original = True)) == 2
+    dest = tmp_path / "download"
+    dest.mkdir()
+
+    assert locker.download_folder_decrypted("/Roms/Bad Milk (USA)", str(dest), HETZNER) is True
+
+    assert {str(path.relative_to(dest)): path.read_text() for path in dest.rglob("*") if path.is_file()} == {
+        "Bad Milk (USA).chd": "disc", "Extras/Manual.pdf": "manual"}

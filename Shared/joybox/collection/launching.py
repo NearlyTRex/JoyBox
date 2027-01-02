@@ -18,6 +18,8 @@ from joybox import gameinfo
 from joybox import gamenaming
 from joybox import symlinks
 from joybox.collection import installing
+from joybox.heroic import app
+from joybox.heroic import library
 from .installing import install_store_game
 from .installing import install_local_game
 from .saves import export_store_game_save
@@ -258,7 +260,8 @@ def launch_local_game(
 
 ###########################################################
 
-# Launch through the store client for stores that launch games, otherwise from the cache through the platform's emulator
+# Launch through the store client for stores that launch games, or through Heroic for the games put
+# there, whose saves it has JoyBox look after; otherwise from the cache through the platform's emulator
 def launch_game(
     game_info,
     locker_type = None,
@@ -270,6 +273,9 @@ def launch_game(
             game_info = game_info,
             locker_type = locker_type,
             flags = flags)
+    managed_game = library.find_managed_game(game_info)
+    if managed_game:
+        return app.run_game(app.RUNNER_SIDELOAD, managed_game.game_id, flags = flags)
     return launch_local_game(
         game_info = game_info,
         locker_type = locker_type,

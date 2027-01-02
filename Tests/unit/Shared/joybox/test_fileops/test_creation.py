@@ -178,6 +178,31 @@ def test_mark_as_executable_needs_an_existing_path(tmp_path):
         fileops.mark_as_executable(path, flags = runoptions.CallFlags(exit_on_failure = True))
 
 
+def test_everything_in_a_directory_becomes_writable_but_links(tmp_path):
+    outside = write(tmp_path / "outside.txt")
+    inside = write(tmp_path / "game" / "data" / "save.dat")
+    os.symlink(outside, tmp_path / "game" / "link")
+    for path in (outside, inside):
+        os.chmod(path, 0o444)
+    os.chmod(tmp_path / "game" / "data", 0o555)
+
+    assert fileops.make_writable(str(tmp_path / "game"), flags = runoptions.CallFlags(pretend_run = True))
+    assert mode(inside) == 0o444
+    assert fileops.make_writable(str(tmp_path / "game"), flags = runoptions.CallFlags(verbose = True))
+    assert mode(inside) == 0o644
+    assert mode(tmp_path / "game" / "data") == 0o755
+    assert mode(outside) == 0o444
+
+
+def test_a_file_that_cannot_become_writable_is_reported(tmp_path, monkeypatch):
+    def refuse(path, mode):
+        raise PermissionError("not yours")
+    path = write(tmp_path / "save.dat")
+    monkeypatch.setattr(os, "chmod", refuse)
+
+    assert fileops.make_writable(path) is False
+
+
 def test_temporary_directory(tmp_path):
     ok, path = fileops.create_temporary_directory(flags = runoptions.CallFlags(verbose = True))
     try:

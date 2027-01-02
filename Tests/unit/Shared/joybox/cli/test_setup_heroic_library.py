@@ -2,7 +2,7 @@
 from cli_helpers import CommandHarness, Recorder, assert_entry_points
 from joybox.cli import setup_heroic_library
 from joybox import runoptions
-from joybox.collection import heroicgames
+from joybox.collection import heroic
 
 
 ###########################################################
@@ -11,8 +11,8 @@ from joybox.collection import heroicgames
 
 def test_the_library_is_set_up_with_the_common_flags(monkeypatch, isolated_settings):
     tool = CommandHarness(monkeypatch, setup_heroic_library)
-    set_up = Recorder(True, spec = heroicgames.setup_heroic_library)
-    monkeypatch.setattr(heroicgames, "setup_heroic_library", set_up)
+    set_up = Recorder(True, spec = heroic.games.setup_heroic_library)
+    monkeypatch.setattr(heroic.games, "setup_heroic_library", set_up)
 
     tool.run("-v", "--no-preview")
 
@@ -21,7 +21,7 @@ def test_the_library_is_set_up_with_the_common_flags(monkeypatch, isolated_setti
 
 def test_a_failed_setup_exits_with_an_error(monkeypatch, isolated_settings):
     tool = CommandHarness(monkeypatch, setup_heroic_library)
-    monkeypatch.setattr(heroicgames, "setup_heroic_library", Recorder(False))
+    monkeypatch.setattr(heroic.games, "setup_heroic_library", Recorder(False))
 
     assert tool.exit_code() != 0
 

@@ -394,10 +394,6 @@ def unmount_disc_chd(
     mount_dir,
     flags = runoptions.CallFlags()):
 
-    # Check if mounted
-    if not is_disc_chd_mounted(chd_file, mount_dir):
-        return True
-
     # Unmount iso
     success = iso.unmount_iso(
         iso_file = get_disc_iso(chd_file),

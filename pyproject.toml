@@ -54,10 +54,10 @@ find_missing_game_metadata = "joybox.cli.find_missing_game_metadata:run"
 find_missing_hash_sidecars = "joybox.cli.find_missing_hash_sidecars:run"
 generate_playlist = "joybox.cli.generate_playlist:run"
 github_tool = "joybox.cli.github_tool:run"
+handle_heroic_game = "joybox.cli.handle_heroic_game:run"
 install_game_json = "joybox.cli.install_game_json:run"
 isoextract = "joybox.cli.isoextract:run"
 launch_game_json = "joybox.cli.launch_game_json:run"
-launch_heroic_game = "joybox.cli.launch_heroic_game:run"
 launch_moonlight = "joybox.cli.launch_moonlight:run"
 launch_pegasus = "joybox.cli.launch_pegasus:run"
 launch_sunshine = "joybox.cli.launch_sunshine:run"
@@ -126,8 +126,8 @@ include = ["joybox*"]
 
 [tool.setuptools.package-data]
 # Each tool's and emulator's program.toml and config-file templates, each command's help text,
-# and the agents
-"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml", "agentparts/*.toml"]
+# the agents, and the style and icon of the windows
+"joybox" = ["programdata/**/*", "clidata/*.toml", "agentdata/*.toml", "agentparts/*.toml", "gui/*.qss", "gui/*.svg"]
 
 [tool.coverage.run]
 branch = true
@@ -182,7 +182,7 @@ dead_code_allowed = [
 approved_dependencies = [
     "anthropic", "beautifulsoup4", "coverage", "cryptography", "html-text", "img2pdf", "libwiipy",
     "lxml", "machfs", "mergedeep", "mutagen", "paramiko", "pillow", "psutil", "pyghidra",
-    "pygithub", "pylint", "pytest", "pytest-testrex", "pytest-xdist", "python-dateutil",
+    "pygithub", "pylint", "pyside6-essentials", "pytest", "pytest-testrex", "pytest-xdist", "python-dateutil",
     "python-magic", "pyuac", "pyyaml", "requests", "schedule", "screeninfo", "selenium",
     "setuptools", "thefuzz", "tqdm", "unidecode", "vdf", "webdriver-manager", "xmltodict", "xxhash",
 ]
@@ -241,7 +241,7 @@ component-cycles = 0
 god-modules = 0
 parameters = 0
 class-size = 0
-dead-code = 283
+dead-code = 274
 types = 0
 
 # Loaded by the name in a tool's program.toml, run with python -m, and Beautiful Soup's parser

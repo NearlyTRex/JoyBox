@@ -110,7 +110,11 @@ def _get_sync_conversion(cryption_type, locker_info):
 
 # Sync from a remote locker (the default remote when none is given) to LOCAL, keeping the
 # relative path unless dest is given; (success, full local path)
-def _sync_remote_to_local(src, dest, locker_type, cryption_type, flags):
+def sync_from_remote(
+    src,
+    dest = None,
+    locker_type = None,
+    flags = runoptions.CallFlags()):
 
     # Get locker type
     if locker_type is None:
@@ -133,7 +137,6 @@ def _sync_remote_to_local(src, dest, locker_type, cryption_type, flags):
         src_backend = src_backend,
         src_rel_path = rel_path,
         dest_rel_path = dest_rel_path,
-        conversion = _get_sync_conversion(cryption_type, locker_info),
         flags = flags)
     if not success:
         return (False, "")
@@ -175,14 +178,6 @@ def _sync_local_to_remote(src, dest, locker_type, cryption_type, flags):
         conversion = _get_sync_conversion(cryption_type, locker_info),
         flags = flags)
 
-# Sync from remote locker to LOCAL
-def sync_from_remote(
-    src,
-    dest = None,
-    locker_type = None,
-    flags = runoptions.CallFlags()):
-    return _sync_remote_to_local(src, dest, locker_type, None, flags)
-
 # Sync from LOCAL to remote locker
 def sync_to_remote(
     src,
@@ -191,13 +186,19 @@ def sync_to_remote(
     flags = runoptions.CallFlags()):
     return _sync_local_to_remote(src, dest, locker_type, None, flags)
 
-# Sync from encrypted remote locker to LOCAL (with decryption)
-def sync_from_remote_decrypted(
-    src,
-    dest = None,
-    locker_type = None,
-    flags = runoptions.CallFlags()):
-    return _sync_remote_to_local(src, dest, locker_type, config.CryptionType.DECRYPT, flags)
+# Download a locker's folder (the default remote's when none is given) into an empty one, where an
+# encrypted locker's files get their real names back; False unless every file came out readable
+def download_folder_decrypted(src, dest, locker_type = None, flags = runoptions.CallFlags()):
+    if locker_type is None:
+        locker_type = get_default_remote_locker()
+    success, _ = sync_from_remote(src, dest, locker_type = locker_type, flags = flags)
+    if not success:
+        return False
+    locker_info = lockerinfo.LockerInfo(locker_type)
+    if not locker_info.is_encrypted():
+        return True
+    cryption.decrypt_files(dest, locker_info.get_passphrase(), delete_original = True, flags = flags)
+    return not any(cryption.is_file_encrypted(file) for file in paths.build_file_list(dest))
 
 # Sync from LOCAL to remote locker (with encryption)
 def sync_to_remote_encrypted(

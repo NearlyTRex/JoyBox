@@ -438,14 +438,15 @@ def list_release_assets(release_json_list):
                 named_assets.append((name, url))
     return named_assets
 
-# Find the first release asset whose name matches the given prefix and suffix
-def find_release_asset_url(release_json_list, starts_with, ends_with):
+# Find the first release asset whose name matches the given prefix and suffix and has none of the
+# excluded words
+def find_release_asset_url(release_json_list, starts_with, ends_with, excludes = ()):
     starts_with = starts_with or ""
     ends_with = ends_with or ""
     if not starts_with and not ends_with:
         return ""
     for name, url in list_release_assets(release_json_list):
-        if name.startswith(starts_with) and name.endswith(ends_with):
+        if name.startswith(starts_with) and name.endswith(ends_with) and not any(word in name for word in excludes):
             return url
     return ""
 
@@ -468,7 +469,7 @@ def find_release_url(
         release_json_list = [release_json_list]
 
     # Find matching archive url
-    archive_url = find_release_asset_url(release_json_list, match.starts_with, match.ends_with)
+    archive_url = find_release_asset_url(release_json_list, match.starts_with, match.ends_with, match.excludes)
     if not archive_url:
         logger.log_error("Unable to find any release from '%s' matching start='%s' and end='%s'" % (releases_url, match.starts_with, match.ends_with))
     return archive_url

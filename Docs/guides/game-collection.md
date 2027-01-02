@@ -90,23 +90,54 @@ build_game_metadata_files -c Nintendo -s "Nintendo 64" -n "Super Mario 64" -v
 
 Epic Games, GOG and Amazon Games are in Heroic through its own stores. The computer games JoyBox
 installs itself (Itchio, Humble Bundle, Puppet Combo, Disc and the rest, but not Steam) can be
-added beside them, with their covers and a Heroic category for each platform:
+added beside them, with their covers and a Heroic category for each platform. Epic Games, GOG and
+Amazon Games get a category each too:
 
 ```bash
 # once: let Heroic ask JoyBox to run a game
 python3 bootstrap.py -a setup -t local_ubuntu --components heroic
 
-# with Heroic closed, now and whenever games or covers are added
+# with Heroic closed, now and whenever games or covers are added or bought
 setup_heroic_library
 ```
 
-Play on one of these games installs it when it is not installed yet, restores its save, runs it
-and backs up its save afterwards, as [`launch_game_json`](../reference/man/launch_game_json.md)
-does. Heroic lists them all as installed, because it cannot install games from outside its own
-stores.
+The first Play on one of these games installs it as a store's game would be: its files go in
+`~/Games/Heroic/<title>` and it gets its own prefix in `~/Games/Heroic/Prefixes/<title>`, or
+wherever Heroic is set to keep them. The install steps come from the game's JSON:
 
-Uninstalling one in Heroic only drops it from the list. The next `setup_heroic_library` removes
-its files, keeping its saves, and lists it again.
+- steps and installers in `setup` are followed, with the game's discs mounted as drives
+- without any, the game's archive is unpacked, or the `.exe` and `.msi` installers it came with
+  are run
+- `tricks`, `winver` and `use_virtual_desktop` are applied to the prefix, and `overrides` and
+  `args` become the game's settings in Heroic
+
+Heroic then runs the game itself, with the Proton version chosen for it there. JoyBox restores
+the game's missing saves before each Play and backs them up when it ends, also after Stop.
+
+Besides the user profile, files the game added or changed in its own folder since it was installed
+are backed up, but for programs, logs and anything over 64 MB. Their paths are added to `paths` in
+the game's JSON, once each, so one you remove there stays out. Putting saves back replaces a file
+only while it is still as it was installed.
+
+Games from Heroic's own stores, Epic, GOG and Amazon, get the same when played from Heroic: their
+save paths and changed files are backed up, and restored unless Heroic's cloud sync is on for the
+game. What a store's update changes is not taken for a save.
+
+[`launch_game_json`](../reference/man/launch_game_json.md) starts these games through Heroic too.
+
+Installing shows a window with the step it is at, its progress, and any serial the installer asks
+for. **Show details** unfolds everything it logs, and **Cancel** stops it. A game that comes with
+several, such as a collection, asks which one to play each time; each is shown by the `name` of
+its `launch` entry in the JSON, or by its folder when it has none.
+
+DOS, Windows 3.1 and ScummVM games work the way GOG's do. Each has its own Windows copy of DOSBox-X
+or ScummVM in the `Emulator` folder of its install, which Heroic runs as the game. The copies come
+from JoyBox's emulators, and are downloaded there first when missing. `dosbox.conf` in the game's
+folder holds its DOSBox-X settings and can be changed; `dosbox_game.conf` is written before each Play.
+
+Heroic lists all of these as installed, because it cannot install games from outside its own
+stores. Uninstalling one in Heroic drops it from the list. The next `setup_heroic_library` removes
+what is left of it, keeping its saves, and lists it again.
 
 Reference: [`setup_heroic_library`](../reference/man/setup_heroic_library.md).
 

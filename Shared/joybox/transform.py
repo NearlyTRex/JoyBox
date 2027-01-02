@@ -16,6 +16,7 @@ from joybox import playlist
 from joybox import paths
 from joybox import chd
 from joybox import playstation
+from joybox import progress
 from joybox import runoptions
 from joybox import xbox
 
@@ -106,6 +107,7 @@ def _unpack_computer_game(game_info, source_file, unpack_paths, keep_setup_files
     prepackaged_archive = find_prepackaged_archive(source_file, game_info.get_name())
 
     # Pre-packaged archive
+    progress.report_step("Extracting")
     if paths.is_path_file(prepackaged_archive):
         success = archive.extract_archive(
             archive_file = prepackaged_archive,
@@ -177,6 +179,7 @@ def transform_disc_image(
     # Extract disc images
     for disc_image_file in disc_image_files:
         if chd.is_chd_file(disc_image_file):
+            progress.report_step("Extracting %s" % paths.get_filename_file(disc_image_file))
             success = chd.extract_disc_chd(
                 chd_file = paths.join_paths(paths.get_filename_directory(source_file), disc_image_file),
                 binary_file = paths.join_paths(output_dir, paths.get_filename_basename(disc_image_file) + config.DiscImageFileType.ISO.cval()),
@@ -225,6 +228,7 @@ def transform_xbox_disc_image(
     disc_image_files = _list_disc_image_files(source_file, source_file.endswith(".iso"), flags)
 
     # Rewrite xbox disc images
+    progress.report_step("Rewriting the disc images")
     for disc_image_file in disc_image_files:
         if disc_image_file.endswith(".iso"):
             success = xbox.rewrite_xbox_iso(
@@ -306,6 +310,7 @@ def transform_ps3_network_package(
         return (False, "Unable to copy rap files")
 
     # Extract ps3 pkg files
+    progress.report_step("Extracting the package")
     if not _extract_sibling_pkg_files(source_file, output_dir, flags):
         return (False, "Unable to extract ps3 pkg files")
 
@@ -365,6 +370,7 @@ def transform_psv_network_package(
                 return (False, "Unable to copy work.bin files")
 
     # Extract psv pkg files
+    progress.report_step("Extracting the package")
     if not _extract_sibling_pkg_files(source_file, output_dir, flags):
         return (False, "Unable to extract psv pkg files")
 
@@ -418,6 +424,7 @@ def transform_game_file_in(
         return (False, "No transformation was able to be done")
 
     # Move transformed output out of temporary directory
+    progress.report_step("Moving the finished files")
     success = filebulk.move_contents(
         src = paths.get_filename_directory(transform_result),
         dest = output_dir,

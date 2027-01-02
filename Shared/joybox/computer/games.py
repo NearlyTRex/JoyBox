@@ -237,7 +237,7 @@ def _get_cache_mount_links(game_info):
         })
     return game_mount_links
 
-# Create the game's linked prefix over its save dir behind a loading window
+# Create the game's linked prefix over its save dir behind a window; False on failure
 def _create_game_prefix(game_info, game_launch_options, game_mount_links, flags):
 
     # Create game prefix
@@ -255,12 +255,13 @@ def _create_game_prefix(game_info, game_launch_options, game_mount_links, flags)
                 other_links = game_mount_links,
                 clean_existing = False),
             flags = flags)
-    gui.display_loading_window(
-        title_text = "Creating game prefix",
-        message_text = "Creating game prefix\n%s\n%s" % (game_info.get_name(), game_info.get_platform()),
-        failure_text = "Unable to create game prefix",
-        style = gui.WindowStyle(image_file = game_info.get_boxfront_asset()),
-        run_func = create_game_prefix)
+    return gui.display_task_window(
+        texts = gui.TaskTexts(
+            title = game_info.get_name(),
+            subtitle = "Preparing %s" % game_info.get_platform(),
+            failure = "The game's Windows files could not be prepared."),
+        run_func = create_game_prefix,
+        image_file = game_info.get_boxfront_asset())
 
 # The folder the store's programs launch from: the DOS C drive for DOS and Win31 programs, else the prefix C drive
 def _get_game_launch_dir(game_info, game_launch_options):
@@ -283,7 +284,8 @@ def launch_computer_game(
 
     # Create game prefix with mount links
     game_mount_links = _get_cache_mount_links(game_info)
-    _create_game_prefix(game_info, game_launch_options, game_mount_links, flags)
+    if not _create_game_prefix(game_info, game_launch_options, game_mount_links, flags):
+        return False
 
     # Build token map
     game_token_map = prefixlayout.build_token_map(

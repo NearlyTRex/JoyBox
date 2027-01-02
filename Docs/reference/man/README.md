@@ -98,9 +98,9 @@ available in the terminal as `<command> -h`.
 
 | Command | Description |
 |---------|-------------|
+| [handle_heroic_game](handle_heroic_game.md) | Get a game ready for Heroic to play or back up its save, as the service Heroic asks. |
 | [install_game_json](install_game_json.md) | Install a game described by its JSON file into the local game cache. |
 | [launch_game_json](launch_game_json.md) | Launch a game described by its JSON file, installing it and restoring its save first. |
-| [launch_heroic_game](launch_heroic_game.md) | Launch the game Heroic asks for, as the service behind its JoyBox games. |
 | [launch_moonlight](launch_moonlight.md) | Start the Moonlight game-streaming client installed by setup_tools. |
 | [launch_pegasus](launch_pegasus.md) | Start the Pegasus game frontend installed by setup_tools. |
 | [launch_sunshine](launch_sunshine.md) | Start the Sunshine game-streaming host installed by setup_tools. |

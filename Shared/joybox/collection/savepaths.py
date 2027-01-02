@@ -16,6 +16,7 @@ from joybox import runoptions
 from joybox import storebase
 from joybox import storepaths
 from joybox import stores
+from .heroic.emulators import EMULATOR_FOLDER
 
 # Files that come with a game's install and never with its saves. Not .sys: PlayStation 2
 # memory cards hold an icon.sys per save
@@ -24,9 +25,19 @@ PROGRAM_FILE_EXTENSIONS = [".exe", ".dll", ".msi"]
 # Files a game's own folder holds at least one of
 LAUNCHABLE_FILE_EXTENSIONS = [".exe", ".com", ".bat"]
 
+# Parts of a prefix's user profile that hold no saves: temporary files, and the shortcuts and settings
+# Windows keeps of its own
+IGNORED_PROFILE_FOLDERS = ("AppData/Local/Temp/", "AppData/Roaming/Microsoft/Windows/", "Public/Desktop/")
+
+# Folder of a save archive's General folder for what a game changed in its folder in Heroic beside
+# its save paths, and what stands for that folder
+GAME_CHANGES_FOLDER = "GameChanges"
+TOKEN_GAME_CHANGES = "GAME_CHANGES"
+
 # Folders of a save archive's General folder and the root token each holds the files of; General
 # itself, the user profile, comes last as it holds the others
 ARCHIVE_ROOTS = [
+    (GAME_CHANGES_FOLDER, TOKEN_GAME_CHANGES),
     (config.COMPUTER_FOLDER_GAMEDATA, config.TOKEN_GAME_INSTALL_DIR),
     (config.COMPUTER_FOLDER_PUBLIC, config.TOKEN_USER_PUBLIC_DIR),
     (config.COMPUTER_FOLDER_REGISTRY, config.TOKEN_USER_REGISTRY_DIR),
@@ -85,7 +96,9 @@ def find_install_save_matches(game_info, install_dir):
 # installdir's name, by the saves in it, and by being outermost; None when that leaves several
 def _search_cached_install_dir(game_info, cache_dir, install_name):
     programs = paths.build_file_list_by_extensions(cache_dir, extensions = LAUNCHABLE_FILE_EXTENSIONS)
-    folders = list(dict.fromkeys(paths.get_filename_directory(program) for program in programs))
+    emulator_dir = paths.join_paths(cache_dir, EMULATOR_FOLDER)
+    folders = list(dict.fromkeys(
+        paths.get_filename_directory(program) for program in programs if not paths.is_parent_path(emulator_dir, program)))
     named = [folder for folder in folders if os.path.basename(folder).lower() == os.path.basename(install_name).lower()]
     folders = named or folders
     if len(folders) > 1:
@@ -93,10 +106,13 @@ def _search_cached_install_dir(game_info, cache_dir, install_name):
     folders = [folder for folder in folders if not any(paths.is_parent_path(other, folder) for other in folders if other != folder)]
     return folders[0] if len(folders) == 1 else None
 
-# Folder of the game's files in its cache, which JoyBox runs it from: the JSON's installdir, else
-# found by searching; None when not cached, or with a warning when it can't be told
+# Folder of the game's files in its cache, which JoyBox runs it from; None when it is not there
 def find_cached_install_dir(game_info):
-    cache_dir = game_info.get_local_cache_dir()
+    return find_install_dir_under(game_info, game_info.get_local_cache_dir())
+
+# Folder of the game's files under the one standing in for its C drive: the JSON's installdir, else
+# found by searching; None when that is empty, or with a warning when it can't be told
+def find_install_dir_under(game_info, cache_dir):
     if not paths.does_directory_contain_files(cache_dir):
         return None
     install_dir = prefixlayout.resolve_path(
@@ -107,7 +123,7 @@ def find_cached_install_dir(game_info):
     found_dir = _search_cached_install_dir(game_info, cache_dir, install_dir)
     if not found_dir:
         logger.log_warning(
-            f"Can't tell which folder {game_info.get_name()} is installed in, so saves there are missed; set its installdir")
+            f"Can't tell which folder {game_info.get_name()} is installed in, so its save paths there can't be used; set its installdir")
     return found_dir
 
 # The folder under a store's install dir named after the game, by its id, app name or title in
@@ -212,6 +228,28 @@ def copy_store_save_files(game_info, store_path_entries, dest_dir, flags = runop
 
 ############################################################
 
+# Copy the saves of a game that runs in a prefix of its own into a directory, laid out as a save
+# archive: its user and Public profiles, and its save paths in its install folder unless that one's
+# saves have a folder of their own among the given ones; False on failure
+def collect_prefix_saves(game_info, prefix_folders, install_dir, dest_dir, flags = runoptions.CallFlags()):
+    general_dir = paths.join_paths(dest_dir, config.SaveType.GENERAL)
+    for folder, token in ARCHIVE_ROOTS:
+        if token not in prefix_folders:
+            continue
+        for profile_file in paths.build_file_list(
+            prefix_folders[token], options = paths.ListingOptions(use_relative_paths = True, ignore_symlinks = True)):
+            save_file = paths.join_paths(folder, profile_file)
+            if save_file.startswith(IGNORED_PROFILE_FOLDERS):
+                continue
+            if not _copy_missing_save(paths.join_paths(prefix_folders[token], profile_file), general_dir, save_file, flags):
+                return False
+    if config.TOKEN_GAME_INSTALL_DIR in prefix_folders or not get_install_save_paths(game_info):
+        return True
+    found_dir = find_install_dir_under(game_info, install_dir)
+    matches = find_install_save_matches(game_info, found_dir) if found_dir else []
+    success, _ = copy_save_matches(game_info, matches, dest_dir, flags = flags)
+    return success
+
 # The saves in the cached install folder of a computer game; [] when it keeps none there
 def get_cached_install_saves(game_info):
     if not is_computer_game(game_info) or not get_install_save_paths(game_info):
@@ -241,12 +279,14 @@ def restore_install_saves(game_info, flags = runoptions.CallFlags()):
         _copy_missing_save(paths.join_paths(game_data_dir, save_file), install_dir, save_file, flags)
         for save_file in save_files)
 
-# Copy one save file to its place under a folder, in the case already used there, unless it is there
-def _copy_missing_save(src, dest_dir, relative_path, flags = runoptions.CallFlags()):
+# Copy one save file to its place under a folder, in the case already used there, unless a file that
+# is not one of the replaceable ones is there
+def _copy_missing_save(src, dest_dir, relative_path, flags = runoptions.CallFlags(), replaceable = ()):
+    dest = storepaths.match_existing_case(dest_dir, relative_path)
     return filebulk.smart_copy(
         src = src,
-        dest = storepaths.match_existing_case(dest_dir, relative_path),
-        transfer_options = fileops.TransferOptions(skip_existing = True),
+        dest = dest,
+        transfer_options = fileops.TransferOptions(skip_existing = dest not in replaceable),
         flags = flags)
 
 # Archive folder holding the game's files under its store's install dir, when its installdir is there; else empty
@@ -269,12 +309,13 @@ def _split_archived_path(archived_path, install_root):
     return None, None
 
 # Copy an extracted save archive's files to the folders given by root token, never over a file
-# already there; those under any other root are left out
-def restore_archived_saves(game_info, store_type, archive_dir, restore_dirs, flags = runoptions.CallFlags()):
+# already there but the replaceable ones; those under any other root are left out
+def restore_archived_saves(
+    game_info, store_type, archive_dir, restore_dirs, flags = runoptions.CallFlags(), replaceable = ()):
     install_root = _get_archived_install_root(game_info, store_type)
     for save_file in paths.build_file_list(archive_dir, options = paths.ListingOptions(use_relative_paths = True)):
         token, relative_path = _split_archived_path(save_file, install_root)
         if token in restore_dirs and not _copy_missing_save(
-            paths.join_paths(archive_dir, save_file), restore_dirs[token], relative_path, flags):
+            paths.join_paths(archive_dir, save_file), restore_dirs[token], relative_path, flags, replaceable):
             return False
     return True

@@ -18,6 +18,7 @@ from joybox import validation
 from joybox import logger
 from joybox import settings
 from joybox import paths
+from joybox import progress
 from joybox import hashutil
 
 # Determine if file is encrypted
@@ -342,6 +343,7 @@ def decrypt_files(
     flags = runoptions.CallFlags()):
     output_files = []
     for file in paths.build_file_list(src):
+        progress.report_step("Decrypting")
         output_file = get_real_file_path(
             src = file,
             passphrase = passphrase,
