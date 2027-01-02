@@ -167,7 +167,7 @@ def find_app_objects(name):
 
 
 @pytest.mark.parametrize("app_name", DOCKER_APPS)
-@pytest.mark.requires_binary("docker", "curl")
+@pytest.mark.requires_binary("docker", "curl", "chmod", "install", "sh")
 @pytest.mark.skipif("JOYBOX_START_APPS" not in os.environ, reason = "downloads and starts every app")
 @pytest.mark.slow
 def test_app_installs_and_answers(app_name, server_folders, monkeypatch, tmp_path):
