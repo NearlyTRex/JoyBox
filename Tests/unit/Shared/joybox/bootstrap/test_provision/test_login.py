@@ -31,7 +31,7 @@ def test_the_account_is_created_as_root_on_first_contact(entry):
 
 
 def test_the_account_password_is_set_from_a_private_file(entry):
-    entry.set_value(SECTION, "server_1_pass", "account-secret")
+    entry.set_value(SECTION, "server_vm_pass", "account-secret")
     world = World({"deploy": False, "root": True})
     provisioner = build(world)
     original = world.connect
@@ -58,7 +58,7 @@ def test_a_failed_account_creation_fails_the_login(entry):
 
 
 def test_an_unwritable_password_file_fails_the_login(entry):
-    entry.set_value(SECTION, "server_1_pass", "account-secret")
+    entry.set_value(SECTION, "server_vm_pass", "account-secret")
     world = World({"deploy": False, "root": True}, tweak = fail_on(**{"install -m 600 /dev/null": 1}))
 
     assert build(world).run_login() is False
@@ -68,7 +68,7 @@ def test_an_unwritable_password_file_fails_the_login(entry):
 
 
 def test_a_rejected_password_fails_the_login(entry):
-    entry.set_value(SECTION, "server_1_pass", "account-secret")
+    entry.set_value(SECTION, "server_vm_pass", "account-secret")
     world = World({"deploy": False, "root": True}, tweak = fail_on(chpasswd = 1))
 
     assert build(world).run_login() is False

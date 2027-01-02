@@ -23,12 +23,12 @@ SECTION = serverinfo.SECTION
 @pytest.fixture
 def entry(isolated_settings):
     values = {
-        "server_1_host": "192.168.122.10",
-        "server_1_user": "deploy",
-        "server_1_key_filepath": "/home/deploy/.ssh/id_ed25519",
-        "server_1_tailscale_auth_key": "tailnet-secret",
+        "server_vm_host": "192.168.122.10",
+        "server_vm_user": "deploy",
+        "server_vm_key_filepath": "/home/deploy/.ssh/id_ed25519",
+        "server_vm_tailscale_auth_key": "tailnet-secret",
         # A real host, not the generated config's test guest
-        "server_1_vm": "",
+        "server_vm_vm": "",
     }
     for field, value in values.items():
         isolated_settings.set_value(SECTION, field, value)
@@ -37,7 +37,7 @@ def entry(isolated_settings):
 
 @pytest.fixture
 def guest(entry, monkeypatch):
-    entry.set_value(SECTION, "server_1_vm", "joybox-test")
+    entry.set_value(SECTION, "server_vm_vm", "joybox-test")
     vm = provision.virtualmachine
     log = []
     monkeypatch.setattr(vm, "does_vm_exist", lambda *a, **k: True)

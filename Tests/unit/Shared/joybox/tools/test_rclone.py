@@ -139,7 +139,7 @@ def test_configure_writes_the_note_for_both_platforms(written, tmp_path):
 
 
 def test_configure_writes_no_credential_the_settings_hold(isolated_settings, written):
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_config", json.dumps({"pass": HETZNER_SECRET}))
+    isolated_settings.set_value("UserData.Share", "locker_hetzner_auth_config", json.dumps({"pass": HETZNER_SECRET}))
 
     assert rclone.RClone().configure(config.SetupParams())
     assert not [call for call in written.calls if HETZNER_SECRET in call["contents"]]

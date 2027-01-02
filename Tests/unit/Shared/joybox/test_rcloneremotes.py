@@ -34,7 +34,7 @@ def lockers(isolated_settings, monkeypatch):
     def define(locker, name, remote_type, remote_config = None):
         isolated_settings.set_value("UserData.Share", "locker_%s_name" % locker, name)
         isolated_settings.set_value("UserData.Share", "locker_%s_type" % locker, remote_type)
-        isolated_settings.set_value("UserData.Share", "locker_%s_config" % locker,
+        isolated_settings.set_value("UserData.Share", "locker_%s_auth_config" % locker,
             remote_config if isinstance(remote_config, str) or remote_config is None else json.dumps(remote_config))
     define.scanned = scanned
     return define
@@ -241,14 +241,13 @@ def test_only_the_remotes_a_command_names_are_resolved(lockers, two_remotes, mon
     lockers("hetzner", "HetznerBox", "SFTP", {"host": "box.example"})
     lockers("external", "Files", "WebDAV", {"url": "https://dav.example"})
     read = []
-    original = rcloneremotes.get_locker_setting
-    monkeypatch.setattr(rcloneremotes, "get_locker_setting",
-        lambda locker_type, field: read.append((str(locker_type), field)) or original(locker_type, field))
+    original = rcloneremotes.settings.get_json_value
+    monkeypatch.setattr(rcloneremotes.settings, "get_json_value",
+        lambda section, field: read.append(field) or original(section, field))
 
     rcloneremotes.get_remote_environment(["HetznerBox"])
 
-    assert ("External", "config") not in read
-    assert ("Hetzner", "config") in read
+    assert read == ["locker_hetzner_auth_config"]
 
 
 def test_a_remote_rclone_cannot_name_in_its_environment_is_refused(lockers, caplog):

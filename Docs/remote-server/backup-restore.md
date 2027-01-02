@@ -27,10 +27,10 @@ them. Changing a `[UserData.Backup]` setting takes effect at the next deploy.
 
 ```bash
 # Everything that declares backup data
-python3 bootstrap.py -a backup -t remote_ubuntu -s 0
+python3 bootstrap.py -a backup -t remote_ubuntu -s hetzner
 
 # One service
-python3 bootstrap.py -a backup -t remote_ubuntu -s 0 --components kanboard
+python3 bootstrap.py -a backup -t remote_ubuntu -s hetzner --components kanboard
 ```
 
 A backup sweep does **not** stop at the first failure — every component is attempted and the run
@@ -126,7 +126,7 @@ enabled keep restoring unchanged.
 Restore overwrites live data, so it is deliberately awkward:
 
 ```bash
-python3 bootstrap.py -a restore -t remote_ubuntu -s 0 \
+python3 bootstrap.py -a restore -t remote_ubuntu -s hetzner \
     --components kanboard --backup-id latest --confirm restore
 ```
 
@@ -151,5 +151,5 @@ than deleted.
 To actually destroy it:
 
 ```bash
-python3 bootstrap.py -a teardown -t remote_ubuntu -s 0 --components kanboard --purge-data
+python3 bootstrap.py -a teardown -t remote_ubuntu -s hetzner --components kanboard --purge-data
 ```

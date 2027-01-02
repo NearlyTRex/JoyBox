@@ -32,6 +32,9 @@ class FakeLockerInfo:
     def is_encrypted(self):
         return self.encrypted
 
+    def is_path_encrypted(self, rel_path):
+        return self.encrypted and not rel_path.startswith("Music/")
+
     def is_local_only(self):
         return False
 

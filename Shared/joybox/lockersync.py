@@ -232,7 +232,7 @@ def build_locker_hash_map(
 # Sync Actions
 ###########################################################
 
-# Copy or update action type for a file, with decrypt or encrypt when the two lockers' encryption differs
+# Copy or update action type for a file, with decrypt or encrypt when the two lockers store it differently
 def get_sync_action_type(base_action, primary_encrypted, secondary_encrypted):
 
     # Only COPY is special-cased; anything else updates in place
@@ -262,8 +262,8 @@ def is_skipped_sync_path(rel_path, exclude_write_paths):
 def build_sync_actions(
     primary_hashes,
     secondary_hashes,
-    primary_encrypted = False,
-    secondary_encrypted = False,
+    primary_encryption = lockerinfo.EncryptionRules(),
+    secondary_encryption = lockerinfo.EncryptionRules(),
     exclude_write_paths = None):
     exclude_write_paths = [] if exclude_write_paths is None else exclude_write_paths
 
@@ -279,7 +279,8 @@ def build_sync_actions(
         else:
             continue
         actions.append({
-            "type": get_sync_action_type(base_action, primary_encrypted, secondary_encrypted),
+            "type": get_sync_action_type(
+                base_action, primary_encryption.is_path_encrypted(rel_path), secondary_encryption.is_path_encrypted(rel_path)),
             "src": rel_path,
             "dest": rel_path,
             "src_data": primary_data
@@ -287,7 +288,7 @@ def build_sync_actions(
 
     # Files only on the secondary are orphans. An entry under the encrypted name of a file the
     # primary has is that file, so recycling it would bin the only copy
-    stored_paths = {cryption.generate_encrypted_path(rel_path) for rel_path in primary_hashes} if secondary_encrypted else set()
+    stored_paths = {cryption.generate_encrypted_path(rel_path) for rel_path in primary_hashes} if secondary_encryption.is_any_encrypted() else set()
     for orphan_path, orphan_data in secondary_hashes.items():
         if orphan_path in primary_hashes or orphan_path in stored_paths or is_skipped_sync_path(orphan_path, exclude_write_paths):
             continue
@@ -396,12 +397,16 @@ def get_transfer_label(action_type):
     label = "Copying" if action_type in COPY_ACTION_TYPES else "Updating"
     return label + CRYPTION_LABELS.get(ACTION_CRYPTION_TYPES[action_type], "")
 
+# The conversion for a cryption type, with its passphrase when it has one
+def get_conversion(cryption_type, passphrases):
+    return cryption.Conversion(type = cryption_type, passphrase = (passphrases or {}).get(cryption_type))
+
 # Run a transfer or recycle action from the primary onto a secondary, returning whether it succeeded
 def execute_sync_action(
     action,
     primary_backend,
     secondary_backend,
-    passphrase = None,
+    passphrases = None,
     show_progress = False,
     flags = runoptions.CallFlags()):
     action_type = normalize_action_type(action)
@@ -418,7 +423,7 @@ def execute_sync_action(
         src_backend = primary_backend,
         src_rel_path = src_path,
         dest_rel_path = dest_path,
-        conversion = cryption.Conversion(type = ACTION_CRYPTION_TYPES[action_type], passphrase = passphrase),
+        conversion = get_conversion(ACTION_CRYPTION_TYPES[action_type], passphrases),
         show_progress = show_progress,
         flags = flags)
 
@@ -427,7 +432,7 @@ def execute_sync_actions(
     actions,
     primary_backend,
     secondary_backend,
-    passphrase = None,
+    passphrases = None,
     show_progress = False,
     flags = runoptions.CallFlags()):
 
@@ -439,7 +444,7 @@ def execute_sync_actions(
         if action_type != config.SyncActionType.RECYCLE and action_type not in ACTION_CRYPTION_TYPES:
             continue
         if execute_sync_action(
-            action, primary_backend, secondary_backend, passphrase, show_progress, flags):
+            action, primary_backend, secondary_backend, passphrases, show_progress, flags):
             success_count += 1
         else:
             fail_count += 1
@@ -465,7 +470,7 @@ def group_actions_by_cryption(actions):
 
 # Run each cryption type's transfer actions as one batched transfer onto the secondary,
 # returning the paths that succeeded and those that failed
-def execute_batched_transfers(actions, primary_backend, secondary_backend, passphrase, show_progress, flags):
+def execute_batched_transfers(actions, primary_backend, secondary_backend, passphrases, show_progress, flags):
     succeeded_paths = []
     failed_paths = []
     for cryption_type, group in group_actions_by_cryption(actions).items():
@@ -474,7 +479,7 @@ def execute_batched_transfers(actions, primary_backend, secondary_backend, passp
         ok_paths, fail_paths = secondary_backend.sync_batch_from(
             src_backend = primary_backend,
             actions = group,
-            conversion = cryption.Conversion(type = cryption_type, passphrase = passphrase),
+            conversion = get_conversion(cryption_type, passphrases),
             show_progress = show_progress,
             flags = flags)
         succeeded_paths.extend(ok_paths)
@@ -486,11 +491,11 @@ def execute_sync_actions_batched(
     actions,
     primary_backend,
     secondary_backend,
-    passphrase = None,
+    passphrases = None,
     show_progress = False,
     flags = runoptions.CallFlags()):
     succeeded_paths, failed_paths = execute_batched_transfers(
-        actions, primary_backend, secondary_backend, passphrase, show_progress, flags)
+        actions, primary_backend, secondary_backend, passphrases, show_progress, flags)
 
     # Handle recycle actions individually (rare; additive backups skip these)
     for action in actions:
@@ -587,13 +592,11 @@ def approve_sync_actions(actions, sec_name, options = LockerSyncOptions(), flags
         logger.log_info("No actions approved for %s" % sec_name)
     return approved_actions
 
-# Get the passphrase a sync between lockers uses: the primary's to decrypt, the secondary's to encrypt, else none
-def get_sync_passphrase(primary_info, sec_info):
-    if primary_info.is_encrypted() and not sec_info.is_encrypted():
-        return primary_info.get_passphrase()
-    if not primary_info.is_encrypted() and sec_info.is_encrypted():
-        return sec_info.get_passphrase()
-    return None
+# The passphrases a sync between lockers uses, by cryption: the primary's to decrypt and the
+# secondary's to encrypt, as one sync may do both
+def get_sync_passphrases(primary_info, sec_info):
+    infos = {config.CryptionType.DECRYPT: primary_info, config.CryptionType.ENCRYPT: sec_info}
+    return {cryption_type: info.get_passphrase() for cryption_type, info in infos.items() if info.is_encrypted()}
 
 # What a sync changed on the secondary: hash map entries for the files it now stores as the
 # primary has them, and the paths to forget, being recycled files and renamed uploads, which
@@ -643,8 +646,8 @@ def plan_secondary_sync(primary, sec_info, secondary_hashes, options = LockerSyn
     actions = build_sync_actions(
         primary_hashes = primary_hashes,
         secondary_hashes = secondary_hashes,
-        primary_encrypted = primary_info.is_encrypted(),
-        secondary_encrypted = sec_info.is_encrypted(),
+        primary_encryption = primary_info.get_encryption(),
+        secondary_encryption = sec_info.get_encryption(),
         exclude_write_paths = sec_info.get_excluded_dirs() + primary_info.get_protected_dirs())
     if not actions:
         logger.log_info("No sync actions needed for %s" % sec_name)
@@ -666,7 +669,7 @@ def apply_secondary_sync(primary, sec_info, sec_backend, secondary_hashes, appro
         actions = approved_actions,
         primary_backend = primary_backend,
         secondary_backend = sec_backend,
-        passphrase = get_sync_passphrase(primary_info, sec_info),
+        passphrases = get_sync_passphrases(primary_info, sec_info),
         show_progress = True,
         flags = flags)
     if not success:

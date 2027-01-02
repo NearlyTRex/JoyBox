@@ -16,7 +16,7 @@ SECTION = serverinfo.SECTION
 ###########################################################
 
 def server():
-    return serverinfo.ServerInfo(1)
+    return serverinfo.ServerInfo("vm")
 
 
 class World:

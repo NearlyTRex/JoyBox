@@ -15,7 +15,7 @@ general_passphrase = op://Private/JoyBox/general_passphrase
 locker_passphrase  = op://Private/JoyBox/locker_passphrase
 
 [UserData.Share]
-locker_hetzner_config = op://Private/JoyBox/locker_hetzner_config
+locker_hetzner_auth_config = op://Private/JoyBox/locker_hetzner_auth_config
 ```
 
 Anything that does not start with `op://` is used exactly as written, so this can be adopted one
@@ -84,7 +84,7 @@ suits it better than a Password item, which has a password field you would leave
 ```text
 Vault:  Private
 Item:   JoyBox
-Fields: general_passphrase, locker_passphrase, locker_hetzner_config, ...
+Fields: general_passphrase, locker_passphrase, locker_hetzner_auth_config, ...
 ```
 
 Give each field the **Password** type rather than Text. A text field resolves the same, but it is
@@ -94,7 +94,7 @@ the item to check a label. Name the fields after the ini keys and avoid spaces.
 A field inside a **named section** carries the section in its reference:
 
 ```text
-op://Private/JoyBox/Lockers/locker_hetzner_config
+op://Private/JoyBox/Lockers/locker_hetzner_auth_config
 ```
 
 Fields outside one skip that segment. Grouping is worth it for a long note, but renaming a
@@ -128,11 +128,10 @@ the same name in the section it is filed under:
 op://Personal/JoyBox/UserData.Kanboard/kanboard_admin_pass
 ```
 
-These secrets are optional and start out empty. Use a reference if you fill one in:
+This secret is optional and starts out empty. Use a reference if you fill it in:
 
 | Section | Fields |
 |---------|--------|
-| `UserData.Share` | `locker_*_passphrase`, `locker_*_token` |
 | `UserData.Autoinstall` | `autoinstall_password_hash` |
 
 ## Keeping a login in one place
@@ -160,7 +159,11 @@ shares the server's Storage Box login:
 
 ```ini
 [UserData.Share]
-locker_hetzner_config = {"host": "op://Personal/JoyBox/UserData.Servers/server_0_storage_host", "user": "op://Personal/JoyBox/UserData.Servers/server_0_storage_user", "pass": "op://Personal/JoyBox/UserData.Servers/server_0_storage_pass"}
+locker_hetzner_auth_config = jsonencode({
+    "host": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host",
+    "user": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user",
+    "pass": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass"
+    })
 ```
 
 ## How long an approval lasts

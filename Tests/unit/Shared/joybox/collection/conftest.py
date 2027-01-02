@@ -21,6 +21,7 @@ from joybox.collection import heroic
 from joybox.heroic import app
 from joybox.heroic import library
 from joybox.heroic import proton
+from locker_helpers import set_locker
 
 
 # Stands in for the recorder of the screen: what it was told, and whether it is recording
@@ -88,7 +89,7 @@ def zip_archiver(monkeypatch):
 def home(tmp_path, heroic_dir, monkeypatch, isolated_settings, zip_archiver):
     for field, folder in (("cache_dir", "Cache"), ("game_metadata_dir", "Metadata")):
         isolated_settings.set_value("UserData.Dirs", field, str(tmp_path / folder))
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path / "Locker"))
+    set_locker(isolated_settings, "local", mount = {"local_path": str(tmp_path / "Locker")})
     monkeypatch.setattr(app, "is_open", lambda: False)
     write_proton_setup(heroic_dir)
     return tmp_path

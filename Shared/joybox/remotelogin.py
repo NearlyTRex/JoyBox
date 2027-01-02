@@ -43,7 +43,7 @@ def try_login(remote_name):
         return True
     if REFUSED_MARKER in output:
         logger.log_error(
-            "%s refused the login; check the user and password in locker_%s_config before trying again, "
+            "%s refused the login; check the user and password in locker_%s_auth_config before trying again, "
             "since repeated wrong logins get this address blocked" % (
                 remote_name, str(rcloneremotes.find_remote_locker_type(remote_name)).lower()))
     else:

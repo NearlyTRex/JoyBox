@@ -7,10 +7,10 @@ import dataclasses
 import posixpath
 
 # Local imports
-from joybox import cryption
 from joybox import fileops
 from joybox import lockerbackend
 from joybox import lockerinfo
+from joybox import lockerrename
 from joybox import lockersync
 from joybox import logger
 from joybox import paths
@@ -35,11 +35,6 @@ class PathChange:
     def get_dest_path(self):
         return None if self.dest_folder is None else posixpath.join(self.dest_folder, posixpath.basename(self.path))
 
-# The names a file may be stored under in a locker: encrypted ones first on an encrypted locker,
-# which can still hold files from before it was encrypted
-def get_stored_names(locker_info, rel_path):
-    return [cryption.generate_encrypted_path(rel_path), rel_path] if locker_info.is_encrypted() else [rel_path]
-
 ###########################################################
 # Lockers in a folder
 ###########################################################
@@ -47,7 +42,7 @@ def get_stored_names(locker_info, rel_path):
 # Make one change in a locker on disk; one that has nothing at the path is left as it is
 def change_local_path(backend, change, flags = runoptions.CallFlags()):
     root = backend.get_root_path()
-    for stored_path in [change.path] if change.is_folder() else get_stored_names(backend.locker_info, change.path):
+    for stored_path in [change.path] if change.is_folder() else lockerbackend.get_stored_names(backend.locker_info, change.path):
         src = paths.join_paths(root, stored_path)
         if not paths.does_path_exist(src):
             continue
@@ -75,7 +70,7 @@ def group_remote_moves(locker_info, changes):
     for change in changes:
         base = "" if change.dest_folder is None else posixpath.dirname(change.path)
         for file in change.files:
-            groups[(base, change.dest_folder)] += [name[len(base):].lstrip("/") for name in get_stored_names(locker_info, file)]
+            groups[(base, change.dest_folder)] += [name[len(base):].lstrip("/") for name in lockerbackend.get_stored_names(locker_info, file)]
     return dict(groups)
 
 # Move the listed files of a remote folder to another, or to the recycle bin. Names that are not
@@ -118,9 +113,15 @@ def get_renames(changes):
     return [(change.path, change.get_dest_path()) for change in changes]
 
 # Make the changes in each locker, and in its saved hash maps so the next sync does not take
-# the old paths for missing files; the lockers where something failed
+# the old paths for missing files; the lockers where something failed. Nothing is changed when a
+# locker stores a path and its new place differently
 def change_locker_paths(changes, locker_types, flags = runoptions.CallFlags()):
-    failed = []
+    moves = [(path, new_path) for path, new_path in get_renames(changes) if new_path is not None]
+    failed = [
+        locker_type for locker_type in locker_types
+        if not all(lockerrename.can_move_in_locker(locker_type, path, new_path) for path, new_path in moves)]
+    if failed:
+        return failed
     for locker_type in locker_types:
         logger.log_info("Changing %d paths in locker %s" % (len(changes), locker_type))
         backend = lockerbackend.get_backend_for_locker(lockerinfo.LockerInfo(locker_type))

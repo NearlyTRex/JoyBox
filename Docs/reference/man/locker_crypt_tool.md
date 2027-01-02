@@ -80,7 +80,7 @@ locker_crypt_tool -l External --path Documents/taxes.pdf -d
 - The recycle bin and any snapshots still hold the old copies. After encrypting something private,
   delete them there too.
 - The locker's reserved folders can't be swapped: its recycle bin, snapshots and `.ssh`, which holds
-  the keys that log in to a Storage Box, and, on an encrypted locker, `Public` and `Backups`.
+  the keys that log in to a Storage Box, and, on a remote locker, `Backups`.
 - It uses the locker's own passphrase, or `locker_passphrase` when it has none.
 - Batches are staged under `cache_dir`, which needs about three times a batch, or the largest file,
   free.

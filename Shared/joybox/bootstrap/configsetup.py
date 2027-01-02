@@ -13,6 +13,7 @@ import time
 # Local imports
 from joybox import default_settings
 from joybox import fileops
+from joybox import inifile
 from joybox import logger
 from joybox import prompts
 from joybox import serialization
@@ -29,13 +30,13 @@ def read_config_values(path):
     text = serialization.read_text_file(path)
     if text is None:
         return None
-    parser = configparser.ConfigParser(interpolation = None)
+    parser = inifile.IniParser()
     try:
         parser.read_string(text)
     except configparser.Error as e:
         logger.log_error(f"Unable to parse '{path}': {e}")
         return None
-    return {section: dict(parser[section]) for section in parser.sections()}
+    return parser.get_raw_values()
 
 # Get a value from what has been read, falling back to the default
 def get_config_value(values, section, key):

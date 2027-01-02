@@ -570,17 +570,3 @@ setup_local_storage() {
     echo "Local storage ready:"
     find "$mount_path" -maxdepth 2 | sed 's/^/  /'
 }
-
-# Stands in for the sub-account's mount, which holds only the file UI's files
-setup_local_files() {
-    local username="$1"
-    local mount_path="${2:-/mnt/public}"
-
-    echo "Creating local files directory at $mount_path..."
-    mkdir -p "$mount_path"
-    chown "$username":"$username" "$mount_path"
-
-    # The sshfs mount this stands in for lets any local user write, and FileBrowser's
-    # container needs it to: userns-remap gives it a uid of its own
-    chmod 777 "$mount_path"
-}

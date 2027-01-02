@@ -1,5 +1,5 @@
 # Local imports
-from joybox import config, lockerbackend
+from joybox import config, lockerbackend, lockerinfo
 
 
 ###########################################################
@@ -122,6 +122,9 @@ class BackendLockerInfo:
     def is_encrypted(self):
         return False
 
+    def is_path_encrypted(self, rel_path):
+        return False
+
 
 class FakeLocalLocker(RecordingMixin, lockerbackend.LocalBackend):
 
@@ -155,11 +158,14 @@ class FakeLockerInfo:
     def is_encrypted(self):
         return self.encrypted
 
+    def get_encryption(self):
+        return lockerinfo.EncryptionRules("", {"encrypted": self.encrypted})
+
     def get_passphrase(self):
         return self.passphrase
 
     def get_protected_dirs(self):
-        return ["/Public/**", "/Backups/**", "/.zfs/**", "/.ssh/**"] if self.encrypted else []
+        return ["/Backups/**", "/.zfs/**", "/.ssh/**"] if self.encrypted else []
 
     def get_excluded_dirs(self):
         return self.excluded_dirs + self.get_protected_dirs()

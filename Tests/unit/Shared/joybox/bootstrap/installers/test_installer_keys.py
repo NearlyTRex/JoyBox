@@ -22,7 +22,7 @@ def ssh_path():
 
 @pytest.fixture
 def keyring(isolated_settings):
-    isolated_settings.set_value("UserData.Servers", "server_1_key_filepath", ssh_path())
+    isolated_settings.set_value("UserData.Servers", "server_vm_key_filepath", ssh_path())
     return isolated_settings
 
 
@@ -72,7 +72,7 @@ def test_existing_keys_are_never_overwritten(keyring):
 
 
 def test_a_key_without_a_path_is_skipped(keyring):
-    keyring.set_value("UserData.Servers", "server_1_key_filepath", "")
+    keyring.set_value("UserData.Servers", "server_vm_key_filepath", "")
     keys, connection = make()
 
     assert keys.install()

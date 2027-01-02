@@ -4,6 +4,7 @@ import pytest
 # Local imports
 from joybox import config, environment
 from environment_helpers import LOCKER_ROOT
+from locker_helpers import set_locker
 
 
 ###########################################################
@@ -70,14 +71,14 @@ def test_the_supercategory_directories_are_distinct(locker):
 
 def test_derived_paths_are_normalized(locker, isolated_settings):
     # join_paths normalizes, so a trailing separator must not produce a double.
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", LOCKER_ROOT + "/")
+    set_locker(isolated_settings, "local", mount = {"local_path": LOCKER_ROOT + "/"})
 
     assert "//" not in environment.get_locker_gaming_roms_root_dir()
 
 
 def test_changing_the_root_moves_everything(locker, isolated_settings):
     before = environment.get_locker_gaming_roms_root_dir()
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", "/somewhere/else")
+    set_locker(isolated_settings, "local", mount = {"local_path": "/somewhere/else"})
     after = environment.get_locker_gaming_roms_root_dir()
 
     assert before != after
@@ -86,7 +87,7 @@ def test_changing_the_root_moves_everything(locker, isolated_settings):
 
 def test_an_environment_variable_in_the_root_is_expanded(locker, isolated_settings, monkeypatch):
     monkeypatch.setenv("JOYBOX_TEST_LOCKER", "/expanded/locker")
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", "$JOYBOX_TEST_LOCKER")
+    set_locker(isolated_settings, "local", mount = {"local_path": "$JOYBOX_TEST_LOCKER"})
 
     assert environment.get_locker_root_dir().startswith("/expanded/locker")
 

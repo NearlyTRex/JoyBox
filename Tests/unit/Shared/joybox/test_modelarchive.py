@@ -12,6 +12,7 @@ from joybox import runoptions
 from joybox import serialization
 from joybox.modelarchive import ModelSelection
 from joybox.modelcatalog import ModelFile, ModelPlan
+from locker_helpers import set_locker
 
 LOCAL = config.LockerType.LOCAL
 EXTERNAL = config.LockerType.EXTERNAL
@@ -70,7 +71,7 @@ def site(tmp_path, monkeypatch, isolated_settings):
     built = Site(tmp_path)
     for locker_type, root in built.lockers.items():
         root.mkdir()
-        isolated_settings.set_value("UserData.Share", "locker_%s_mount_path" % str(locker_type).lower(), str(root))
+        set_locker(isolated_settings, str(locker_type).lower(), mount = {"local_path": str(root)})
     isolated_settings.set_value("UserData.Dirs", "cache_dir", str(built.cache))
     monkeypatch.setattr(modelarchive.network, "download_url", built.download)
     monkeypatch.setattr(modelarchive.locker, "get_configured_lockers", lambda: [LOCAL, EXTERNAL])

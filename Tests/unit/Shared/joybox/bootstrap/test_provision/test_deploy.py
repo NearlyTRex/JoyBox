@@ -40,7 +40,7 @@ def deploy_env(entry, monkeypatch):
 def test_deploy_sets_up_the_remote_environment(deploy_env):
     assert build(World({})).run_deploy() is True
     assert deploy_env.requests[0]["environment_type"] == provision.constants.EnvironmentType.REMOTE_UBUNTU
-    assert deploy_env.requests[0]["server_index"] == 1
+    assert deploy_env.requests[0]["server_name"] == "vm"
     assert deploy_env.components is None
     assert deploy_env.events == ["setup", "disconnect"]
 

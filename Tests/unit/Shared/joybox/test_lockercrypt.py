@@ -51,7 +51,7 @@ def swap(rel_path, swap_type = None, locker_type = HETZNER, **flags):
 # Planning
 ###########################################################
 
-@pytest.mark.parametrize("rel_path", ["", "../x", "Public", "Backups/a.age", ".zfs/snapshot", ".recycle_bin/a", ".locker_hashes.db", ".locker_hashes.db.enc",
+@pytest.mark.parametrize("rel_path", ["", "../x", "Backups", "Backups/a.age", ".zfs/snapshot", ".recycle_bin/a", ".locker_hashes.db", ".locker_hashes.db.enc",
     ".ssh", ".ssh/authorized_keys"])
 def test_the_root_and_what_is_not_locker_files_cannot_be_swapped(box, caplog, rel_path):
     assert plan(rel_path, ENCRYPT) is None
@@ -218,7 +218,7 @@ def test_a_pretend_run_only_lists(box, caplog):
 
 
 def test_without_a_passphrase_nothing_is_touched(box, isolated_settings, caplog):
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_passphrase", "")
+    isolated_settings.set_value("UserData.Protection", "locker_passphrase", "")
 
     assert swap(KEYS) is False
     assert "No passphrase" in caplog.text

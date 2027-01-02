@@ -577,12 +577,3 @@ def test_local_storage_is_seeded_with_placeholder_media_once(shell_sandbox):
 
     assert len(shell_sandbox.calls("ffmpeg")) == 1
     assert shell_sandbox.read("/mnt/media/Music/Audiobook/placeholder.mp3") == "audio\n"
-
-
-def test_local_files_get_a_directory_of_their_own(shell_sandbox):
-    result = run(shell_sandbox, "setup_local_files deploy")
-
-    assert result.returncode == 0
-    assert os.listdir(shell_sandbox.host_path("/mnt/public")) == []
-    assert shell_sandbox.ran("chown", "deploy:deploy", "/mnt/public")
-    assert mode(shell_sandbox, "/mnt/public") == 0o777

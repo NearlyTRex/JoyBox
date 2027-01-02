@@ -9,6 +9,7 @@ import re
 from joybox import config
 from joybox import commandbase
 from joybox import knownhosts
+from joybox import lockerinfo
 from joybox import logger
 from joybox import secretstore
 from joybox import serialization
@@ -132,7 +133,7 @@ def get_remote_locker_types():
 
 # The locker_<type>_<field> value from [UserData.Share] in the settings; None when unset
 def get_locker_setting(locker_type, field):
-    return settings.get_value("UserData.Share", "locker_%s_%s" % (locker_type.lower(), field), throw_exception = False)
+    return settings.get_value(lockerinfo.SECTION, lockerinfo.get_locker_field(locker_type, field), throw_exception = False)
 
 # Get the remote locker whose remote has this name; rclone names are not case sensitive
 def find_remote_locker_type(remote_name):
@@ -178,13 +179,12 @@ def get_remote_options(remote_name):
     options = {"type": config.RemoteType.to_lower_string(remote_type)}
     parsed_type = config.RemoteType.from_string(remote_type)
     options.update(TYPE_OPTIONS.get(parsed_type, {}) if parsed_type else {})
-    remote_config = get_locker_setting(locker_type, "config")
+    remote_config = settings.get_json_value(lockerinfo.SECTION, lockerinfo.get_locker_field(locker_type, "auth_config"))
     if remote_config:
-        parsed = serialization.parse_json_string(remote_config) if isinstance(remote_config, str) else remote_config
-        if not isinstance(parsed, dict):
+        if not isinstance(remote_config, dict):
             logger.log_error("Locker %s config must be a JSON object" % locker_type)
             return None
-        resolved = resolve_config_options(locker_type, parsed)
+        resolved = resolve_config_options(locker_type, remote_config)
         if resolved is None:
             return None
         options.update(resolved)

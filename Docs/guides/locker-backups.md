@@ -32,7 +32,7 @@ master_backup -r "Hetzner,External"
 | `--recycle_orphans` | off | Move remote files missing from source into `.recycle_bin` (turns additive backup into a mirror) |
 | `--skip_cache` | off | Rebuild hash maps fresh, ignoring the 24h cache |
 | `--no_rebuild_sidecars` | off | Skip recording the uploads in the remote hash sidecar |
-| `--no_encryption_check` | off | Skip looking for files still stored unencrypted |
+| `--no_encryption_check` | off | Skip checking how files are stored |
 
 Full breakdown: [`master_backup`](../reference/man/master_backup.md).
 
@@ -76,8 +76,8 @@ To move or recycle several files at once, or to find them first, ask the
 
 ## Encrypting what is already stored
 
-Marking a locker `encrypted` covers new uploads. Files that were there before stay as they are, and
-a sync takes them for up to date, so list and convert them:
+Changing a locker's `encryption_config` covers new uploads. Files that were there before stay as
+they are, and a sync takes them for up to date, so list and convert them:
 
 ```bash
 locker_list_tool -l Hetzner -u -r unencrypted.txt        # what is still stored unencrypted

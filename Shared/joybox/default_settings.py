@@ -1,4 +1,5 @@
 # Local imports
+from joybox import inifile
 from joybox import runoptions
 from joybox import secretstore
 from joybox import serialization
@@ -39,39 +40,39 @@ ini_defaults["UserData.Protection"]["locker_passphrase"] = get_secret_reference(
 ini_defaults["UserData.Protection"]["secret_cache_minutes"] = "480"
 
 # UserData.Share
+# Each locker is described by JSON, written with jsonencode(): where it is, what syncs leave out,
+# and which folders it stores encrypted. In encryption_config "encrypted" is for the whole locker,
+# and the deepest folder in either list decides; "passphrase" names a UserData.Protection one.
 ini_defaults["UserData.Share"] = {}
 ini_defaults["UserData.Share"]["primary_remote_locker"] = "Hetzner"
-if platform_info.is_windows_platform():
-    ini_defaults["UserData.Share"]["locker_local_mount_path"] = "%USERPROFILE%\\Locker"
-else:
-    ini_defaults["UserData.Share"]["locker_local_mount_path"] = "$HOME/Locker"
-ini_defaults["UserData.Share"]["locker_local_encrypted"] = "False"
-ini_defaults["UserData.Share"]["locker_local_excluded_dirs"] = ""
-ini_defaults["UserData.Share"]["locker_local_passphrase"] = ""
+for locker_name, windows_path, linux_path in [
+    ("local", "%USERPROFILE%\\Locker", "$HOME/Locker"),
+    ("external", "E:\\", "/media/$USER/Locker")]:
+    ini_defaults["UserData.Share"][f"locker_{locker_name}_mount_config"] = inifile.format_json_call({
+        "local_path": windows_path if platform_info.is_windows_platform() else linux_path})
+    ini_defaults["UserData.Share"][f"locker_{locker_name}_sync_config"] = inifile.format_json_call({
+        "excluded_dirs": []})
+    ini_defaults["UserData.Share"][f"locker_{locker_name}_encryption_config"] = inifile.format_json_call({
+        "encrypted": False, "passphrase": "locker"})
 ini_defaults["UserData.Share"]["locker_hetzner_type"] = "sftp"
 ini_defaults["UserData.Share"]["locker_hetzner_name"] = "Hetzner"
-ini_defaults["UserData.Share"]["locker_hetzner_remote_path"] = "/"
-ini_defaults["UserData.Share"]["locker_hetzner_mount_flags"] = "no_checksum,no_modtime"
-if platform_info.is_windows_platform():
-    ini_defaults["UserData.Share"]["locker_hetzner_mount_path"] = "%USERPROFILE%\\LockerHetzner"
-else:
-    ini_defaults["UserData.Share"]["locker_hetzner_mount_path"] = "$HOME/LockerHetzner"
-ini_defaults["UserData.Share"]["locker_hetzner_excluded_dirs"] = ""
-ini_defaults["UserData.Share"]["locker_hetzner_encrypted"] = "True"
-ini_defaults["UserData.Share"]["locker_hetzner_passphrase"] = ""
 # The Storage Box login the server uses too, so it is kept once
-ini_defaults["UserData.Share"]["locker_hetzner_config"] = serialization.format_json_string({
-    "host": get_secret_reference("UserData.Servers", "server_0_storage_host"),
-    "user": get_secret_reference("UserData.Servers", "server_0_storage_user"),
-    "pass": get_secret_reference("UserData.Servers", "server_0_storage_pass")})
-for share_type in ["external"]:
-    if platform_info.is_windows_platform():
-        ini_defaults["UserData.Share"][f"locker_{share_type}_mount_path"] = "E:\\"
-    else:
-        ini_defaults["UserData.Share"][f"locker_{share_type}_mount_path"] = "/media/$USER/Locker"
-    ini_defaults["UserData.Share"][f"locker_{share_type}_excluded_dirs"] = ""
-    ini_defaults["UserData.Share"][f"locker_{share_type}_encrypted"] = "False"
-    ini_defaults["UserData.Share"][f"locker_{share_type}_passphrase"] = ""
+ini_defaults["UserData.Share"]["locker_hetzner_auth_config"] = inifile.format_json_call({
+    "host": get_secret_reference("UserData.Servers", "server_hetzner_storage_host"),
+    "user": get_secret_reference("UserData.Servers", "server_hetzner_storage_user"),
+    "pass": get_secret_reference("UserData.Servers", "server_hetzner_storage_pass")})
+ini_defaults["UserData.Share"]["locker_hetzner_mount_config"] = inifile.format_json_call({
+    "local_path": "%USERPROFILE%\\LockerHetzner" if platform_info.is_windows_platform() else "$HOME/LockerHetzner",
+    "remote_path": "/",
+    "flags": ["no_checksum", "no_modtime"]})
+ini_defaults["UserData.Share"]["locker_hetzner_sync_config"] = inifile.format_json_call({
+    "excluded_dirs": []})
+# The music apps on the server play from Music, which they can't do encrypted
+ini_defaults["UserData.Share"]["locker_hetzner_encryption_config"] = inifile.format_json_call({
+    "encrypted": True,
+    "encrypted_dirs": [],
+    "unencrypted_dirs": ["Music"],
+    "passphrase": "locker"})
 
 # UserData.Cockpit
 ini_defaults["UserData.Cockpit"] = {}
@@ -98,7 +99,6 @@ ini_defaults["UserData.Navidrome"]["navidrome_admin_pass"] = get_secret_referenc
 ini_defaults["UserData.FileBrowser"] = {}
 ini_defaults["UserData.FileBrowser"]["filebrowser_port_http"] = "8082"
 ini_defaults["UserData.FileBrowser"]["filebrowser_port_tailnet"] = "8443"
-ini_defaults["UserData.FileBrowser"]["filebrowser_user_root"] = "/mnt/public"
 ini_defaults["UserData.FileBrowser"]["filebrowser_locker_root"] = "/mnt/storage"
 ini_defaults["UserData.FileBrowser"]["filebrowser_admin_user"] = get_secret_reference("UserData.FileBrowser", "filebrowser_admin_user")
 ini_defaults["UserData.FileBrowser"]["filebrowser_admin_pass"] = get_secret_reference("UserData.FileBrowser", "filebrowser_admin_pass")
@@ -187,36 +187,33 @@ ini_defaults["UserData.Oscar"]["oscar_pass"] = get_secret_reference("UserData.Os
 
 # UserData.Servers
 ini_defaults["UserData.Servers"] = {}
-# Server 0: the real host
-ini_defaults["UserData.Servers"]["server_0_host"] = get_secret_reference("UserData.Servers", "server_0_host")
-ini_defaults["UserData.Servers"]["server_0_port"] = get_secret_reference("UserData.Servers", "server_0_port")
-ini_defaults["UserData.Servers"]["server_0_user"] = get_secret_reference("UserData.Servers", "server_0_user")
-ini_defaults["UserData.Servers"]["server_0_pass"] = get_secret_reference("UserData.Servers", "server_0_pass")
-ini_defaults["UserData.Servers"]["server_0_key_filepath"] = ""
+# Each server is named in its fields, server_<name>_host and so on, and the commands take that
+# name. A name holds letters and digits only. This one is the real host
+ini_defaults["UserData.Servers"]["server_hetzner_host"] = get_secret_reference("UserData.Servers", "server_hetzner_host")
+ini_defaults["UserData.Servers"]["server_hetzner_port"] = get_secret_reference("UserData.Servers", "server_hetzner_port")
+ini_defaults["UserData.Servers"]["server_hetzner_user"] = get_secret_reference("UserData.Servers", "server_hetzner_user")
+ini_defaults["UserData.Servers"]["server_hetzner_pass"] = get_secret_reference("UserData.Servers", "server_hetzner_pass")
+ini_defaults["UserData.Servers"]["server_hetzner_key_filepath"] = ""
 # The SSH key itself, used before the file. The field holds a reference to the key's own
 # 1Password item: op://<vault>/<item id>/private key?ssh-format=openssh
-ini_defaults["UserData.Servers"]["server_0_key"] = get_secret_reference("UserData.Servers", "server_0_key")
+ini_defaults["UserData.Servers"]["server_hetzner_key"] = get_secret_reference("UserData.Servers", "server_hetzner_key")
 # Local test guest this entry points at (testvm's name, e.g. joybox-test); empty for a real host
-ini_defaults["UserData.Servers"]["server_0_vm"] = ""
-# Storage Box mounted at /mnt/storage; make these and the files fields empty to use local storage instead
-ini_defaults["UserData.Servers"]["server_0_storage_user"] = get_secret_reference("UserData.Servers", "server_0_storage_user")
-ini_defaults["UserData.Servers"]["server_0_storage_host"] = get_secret_reference("UserData.Servers", "server_0_storage_host")
-ini_defaults["UserData.Servers"]["server_0_storage_pass"] = get_secret_reference("UserData.Servers", "server_0_storage_pass")
-# Storage Box sub-account mounted at /mnt/public for FileBrowser, limited to its own folder
-ini_defaults["UserData.Servers"]["server_0_files_user"] = get_secret_reference("UserData.Servers", "server_0_files_user")
-ini_defaults["UserData.Servers"]["server_0_files_host"] = get_secret_reference("UserData.Servers", "server_0_files_host")
-ini_defaults["UserData.Servers"]["server_0_files_pass"] = get_secret_reference("UserData.Servers", "server_0_files_pass")
+ini_defaults["UserData.Servers"]["server_hetzner_vm"] = ""
+# Storage Box mounted at /mnt/storage; make these empty to use local storage instead
+ini_defaults["UserData.Servers"]["server_hetzner_storage_user"] = get_secret_reference("UserData.Servers", "server_hetzner_storage_user")
+ini_defaults["UserData.Servers"]["server_hetzner_storage_host"] = get_secret_reference("UserData.Servers", "server_hetzner_storage_host")
+ini_defaults["UserData.Servers"]["server_hetzner_storage_pass"] = get_secret_reference("UserData.Servers", "server_hetzner_storage_pass")
 # Auth key joining the server to the tailnet everything on it is served on
-ini_defaults["UserData.Servers"]["server_0_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "server_0_tailscale_auth_key")
-# Server 1: the local test guest, at the address reserved for its fixed MAC on libvirt's default network
-ini_defaults["UserData.Servers"]["server_1_host"] = "192.168.122.10"
-ini_defaults["UserData.Servers"]["server_1_port"] = "22"
-ini_defaults["UserData.Servers"]["server_1_user"] = get_secret_reference("UserData.Servers", "server_1_user")
-ini_defaults["UserData.Servers"]["server_1_pass"] = get_secret_reference("UserData.Servers", "server_1_pass")
-ini_defaults["UserData.Servers"]["server_1_key_filepath"] = ""
-ini_defaults["UserData.Servers"]["server_1_key"] = get_secret_reference("UserData.Servers", "server_1_key")
-ini_defaults["UserData.Servers"]["server_1_vm"] = "joybox-test"
-ini_defaults["UserData.Servers"]["server_1_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "server_1_tailscale_auth_key")
+ini_defaults["UserData.Servers"]["server_hetzner_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "server_hetzner_tailscale_auth_key")
+# The local test guest, at the address reserved for its fixed MAC on libvirt's default network
+ini_defaults["UserData.Servers"]["server_vm_host"] = "192.168.122.10"
+ini_defaults["UserData.Servers"]["server_vm_port"] = "22"
+ini_defaults["UserData.Servers"]["server_vm_user"] = get_secret_reference("UserData.Servers", "server_vm_user")
+ini_defaults["UserData.Servers"]["server_vm_pass"] = get_secret_reference("UserData.Servers", "server_vm_pass")
+ini_defaults["UserData.Servers"]["server_vm_key_filepath"] = ""
+ini_defaults["UserData.Servers"]["server_vm_key"] = get_secret_reference("UserData.Servers", "server_vm_key")
+ini_defaults["UserData.Servers"]["server_vm_vm"] = "joybox-test"
+ini_defaults["UserData.Servers"]["server_vm_tailscale_auth_key"] = get_secret_reference("UserData.Servers", "server_vm_tailscale_auth_key")
 
 # UserData.Scraping
 ini_defaults["UserData.Scraping"] = {}
@@ -235,7 +232,7 @@ ini_defaults["UserData.Autoinstall"]["autoinstall_username"] = get_secret_refere
 ini_defaults["UserData.Autoinstall"]["autoinstall_realname"] = get_secret_reference("UserData.Autoinstall", "autoinstall_realname")
 ini_defaults["UserData.Autoinstall"]["autoinstall_hostname"] = "ubuntu"
 ini_defaults["UserData.Autoinstall"]["autoinstall_password_hash"] = ""
-# The key the installed machine lets in and the LLM tools log in with, kept as server_0_key is
+# The key the installed machine lets in and the LLM tools log in with, kept as the server_hetzner_key above is
 ini_defaults["UserData.Autoinstall"]["autoinstall_ssh_key"] = get_secret_reference("UserData.Autoinstall", "autoinstall_ssh_key")
 ini_defaults["UserData.Autoinstall"]["autoinstall_ssh_host"] = get_secret_reference("UserData.Autoinstall", "autoinstall_ssh_host")
 ini_defaults["UserData.Autoinstall"]["autoinstall_locale"] = "en_US.UTF-8"

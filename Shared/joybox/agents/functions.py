@@ -51,8 +51,6 @@ FUNCTIONS = {
     "find_recycled": files.find_recycled,
     "put_back": files.put_back,
     "encrypt_folder": encryption.encrypt_folder,
-    "publish_files": encryption.publish_files,
-    "list_public": encryption.list_public,
 }
 
 # Functions describing exactly what a call would change, by the function they are for. They take
@@ -66,7 +64,6 @@ PREVIEWS = {
     "zip_items": files.preview_zip_items,
     "put_back": files.preview_put_back,
     "encrypt_folder": encryption.preview_encrypt_folder,
-    "publish_files": encryption.preview_publish_files,
 }
 
 # Call a registered function by name

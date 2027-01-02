@@ -266,14 +266,14 @@ def test_a_bad_rename_is_refused(context, words, name, message):
 
 @pytest.fixture
 def downloads(monkeypatch):
-    state = {"calls": [], "encrypted": True, "result": True}
+    state = {"calls": [], "stored": "{}.enc", "result": True}
 
     class Backend:
         def __init__(self, info):
             self.locker_info = info
 
-        def file_exists(self, path):
-            return state["encrypted"]
+        def find_stored_rel_path(self, path):
+            return state["stored"].format(path) if state["stored"] else None
 
         def sync_from(self, source, src, dest, conversion, flags):
             state["calls"].append((src, dest, conversion.type))
@@ -283,9 +283,9 @@ def downloads(monkeypatch):
     return state
 
 
-@pytest.mark.parametrize("encrypted, cryption_type", [(True, config.CryptionType.DECRYPT), (False, config.CryptionType.NONE)])
-def test_a_file_only_the_remote_has_is_brought_back(context, downloads, encrypted, cryption_type):
-    downloads["encrypted"] = encrypted
+@pytest.mark.parametrize("stored, cryption_type", [("{}.enc", config.CryptionType.DECRYPT), ("{}", config.CryptionType.NONE)])
+def test_a_file_only_the_remote_has_is_brought_back(context, downloads, stored, cryption_type):
+    downloads["stored"] = stored
     call(context, "list_missing_files")
 
     assert preview(context, "restore_files", items = "1")[0] == "Download to the local locker: 1 file, 50 B"
@@ -298,6 +298,15 @@ def test_only_the_missing_files_of_a_folder_are_brought_back(context, downloads)
     call(context, "show_folder")
 
     assert call(context, "restore_files", items = "1") == (False, "Brought back 0 of 1 files.")
+
+
+def test_a_file_the_remote_no_longer_has_is_not_brought_back(context, downloads, caplog):
+    downloads["stored"] = None
+    call(context, "list_missing_files")
+
+    assert call(context, "restore_files", items = "1") == (False, "Brought back 0 of 1 files.")
+    assert "'%s' is no longer stored in Hetzner" % REMOTE_ONLY in caplog.text
+    assert downloads["calls"] == []
 
 
 def test_files_already_here_or_too_many_are_refused(context, downloads, monkeypatch):

@@ -39,7 +39,7 @@ Read the release notes, then deploy the app from an up-to-date checkout:
 
 ```bash
 git pull
-python3 bootstrap.py -a setup -t remote_ubuntu -s 0 --components kanboard -f
+python3 bootstrap.py -a setup -t remote_ubuntu -s hetzner --components kanboard -f
 ```
 
 The nightly updates can leave the server ahead of your checkout. A deploy that would take an app

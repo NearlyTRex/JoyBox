@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import environment
+from locker_helpers import set_locker
 
 # Helpers beside this file are imported by name, so this directory has to be
 # importable; pytest only loads conftest itself. Appended rather than inserted:
@@ -40,7 +41,7 @@ def roots(monkeypatch):
 def locker(isolated_settings):
     from environment_helpers import LOCKER_ROOT
 
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", LOCKER_ROOT)
+    set_locker(isolated_settings, "local", mount = {"local_path": LOCKER_ROOT})
     isolated_settings.set_value("UserData.Dirs", "tools_dir", "/tmp/joybox-test-tools")
     isolated_settings.set_value("UserData.Dirs", "emulators_dir", "/tmp/joybox-test-emulators")
     return isolated_settings

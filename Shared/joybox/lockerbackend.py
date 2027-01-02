@@ -15,7 +15,6 @@ from joybox import fileops
 from joybox import filebulk
 from joybox import hashutil
 from joybox import cryption
-from joybox import lockerinfo
 from joybox import runoptions
 from joybox import sync
 from joybox import synclisting
@@ -23,6 +22,14 @@ from joybox import syncremotes
 from joybox import synctransfers
 from joybox import serialization
 from joybox import environment
+
+# The names a file may be stored under in a locker: the one its settings call for, then the other
+# one, which a file stored before they changed still has
+def get_stored_names(locker_info, rel_path):
+    if not locker_info.is_encrypted():
+        return [rel_path]
+    names = [rel_path, cryption.generate_encrypted_path(rel_path).replace("\\", "/")]
+    return names[::-1] if locker_info.is_path_encrypted(rel_path) else names
 
 ###########################################################
 # Abstract Base Class
@@ -401,23 +408,24 @@ class RemoteBackend(LockerBackend):
     def get_root_path(self):
         return sync.get_remote_connection_path(self.remote)
 
-    # The relative path a file is stored under: its encrypted name on an encrypted locker
+    # The relative path a file is to be stored under: its encrypted name where the locker encrypts
     def get_stored_rel_path(self, rel_path):
-        if not self.locker_info.is_encrypted():
-            return rel_path
-        dir_rel = paths.get_filename_directory(rel_path)
-        enc_name = cryption.generate_encrypted_filename(paths.get_filename_file(rel_path))
-        return (paths.join_paths(dir_rel, enc_name) if dir_rel else enc_name).replace("\\", "/")
+        return get_stored_names(self.locker_info, rel_path)[0]
 
-    # Whether files may be stored as they are at these paths: on an encrypted locker only encrypted
-    # ones may, except in its Public folder; logs the first that may not
+    # The relative path a file is stored under now, which is the other name when the settings
+    # have changed since it was stored; None when it is not stored
+    def find_stored_rel_path(self, rel_path):
+        for stored_rel_path in get_stored_names(self.locker_info, rel_path):
+            if self._is_file_stored(stored_rel_path):
+                return stored_rel_path
+        return None
+
+    # Whether files may be stored as they are at these paths: only encrypted ones may where the
+    # locker encrypts; logs the first that may not
     def is_storable_as_is(self, rel_paths):
-        if not self.locker_info.is_encrypted():
-            return True
         for rel_path in rel_paths:
-            normalized = posixpath.normpath(rel_path.replace("\\", "/")).lstrip("/")
-            if not cryption.is_file_encrypted(normalized) and not normalized.startswith(lockerinfo.PUBLIC_FOLDER + "/"):
-                logger.log_error("'%s' is not encrypted, so it is not stored in locker %s outside %s" % (rel_path, self.remote.name, lockerinfo.PUBLIC_FOLDER))
+            if self.locker_info.is_path_encrypted(rel_path) and not cryption.is_file_encrypted(rel_path):
+                logger.log_error("'%s' is not encrypted, and locker %s stores that folder encrypted" % (rel_path, self.remote.name))
                 return False
         return True
 
@@ -536,6 +544,8 @@ class RemoteBackend(LockerBackend):
                 logger.log_info("Would upload: %s" % rel)
             return (succeeded + src_rels, failed)
         if self.upload_files_from_list(src_backend.get_root_path(), src_rels, show_progress = show_progress, flags = flags):
+            if self.locker_info.is_encrypted():
+                self.recycle_old_copies([cryption.generate_encrypted_path(rel) for rel in src_rels], flags = flags)
             return (succeeded + src_rels, failed)
         return (succeeded, failed + src_rels)
 
@@ -596,23 +606,23 @@ class RemoteBackend(LockerBackend):
                 update_sidecar = False,
                 options = sync.SyncOptions(show_progress = show_progress),
                 flags = flags):
-                self.recycle_plain_copies(staged, flags = flags)
+                self.recycle_old_copies(staged, flags = flags)
                 return staged, failed
             return [], failed + staged
 
-    # Recycle any unencrypted copies left under the real names of files just uploaded encrypted,
+    # Recycle any copies left under the other names of files just uploaded, real or encrypted,
     # which would otherwise stay beside them out of date
-    def recycle_plain_copies(self, rel_paths, flags = runoptions.CallFlags()):
+    def recycle_old_copies(self, rel_paths, flags = runoptions.CallFlags()):
         files_from_ok, files_from = fileops.create_temporary_file(suffix = ".txt")
         if not files_from_ok:
-            logger.log_warning("Unable to look for unencrypted copies on %s" % self.remote.name)
+            logger.log_warning("Unable to look for old copies on %s" % self.remote.name)
             return
         try:
             if not serialization.write_text_file(files_from, "\n".join(rel_paths)) or not sync.recycle_files_on_remote(
                 remote = self.remote,
                 files_from = files_from,
                 flags = flags.having(exit_on_failure = False)):
-                logger.log_warning("Unable to recycle unencrypted copies on %s" % self.remote.name)
+                logger.log_warning("Unable to recycle old copies on %s" % self.remote.name)
         finally:
             fileops.remove_file(files_from, flags = runoptions.CallFlags())
 
@@ -737,19 +747,23 @@ class RemoteBackend(LockerBackend):
             transfer_options = transfer_options,
             flags = flags)
 
-    # Whether a regular file is stored at the relative path on the remote, under its encrypted name on an encrypted locker
+    # Whether a regular file is stored at the relative path on the remote, under the name it is to have there
     def file_exists(self, rel_path):
+        return self._is_file_stored(self.get_stored_rel_path(rel_path))
+
+    # Whether a file is stored under exactly this path
+    def _is_file_stored(self, stored_rel_path):
         result = sync.run_remote_query(
-            remote = self.remote.join(self.get_stored_rel_path(rel_path)),
+            remote = self.remote.join(stored_rel_path),
             subcommand = ["lsjson", "--stat"])
         if result is None or result[1] != 0:
             return False
         entry = serialization.parse_json_or_none(result[0])
         return isinstance(entry, dict) and entry.get("IsDir") is False
 
-    # Whether a file or folder exists at the relative path on the remote; an encrypted locker's files are found by stored name
+    # Whether a file or folder exists at the relative path on the remote; encrypted files are found by stored name
     def path_exists(self, rel_path):
-        if self.locker_info.is_encrypted() and self.file_exists(rel_path):
+        if self.locker_info.is_path_encrypted(rel_path) and self.file_exists(rel_path):
             return True
         return sync.does_path_exist(remote = self.remote.join(rel_path))
 

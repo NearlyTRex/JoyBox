@@ -193,6 +193,10 @@ def parse_json_string(string, flags = runoptions.CallFlags()):
             runtime.quit_program()
         return {}
 
+# Parse a json string; raises ValueError saying where it stops being json
+def load_json_string(string):
+    return json.loads(string)
+
 # Parse a json string, or None when it is not json, for a caller that must tell
 # a failure from an empty object
 def parse_json_or_none(string):

@@ -39,11 +39,17 @@ def is_local_path(path):
 def is_remote_path(path):
     return not is_local_path(path)
 
+# What a locker's paths start with: where it is on this computer, or "/" for a remote locker
+# that has no place here
+def _get_path_root(locker_type):
+    locker_info = lockerinfo.LockerInfo(locker_type)
+    return locker_info.get_mount_path() or (None if locker_info.is_local_only() else "/")
+
 # Convert to relative path (strips locker root prefix)
 def convert_to_relative_path(path, locker_type = None):
     if locker_type is None:
         locker_type = config.LockerType.LOCAL
-    locker_root = environment.get_locker_root_dir(locker_type)
+    locker_root = _get_path_root(locker_type)
     return paths.rebase_file_path(
         path = path,
         old_base_path = locker_root,
@@ -55,7 +61,7 @@ def convert_to_local_path(path, source_locker_type = None):
         return path
     if source_locker_type is None:
         source_locker_type = get_default_remote_locker()
-    source_root = environment.get_locker_root_dir(source_locker_type)
+    source_root = _get_path_root(source_locker_type)
     local_root = environment.get_locker_root_dir(config.LockerType.LOCAL)
     return paths.rebase_file_path(
         path = path,
@@ -299,8 +305,8 @@ def copy_to_locker_encrypted(
     locker_info = lockerinfo.LockerInfo(locker_type)
     passphrase = get_upload_passphrase(locker_info, locker_type)
 
-    # Without one, just do a plain copy, except onto a locker that is meant to be encrypted
-    if not passphrase and locker_info.is_encrypted():
+    # Without one, just do a plain copy, except into a folder that is meant to be encrypted
+    if not passphrase and locker_info.is_path_encrypted(dest_rel_path):
         return False
     if not passphrase:
         return copy_to_locker(
@@ -375,18 +381,18 @@ def _get_lockers_to_upload(locker_type):
         return lockers_to_upload
     return [locker_type]
 
-# Whether a backup to a locker has to be encrypted first: when asked, or when the locker is
-# encrypted and the file is not already
-def _needs_encryption(src, locker, upload_encrypted):
+# Whether a backup to a locker has to be encrypted first: when asked, or when the locker
+# encrypts that folder and the file is not already
+def _needs_encryption(src, dest_rel_path, locker, upload_encrypted):
     if upload_encrypted:
         return True
-    return lockerinfo.LockerInfo(locker).is_encrypted() and not cryption.is_file_encrypted(src)
+    return lockerinfo.LockerInfo(locker).is_path_encrypted(dest_rel_path) and not cryption.is_file_encrypted(src)
 
 # Back up src to one locker, encrypted when asked or the locker is, logging the start and the outcome
 def _backup_to_locker(
     src, dest_rel_path, locker, upload_encrypted, transfer_options, flags):
     logger.log_info("Backing up to locker %s..." % locker)
-    if _needs_encryption(src, locker, upload_encrypted):
+    if _needs_encryption(src, dest_rel_path, locker, upload_encrypted):
         success = copy_to_locker_encrypted(
             src = src,
             dest_rel_path = dest_rel_path,
@@ -483,7 +489,7 @@ UNENCRYPTED_ACTIONS = [
 # Quit when an action would mix plain and encrypted files on an encrypted locker
 def _check_encryption_for_action(action, locker_type, locker_info):
     if action in UNENCRYPTED_ACTIONS and locker_info.is_encrypted():
-        logger.log_error("Action '%s' does not encrypt, and locker '%s' is encrypted; use master_backup or locker_sync_tool" % (
+        logger.log_error("Action '%s' does not encrypt, and locker '%s' stores files encrypted; use master_backup or locker_sync_tool" % (
             action, locker_type), quit_program = True)
 
 # Quit when an action needs the local locker path and it is unset or missing

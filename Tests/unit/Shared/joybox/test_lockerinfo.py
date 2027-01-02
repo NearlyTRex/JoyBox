@@ -3,21 +3,23 @@ import pytest
 
 # Local imports
 from joybox import config, lockerinfo
+from locker_helpers import set_locker
 
 
 ###########################################################
 # Locker info
 #
-# Every collection path is rooted at the locker mount, and is_encrypted
-# decides whether files are encrypted before they leave the machine.
+# Every collection path is rooted at the locker mount, and the encryption rules
+# decide whether files are encrypted before they leave the machine.
 ###########################################################
 
 LOCAL = config.LockerType.LOCAL
+HETZNER = config.LockerType.HETZNER
 
 
 @pytest.fixture
 def local_locker(isolated_settings):
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", "/locker")
+    set_locker(isolated_settings, "local", mount = {"local_path": "/locker"})
     return isolated_settings
 
 
@@ -27,11 +29,10 @@ def build(locker_type = LOCAL):
 
 @pytest.fixture
 def remote_locker(isolated_settings):
-    for key, value in {
-        "type": "s3", "name": "hetzner", "remote_path": "bucket/locker",
-        "config": "/rclone.conf", "token": "TOKEN_VALUE", "mount_flags": "--ro,--fast"}.items():
-        isolated_settings.set_value("UserData.Share", f"locker_hetzner_{key}", value)
-    return lockerinfo.LockerInfo(config.LockerType.HETZNER)
+    isolated_settings.set_value("UserData.Share", "locker_hetzner_type", "s3")
+    isolated_settings.set_value("UserData.Share", "locker_hetzner_name", "hetzner")
+    set_locker(isolated_settings, "hetzner", mount = {"remote_path": "bucket/locker", "flags": ["--ro", "--fast"]})
+    return lockerinfo.LockerInfo(HETZNER)
 
 
 ###########################################################
@@ -48,7 +49,6 @@ def test_a_local_locker_has_no_remote_details(local_locker):
     assert info.get_type() is None
     assert info.get_name() is None
     assert info.get_remote_path() is None
-    assert info.get_token() is None
 
 
 def test_a_local_locker_is_local_only(local_locker):
@@ -74,22 +74,23 @@ def test_the_root_path_prefers_the_mount_path(local_locker):
 
 def test_a_remote_locker_reads_its_details_from_settings(remote_locker):
     assert remote_locker.get_type() == "s3"
-    assert remote_locker.get_config() == "/rclone.conf"
     assert remote_locker.get_mount_flags() == ["--ro", "--fast"]
     assert remote_locker.is_local_only() is False
 
 
-@pytest.mark.parametrize("flags", [None, "", " , "])
-def test_a_remote_locker_without_mount_flags_has_none(remote_locker, isolated_settings, flags):
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_mount_flags", flags)
+def test_a_locker_without_a_mount_config_has_no_place(isolated_settings):
+    isolated_settings.set_value("UserData.Share", "locker_hetzner_mount_config", "")
+    info = lockerinfo.LockerInfo(HETZNER)
 
-    assert lockerinfo.LockerInfo(config.LockerType.HETZNER).get_mount_flags() == []
+    assert info.get_mount_path() is None
+    assert info.get_mount_flags() == []
 
 
-def test_a_remote_lockers_mount_flags_ignore_padding(remote_locker, isolated_settings):
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_mount_flags", " no_cache , read_only,")
+def test_the_mount_path_has_its_variables_expanded(isolated_settings, monkeypatch):
+    monkeypatch.setenv("JOYBOX_TEST_DRIVE", "/media/drive")
+    set_locker(isolated_settings, "external", mount = {"local_path": "$JOYBOX_TEST_DRIVE/Locker"})
 
-    assert lockerinfo.LockerInfo(config.LockerType.HETZNER).get_mount_flags() == ["no_cache", "read_only"]
+    assert build(config.LockerType.EXTERNAL).get_mount_path() == "/media/drive/Locker"
 
 
 def test_a_remote_locker_uses_the_remote_backend(remote_locker):
@@ -110,68 +111,96 @@ def test_the_locker_name_is_the_type(local_locker):
 # Encryption
 ###########################################################
 
-@pytest.mark.parametrize("value", ["True", "true", "TRUE", "yes", "on", "1"])
-def test_every_affirmative_marks_the_locker_encrypted(local_locker, value):
-    # Matching only "true" makes any other affirmative read as unencrypted,
-    # which fails open on an encryption flag.
-    local_locker.set_value("UserData.Share", "locker_local_encrypted", value)
-
-    assert build(LOCAL).is_encrypted() is True
+def rules(**values):
+    return lockerinfo.EncryptionRules("encryption", values)
 
 
-@pytest.mark.parametrize("value", ["False", "false", "no", "off", "0", ""])
-def test_every_negative_leaves_the_locker_unencrypted(local_locker, value):
-    local_locker.set_value("UserData.Share", "locker_local_encrypted", value)
+@pytest.mark.parametrize("path, encrypted", [
+    ("Photos/a.jpg", True), ("Music/song.mp3", False), ("Music", False), ("/Music/", False),
+    ("Music/Private/song.mp3", True), ("Musical/song.mp3", True), ("Photos/Music/a.jpg", True),
+    ("Music/../Photos/a.jpg", True), ("Music\\song.mp3", False), ("", True)])
+def test_the_deepest_folder_named_decides(path, encrypted):
+    chosen = rules(encrypted = True, encrypted_dirs = ["Music/Private"], unencrypted_dirs = ["/Music/"])
 
-    assert build(LOCAL).is_encrypted() is False
-
-
-def test_an_unparseable_flag_is_not_encrypted(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_encrypted", "nonsense")
-
-    assert build(LOCAL).is_encrypted() is False
+    assert chosen.is_path_encrypted(path) is encrypted
 
 
-def test_encryption_defaults_to_off(local_locker):
-    assert build(LOCAL).is_encrypted() is False
+@pytest.mark.parametrize("values, expected", [
+    ({}, False), ({"encrypted": True}, True), ({"encrypted_dirs": ["Tax"]}, True),
+    ({"unencrypted_dirs": ["Music"]}, False)])
+def test_a_locker_is_encrypted_when_any_of_it_is(local_locker, values, expected):
+    set_locker(local_locker, "local", encryption = values)
+
+    assert build().is_encrypted() is expected
+
+
+def test_the_locker_answers_for_a_path(local_locker):
+    set_locker(local_locker, "local", encryption = {"encrypted_dirs": ["Tax"]})
+
+    assert build().is_path_encrypted("Tax/2026.pdf") is True
+    assert build().is_path_encrypted("Music/a.mp3") is False
+
+
+def test_the_shipped_defaults_encrypt_all_of_hetzner_but_the_music_it_plays(isolated_settings):
+    info = build(HETZNER)
+
+    assert info.is_path_encrypted("Documents/tax.pdf") is True
+    assert info.is_path_encrypted("Music/song.mp3") is False
+    assert build(LOCAL).is_encrypted() is build(config.LockerType.EXTERNAL).is_encrypted() is False
+
+
+@pytest.mark.parametrize("src, dest, same", [
+    ("Photos", "Pictures", True), ("Photos/a.jpg", "Music/a.jpg", False), ("Music", "Songs", False),
+    ("Songs", "Archive", False), ("Songs/Live", "Archive/Live", True), ("Music/a", "Music/b", True)])
+def test_a_move_keeps_files_stored_right_only_between_like_folders(src, dest, same):
+    chosen = rules(encrypted = True, unencrypted_dirs = ["Music", "Songs/Demos"])
+
+    assert chosen.is_same_after_move(src, dest) is same
+
+
+@pytest.mark.parametrize("config_name, values, message", [
+    ("encryption", {"encryted": True}, "unknown key 'encryted'"),
+    ("encryption", {"encrypted": "yes"}, "'encrypted' that is not a bool"),
+    ("encryption", {"unencrypted_dirs": "Music"}, "not a list of text"),
+    ("encryption", {"unencrypted_dirs": [1]}, "not a list of text"),
+    ("encryption", ["Music"], "must be a JSON object"),
+    ("encryption", {"unencrypted_dirs": [""]}, "not a folder in the locker"),
+    ("encryption", {"unencrypted_dirs": ["../Music"]}, "not a folder in the locker"),
+    ("encryption", {"encrypted_dirs": ["Music"], "unencrypted_dirs": ["Music/"]}, "both encrypted and unencrypted"),
+    ("mount", {"path": "/locker"}, "unknown key 'path'"),
+])
+def test_settings_that_cannot_be_used_are_refused(local_locker, config_name, values, message):
+    # Read as unset, they could store files unencrypted
+    set_locker(local_locker, "local", **{config_name: values})
+
+    with pytest.raises(RuntimeError, match = message):
+        build()
+
+
+def test_settings_that_are_not_json_are_refused(local_locker):
+    local_locker.set_value("UserData.Share", "locker_local_encryption_config", '{"encrypted": tru}')
+
+    with pytest.raises(RuntimeError, match = "not JSON"):
+        build()
 
 
 ###########################################################
 # Excluded directories
 ###########################################################
 
-def test_excluded_directories_are_split(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_excluded_dirs", "one,two,three")
+def test_excluded_folders_become_patterns_and_patterns_stay(local_locker):
+    set_locker(local_locker, "local", sync = {"excluded_dirs": [" Gaming/ROMs/ ", "*.tmp", " "]})
 
-    assert build(LOCAL).get_excluded_dirs() == ["one", "two", "three"]
-
-
-def test_excluded_directories_are_trimmed(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_excluded_dirs", " one , two ")
-
-    assert build(LOCAL).get_excluded_dirs() == ["one", "two"]
+    assert build(LOCAL).get_excluded_dirs() == ["/Gaming/ROMs/**", "*.tmp"]
 
 
-def test_empty_entries_are_dropped(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_excluded_dirs", "one,,two,")
+def test_a_remote_locker_always_protects_what_is_not_locker_files(remote_locker, isolated_settings):
+    set_locker(isolated_settings, "hetzner", sync = {"excluded_dirs": ["one"]})
 
-    assert build(LOCAL).get_excluded_dirs() == ["one", "two"]
-
-
-def test_no_excluded_directories_gives_an_empty_list(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_excluded_dirs", "")
-
-    assert build(LOCAL).get_excluded_dirs() == []
+    assert build(HETZNER).get_excluded_dirs() == ["/one/**", "/Backups/**", "/.zfs/**", "/.ssh/**"]
 
 
-def test_an_encrypted_locker_always_protects_what_is_not_locker_files(remote_locker, isolated_settings):
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_encrypted", "True")
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_excluded_dirs", "one")
-
-    assert build(config.LockerType.HETZNER).get_excluded_dirs() == ["one", "/Public/**", "/Backups/**", "/.zfs/**", "/.ssh/**"]
-
-
-def test_a_plain_locker_has_nothing_protected(local_locker):
+def test_a_local_locker_has_nothing_protected(local_locker):
     assert build(LOCAL).get_protected_dirs() == []
 
 
@@ -179,24 +208,13 @@ def test_a_plain_locker_has_nothing_protected(local_locker):
 # Passphrase
 ###########################################################
 
-def test_a_locker_passphrase_is_used(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_passphrase", "specific")
-
-    assert build(LOCAL).get_passphrase() == "specific"
-
-
-def test_the_shared_passphrase_is_the_fallback(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_passphrase", "")
+def test_the_locker_passphrase_is_used_unless_another_is_named(local_locker):
     local_locker.set_value("UserData.Protection", "locker_passphrase", "shared")
-
+    local_locker.set_value("UserData.Protection", "general_passphrase", "general")
     assert build(LOCAL).get_passphrase() == "shared"
 
-
-def test_a_specific_passphrase_wins_over_the_shared_one(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_passphrase", "specific")
-    local_locker.set_value("UserData.Protection", "locker_passphrase", "shared")
-
-    assert build(LOCAL).get_passphrase() == "specific"
+    set_locker(local_locker, "local", encryption = {"passphrase": "general"})
+    assert build(LOCAL).get_passphrase() == "general"
 
 
 ###########################################################

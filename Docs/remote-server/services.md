@@ -8,7 +8,7 @@ Setting a server up from scratch is in [Remote Server Setup](../setup/remote-ser
 Install or reinstall particular services with `--components`:
 
 ```bash
-python3 bootstrap.py -a setup -t remote_ubuntu -s 0 --components cockpit navidrome
+python3 bootstrap.py -a setup -t remote_ubuntu -s hetzner --components cockpit navidrome
 ```
 
 ## Where they are
@@ -63,7 +63,7 @@ anyone could claim. Passwords can be `op://` references (see
 
 | Component | Settings | Behaviour |
 |-----------|----------|-----------|
-| `cockpit` | `server_N_user`, `server_N_pass` | Cockpit signs in with the server's own account |
+| `cockpit` | `server_<name>_user`, `server_<name>_pass` | Cockpit signs in with the server's own account |
 | `filebrowser` | `filebrowser_admin_user`, `filebrowser_admin_pass`, `filebrowser_totp_encryption_key` | Synced on every start; the password needs 12 or more characters. Every account must set up an authenticator code at first login. Add other people in the app's user management |
 | `kanboard` | `kanboard_admin_user`, `kanboard_admin_pass` | Required. Synced on every deploy; the stock `admin`/`admin` account is renamed to the configured user |
 | `navidrome` | `navidrome_admin_user`, `navidrome_admin_pass` | Created on the first deploy only; manage it in the app afterwards |
@@ -241,7 +241,7 @@ is taken from the live file.
 See [Backup and Restore](backup-restore.md). In short:
 
 ```bash
-python3 bootstrap.py -a backup -t remote_ubuntu -s 0
+python3 bootstrap.py -a backup -t remote_ubuntu -s hetzner
 ```
 
 Teardown keeps your data by default — volumes survive and the app directory is renamed rather

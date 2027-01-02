@@ -34,9 +34,6 @@ from joybox.connection import ConnectionSSH, get_public_key_line, SshLogin
 # Stages, in the order they run
 STAGES = ["vm", "login", "day0", "deploy", "sshd", "verify"]
 
-# Where the Storage Box sub-account's folder is mounted
-FILES_MOUNT_PATH = "/mnt/public"
-
 # Snapshots taken on a test guest
 SNAPSHOT_FRESH = "provision-fresh"
 SNAPSHOT_PRE_SSHD = "pre-sshd"
@@ -86,46 +83,34 @@ def build_day0_commands(server, scripts_dir, secret_paths = None):
             "--password-file", secret_paths.get("storage", "")]))
     else:
         commands.append(("storage", [script("init_localstorage.sh"), "--user", user]))
-    if server.has_files_account():
-        commands.append(("files", [
-            script("init_storagebox.sh"), "--user", user,
-            "--storage-user", server.get_files_user(),
-            "--storage-host", server.get_files_host(),
-            "--mount-path", FILES_MOUNT_PATH,
-            "--password-file", secret_paths.get("files", "")]))
     commands.append(("tailscale", [
         script("init_tailscale.sh"),
         "--hostname", server.get_tailnet_hostname(),
         "--auth-key-file", secret_paths.get("tailscale", "")]))
     return commands
 
-# What the day-0 scripts need: a password for each Storage Box login, the key that joins
-# the tailnet every service is reached on, and the file UI's sub-account beside a Storage Box
-def _get_missing_day0_settings(server, prefix, components):
+# What the day-0 scripts need: the Storage Box login, and the key that joins the tailnet every
+# service is reached on
+def _get_missing_day0_settings(server, prefix):
     missing = []
     for field, is_used, value in [
         ("tailscale_auth_key", True, server.get_tailscale_auth_key()),
-        ("storage_pass", server.has_storage_box(), server.get_storage_password()),
-        ("files_pass", server.has_files_account(), server.get_files_password())]:
+        ("storage_pass", server.has_storage_box(), server.get_storage_password())]:
         if is_used and not value:
             missing.append("%s_%s" % (prefix, field))
     missing += server.get_unread_storage_fields()
-    if server.has_storage_box() and (not components or "filebrowser" in components):
-        for field, value in [("user", server.get_files_user()), ("host", server.get_files_host())]:
-            if not value:
-                missing.append("%s_files_%s" % (prefix, field))
     return sorted(set(missing), key = missing.index)
 
-# Find what an entry is missing before anything touches the target; no components means all
-def get_missing_settings(server, stages, components = None):
-    prefix = "server_%s" % server.get_index()
+# Find what an entry is missing before anything touches the target
+def get_missing_settings(server, stages):
+    prefix = "server_%s" % server.get_server_name()
     missing = []
     for field, value in [("host", server.get_host()), ("user", server.get_user()),
                          ("key", server.get_key_name())]:
         if not value:
             missing.append("%s_%s" % (prefix, field))
     if "day0" in stages:
-        missing += _get_missing_day0_settings(server, prefix, components)
+        missing += _get_missing_day0_settings(server, prefix)
     return missing
 
 ###########################################################
@@ -416,9 +401,8 @@ class Provisioner:
                 if not self._run_day0_steps(connection, remote_dir, secret_paths):
                     return False
             finally:
-                account_secrets = [secret_paths[name] for name in ["storage", "files"] if name in secret_paths]
-                if account_secrets:
-                    connection.run_return_code(["rm", "-f"] + account_secrets)
+                if "storage" in secret_paths:
+                    connection.run_return_code(["rm", "-f", secret_paths["storage"]])
                 self.remove_day0_scripts(connection, remote_dir)
         return True
 
@@ -428,16 +412,12 @@ class Provisioner:
         if not self.put_secret(connection, secret_paths["tailscale"], self.server.get_tailscale_auth_key()):
             return False
 
-        # The Storage Box passwords are read by the account rather than
-        # root, so they cannot sit in root's directory; the script hands
-        # them to the account, and they are removed afterwards
-        for name, is_used, password in [
-            ("storage", self.server.has_storage_box(), self.server.get_storage_password()),
-            ("files", self.server.has_files_account(), self.server.get_files_password())]:
-            if not is_used:
-                continue
-            secret_paths[name] = "/run/joybox-%s-%s" % (name, uuid.uuid4().hex[:8])
-            if not self.put_secret(connection, secret_paths[name], password):
+        # The Storage Box password is read by the account rather than
+        # root, so it cannot sit in root's directory; the script hands
+        # it to the account, and it is removed afterwards
+        if self.server.has_storage_box():
+            secret_paths["storage"] = "/run/joybox-storage-%s" % uuid.uuid4().hex[:8]
+            if not self.put_secret(connection, secret_paths["storage"], self.server.get_storage_password()):
                 return False
         for label, cmd in build_day0_commands(self.server, remote_dir + "/scripts", secret_paths):
             if not self.run_step(connection, label, cmd):
@@ -448,7 +428,7 @@ class Provisioner:
     def run_deploy(self):
         environment = runner.create_environment(
             environment_type = constants.EnvironmentType.REMOTE_UBUNTU,
-            server_index = self.server.get_index(),
+            server_name = self.server.get_server_name(),
             flags = self.flags)
         if not environment:
             return False
@@ -531,7 +511,7 @@ class Provisioner:
     # Describe environment
     def describe(self):
         lines = ["Provisioning server %s (%s@%s)" % (
-            self.server.get_index(), self.server.get_user(), self.server.get_host())]
+            self.server.get_server_name(), self.server.get_user(), self.server.get_host())]
         if self.server.is_local_vm():
             lines.append("  test guest: %s" % self.server.get_vm_name())
         lines.append("  stages: %s" % ", ".join(self.stages))
@@ -556,19 +536,19 @@ class Provisioner:
 # The server entry and stages a provisioning run uses, every stage when none are given,
 # after checking its inputs before anything is touched: no unexpected arguments, a server
 # given and configured, known stages, the settings they need and paramiko; quits on the first failure
-def check_provision_inputs(server_index, stages = None, unknown = None, components = None):
+def check_provision_inputs(server_name, stages = None, unknown = None):
     if unknown:
         logger.log_error("Unexpected arguments: %s" % " ".join(unknown), quit_program = True)
-    if server_index is None:
+    if server_name is None:
         logger.log_error("--server is required", quit_program = True)
     stages = stages or STAGES
     unknown_stages = [stage for stage in stages if stage not in STAGES]
     if unknown_stages:
         logger.log_error("Unknown stage(s): %s" % ", ".join(unknown_stages), quit_program = True)
-    server = serverinfo.ServerInfo(server_index)
+    server = serverinfo.ServerInfo(server_name)
     if not server.is_configured():
-        logger.log_error("No host configured for server %s" % server_index, quit_program = True)
-    missing = get_missing_settings(server, stages, components)
+        logger.log_error(serverinfo.describe_missing_server(server_name), quit_program = True)
+    missing = get_missing_settings(server, stages)
     if missing:
         logger.log_error("Set these in ~/JoyBox.ini first: %s" % ", ".join(missing), quit_program = True)
     if importlib.util.find_spec("paramiko") is None:
@@ -581,7 +561,7 @@ def check_provision_inputs(server_index, stages = None, unknown = None, componen
 # server and run the stages; on failure quits with the failed check count when the last
 # stage is a failing verify, else with 1
 def provision_server(
-    server_index,
+    server_name,
     server,
     stages,
     components = None,
@@ -603,7 +583,7 @@ def provision_server(
 
     # Run
     if provisioner.run():
-        logger.log_info("Server %s is provisioned" % server_index)
+        logger.log_info("Server %s is provisioned" % server_name)
         return
     if provisioner.verify_failures and provisioner.stages[-1] == "verify":
         runtime.quit_program(provisioner.verify_failures)
@@ -611,16 +591,16 @@ def provision_server(
 
 # Connect to a server entry, run the hardening checks against it and disconnect, returning
 # the results; quits when no host is configured for it
-def verify_server(server_index, flags = runoptions.CallFlags()):
+def verify_server(server_name, flags = runoptions.CallFlags()):
     connection = serverinfo.get_connection(
-        server_index = server_index,
+        server_name = server_name,
         flags = runoptions.RunFlags(
             verbose = flags.verbose,
             pretend_run = flags.pretend_run,
             exit_on_failure = flags.exit_on_failure))
     if not connection:
         logger.log_error(
-            "No host configured for server %s" % server_index, quit_program = True)
+            serverinfo.describe_missing_server(server_name), quit_program = True)
     connection.setup()
     try:
         return hardening.verify_hardening(

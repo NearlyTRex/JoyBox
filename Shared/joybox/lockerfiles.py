@@ -64,12 +64,12 @@ def get_locker_path(rel_path):
     return "" if normalized == "." else normalized
 
 # The top-level names that hold no locker files: the bin, the hash sidecar, what a Storage Box
-# keeps for itself and, on an encrypted locker, its protected folders
+# keeps for itself and, on a remote locker, its protected folders
 def get_reserved_names(locker_info):
     reserved = {
         lockersync.RECYCLE_FOLDER, synctransfers.HASH_DATABASE_FILE, synctransfers.ENCRYPTED_HASH_DATABASE_FILE,
         lockerinfo.SNAPSHOTS_FOLDER, lockerinfo.SSH_FOLDER, lockerinfo.SHELL_HISTORY_FILE}
-    return reserved | set(lockerinfo.PROTECTED_FOLDERS if locker_info.is_encrypted() else ())
+    return reserved | set(lockerinfo.PROTECTED_FOLDERS if not locker_info.is_local_only() else ())
 
 ###########################################################
 # Listing
@@ -206,23 +206,23 @@ def report_locker_files(
     return True
 
 ###########################################################
-# Checking for unencrypted files
+# Checking files are stored as the settings say
 ###########################################################
 
-# Days a locker found fully encrypted goes unchecked, since listing a large one takes a while
-PLAIN_CHECK_DAYS = 30
+# Days a locker found as it should be goes unchecked, since listing a large one takes a while
+CHECK_DAYS = 30
 
-# Where the time a locker was last found fully encrypted is kept
-def get_plain_check_file(locker_type):
-    return paths.join_paths(environment.get_cache_root_dir(), "%s_encrypted_check.json" % locker_type.lower())
+# Where the time a locker was last found as it should be is kept, with its encryption rules then
+def get_encryption_check_file(locker_type):
+    return paths.join_paths(environment.get_cache_root_dir(), "%s_encryption_check.json" % locker_type.lower())
 
-# Whether a locker was found fully encrypted within the last PLAIN_CHECK_DAYS
-def was_recently_encrypted(locker_type):
-    check_file = get_plain_check_file(locker_type)
+# Whether a locker was found as it should be within the last CHECK_DAYS, by the rules it has now
+def was_recently_checked(locker_type, encryption):
+    check_file = get_encryption_check_file(locker_type)
     if not paths.is_path_file(check_file):
         return False
     age_days = (runtime.get_current_timestamp() - paths.get_file_mod_time(check_file)) / 86400
-    return 0 <= age_days < PLAIN_CHECK_DAYS
+    return 0 <= age_days < CHECK_DAYS and serialization.read_json_file(check_file).get("rules") == encryption.describe()
 
 # Warn about files a locker's hash sidecar has that are not among the listed ones, such as those
 # deleted in a file browser, which syncs take for stored
@@ -236,27 +236,38 @@ def warn_about_lost_files(backend, files, locker_type, flags = runoptions.CallFl
         logger.log_warning("%d files backed up to locker %s are no longer stored there, such as '%s'" % (len(lost), locker_type, lost[0]))
         logger.log_warning("To upload them again: find_missing_hash_sidecars -l %s --remove_stale, then back up" % locker_type)
 
-# Warn about files an encrypted remote locker still stores unencrypted, which syncs take for up
-# to date; whether there are none
+# Warn about the files stored encrypted that should not be, or the other way round, with the
+# command that changes them
+def warn_about_misstored_files(files, locker_type, is_encrypted):
+    if not files:
+        return
+    state, verb, option = ("encrypted", "Decrypt", "-d") if is_encrypted else ("unencrypted", "Encrypt", "-e")
+    logger.log_warning("%d files in locker %s are stored %s, but its settings say otherwise:" % (len(files), locker_type, state))
+    for line in summarize_locker_files(files):
+        logger.log_warning(line)
+    logger.log_warning("%s a folder with: locker_crypt_tool -l %s --path <folder> %s" % (verb, locker_type, option))
+
+# Warn about files a remote locker does not store the way its encryption settings say, which
+# syncs take for up to date; whether there are none
 def check_locker_encryption(locker_type, flags = runoptions.CallFlags()):
     backend = open_locker(locker_type)
     if not isinstance(backend, lockerbackend.RemoteBackend) or not backend.locker_info.is_encrypted():
         return True
-    if was_recently_encrypted(locker_type):
+    encryption = backend.locker_info.get_encryption()
+    if was_recently_checked(locker_type, encryption):
         return True
-    logger.log_info("Looking for unencrypted files in locker %s, which can take a while..." % locker_type)
+    logger.log_info("Checking how files in locker %s are stored, which can take a while..." % locker_type)
     files = list_tree_files(backend, flags = flags)
     if files is None:
-        logger.log_warning("Unable to look for unencrypted files in locker %s" % locker_type)
+        logger.log_warning("Unable to check how files in locker %s are stored" % locker_type)
         return False
     warn_about_lost_files(backend, files, locker_type, flags)
-    plain_files = [file for file in files if not file.is_encrypted()]
-    if not plain_files:
-        logger.log_info("Every file in locker %s is encrypted" % locker_type)
-        serialization.write_json_file(get_plain_check_file(locker_type), {"files": len(files)}, flags = flags)
+    misstored = [file for file in files if file.is_encrypted() != encryption.is_path_encrypted(file.rel_path)]
+    if not misstored:
+        logger.log_info("Every file in locker %s is stored as its settings say" % locker_type)
+        serialization.write_json_file(
+            get_encryption_check_file(locker_type), {"files": len(files), "rules": encryption.describe()}, flags = flags)
         return True
-    logger.log_warning("%d files in locker %s are stored unencrypted:" % (len(plain_files), locker_type))
-    for line in summarize_locker_files(plain_files):
-        logger.log_warning(line)
-    logger.log_warning("Encrypt a folder with: locker_crypt_tool -l %s --path <folder> -e" % locker_type)
+    for is_encrypted in (False, True):
+        warn_about_misstored_files([file for file in misstored if file.is_encrypted() == is_encrypted], locker_type, is_encrypted)
     return False

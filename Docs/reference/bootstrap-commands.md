@@ -2,7 +2,7 @@
 
 [← Docs index](../README.md)
 
-Everyday `bootstrap.py` commands. Swap `local_ubuntu` for `remote_ubuntu -s 0` to target a
+Everyday `bootstrap.py` commands. Swap `local_ubuntu` for `remote_ubuntu -s hetzner` to target a
 server instead.
 
 ```bash
@@ -28,10 +28,10 @@ python3 bootstrap.py -a teardown -t local_ubuntu
 python3 bootstrap.py -a backup -t local_ubuntu --components dotfiles
 
 # Back up the server's databases and app data to the Storage Box
-python3 bootstrap.py -a backup -t remote_ubuntu -s 0
+python3 bootstrap.py -a backup -t remote_ubuntu -s hetzner
 
 # Restore one service (see Backup and Restore for the required flags)
-python3 bootstrap.py -a restore -t remote_ubuntu -s 0 \
+python3 bootstrap.py -a restore -t remote_ubuntu -s hetzner \
     --components kanboard --backup-id latest --confirm restore
 
 # Show the pinned container image for every docker component
@@ -47,7 +47,7 @@ python3 bootstrap.py -a setup -t local_ubuntu -v
 |------|---------|
 | `-a`, `--action` | `setup`, `teardown`, `status`, `backup`, or `restore` |
 | `-t`, `--type` | Environment type (`local_ubuntu`, `remote_ubuntu`) |
-| `-s`, `--server_index` | Server index from `JoyBox.ini` (required for `remote_ubuntu`) |
+| `-s`, `--server` | Server name from `JoyBox.ini` (required for `remote_ubuntu`) |
 | `-c`, `--config_file` | Path to the config file (default `~/JoyBox.ini`) |
 | `--components` | Specific components to act on (default: all) |
 | `-i`, `--interactive` | Choose the components for `setup` or `teardown` from a menu |

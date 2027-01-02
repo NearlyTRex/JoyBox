@@ -15,7 +15,7 @@ KEYS = [
     {
         "name": "ssh",
         "description": "The vm machine's SSH key",
-        "path": ("UserData.Servers", "server_1_key_filepath"),
+        "path": ("UserData.Servers", "server_vm_key_filepath"),
     },
 ]
 

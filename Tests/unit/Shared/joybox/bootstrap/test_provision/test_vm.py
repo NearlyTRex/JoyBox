@@ -19,7 +19,7 @@ def test_a_real_host_has_no_guest_to_build(entry, monkeypatch):
 
 
 def test_a_guest_built_before_fixed_addresses_is_refused(entry, monkeypatch):
-    entry.set_value(SECTION, "server_1_vm", "joybox-test")
+    entry.set_value(SECTION, "server_vm_vm", "joybox-test")
     monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: True)
     monkeypatch.setattr(provision.virtualmachine, "get_vm_interface_mac", lambda *a, **k: "52:54:00:00:00:01")
 
@@ -27,7 +27,7 @@ def test_a_guest_built_before_fixed_addresses_is_refused(entry, monkeypatch):
 
 
 def test_a_new_guest_is_built_at_the_entrys_address(entry, monkeypatch):
-    entry.set_value(SECTION, "server_1_vm", "joybox-test")
+    entry.set_value(SECTION, "server_vm_vm", "joybox-test")
     created = []
     snapshots = []
     monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
@@ -45,7 +45,7 @@ def test_a_new_guest_is_built_at_the_entrys_address(entry, monkeypatch):
 
 def test_a_new_guest_is_waited_on_until_root_can_log_in(entry, monkeypatch):
     # sshd answers before cloud-init has written root's key.
-    entry.set_value(SECTION, "server_1_vm", "joybox-test")
+    entry.set_value(SECTION, "server_vm_vm", "joybox-test")
     monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
     monkeypatch.setattr(provision.virtualmachine, "create_vm", lambda **kwargs: True)
     monkeypatch.setattr(provision.virtualmachine, "snapshot_vm", lambda *a, **k: True)
@@ -94,7 +94,7 @@ def test_a_new_guest_gets_the_public_key_beside_the_entrys_key(guest, entry, mon
     key = tmp_path / "id_ed25519"
     key.write_text("private")
     (tmp_path / "id_ed25519.pub").write_text("public")
-    entry.set_value(SECTION, "server_1_key_filepath", str(key))
+    entry.set_value(SECTION, "server_vm_key_filepath", str(key))
     monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
 
     assert build(World({"root": True})).run_vm() is True
@@ -103,7 +103,7 @@ def test_a_new_guest_gets_the_public_key_beside_the_entrys_key(guest, entry, mon
 
 
 def test_a_new_guest_gets_the_public_half_of_a_key_held_in_1password(guest, entry, monkeypatch):
-    entry.set_value(SECTION, "server_1_key", "the key itself")
+    entry.set_value(SECTION, "server_vm_key", "the key itself")
     monkeypatch.setattr(provision, "get_public_key_line", lambda key: "public half of " + key)
     monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
 
@@ -113,12 +113,12 @@ def test_a_new_guest_gets_the_public_half_of_a_key_held_in_1password(guest, entr
 
 
 def test_a_guest_is_not_built_for_a_key_that_is_not_one(guest, entry, monkeypatch, caplog):
-    entry.set_value(SECTION, "server_1_key", "garbage")
+    entry.set_value(SECTION, "server_vm_key", "garbage")
     monkeypatch.setattr(provision.virtualmachine, "does_vm_exist", lambda *a, **k: False)
 
     assert build(World({})).run_vm() is False
     assert guest == []
-    assert "server_1_key does not hold a private key" in caplog.text
+    assert "server_vm_key does not hold a private key" in caplog.text
     assert "garbage" not in caplog.text
 
 

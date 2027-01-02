@@ -33,8 +33,8 @@ Any new installer must follow this. `verify_server` checks it.
 
 It is a day-0 script rather than a `bootstrap.py` component on purpose: locking SSH
 from inside a run that is itself connected over SSH is the obvious way to lock
-yourself out. Before running it, set `server_N_key_filepath` or
-`server_N_key` in `JoyBox.ini` and
+yourself out. Before running it, set `server_<name>_key_filepath` or
+`server_<name>_key` in `JoyBox.ini` and
 confirm `bootstrap.py` connects with the key — otherwise the next deploy cannot
 reach the box.
 

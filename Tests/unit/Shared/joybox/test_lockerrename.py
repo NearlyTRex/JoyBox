@@ -14,6 +14,7 @@ from joybox import runoptions
 from joybox import sync
 from joybox import syncremotes
 from joybox import synctransfers
+from locker_helpers import set_locker
 
 LOCAL = config.LockerType.LOCAL
 EXTERNAL = config.LockerType.EXTERNAL
@@ -29,8 +30,8 @@ NEW = ARCADE + "/Total Carnage (World) (totcarn)"
 
 @pytest.fixture
 def lockers(isolated_settings, tmp_path):
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path / "Local"))
-    isolated_settings.set_value("UserData.Share", "locker_external_mount_path", str(tmp_path / "External"))
+    set_locker(isolated_settings, "local", mount = {"local_path": str(tmp_path / "Local")})
+    set_locker(isolated_settings, "external", mount = {"local_path": str(tmp_path / "External")})
     return tmp_path
 
 
@@ -45,8 +46,8 @@ class FakeRemote:
         self.move_result = True
         settings.set_value("UserData.Share", "locker_hetzner_type", "sftp")
         settings.set_value("UserData.Share", "locker_hetzner_name", "hetzner")
-        settings.set_value("UserData.Share", "locker_hetzner_remote_path", "/Locker")
-        settings.set_value("UserData.Share", "locker_hetzner_encrypted", str(encrypted))
+        set_locker(settings, "hetzner", mount = {"remote_path": "/Locker"})
+        set_locker(settings, "hetzner", encryption = {"encrypted": encrypted})
         monkeypatch.setattr(syncremotes, "is_remote_configured", lambda remote_name, remote_type: True)
         monkeypatch.setattr(sync, "does_path_exist", lambda remote: remote.path in self.files | self.dirs)
         monkeypatch.setattr(sync, "run_remote_query", self.query)
@@ -127,12 +128,30 @@ def test_missing_parent_folders_are_created(lockers):
 
 
 def test_a_file_on_an_encrypted_locker_moves_under_its_encrypted_names(lockers, isolated_settings):
-    isolated_settings.set_value("UserData.Share", "locker_external_encrypted", "True")
+    set_locker(isolated_settings, "external", encryption = {"encrypted": True})
     documents = lockers / "External" / "Documents"
     write(documents / cryption.generate_encrypted_filename("old.pdf"))
 
     assert lockerrename.rename_in_locker(EXTERNAL, "Documents/old.pdf", "Documents/new.pdf") is True
     assert sorted(path.name for path in documents.iterdir()) == [cryption.generate_encrypted_filename("new.pdf")]
+
+
+def test_a_file_from_before_its_folder_was_encrypted_moves_as_it_is(lockers, isolated_settings):
+    set_locker(isolated_settings, "external", encryption = {"encrypted": True})
+    write(lockers / "External" / "Documents" / "old.pdf")
+
+    assert lockerrename.rename_in_locker(EXTERNAL, "Documents/old.pdf", "Documents/new.pdf") is True
+    assert [path.name for path in (lockers / "External" / "Documents").iterdir()] == ["new.pdf"]
+
+
+def test_a_rename_between_folders_stored_differently_changes_no_locker(lockers, isolated_settings, caplog):
+    set_locker(isolated_settings, "external", encryption = {"encrypted": True, "unencrypted_dirs": ["Music"]})
+    write(lockers / "Local" / "Songs" / "a.mp3")
+    (lockers / "External").mkdir()
+
+    assert lockerrename.rename_locker_path("Songs", "Music/Songs") is False
+    assert (lockers / "Local" / "Songs" / "a.mp3").is_file()
+    assert "one encrypted and the other not" in caplog.text
 
 
 def test_a_locker_already_renamed_is_left_as_it_is(lockers):

@@ -9,6 +9,7 @@ import pytest
 import joybox.bootstrap.constants as constants
 import joybox.bootstrap.installers as installers
 from fakes import RecordingConnection
+from locker_helpers import set_locker
 
 
 ###########################################################
@@ -124,7 +125,7 @@ def test_it_never_asks_for_the_vault(isolated_settings):
 
 
 def test_a_missing_locker_skips_the_run(isolated_settings):
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", "/media/drive/Locker")
+    set_locker(isolated_settings, "local", mount = {"local_path": "/media/drive/Locker"})
 
     assert service_line("ConditionPathIsDirectory") == "/media/drive/Locker"
 

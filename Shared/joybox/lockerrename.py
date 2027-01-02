@@ -45,22 +45,35 @@ def is_valid_rename(src, dest):
         return False
     return True
 
-# The relative path a file or folder is stored under: a file's encrypted name on an encrypted locker
-def get_stored_rel_path(locker_info, rel_path, is_file):
-    if not is_file or not locker_info.is_encrypted():
-        return rel_path
-    stored_name = cryption.generate_encrypted_filename(posixpath.basename(rel_path))
-    return posixpath.join(posixpath.dirname(rel_path), stored_name)
+# Whether a move keeps every file stored as the locker's settings say. Moving between an
+# encrypted folder and an unencrypted one does not convert the files, so it is refused
+def can_move_in_locker(locker_type, src, dest):
+    if lockerinfo.LockerInfo(locker_type).get_encryption().is_same_after_move(src, dest):
+        return True
+    logger.log_error("Locker %s stores '%s' and '%s' differently, one encrypted and the other not" % (locker_type, src, dest))
+    logger.log_error("Move it with `-l Local`, back up, then recycle the old path")
+    return False
 
 ###########################################################
 # Lockers
 ###########################################################
 
-# Whether a file is at the relative path, checking its stored name on an encrypted locker
-def _is_locker_file(backend, rel_path):
+# The path a file is stored under, real or encrypted; None when no file is at the relative path
+def _find_stored_file(backend, rel_path):
     if isinstance(backend, lockerbackend.RemoteBackend):
-        return backend.file_exists(rel_path)
-    return paths.is_path_file(paths.join_paths(backend.get_root_path(), get_stored_rel_path(backend.locker_info, rel_path, True)))
+        return backend.find_stored_rel_path(rel_path)
+    for stored_rel_path in lockerbackend.get_stored_names(backend.locker_info, rel_path):
+        if paths.is_path_file(paths.join_paths(backend.get_root_path(), stored_rel_path)):
+            return stored_rel_path
+    return None
+
+# The stored paths a rename moves between: a file keeps being stored encrypted or not, and a
+# folder keeps its name
+def _get_stored_rename(backend, src, dest):
+    stored = _find_stored_file(backend, src) or _find_stored_file(backend, dest)
+    if stored in (None, src, dest):
+        return src, dest
+    return cryption.generate_encrypted_path(src), cryption.generate_encrypted_path(dest)
 
 # Whether anything is at the stored relative path
 def _does_locker_path_exist(backend, stored_rel_path):
@@ -101,9 +114,7 @@ def _rename_sidecar_entries(backend, src, dest, flags):
 # dest was renamed before, and only its sidecar is brought in line; one with neither is skipped
 def rename_in_locker(locker_type, src, dest, flags = runoptions.CallFlags()):
     backend = lockerbackend.get_backend_for_locker(lockerinfo.LockerInfo(locker_type))
-    is_file = _is_locker_file(backend, src) or _is_locker_file(backend, dest)
-    stored_src = get_stored_rel_path(backend.locker_info, src, is_file)
-    stored_dest = get_stored_rel_path(backend.locker_info, dest, is_file)
+    stored_src, stored_dest = _get_stored_rename(backend, src, dest)
     src_exists = _does_locker_path_exist(backend, stored_src)
     dest_exists = _does_locker_path_exist(backend, stored_dest)
 
@@ -151,6 +162,8 @@ def rename_locker_path(src, dest, locker_type = config.LockerType.ALL, flags = r
     locker_types = get_lockers_to_rename(locker_type)
     if not locker_types:
         logger.log_error("No configured lockers to rename in")
+        return False
+    if not all(can_move_in_locker(locker_type, src, dest) for locker_type in locker_types):
         return False
     failed = [lt for lt in locker_types if not rename_in_locker(lt, src, dest, flags)]
     if failed:
