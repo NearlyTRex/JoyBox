@@ -461,9 +461,10 @@ class FakeRemoteFile:
 
 class FakeChannel:
 
-    def __init__(self, exit_code = 0, output = b""):
+    def __init__(self, exit_code = 0, output = b"", error = b""):
         self.exit_code = exit_code
         self.chunks = [output] if output else []
+        self.error = error
         self.sent = []
         self.closed = False
 
@@ -474,6 +475,10 @@ class FakeChannel:
         if self.chunks:
             return self.chunks.pop(0)
         return b""
+
+    def set_combine_stderr(self, combine):
+        if combine and self.error:
+            self.chunks.append(self.error)
 
     def recv_ready(self):
         return bool(self.chunks)
@@ -543,7 +548,7 @@ class FakeSSHClient:
     def exec_command(self, command, get_pty = False):
         self.commands.append(command)
         self.ptys.append(get_pty)
-        channel = FakeChannel(exit_code = self.exit_code, output = self.output)
+        channel = FakeChannel(exit_code = self.exit_code, output = self.output, error = self.error)
         return (FakeInput(self.answers), FakeStream(self.output, channel), FakeStream(self.error))
 
     def invoke_shell(self):

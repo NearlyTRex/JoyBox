@@ -369,6 +369,14 @@ EOF
     echo "Docker security configuration complete."
 }
 
+# Only root may share a mount with other users until fuse.conf says otherwise
+allow_shared_user_mounts() {
+    if ! grep -qx "user_allow_other" /etc/fuse.conf 2>/dev/null; then
+        echo "Allowing users to share their mounts in /etc/fuse.conf..."
+        echo "user_allow_other" >> /etc/fuse.conf
+    fi
+}
+
 setup_storage_box() {
     local username="$1"
     local storage_user="$2"
@@ -381,6 +389,7 @@ setup_storage_box() {
         echo "Installing sshfs..."
         apt-get install -y sshfs
     fi
+    allow_shared_user_mounts
 
     local ssh_key="/home/$username/.ssh/id_rsa"
     local ssh_keygen_bin

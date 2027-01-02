@@ -352,9 +352,9 @@ def test_blocking_output_is_streamed(monkeypatch):
     monkeypatch.setattr(connection_ssh.logger, "log_output", lambda text: None)
     monkeypatch.setattr(connection_ssh.logger, "record_output", streamed.append)
 
-    build(FakeSSHClient(output = b"line one\nline two\n")).run_blocking(["build"])
+    build(FakeSSHClient(output = b"line one\nline two\n", error = b"no such disk\n")).run_blocking(["build"])
 
-    assert streamed == ["line one", "line two"]
+    assert streamed == ["line one", "line two", "no such disk"]
 
 
 def test_a_list_command_is_marked_for_sudo():

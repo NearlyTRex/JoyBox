@@ -487,6 +487,15 @@ def test_the_storage_box_is_keyed_mounted_and_persisted(storage):
     assert not storage.ran("apt-get")
 
 
+def test_the_user_may_share_the_mount_with_the_containers(storage):
+    storage.write("/etc/fuse.conf", "#user_allow_other\n")
+
+    setup_storage(storage)
+    setup_storage(storage)
+
+    assert storage.read("/etc/fuse.conf") == "#user_allow_other\nuser_allow_other\n"
+
+
 def test_a_rerun_neither_rekeys_nor_duplicates_the_mount(storage):
     storage.write("/home/deploy/.ssh/id_rsa", "key")
     storage.stub("mountpoint", code = 0)
