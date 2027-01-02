@@ -3,6 +3,7 @@ import pytest
 
 # Local imports
 from joybox import config, remotelogin, runoptions, sync, synclisting
+from locker_helpers import set_locker
 
 
 ###########################################################
@@ -21,7 +22,7 @@ BOX = sync.Remote("Box", config.RemoteType.SFTP, "/")
 def server(monkeypatch, isolated_settings):
     # A server whose answer to a login is set by the test, recording every command sent
     state = {"answer": "", "commands": [], "options": {"type": "sftp", "host": "box.example"}}
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_name", "Box")
+    set_locker(isolated_settings, "hetzner", name = "Box")
     monkeypatch.setattr(remotelogin, "_logins", {})
     monkeypatch.setattr(remotelogin.programs, "find_tool_program", lambda *args, **kwargs: "/usr/bin/rclone")
     monkeypatch.setattr(remotelogin.rcloneremotes, "get_remote_options", lambda name: state["options"])
@@ -53,7 +54,7 @@ def test_a_refused_login_is_the_last_thing_sent(server, caplog):
     assert synclisting.list_files_with_hashes(BOX) is None
 
     assert len(server["commands"]) == 1
-    assert "check the user and password in locker_hetzner_auth_config" in caplog.text
+    assert "check the user and password in locker_hetzner's \"auth\"" in caplog.text
 
 
 def test_a_server_that_cannot_be_reached_is_not_asked_again(server, caplog):

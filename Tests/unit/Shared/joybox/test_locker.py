@@ -35,9 +35,7 @@ def lockers(isolated_settings):
 
     # A locker with no remote type reads as local only, which routes around
     # every remote code path including encryption.
-    isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_type", "sftp")
-    isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_name", "hetzner")
-    set_locker(isolated_settings, REMOTE.lower(), encryption = {"encrypted": False})
+    set_locker(isolated_settings, REMOTE.lower(), type = "sftp", name = "hetzner", encryption = {"encrypted": False})
     return isolated_settings
 
 
@@ -744,7 +742,7 @@ def configured(lockers, monkeypatch, tmp_path):
     monkeypatch.setattr(
         syncremotes, "is_remote_configured",
         lambda remote_name, remote_type: remote_name in state["remotes"])
-    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_auth_config", '{"host": "example.com", "pass": "x"}')
+    set_locker(lockers, REMOTE.lower(), auth = {"host": "example.com", "pass": "x"})
     set_locker(lockers, "local", mount = {"local_path": str(tmp_path)})
     set_locker(lockers, "external", mount = {"local_path": str(tmp_path / "absent")})
     return state
@@ -787,7 +785,7 @@ def test_a_remote_without_credentials_is_not_configured(configured, lockers):
     # rclone lists a remote defined from its name and type alone, but
     # nothing could sign in to it.
     configured["remotes"].add("hetzner")
-    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_auth_config", "")
+    set_locker(lockers, REMOTE.lower(), auth = {})
 
     assert locker.get_configured_lockers() == [config.LockerType.LOCAL]
 
@@ -795,14 +793,14 @@ def test_a_remote_without_credentials_is_not_configured(configured, lockers):
 def test_a_remote_missing_part_of_its_sign_in_is_not_configured(configured, lockers):
     # An SFTP host with no password or key is as unusable as no host at all
     configured["remotes"].add("hetzner")
-    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_auth_config", '{"host": "example.com"}')
+    set_locker(lockers, REMOTE.lower(), auth = {"host": "example.com"})
 
     assert locker.get_configured_lockers() == [config.LockerType.LOCAL]
 
 
 def test_a_remote_without_a_name_is_not_configured(configured, lockers):
     configured["remotes"].add("")
-    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_name", "")
+    set_locker(lockers, REMOTE.lower(), name = "")
 
     assert locker.get_configured_lockers() == [config.LockerType.LOCAL]
 

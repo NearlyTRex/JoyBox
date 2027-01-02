@@ -90,6 +90,7 @@ def test_a_shipped_secret_reference_is_not_a_fallback(config_file, monkeypatch):
 
     assert settings.get_value("UserData.Kanboard", "kanboard_admin_pass") is None
     assert settings.get_integer_value("UserData.Servers", "server_hetzner_port", throw_exception = False) is None
+    assert settings.get_json_value("UserData.Share", "locker_hetzner")["auth"] == {"host": "", "user": "", "pass": ""}
 
 
 def test_the_file_overrides_the_shipped_default(config_file):

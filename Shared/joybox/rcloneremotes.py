@@ -13,7 +13,6 @@ from joybox import lockerinfo
 from joybox import logger
 from joybox import secretstore
 from joybox import serialization
-from joybox import settings
 
 # Get cryptography.hazmat.primitives.ciphers, imported on first use
 def _get_ciphers():
@@ -131,9 +130,9 @@ def get_remote_locker_types():
         locker_type for locker_type in config.LockerType.members()
         if locker_type not in (config.LockerType.ALL, config.LockerType.LOCAL, config.LockerType.EXTERNAL)]
 
-# The locker_<type>_<field> value from [UserData.Share] in the settings; None when unset
-def get_locker_setting(locker_type, field):
-    return settings.get_value(lockerinfo.SECTION, lockerinfo.get_locker_field(locker_type, field), throw_exception = False)
+# A value from a locker's setting, such as its name; None when unset
+def get_locker_setting(locker_type, key):
+    return lockerinfo.read_locker_config(locker_type).get(key)
 
 # Get the remote locker whose remote has this name; rclone names are not case sensitive
 def find_remote_locker_type(remote_name):
@@ -165,6 +164,25 @@ def resolve_config_options(locker_type, remote_config):
         options[key] = format_option_value(resolved)
     return options
 
+# A locker's login as its settings give it, fetched when they refer to one kept elsewhere; empty
+# without one, None when it can't be used
+def read_locker_auth(locker_type):
+    auth = get_locker_setting(locker_type, "auth") or {}
+    if isinstance(auth, dict):
+        return auth
+    resolved = secretstore.resolve_value(auth)
+    if resolved is None:
+        logger.log_error("Locker %s has no login without %s" % (locker_type, auth))
+        return None
+    try:
+        values = serialization.load_json_string(resolved)
+    except ValueError:
+        values = None
+    if not isinstance(values, dict):
+        logger.log_error("Locker %s login must be a JSON object" % locker_type)
+        return None
+    return values
+
 # Get a remote's rclone options from its locker's settings, or None when no
 # locker names it. Read only when a command uses the remote, so a credential
 # is resolved only when it is needed.
@@ -179,15 +197,11 @@ def get_remote_options(remote_name):
     options = {"type": config.RemoteType.to_lower_string(remote_type)}
     parsed_type = config.RemoteType.from_string(remote_type)
     options.update(TYPE_OPTIONS.get(parsed_type, {}) if parsed_type else {})
-    remote_config = settings.get_json_value(lockerinfo.SECTION, lockerinfo.get_locker_field(locker_type, "auth_config"))
-    if remote_config:
-        if not isinstance(remote_config, dict):
-            logger.log_error("Locker %s config must be a JSON object" % locker_type)
-            return None
-        resolved = resolve_config_options(locker_type, remote_config)
-        if resolved is None:
-            return None
-        options.update(resolved)
+    remote_config = read_locker_auth(locker_type)
+    resolved = None if remote_config is None else resolve_config_options(locker_type, remote_config)
+    if resolved is None:
+        return None
+    options.update(resolved)
 
     # An SFTP server is checked against the keys ssh keeps, unless the config
     # names its own file

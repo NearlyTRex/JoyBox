@@ -7,6 +7,7 @@ import pytest
 
 # Local imports
 from joybox import commandoptions, config, rcloneremotes
+from locker_helpers import set_locker
 
 
 ###########################################################
@@ -31,11 +32,8 @@ def lockers(isolated_settings, monkeypatch):
     monkeypatch.setattr(rcloneremotes.knownhosts, "remember_host",
         lambda host, port = 22: scanned.append((host, port)) or True)
 
-    def define(locker, name, remote_type, remote_config = None):
-        isolated_settings.set_value("UserData.Share", "locker_%s_name" % locker, name)
-        isolated_settings.set_value("UserData.Share", "locker_%s_type" % locker, remote_type)
-        isolated_settings.set_value("UserData.Share", "locker_%s_auth_config" % locker,
-            remote_config if isinstance(remote_config, str) or remote_config is None else json.dumps(remote_config))
+    def define(locker, name, remote_type, auth = None):
+        set_locker(isolated_settings, locker, name = name, type = remote_type, auth = auth or {})
     define.scanned = scanned
     return define
 
@@ -206,13 +204,6 @@ def test_a_locker_without_a_type_has_no_options(lockers, caplog):
     assert "has no type" in caplog.text
 
 
-def test_a_config_that_is_not_an_object_is_refused(lockers, caplog):
-    lockers("hetzner", "HetznerBox", "SFTP", '["host"]')
-
-    assert rcloneremotes.get_remote_options("HetznerBox") is None
-    assert "must be a JSON object" in caplog.text
-
-
 ###########################################################
 # The environment
 ###########################################################
@@ -241,13 +232,12 @@ def test_only_the_remotes_a_command_names_are_resolved(lockers, two_remotes, mon
     lockers("hetzner", "HetznerBox", "SFTP", {"host": "box.example"})
     lockers("external", "Files", "WebDAV", {"url": "https://dav.example"})
     read = []
-    original = rcloneremotes.settings.get_json_value
-    monkeypatch.setattr(rcloneremotes.settings, "get_json_value",
-        lambda section, field: read.append(field) or original(section, field))
+    monkeypatch.setattr(rcloneremotes.secretstore, "resolve_value", lambda value: read.append(value) or value)
 
     rcloneremotes.get_remote_environment(["HetznerBox"])
 
-    assert read == ["locker_hetzner_auth_config"]
+    assert "box.example" in read
+    assert "https://dav.example" not in read
 
 
 def test_a_remote_rclone_cannot_name_in_its_environment_is_refused(lockers, caplog):
@@ -336,6 +326,30 @@ def test_a_reference_that_leads_nowhere_leaves_no_options_to_sign_in_with(locker
 
     assert rcloneremotes.get_remote_options("HetznerBox") is None
     assert "has no pass without op://V/I/pass" in caplog.text
+
+
+@pytest.fixture
+def login_elsewhere(lockers, monkeypatch):
+    def keep(login):
+        kept = {"op://V/I/login": login, "op://V/I/pass": PLAIN}
+        monkeypatch.setattr(rcloneremotes.secretstore, "resolve_secret_reference", lambda reference, flags = None: kept[reference])
+        lockers("hetzner", "HetznerBox", "SFTP", "op://V/I/login")
+        return rcloneremotes.get_remote_options("HetznerBox")
+    return keep
+
+
+def test_a_whole_login_can_be_a_reference_to_one_with_references(login_elsewhere):
+    options = login_elsewhere('{"host": "box.example", "pass": "op://V/I/pass"}')
+
+    assert (options["host"], rcloneremotes.reveal_value(options["pass"])) == ("box.example", PLAIN)
+
+
+@pytest.mark.parametrize("login, message", [
+    (None, "has no login without op://V/I/login"), ("hunter2", "must be a JSON object"), ('["hunter2"]', "must be a JSON object")])
+def test_a_login_that_cannot_be_used_leaves_no_options(login_elsewhere, caplog, login, message):
+    assert login_elsewhere(login) is None
+    assert message in caplog.text
+    assert "hunter2" not in caplog.text
 
 
 def test_a_line_break_inside_a_config_value_is_refused(lockers):

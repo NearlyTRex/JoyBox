@@ -17,11 +17,12 @@ each remote from the locker's settings when it runs rclone, and hands it over in
 of that one command (`RCLONE_CONFIG_<NAME>_<OPTION>`). No credential is written to
 `rclone.conf`, which only holds a note, or appears on a command line.
 
-The remote's options go in `locker_<name>_auth_config` as a JSON object, with its secrets kept in
-1Password as [references](../reference/secrets.md):
+The remote's options go in the locker's `auth`, with its secrets kept in 1Password as
+[references](../reference/secrets.md):
 
 - **Hetzner / any SFTP** — `{"host": "u123456.your-storagebox.de", "user": "u123456", "pass": "..."}`.
-  Any of these can be a reference instead. A new `JoyBox.ini` points all three at the
+  Any of these can be a reference instead, and so can the whole of `auth`, to a field that holds
+  the object. A new `JoyBox.ini` points all three at the
   `server_hetzner_storage_*` fields the server uses, so the login is
   [kept in one place](../reference/secrets.md#keeping-a-login-in-one-place).
   Give the password as it is, writing any `"` or `\` in it as `\"` or `\\`; JoyBox obscures it for
@@ -36,7 +37,7 @@ The remote's options go in `locker_<name>_auth_config` as a JSON object, with it
   why and stops connecting: left alone, `rclone` sends a refused password ten times, which gets your
   address blocked. Make a suitable password with [`password_tool -t Hetzner`](../reference/man/password_tool.md).
 
-A remote name is the locker's `_name`, and may use letters, digits and `_` only. Check one
+A remote name is the locker's `name`, and may use letters, digits and `_` only. Check one
 resolves with `sync_tool -a Init -l <locker>`.
 
 > **Important:** JoyBox does its **own** encryption (the `cryption` module) for encrypted
@@ -49,52 +50,56 @@ a sync, in either direction.
 
 ## Step 2 — declare the locker in `~/JoyBox.ini`
 
-Keys live under `[UserData.Share]` and are named `locker_<name>_*`, where `<name>` is the
-lowercased locker type (`local`, `hetzner`, `external`). Most hold
+Each locker is one setting under `[UserData.Share]`, `locker_<name>`, where `<name>` is the
+lowercased locker type (`local`, `hetzner`, `external`). It holds
 [JSON](../reference/configuration.md#json-values):
 
 ```ini
 [UserData.Share]
-# --- Hetzner: a backup over SFTP ---
-locker_hetzner_type = SFTP
-locker_hetzner_name = Hetzner
-locker_hetzner_auth_config = jsonencode({
-    "host": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host",
-    "user": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user",
-    "pass": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass"
+primary_remote_locker = Hetzner
+locker_local = jsonencode({
+    "mount": {"local_path": "$HOME/Locker"}
     })
-locker_hetzner_mount_config = jsonencode({
-    "local_path": "$HOME/LockerHetzner",
-    "remote_path": "/",
-    "flags": ["no_checksum", "no_modtime"]
-    })
-locker_hetzner_sync_config = jsonencode({
-    "excluded_dirs": ["Temp", "*.tmp"]
-    })
-locker_hetzner_encryption_config = jsonencode({
-    "encrypted": true,
-    "encrypted_dirs": [],
-    "unencrypted_dirs": ["Music"],
-    "passphrase": "locker"
+locker_hetzner = jsonencode({
+    "type": "sftp",
+    "name": "Hetzner",
+    "auth": {
+        "host": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host",
+        "user": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user",
+        "pass": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass"
+    },
+    "mount": {
+        "local_path": "$HOME/LockerHetzner",
+        "remote_path": "/",
+        "flags": ["no_checksum", "no_modtime"]
+    },
+    "sync": {"excluded_dirs": ["Temp", "*.tmp"]},
+    "encryption": {
+        "encrypted": true,
+        "encrypted_dirs": [],
+        "unencrypted_dirs": ["Music"],
+        "passphrase": "locker"
+    }
     })
 ```
 
 | Key | What it holds |
 |-----|---------------|
-| `_type` | `SFTP`, `Drive`, `WebDAV` or `B2` |
-| `_name` | The rclone remote's name |
-| `_auth_config` | The remote's rclone options, with its login |
-| `_mount_config` | `local_path`, where the locker is on this computer; `remote_path`, the folder within the remote; `flags` for mounting it |
-| `_sync_config` | `excluded_dirs`, folders that syncs leave alone in both directions. An entry with a `*` is a pattern |
-| `_encryption_config` | Which folders are stored encrypted, below |
+| `type` | `sftp`, `drive`, `webdav` or `b2` |
+| `name` | The rclone remote's name |
+| `auth` | The remote's rclone options, with its login |
+| `mount` | `local_path`, where the locker is on this computer; `remote_path`, the folder within the remote; `flags` for mounting it |
+| `sync` | `excluded_dirs`, folders that syncs leave alone in both directions. An entry with a `*` is a pattern |
+| `encryption` | Which folders are stored encrypted, below |
 
-Every key may be left out. Local and external lockers use only the last three, and `local_path` of
-the first. An unknown name or a wrong type inside the JSON is an error, so a typo can't turn
-encryption off. `primary_remote_locker` selects the default remote for single-remote operations.
+Local and external lockers use only `local_path`, `sync` and `encryption`, and may leave out any of
+them. A remote one has to say whether it is `encrypted`. An unknown name or a wrong type is an
+error, so a typo can't turn encryption off. `primary_remote_locker` selects the default remote for
+single-remote operations.
 
 ### Which folders are encrypted
 
-- `encrypted` is for the whole locker, and is `false` when left out.
+- `encrypted` is for the whole locker.
 - `encrypted_dirs` and `unencrypted_dirs` name the folders that differ, from the locker's root. The
   deepest one named decides: with `Music` unencrypted and `Music/Private` encrypted, only the
   latter's files are encrypted.

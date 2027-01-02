@@ -14,8 +14,8 @@ lives, and the secret is fetched from 1Password at the moment that field is actu
 general_passphrase = op://Private/JoyBox/general_passphrase
 locker_passphrase  = op://Private/JoyBox/locker_passphrase
 
-[UserData.Share]
-locker_hetzner_auth_config = op://Private/JoyBox/locker_hetzner_auth_config
+[UserData.FileBrowser]
+filebrowser_admin_pass = op://Private/JoyBox/filebrowser_admin_pass
 ```
 
 Anything that does not start with `op://` is used exactly as written, so this can be adopted one
@@ -84,7 +84,7 @@ suits it better than a Password item, which has a password field you would leave
 ```text
 Vault:  Private
 Item:   JoyBox
-Fields: general_passphrase, locker_passphrase, locker_hetzner_auth_config, ...
+Fields: general_passphrase, locker_passphrase, filebrowser_admin_pass, ...
 ```
 
 Give each field the **Password** type rather than Text. A text field resolves the same, but it is
@@ -94,7 +94,7 @@ the item to check a label. Name the fields after the ini keys and avoid spaces.
 A field inside a **named section** carries the section in its reference:
 
 ```text
-op://Private/JoyBox/Lockers/locker_hetzner_auth_config
+op://Private/JoyBox/FileBrowser/filebrowser_admin_pass
 ```
 
 Fields outside one skip that segment. Grouping is worth it for a long note, but renaming a
@@ -154,15 +154,20 @@ For an authenticator secret such as `fitlog_totp_secret`, keep the secret as tex
 one-time password field gives a setup link instead.
 JoyBox does not write to a field that holds a reference, so it never replaces one with a copy.
 
-The values inside a locker's JSON config can be references too, which is how the Hetzner locker
+The values in a locker's `auth` can be references too, which is how the Hetzner locker
 shares the server's Storage Box login:
 
 ```ini
 [UserData.Share]
-locker_hetzner_auth_config = jsonencode({
-    "host": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host",
-    "user": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user",
-    "pass": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass"
+locker_hetzner = jsonencode({
+    "type": "sftp",
+    "name": "Hetzner",
+    "auth": {
+        "host": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host",
+        "user": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user",
+        "pass": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass"
+    },
+    "encryption": {"encrypted": true}
     })
 ```
 

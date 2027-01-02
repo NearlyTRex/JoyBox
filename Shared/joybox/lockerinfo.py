@@ -24,12 +24,19 @@ PROTECTED_FOLDERS = (SERVER_BACKUPS_FOLDER, SNAPSHOTS_FOLDER, SSH_FOLDER)
 # Section holding the lockers
 SECTION = "UserData.Share"
 
-# What each of a locker's JSON settings may hold, and the type of each
+# What a locker's JSON setting may hold, and the type of each value; the login in "auth" is
+# whatever options rclone takes, or a reference to a JSON object of them
 CONFIG_KEYS = {
-    "mount_config": {"local_path": str, "remote_path": str, "flags": list},
-    "sync_config": {"excluded_dirs": list},
-    "encryption_config": {"encrypted": bool, "encrypted_dirs": list, "unencrypted_dirs": list, "passphrase": str},
+    "type": str,
+    "name": str,
+    "auth": (dict, str),
+    "mount": {"local_path": str, "remote_path": str, "flags": list},
+    "sync": {"excluded_dirs": list},
+    "encryption": {"encrypted": bool, "encrypted_dirs": list, "unencrypted_dirs": list, "passphrase": str},
 }
+
+# How each of those types is asked for
+TYPE_NAMES = {str: "text", bool: "true or false", list: "a list of text", (dict, str): "a JSON object or a reference to one"}
 
 # The [UserData.Protection] passphrase used by a locker that names none
 DEFAULT_PASSPHRASE_NAME = "locker"
@@ -38,29 +45,31 @@ DEFAULT_PASSPHRASE_NAME = "locker"
 # Settings
 ###########################################################
 
-# The setting holding one of a locker's values, such as locker_hetzner_mount_config
-def get_locker_field(locker_type, name):
-    return "locker_%s_%s" % (locker_type.lower(), name)
+# The setting that describes a locker, such as locker_hetzner
+def get_locker_field(locker_type):
+    return "locker_%s" % locker_type.lower()
 
-# Raise RuntimeError unless a locker's JSON setting holds only what it may. A misspelt key or a
-# wrong type must not read as unset, which could store files unencrypted
-def check_locker_config(field, name, values):
+# Raise RuntimeError unless part of a locker's setting holds only the keys it may, each of its
+# type. A misspelt key or a wrong type must not read as unset, which could store files unencrypted
+def check_locker_config(place, values, keys):
     if not isinstance(values, dict):
-        raise RuntimeError("%s must be a JSON object" % field)
+        raise RuntimeError("%s must be a JSON object" % place)
     for key, value in values.items():
-        expected = CONFIG_KEYS[name].get(key)
-        if not expected:
-            raise RuntimeError("%s has an unknown key '%s'; it can hold %s" % (field, key, ", ".join(CONFIG_KEYS[name])))
-        if not isinstance(value, expected) or (expected is list and not all(isinstance(item, str) for item in value)):
-            raise RuntimeError("%s has a '%s' that is not a %s" % (field, key, "list of text" if expected is list else expected.__name__))
+        if key not in keys:
+            raise RuntimeError("%s has an unknown key '%s'; it can hold %s" % (place, key, ", ".join(keys)))
+        expected = keys[key]
+        if isinstance(expected, dict):
+            check_locker_config("%s '%s'" % (place, key), value, expected)
+        elif not isinstance(value, expected) or (expected is list and not all(isinstance(item, str) for item in value)):
+            raise RuntimeError("%s has a '%s' that is not %s" % (place, key, TYPE_NAMES[expected]))
 
-# One of a locker's JSON settings, checked; empty when unset
-def read_locker_config(locker_type, name):
-    field = get_locker_field(locker_type, name)
+# A locker's setting, checked; empty when unset. Any references in it are left as they are
+def read_locker_config(locker_type):
+    field = get_locker_field(locker_type)
     values = settings.get_json_value(SECTION, field)
     if values is None:
         return {}
-    check_locker_config(field, name, values)
+    check_locker_config(field, values, CONFIG_KEYS)
     return values
 
 # A folder of a locker as a clean path relative to its root; raises RuntimeError for one that
@@ -132,25 +141,27 @@ class LockerInfo:
         self.name = None
         self.remote_path = None
         self.mount_flags = []
-        mount_config = read_locker_config(locker_type, "mount_config")
+        field = get_locker_field(locker_type)
+        values = read_locker_config(locker_type)
+        mount, encryption = values.get("mount", {}), values.get("encryption", {})
         if self.locker_type not in (config.LockerType.LOCAL, config.LockerType.EXTERNAL):
-            self.type = settings.get_value(SECTION, get_locker_field(locker_type, "type"))
-            self.name = settings.get_value(SECTION, get_locker_field(locker_type, "name"))
-            self.remote_path = mount_config.get("remote_path")
-            self.mount_flags = mount_config.get("flags", [])
-        self.mount_path = os.path.expandvars(mount_config.get("local_path", "")) or None
+            self.type = values.get("type")
+            self.name = values.get("name")
+            self.remote_path = mount.get("remote_path")
+            self.mount_flags = mount.get("flags", [])
+        if self.type and "encrypted" not in encryption:
+            raise RuntimeError("%s needs \"encryption\": {\"encrypted\": true or false}, as it is not on this computer" % field)
+        self.mount_path = os.path.expandvars(mount.get("local_path", "")) or None
         self.excluded_dirs = [
-            get_exclude_pattern(folder) for folder in read_locker_config(locker_type, "sync_config").get("excluded_dirs", [])
-            if folder.strip()]
-        encryption_config = read_locker_config(locker_type, "encryption_config")
-        self.encryption = EncryptionRules(get_locker_field(locker_type, "encryption_config"), encryption_config)
-        self.passphrase_name = encryption_config.get("passphrase", DEFAULT_PASSPHRASE_NAME)
+            get_exclude_pattern(folder) for folder in values.get("sync", {}).get("excluded_dirs", []) if folder.strip()]
+        self.encryption = EncryptionRules(field, encryption)
+        self.passphrase_name = encryption.get("passphrase", DEFAULT_PASSPHRASE_NAME)
 
-    # Remote type from the locker_<name>_type setting; None for local and external lockers
+    # Remote type from the locker's setting; None for local and external lockers
     def get_type(self):
         return self.type
 
-    # Remote name from the locker_<name>_name setting; None for local and external lockers
+    # Remote name from the locker's setting; None for local and external lockers
     def get_name(self):
         return self.name
 

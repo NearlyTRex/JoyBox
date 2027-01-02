@@ -75,6 +75,6 @@ def setup_remote(
         logger.log_info("Remote '%s' is defined by the settings" % remote_name)
         return True
     logger.log_error(
-        "Remote '%s' is not defined as %s; set the locker's _name, _type and _config in [UserData.Share]" % (
+        "Remote '%s' is not defined as %s; set the locker's name, type and auth in [UserData.Share]" % (
             remote_name, sync.get_remote_raw_type(remote_type)))
     return False

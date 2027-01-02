@@ -40,39 +40,38 @@ ini_defaults["UserData.Protection"]["locker_passphrase"] = get_secret_reference(
 ini_defaults["UserData.Protection"]["secret_cache_minutes"] = "480"
 
 # UserData.Share
-# Each locker is described by JSON, written with jsonencode(): where it is, what syncs leave out,
-# and which folders it stores encrypted. In encryption_config "encrypted" is for the whole locker,
-# and the deepest folder in either list decides; "passphrase" names a UserData.Protection one.
+# Each locker is described by JSON, written with jsonencode(): its rclone remote and login, where
+# it is, what syncs leave out, and which folders it stores encrypted. There "encrypted" is for
+# the whole locker, and the deepest folder in either list decides; "passphrase" names a
+# UserData.Protection one.
 ini_defaults["UserData.Share"] = {}
 ini_defaults["UserData.Share"]["primary_remote_locker"] = "Hetzner"
 for locker_name, windows_path, linux_path in [
     ("local", "%USERPROFILE%\\Locker", "$HOME/Locker"),
     ("external", "E:\\", "/media/$USER/Locker")]:
-    ini_defaults["UserData.Share"][f"locker_{locker_name}_mount_config"] = inifile.format_json_call({
-        "local_path": windows_path if platform_info.is_windows_platform() else linux_path})
-    ini_defaults["UserData.Share"][f"locker_{locker_name}_sync_config"] = inifile.format_json_call({
-        "excluded_dirs": []})
-    ini_defaults["UserData.Share"][f"locker_{locker_name}_encryption_config"] = inifile.format_json_call({
-        "encrypted": False, "passphrase": "locker"})
-ini_defaults["UserData.Share"]["locker_hetzner_type"] = "sftp"
-ini_defaults["UserData.Share"]["locker_hetzner_name"] = "Hetzner"
-# The Storage Box login the server uses too, so it is kept once
-ini_defaults["UserData.Share"]["locker_hetzner_auth_config"] = inifile.format_json_call({
-    "host": get_secret_reference("UserData.Servers", "server_hetzner_storage_host"),
-    "user": get_secret_reference("UserData.Servers", "server_hetzner_storage_user"),
-    "pass": get_secret_reference("UserData.Servers", "server_hetzner_storage_pass")})
-ini_defaults["UserData.Share"]["locker_hetzner_mount_config"] = inifile.format_json_call({
-    "local_path": "%USERPROFILE%\\LockerHetzner" if platform_info.is_windows_platform() else "$HOME/LockerHetzner",
-    "remote_path": "/",
-    "flags": ["no_checksum", "no_modtime"]})
-ini_defaults["UserData.Share"]["locker_hetzner_sync_config"] = inifile.format_json_call({
-    "excluded_dirs": []})
-# The music apps on the server play from Music, which they can't do encrypted
-ini_defaults["UserData.Share"]["locker_hetzner_encryption_config"] = inifile.format_json_call({
-    "encrypted": True,
-    "encrypted_dirs": [],
-    "unencrypted_dirs": ["Music"],
-    "passphrase": "locker"})
+    ini_defaults["UserData.Share"][f"locker_{locker_name}"] = inifile.format_json_call({
+        "mount": {"local_path": windows_path if platform_info.is_windows_platform() else linux_path},
+        "sync": {"excluded_dirs": []},
+        "encryption": {"encrypted": False, "passphrase": "locker"}})
+# The login is the Storage Box one the server uses too, so it is kept once. The music apps on
+# the server play from Music, which they can't do encrypted
+ini_defaults["UserData.Share"]["locker_hetzner"] = inifile.format_json_call({
+    "type": "sftp",
+    "name": "Hetzner",
+    "auth": {
+        "host": get_secret_reference("UserData.Servers", "server_hetzner_storage_host"),
+        "user": get_secret_reference("UserData.Servers", "server_hetzner_storage_user"),
+        "pass": get_secret_reference("UserData.Servers", "server_hetzner_storage_pass")},
+    "mount": {
+        "local_path": "%USERPROFILE%\\LockerHetzner" if platform_info.is_windows_platform() else "$HOME/LockerHetzner",
+        "remote_path": "/",
+        "flags": ["no_checksum", "no_modtime"]},
+    "sync": {"excluded_dirs": []},
+    "encryption": {
+        "encrypted": True,
+        "encrypted_dirs": [],
+        "unencrypted_dirs": ["Music"],
+        "passphrase": "locker"}})
 
 # UserData.Cockpit
 ini_defaults["UserData.Cockpit"] = {}
@@ -688,8 +687,8 @@ def generate_default_config_content(sections = None, include_secret_references =
             if key in section_values:
                 content += f"{key} = {section_values[key]}\n"
                 continue
-            value = defaults[key]
-            if str(value) == "" or (not include_secret_references and secretstore.contains_secret_reference(value)):
+            value = defaults[key] if include_secret_references else secretstore.blank_secret_references(defaults[key])
+            if str(value) == "":
                 content += f"; {key} = \n"
             else:
                 content += f"{key} = {value}\n"

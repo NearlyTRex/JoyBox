@@ -27,7 +27,7 @@ For each destination it:
    hash sidecar instead: `.locker_hashes.db`, or `.locker_hashes.db.enc` when encrypted.
 2. Uploads files missing from the destination or whose hash differs. Plain files go up
    in one `rclone copy --files-from`. Where a destination's
-   `encryption_config` says so, files are encrypted into a staging tree in the cache directory and
+   `encryption` setting says so, files are encrypted into a staging tree in the cache directory and
    uploaded in batches of about 4 GiB. An unencrypted copy left under a file's real name
    then moves to the destination's `.recycle_bin`.
 3. Records the files it uploaded or recycled in the destination's hash sidecar, when the

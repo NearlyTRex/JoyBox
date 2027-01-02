@@ -6,6 +6,7 @@ from joybox import sync
 from joybox import syncremotes
 from fakes import RecordingCommand
 from sync_helpers import REMOTE, REMOTE_TYPE, record
+from locker_helpers import set_locker
 
 
 ###########################################################
@@ -46,9 +47,7 @@ def test_listing_without_rclone_lists_nothing(no_rclone, recording_command):
 
 
 def test_the_listing_sees_the_remotes_it_is_asked_about(rclone, isolated_settings, monkeypatch):
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_name", "HetznerBox")
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_type", "SFTP")
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_auth_config", '{"host": "box.example"}')
+    set_locker(isolated_settings, "hetzner", name = "HetznerBox", type = "SFTP", auth = {"host": "box.example"})
     monkeypatch.setattr(rcloneremotes.knownhosts, "remember_host", lambda host, port = 22: True)
     recorder = RecordingCommand(monkeypatch, output = "hetznerbox: sftp\n")
 
@@ -148,5 +147,5 @@ def test_a_remote_the_settings_do_not_define_says_where_to_define_it(rclone, mon
     monkeypatch.setattr(logger, "log_error", errors.append)
 
     assert syncremotes.setup_remote(REMOTE, REMOTE_TYPE) is False
-    assert errors == ["Remote 'hetzner' is not defined as %s; set the locker's _name, _type and _config in "
+    assert errors == ["Remote 'hetzner' is not defined as %s; set the locker's name, type and auth in "
                       "[UserData.Share]" % sync.get_remote_raw_type(REMOTE_TYPE)]

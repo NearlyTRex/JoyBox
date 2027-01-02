@@ -10,7 +10,7 @@ from joybox import secretcache
 ###########################################################
 
 def load_secretcache():
-    spec = importlib.util.spec_from_file_location("fresh_secretcache", secretcache.__file__)
+    spec = importlib.util.spec_from_file_location("joybox.fresh_secretcache", secretcache.__file__)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

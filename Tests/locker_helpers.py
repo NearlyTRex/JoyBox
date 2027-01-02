@@ -31,17 +31,17 @@ def stored(root):
     return {str(path.relative_to(root)) for path in root.rglob("*") if path.is_file()}
 
 
-# Set a locker's JSON settings, such as mount = {"local_path": "/locker"}
-def set_locker(settings, locker, **configs):
-    for name, values in configs.items():
-        settings.set_value(SHARE, "locker_%s_%s_config" % (locker, name), json.dumps(values))
+# Set parts of a locker's setting, such as mount = {"local_path": "/locker"}, keeping the rest
+def set_locker(settings, locker, **parts):
+    field = "locker_%s" % locker
+    settings.set_value(SHARE, field, json.dumps({**(settings.get_json_value(SHARE, field) or {}), **parts}))
 
 
 def configure_lockers(settings, tmp_path):
-    settings.set_value(SHARE, "locker_hetzner_type", "sftp")
-    settings.set_value(SHARE, "locker_hetzner_name", "Box")
     settings.set_value("UserData.Protection", "locker_passphrase", "example")
-    set_locker(settings, "hetzner", mount = {"remote_path": ""}, encryption = {"encrypted": True})
+    set_locker(
+        settings, "hetzner", type = "sftp", name = "Box",
+        mount = {"remote_path": ""}, encryption = {"encrypted": True})
     for locker in ("external", "local"):
         set_locker(settings, locker, mount = {"local_path": str(tmp_path / locker)})
     settings.set_value("UserData.Dirs", "cache_dir", str(tmp_path / "cache"))

@@ -24,8 +24,9 @@ To point at a config file somewhere other than `~/JoyBox.ini`, pass `-c /path/to
 A setting with several parts is written as JSON inside `jsonencode()`:
 
 ```ini
-locker_hetzner_sync_config = jsonencode({
-    "excluded_dirs": ["Temp", "Downloads"]
+locker_local = jsonencode({
+    "mount": {"local_path": "$HOME/Locker"},
+    "sync": {"excluded_dirs": ["Temp", "Downloads"]}
     })
 ```
 

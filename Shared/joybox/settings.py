@@ -93,10 +93,9 @@ def has_field(section, field, throw_exception = True):
         return False
 
 def _get_shipped_default(section, field):
-    value = default_settings.ini_defaults.get(section, {}).get(field)
-    if secretstore.contains_secret_reference(value):
-        return None
-    return inifile.evaluate_value(value, "%s in [%s]" % (field, section))
+    shipped = default_settings.ini_defaults.get(section, {}).get(field)
+    value = secretstore.blank_secret_references(shipped)
+    return inifile.evaluate_value(value, "%s in [%s]" % (field, section)) if value or value == shipped else None
 
 # Override, ini value, or shipped default, with secret references resolved
 # Raises RuntimeError on a read failure unless told not to, then returns default_value
