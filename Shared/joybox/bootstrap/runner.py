@@ -10,10 +10,10 @@ from joybox import runoptions
 from joybox import serverinfo
 
 # Build the environment that runs components on this machine or on a server
-# entry. Without a server index a remote environment can only list what is available.
+# entry. Without a server name a remote environment can only list what is available.
 def create_environment(
     environment_type,
-    server_index = None,
+    server_name = None,
     flags = None,
     ssh_key_filepath = None):
 
@@ -27,10 +27,10 @@ def create_environment(
     if environment_type == constants.EnvironmentType.REMOTE_UBUNTU:
         environment_options["options"].set(shell = True)
         login = connection.SshLogin()
-        if server_index is not None:
-            server = serverinfo.ServerInfo(server_index)
+        if server_name is not None:
+            server = serverinfo.ServerInfo(server_name)
             if not server.is_configured():
-                logger.log_error(f"No host configured for server {server_index}")
+                logger.log_error(serverinfo.describe_missing_server(server_name))
                 return None
             login = server.get_ssh_login()
 

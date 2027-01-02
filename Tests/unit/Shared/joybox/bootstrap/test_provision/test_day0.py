@@ -63,9 +63,9 @@ def test_a_failed_script_stops_day0_and_still_cleans_up(entry):
 
 
 def test_the_storage_password_is_readable_by_the_account_and_removed(entry):
-    entry.set_value(SECTION, "server_1_storage_user", "u123")
-    entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
-    entry.set_value(SECTION, "server_1_storage_pass", "box-secret")
+    entry.set_value(SECTION, "server_vm_storage_user", "u123")
+    entry.set_value(SECTION, "server_vm_storage_host", "u123.your-storagebox.de")
+    entry.set_value(SECTION, "server_vm_storage_pass", "box-secret")
     world = World({"deploy": True, "root": True})
 
     assert build(world).run_day0() is True
@@ -98,9 +98,9 @@ def test_day0_stops_when_the_tailnet_key_cannot_be_written(entry):
 
 
 def test_day0_stops_when_the_storage_password_cannot_be_written(entry):
-    entry.set_value(SECTION, "server_1_storage_user", "u123")
-    entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
-    entry.set_value(SECTION, "server_1_storage_pass", "box-secret")
+    entry.set_value(SECTION, "server_vm_storage_user", "u123")
+    entry.set_value(SECTION, "server_vm_storage_host", "u123.your-storagebox.de")
+    entry.set_value(SECTION, "server_vm_storage_pass", "box-secret")
     world = World({"root": True}, tweak = fail_on(**{"/dev/null /run/": 1}))
 
     assert build(world).run_day0() is False
@@ -108,23 +108,6 @@ def test_day0_stops_when_the_storage_password_cannot_be_written(entry):
     assert not any("/scripts/init_" in cmd for cmd in commands)
     assert any(cmd.startswith("rm -f /run/joybox-storage-") for cmd in commands)
     assert commands[-1].startswith("rm -rf /root/joybox-day0-")
-
-
-def add_files_account(entry):
-    entry.set_value(SECTION, "server_1_files_user", "u123-sub1")
-    entry.set_value(SECTION, "server_1_files_host", "u123-sub1.your-storagebox.de")
-    entry.set_value(SECTION, "server_1_files_pass", "files-secret")
-
-
-def test_the_files_password_is_readable_by_the_account_and_removed(entry):
-    add_files_account(entry)
-    world = World({"deploy": True, "root": True})
-
-    assert build(world).run_day0() is True
-    written = [call[1][0] for call in world.calls_as("root")
-               if call[0] == "write_file" and call[1][1] == "files-secret"]
-    assert written and written[0].startswith("/run/joybox-files-")
-    assert ["rm", "-f", written[0]] in world.commands_as("root")
 
 
 def test_the_tailnet_key_stays_in_roots_directory(entry):

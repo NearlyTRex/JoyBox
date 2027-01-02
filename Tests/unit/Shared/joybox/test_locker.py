@@ -11,6 +11,7 @@ from joybox import runoptions
 from joybox import sync
 from joybox import syncdiff, syncremotes
 from joybox import config, cryption, hashutil, locker
+from locker_helpers import set_locker
 
 
 ###########################################################
@@ -28,21 +29,21 @@ REMOTE = config.LockerType.HETZNER
 
 @pytest.fixture
 def lockers(isolated_settings):
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", LOCAL_ROOT)
-    isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_mount_path", REMOTE_ROOT)
+    set_locker(isolated_settings, "local", mount = {"local_path": LOCAL_ROOT})
+    set_locker(isolated_settings, REMOTE.lower(), mount = {"local_path": REMOTE_ROOT})
     isolated_settings.set_value("UserData.Share", "primary_remote_locker", REMOTE.val())
 
     # A locker with no remote type reads as local only, which routes around
     # every remote code path including encryption.
     isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_type", "sftp")
     isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_name", "hetzner")
-    isolated_settings.set_value("UserData.Share", f"locker_{REMOTE.lower()}_encrypted", "False")
+    set_locker(isolated_settings, REMOTE.lower(), encryption = {"encrypted": False})
     return isolated_settings
 
 
 @pytest.fixture
 def encrypted_locker(lockers):
-    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_encrypted", "True")
+    set_locker(lockers, REMOTE.lower(), encryption = {"encrypted": True})
     return lockers
 
 
@@ -85,6 +86,13 @@ def test_the_local_root_is_stripped(lockers):
 def test_a_remote_root_is_stripped_for_its_own_locker(lockers):
     assert locker.convert_to_relative_path(f"{REMOTE_ROOT}/Gaming/game.z64", REMOTE) == \
         os.path.join("Gaming", "game.z64")
+
+
+def test_a_remote_with_no_place_here_has_its_paths_start_at_the_top(lockers):
+    set_locker(lockers, REMOTE.lower(), mount = {"remote_path": "/Locker"})
+
+    assert locker.convert_to_relative_path("/Gaming/game.z64", REMOTE) == os.path.join("Gaming", "game.z64")
+    assert locker.convert_to_local_path("/Gaming/game.z64", REMOTE) == os.path.normpath(f"{LOCAL_ROOT}/Gaming/game.z64")
 
 
 def test_a_path_outside_the_root_is_left_alone(lockers):
@@ -736,9 +744,9 @@ def configured(lockers, monkeypatch, tmp_path):
     monkeypatch.setattr(
         syncremotes, "is_remote_configured",
         lambda remote_name, remote_type: remote_name in state["remotes"])
-    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_config", '{"host": "example.com", "pass": "x"}')
-    lockers.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path))
-    lockers.set_value("UserData.Share", "locker_external_mount_path", str(tmp_path / "absent"))
+    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_auth_config", '{"host": "example.com", "pass": "x"}')
+    set_locker(lockers, "local", mount = {"local_path": str(tmp_path)})
+    set_locker(lockers, "external", mount = {"local_path": str(tmp_path / "absent")})
     return state
 
 
@@ -779,7 +787,7 @@ def test_a_remote_without_credentials_is_not_configured(configured, lockers):
     # rclone lists a remote defined from its name and type alone, but
     # nothing could sign in to it.
     configured["remotes"].add("hetzner")
-    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_config", "")
+    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_auth_config", "")
 
     assert locker.get_configured_lockers() == [config.LockerType.LOCAL]
 
@@ -787,7 +795,7 @@ def test_a_remote_without_credentials_is_not_configured(configured, lockers):
 def test_a_remote_missing_part_of_its_sign_in_is_not_configured(configured, lockers):
     # An SFTP host with no password or key is as unusable as no host at all
     configured["remotes"].add("hetzner")
-    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_config", '{"host": "example.com"}')
+    lockers.set_value("UserData.Share", f"locker_{REMOTE.lower()}_auth_config", '{"host": "example.com"}')
 
     assert locker.get_configured_lockers() == [config.LockerType.LOCAL]
 
@@ -804,7 +812,7 @@ def test_the_all_locker_is_never_configured(configured):
 
 
 def test_an_unset_mount_leaves_a_disk_locker_unconfigured(configured, lockers):
-    lockers.set_value("UserData.Share", "locker_local_mount_path", "")
+    set_locker(lockers, "local", mount = {"local_path": ""})
 
     assert locker.get_configured_lockers() == []
 
@@ -834,7 +842,7 @@ def test_a_diff_action_calls_its_handler_with_arguments_it_takes(monkeypatch, ac
 
 @pytest.mark.parametrize("action", locker.UNENCRYPTED_ACTIONS)
 def test_an_action_that_does_not_encrypt_is_refused_on_an_encrypted_locker(encrypted_locker, tmp_path, action):
-    encrypted_locker.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path))
+    set_locker(encrypted_locker, "local", mount = {"local_path": str(tmp_path)})
 
     with pytest.raises(SystemExit):
         locker.get_remote_action_target(action, REMOTE)
@@ -842,7 +850,7 @@ def test_an_action_that_does_not_encrypt_is_refused_on_an_encrypted_locker(encry
 
 @pytest.mark.parametrize("action", locker.UNENCRYPTED_ACTIONS)
 def test_those_actions_still_run_on_a_plain_locker(lockers, tmp_path, action):
-    lockers.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path))
+    set_locker(lockers, "local", mount = {"local_path": str(tmp_path)})
 
     assert locker.get_remote_action_target(action, REMOTE)["local_path"] == str(tmp_path)
 
@@ -851,4 +859,4 @@ def test_those_actions_still_run_on_a_plain_locker(lockers, tmp_path, action):
 def test_protected_folders_are_excluded_whatever_is_asked(encrypted_locker, excludes, expected):
     target = locker.get_remote_action_target(config.RemoteActionType.LIST, REMOTE, excludes)
 
-    assert target["excludes"] == expected + ["/Public/**", "/Backups/**", "/.zfs/**", "/.ssh/**"]
+    assert target["excludes"] == expected + ["/Backups/**", "/.zfs/**", "/.ssh/**"]

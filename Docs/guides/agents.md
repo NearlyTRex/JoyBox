@@ -20,7 +20,7 @@ it finds none, it names the closest one and asks whether to try that.
 | `media` | Finds games missing a video or artwork, and fetches it with you choosing |
 | `collection` | Updates game JSON and metadata from stores or local files, and signs in to stores |
 | `upkeep` | Updates emulators and tools |
-| `locker` | Finds, counts, opens, copies, moves, renames and recycles files in the lockers, and puts unencrypted copies in `Public` |
+| `locker` | Finds, counts, opens, copies, moves, renames and recycles files in the lockers |
 | `backup` | Checks and runs backups, brings back files only the remote locker has, and encrypts folders |
 
 ## What agents may do
@@ -67,10 +67,8 @@ you> are all my files backed up
 - When a search finds five or fewer, it gives each file's `.enc` name, to look for in FileBrowser.
 - Files are only ever named by their number in a list JoyBox made, so the model cannot make up a
   path.
-- `Backups`, `.ssh` and the snapshots cannot be listed or changed. `Public` can be listed, and take
-  unencrypted copies ("decrypt my resume and put it in public"), which never replace a file there.
-  To take one out again, delete it in [FileBrowser](../remote-server/private-files.md).
-- No agent decrypts a file where it is: `Public` is the only place for unencrypted ones.
+- `Backups`, `.ssh` and the snapshots cannot be listed or changed.
+- No agent decrypts a file where it is, or encrypts a folder the settings keep unencrypted.
 - To rename a game, use [`rename_game`](../reference/man/rename_game.md), which also updates its
   saves, artwork and metadata.
 

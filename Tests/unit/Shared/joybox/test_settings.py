@@ -72,7 +72,7 @@ def test_a_section_the_file_predates_falls_back_to_its_shipped_default(config_fi
 
     assert settings.get_value("Tools.Tar", "tar_exe") == "tar"
     assert settings.get_integer_value("UserData.Cockpit", "cockpit_port_http") == 9090
-    assert settings.get_bool_value("UserData.Share", "locker_hetzner_encrypted") is True
+    assert settings.get_bool_value("UserData.Nightly", "nightly_scan_games") is True
 
 
 def test_a_field_the_file_predates_falls_back_to_its_shipped_default(config_file):
@@ -89,7 +89,7 @@ def test_a_shipped_secret_reference_is_not_a_fallback(config_file, monkeypatch):
     config_file("[S]\nname = joybox\n")
 
     assert settings.get_value("UserData.Kanboard", "kanboard_admin_pass") is None
-    assert settings.get_integer_value("UserData.Servers", "server_0_port", throw_exception = False) is None
+    assert settings.get_integer_value("UserData.Servers", "server_hetzner_port", throw_exception = False) is None
 
 
 def test_the_file_overrides_the_shipped_default(config_file):

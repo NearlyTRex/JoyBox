@@ -17,8 +17,8 @@ the real path, not about a parallel one. The steps mirror
 # Once: tooling for the guest
 python3 bootstrap.py -a setup -t local_ubuntu --components aptget python
 
-# Add the guest as server 1 in ~/JoyBox.ini (see below), then:
-provision_server --server 1
+# Add the guest as server vm in ~/JoyBox.ini (see below), then:
+provision_server --server vm
 ```
 
 That builds the guest, provisions it exactly as a real server is provisioned, and ends
@@ -31,19 +31,19 @@ Add the guest as its own server entry next to the real one:
 
 ```ini
 [UserData.Servers]
-server_1_host = 192.168.122.10
-server_1_port = 22
-server_1_user = <you>
-server_1_key = op://Personal/JoyBox/UserData.Servers/server_1_key
-server_1_vm = joybox-test
-server_1_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_1_tailscale_auth_key
+server_vm_host = 192.168.122.10
+server_vm_port = 22
+server_vm_user = <you>
+server_vm_key = op://Personal/JoyBox/UserData.Servers/server_vm_key
+server_vm_vm = joybox-test
+server_vm_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_vm_tailscale_auth_key
 ```
 
-- `server_1_vm` is what makes this entry a test guest: the `vm` stage builds or starts
+- `server_vm_vm` is what makes this entry a test guest: the `vm` stage builds or starts
   `joybox-test`.
-- `server_1_key` is a [key that stays in 1Password](../reference/configuration.md#a-key-that-stays-in-1password);
+- `server_vm_key` is a [key that stays in 1Password](../reference/configuration.md#a-key-that-stays-in-1password);
   a new guest is given its public half. To use a file instead, leave it empty and set
-  `server_1_key_filepath`.
+  `server_vm_key_filepath`.
 - `192.168.122.10` is reserved for the guest's fixed MAC on libvirt's default network, so
   it survives rebuilds and reverts and the entry never needs editing.
 - The guest joins the tailnet as `joybox-test`, beside the real server rather than in place of it, so
@@ -101,7 +101,7 @@ lists yours). If it is missing, add it and log in again:
 sudo usermod -aG libvirt "$USER"
 ```
 
-Without a `server_1_key`, you also need an SSH keypair. If `~/.ssh/id_ed25519` does not exist:
+Without a `server_vm_key`, you also need an SSH keypair. If `~/.ssh/id_ed25519` does not exist:
 
 ```bash
 ssh-keygen -t ed25519
@@ -112,15 +112,15 @@ ssh-keygen -t ed25519
 `--components` limits the deploy, the same as for `bootstrap.py`:
 
 ```bash
-provision_server -s 1 --stages deploy verify \
+provision_server -s vm --stages deploy verify \
     --components cockpit filebrowser navidrome oscar
 ```
 
 Those four are the smoke set, chosen for code-path diversity rather than count:
-`cockpit` is not a Docker app, `filebrowser` covers the files mount, `navidrome` covers the
-storage path, and `oscar` is built from source and served as raw TCP.
+`cockpit` is not a Docker app, `filebrowser` covers writing to the storage mount,
+`navidrome` covers the storage path, and `oscar` is built from source and served as raw TCP.
 
-`verify_server --server 1` runs the checks on their own. It exits with the number of
+`verify_server --server vm` runs the checks on their own. It exits with the number of
 failed checks, and every check tests the effect rather than the configuration: it reads
 live socket state to confirm nothing but SSH is listening on `0.0.0.0`. Each check is a function
 in `Shared/joybox/hardening.py`.
@@ -132,8 +132,8 @@ at a throwaway SSH key made for the test, [as described
 here](../remote-server/backup-restore.md#encryption), then round-trip it:
 
 ```bash
-python3 bootstrap.py -a backup  -t remote_ubuntu -s 1 --components kanboard
-python3 bootstrap.py -a restore -t remote_ubuntu -s 1 --components kanboard --confirm restore
+python3 bootstrap.py -a backup  -t remote_ubuntu -s vm --components kanboard
+python3 bootstrap.py -a restore -t remote_ubuntu -s vm --components kanboard --confirm restore
 ```
 
 Archives land as `.age` files. During restore the private key is staged on
@@ -159,5 +159,5 @@ Stated rather than papered over:
 testvm destroy
 ```
 
-Then remove the `server_1_*` entry from `JoyBox.ini`, or leave it for next time; the
-next `provision_server --server 1` builds a fresh guest at the same address.
+Then remove the `server_vm_*` entry from `JoyBox.ini`, or leave it for next time; the
+next `provision_server --server vm` builds a fresh guest at the same address.

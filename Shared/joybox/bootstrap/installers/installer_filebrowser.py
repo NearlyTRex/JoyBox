@@ -17,11 +17,11 @@ from . import installer_dockerapp
 # always overwrites. It arrives through Docker's own gateway, an address in the ranges
 # Docker gives its networks.
 #
-# Public is for working in. The locker is writable so its files can be deleted,
-# with read-only empty directories over the server's backups and over .ssh, whose
-# authorized_keys would otherwise let a break-in here log in to the Storage Box.
-# It is listed as it is opened rather than indexed, since walking the whole locker
-# over sshfs would never finish.
+# The whole locker is there to work in, except for read-only empty directories over the
+# server's backups and over .ssh, whose authorized_keys would otherwise let a break-in
+# here log in to the Storage Box. It is listed as it is opened rather than indexed, since
+# walking the whole locker over sshfs would never finish. What a user may do in it is set
+# here, so a new server starts out right.
 #
 # The admin account is synced from JoyBox.ini on every start: created on the
 # first, its password reset on the rest, so the ini stays the source of truth.
@@ -37,7 +37,6 @@ services:
     ports:
       - "127.0.0.1:${FILEBROWSER_PORT_HTTP}:80"
     volumes:
-      - ${FILEBROWSER_ROOT}:/srv
       - ${FILEBROWSER_LOCKER_ROOT}:/locker
       - data:/home/filebrowser/data
     tmpfs:
@@ -56,15 +55,18 @@ configs:
       server:
         disableUpdateCheck: true
         sources:
-          - path: /srv
-            name: Public
-            config:
-              defaultEnabled: true
           - path: /locker
             name: Locker
             config:
               defaultEnabled: true
               private: true
+              defaultPermissions:
+                view: true
+                download: true
+                modify: true
+                delete: true
+                create: true
+                configured: true
               rules:
                 - folderPath: "/"
                   viewable: true
@@ -90,7 +92,6 @@ volumes:
 # .env template
 ENV_TEMPLATE = """
 FILEBROWSER_PORT_HTTP={port_http}
-FILEBROWSER_ROOT={user_root}
 FILEBROWSER_LOCKER_ROOT={locker_root}
 FILEBROWSER_BACKUPS_MASK={backups_mask}
 FILEBROWSER_HOST={tailnet_name}
@@ -133,7 +134,6 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
         self.env_values = {
             "port_tailnet": self.port_tailnet,
             "port_http": self.port_local,
-            "user_root": settings.get_value("UserData.FileBrowser", "filebrowser_user_root"),
             "locker_root": settings.get_value("UserData.FileBrowser", "filebrowser_locker_root"),
             "backups_mask": "",
             "admin_user": settings.get_value("UserData.FileBrowser", "filebrowser_admin_user"),
@@ -146,7 +146,7 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
         self.env_template = ENV_TEMPLATE
 
         # Behavior
-        self.required_settings = ["user_root", "locker_root", "admin_user", "admin_pass", "totp_encryption_key"]
+        self.required_settings = ["locker_root", "admin_user", "admin_pass", "totp_encryption_key"]
         self.quoted_settings = ["admin_user", "admin_pass", "totp_encryption_key"]
 
         # Backup
@@ -163,19 +163,10 @@ class FileBrowser(installer_dockerapp.DockerAppInstaller):
             return "/run/no-backups"
         return posixpath.join(LOCKER_MOUNT_PATH, posixpath.relpath(backup_root, locker_root))
 
-    # Whether the writable folder is, or holds, the server's own backups
-    def does_root_hold_backups(self):
-        user_root = posixpath.normpath(posixpath.join("/", str(self.env_values["user_root"])))
-        backup_root = posixpath.normpath(posixpath.join("/", str(self.get_backup_root())))
-        return posixpath.commonpath([user_root, backup_root]) == user_root
-
-    # The base checks, plus a root without the backups in it, an admin user of safe
-    # characters, a long enough admin password and a valid TOTP encryption key
+    # The base checks, plus an admin user of safe characters, a long enough admin
+    # password and a valid TOTP encryption key
     def check_required_settings(self):
         if not super().check_required_settings():
-            return False
-        if self.does_root_hold_backups():
-            logger.log_error("filebrowser_user_root holds the server's backups; use the sub-account's mount, /mnt/public")
             return False
         if not ADMIN_USER_PATTERN.match(str(self.env_values["admin_user"])):
             logger.log_error("filebrowser_admin_user may only hold letters, digits and . _ @ -")

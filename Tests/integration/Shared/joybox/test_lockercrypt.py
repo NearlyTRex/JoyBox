@@ -21,6 +21,7 @@ from joybox import synctransfers
 from joybox.agents import functions
 from joybox.agents import limits
 from joybox.agents import locker as agent_locker
+from locker_helpers import configure_lockers, set_locker
 from sync_helpers import make_database, read_database
 
 pytestmark = [
@@ -41,14 +42,8 @@ DECRYPT = config.CryptionType.DECRYPT
 
 @pytest.fixture
 def box(isolated_settings, tmp_path, monkeypatch):
-    values = {
-        "locker_hetzner_type": "sftp", "locker_hetzner_name": "Box", "locker_hetzner_remote_path": "/",
-        "locker_hetzner_encrypted": "True", "locker_hetzner_passphrase": "example",
-        "locker_local_mount_path": str(tmp_path / "local")}
-    for name, value in values.items():
-        isolated_settings.set_value("UserData.Share", name, value)
-    isolated_settings.set_value("UserData.Dirs", "cache_dir", str(tmp_path / "cache"))
-    (tmp_path / "cache").mkdir()
+    configure_lockers(isolated_settings, tmp_path)
+    set_locker(isolated_settings, "hetzner", mount = {"remote_path": "/"})
     monkeypatch.setattr(syncremotes, "is_remote_configured", lambda remote_name, remote_type: True)
     monkeypatch.setattr(rcloneremotes, "get_remote_options",
         lambda remote_name: {"type": "alias", "remote": str(tmp_path / "box")})
@@ -62,7 +57,7 @@ def box(isolated_settings, tmp_path, monkeypatch):
 FILES = {
     "Docs/keys.txt": "backup codes",
     "Docs/sub/#1 [a] caf\u00e9.txt": "odd name",
-    "Public/shared.txt": "public",
+    "Backups/db.age": "server",
     ".zfs/snapshot/keys.txt": "snapshot",
 }
 
@@ -95,7 +90,7 @@ def test_a_folder_is_encrypted_and_decrypted_back_whole(box):
 
     assert swap("Docs", ENCRYPT) is True
     assert stored(box) == encrypted | {".recycle_bin/" + path for path in FILES if path.startswith("Docs/")} | {
-        "Public/shared.txt", ".zfs/snapshot/keys.txt"}
+        "Backups/db.age", ".zfs/snapshot/keys.txt"}
     assert read_sidecar(box)["Docs/keys.txt"]["hash"] == hashlib.md5(b"backup codes").hexdigest()
 
     assert swap("Docs/keys.txt") is True

@@ -12,26 +12,43 @@ Secrets and personal values (passwords, account names, API keys, server addresse
 value. A reference only takes effect when it is in the file: a field your file leaves out is
 treated as unset, never looked up. See [Secrets](secrets.md).
 
-Server 1 is generated as the [local test guest](../testing/remote-server.md).
+The server named `vm` is generated as the [local test guest](../testing/remote-server.md).
 
 To point at a config file somewhere other than `~/JoyBox.ini`, pass `-c /path/to/JoyBox.ini`.
 
 > A missing key is **not** silently defaulted. Installers that need a value refuse to run and
 > name the key, rather than rendering `None` into a config file.
 
+## JSON values
+
+A setting with several parts is written as JSON inside `jsonencode()`:
+
+```ini
+locker_hetzner_sync_config = jsonencode({
+    "excluded_dirs": ["Temp", "Downloads"]
+    })
+```
+
+Indent every line after the first, the last one too: an ini value ends at the first line that
+starts at the left edge. A line starting with `;` or `#` is a comment. A mistake in the JSON is
+reported with its line within the value, never with what is there, as that may be a secret.
+
+Plain JSON on one line works as well.
+
 ## Servers
 
 ```ini
 [UserData.Servers]
-server_0_host = myserver.com
-server_0_port = 22
-server_0_user = myuser
-server_0_pass = ...
-server_0_tailscale_auth_key = ...
+server_hetzner_host = myserver.com
+server_hetzner_port = 22
+server_hetzner_user = myuser
+server_hetzner_pass = ...
+server_hetzner_tailscale_auth_key = ...
 ```
 
-Servers are numbered (`server_0_*`, `server_1_*`, …); the number is what you pass to `-s` when
-targeting `remote_ubuntu`. A test VM can sit alongside the real server as an entry of its own. See
+Each server has a name of letters and digits, which is the part after `server_`. Pass it to `-s`, as
+in `provision_server -s hetzner`. A test VM can sit alongside the real server as an entry of its
+own. See
 [Remote Server Services](../remote-server/services.md).
 
 ## Services
@@ -58,25 +75,25 @@ Most services also take an admin login, listed in
 
 ```ini
 [UserData.Servers]
-server_0_host = 203.0.113.10
-server_0_port = 22
-server_0_user = deploy
-server_0_key_filepath = /home/you/.ssh/id_ed25519
+server_hetzner_host = 203.0.113.10
+server_hetzner_port = 22
+server_hetzner_user = deploy
+server_hetzner_key_filepath = /home/you/.ssh/id_ed25519
 ```
 
-`server_N_key_filepath` takes precedence over `server_N_pass`. Set it and confirm a
+`server_<name>_key_filepath` takes precedence over `server_<name>_pass`. Set it and confirm a
 deploy connects **before** running `init_sshd.sh`, which disables password auth.
 Any key type works — ed25519, ECDSA or RSA. `-k` overrides it for a single run.
 
 ### A key that stays in 1Password
 
-`server_N_key` is the key itself rather than a path, and is used before the file, so no copy of the
-key has to be on your computer. JoyBox reads it into memory for each run, once 1Password is
+`server_<name>_key` is the key itself rather than a path, and is used before the file, so no copy
+of the key has to be on your computer. JoyBox reads it into memory for each run, once 1Password is
 unlocked. The line is the same on every machine:
 
 ```ini
-server_0_key_filepath =
-server_0_key = op://Personal/JoyBox/UserData.Servers/server_0_key
+server_hetzner_key_filepath =
+server_hetzner_key = op://Personal/JoyBox/UserData.Servers/server_hetzner_key
 ```
 
 1Password keeps SSH keys in **SSH Key** items of their own, so that field of the JoyBox item holds
@@ -88,7 +105,7 @@ op://Personal/<item id>/private key?ssh-format=openssh
 
 `op item list --categories "SSH Key"` shows the id. The ending matters: without it 1Password gives a
 format that SSH does not read. To change keys, change that one field. If you use a key file, make
-`server_0_key` empty.
+`server_hetzner_key` empty.
 
 For `ssh` in a terminal, turn on **1Password → Settings → Developer → Use the SSH agent**. The key
 then never leaves the app, which asks you before each use. Save the *public* key to a file, which
@@ -107,23 +124,22 @@ Host joybox-server
 
 ```ini
 [UserData.Servers]
-server_0_pass = op://Personal/JoyBox/UserData.Servers/server_0_pass
-server_0_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_0_tailscale_auth_key
-server_0_storage_user = op://Personal/JoyBox/UserData.Servers/server_0_storage_user
-server_0_storage_host = op://Personal/JoyBox/UserData.Servers/server_0_storage_host
-server_0_storage_pass = op://Personal/JoyBox/UserData.Servers/server_0_storage_pass
-server_1_vm = joybox-test
+server_hetzner_pass = op://Personal/JoyBox/UserData.Servers/server_hetzner_pass
+server_hetzner_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_hetzner_tailscale_auth_key
+server_hetzner_storage_user = op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user
+server_hetzner_storage_host = op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host
+server_hetzner_storage_pass = op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass
+server_vm_vm = joybox-test
 ```
 
 Read by [`provision_server`](man/provision_server.md):
 
 | Field | Used for |
 |-------|----------|
-| `server_N_pass` | The account's password, set when the account is created. Optional; key login never needs it |
-| `server_N_storage_user`, `_host`, `_pass` | The Storage Box mounted at `/mnt/storage`. Make these and the `files` fields empty and local storage stands in; one that is set but missing from 1Password stops the setup |
-| `server_N_files_user`, `_host`, `_pass` | The Storage Box sub-account mounted at `/mnt/public` for FileBrowser. Required beside a Storage Box when FileBrowser is deployed |
-| `server_N_tailscale_auth_key` | Joins the server to your tailnet, where every service is served. Required for the `day0` stage. See [Prepare Tailscale](../setup/remote-server.md#prepare-tailscale) |
-| `server_N_vm` | The name of the local test guest this entry points at. Unset for a real host |
+| `server_<name>_pass` | The account's password, set when the account is created. Optional; key login never needs it |
+| `server_<name>_storage_user`, `_host`, `_pass` | The Storage Box mounted at `/mnt/storage`. Make these empty and local storage stands in; one that is set but missing from 1Password stops the setup |
+| `server_<name>_tailscale_auth_key` | Joins the server to your tailnet, where every service is served. Required for the `day0` stage. See [Prepare Tailscale](../setup/remote-server.md#prepare-tailscale) |
+| `server_<name>_vm` | The name of the local test guest this entry points at. Unset for a real host |
 
 The passwords can be `op://` references, resolved only when a stage needs them. See
 [Secrets](secrets.md).

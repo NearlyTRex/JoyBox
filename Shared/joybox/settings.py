@@ -5,6 +5,7 @@ import io
 import types
 
 # Local imports
+from joybox import inifile
 from joybox import secretstore
 from joybox import serialization
 from joybox import default_settings
@@ -25,7 +26,7 @@ _repo_file = get_repo_settings_file()
 # Which settings file is in use, its parsed contents, the file they were read from, and in-memory overrides
 _state = types.SimpleNamespace(
     settings_file = _home_file if os.path.exists(_home_file) else _repo_file,
-    parser = configparser.ConfigParser(interpolation = None),
+    parser = inifile.IniParser(),
     loaded_path = None,
     overlay = {})
 
@@ -57,7 +58,7 @@ def _get_secret_cache_minutes(parser):
 
 def _ensure_loaded():
     if _state.loaded_path != _state.settings_file:
-        parser = configparser.ConfigParser(interpolation = None)
+        parser = inifile.IniParser()
         parser.read(_state.settings_file, encoding = "utf-8")
         _state.parser = parser
         _state.loaded_path = _state.settings_file
@@ -95,7 +96,7 @@ def _get_shipped_default(section, field):
     value = default_settings.ini_defaults.get(section, {}).get(field)
     if secretstore.contains_secret_reference(value):
         return None
-    return value
+    return inifile.evaluate_value(value, "%s in [%s]" % (field, section))
 
 # Override, ini value, or shipped default, with secret references resolved
 # Raises RuntimeError on a read failure unless told not to, then returns default_value
@@ -109,7 +110,7 @@ def get_value(section, field, default_value = None, throw_exception = True):
                 if default_value is not None else _get_shipped_default(section, field)))
     except (OSError, ValueError, configparser.Error) as e:
         if throw_exception:
-            raise RuntimeError("Unable to get settings value [file=%s][section=%s][field=%s]" % (_state.settings_file, section, field)) from e
+            raise RuntimeError("Unable to get settings value [file=%s][section=%s][field=%s]: %s" % (_state.settings_file, section, field, e)) from e
         return default_value
 
 # Get a value as written, a reference left unresolved
@@ -118,11 +119,11 @@ def get_raw_value(section, field, default_value = None, throw_exception = True):
         return _state.overlay[(section, field)]
     try:
         _ensure_loaded()
-        return _state.parser.get(section, field, fallback = default_value
+        return _state.parser.get(section, field, raw = True, fallback = default_value
             if default_value is not None else _get_shipped_default(section, field))
     except (OSError, ValueError, configparser.Error) as e:
         if throw_exception:
-            raise RuntimeError("Unable to get settings value [file=%s][section=%s][field=%s]" % (_state.settings_file, section, field)) from e
+            raise RuntimeError("Unable to get settings value [file=%s][section=%s][field=%s]: %s" % (_state.settings_file, section, field, e)) from e
         return default_value
 
 def _coerce_integer(value):
@@ -203,6 +204,21 @@ def get_optional_text(section, field) -> str:
 def get_list_value(section, field, delimiter = ",", default_value = None, throw_exception = True):
     value = get_text_value(section, field, default_value = default_value, throw_exception = throw_exception)
     return value.split(delimiter) if isinstance(value, str) else value
+
+# A setting holding JSON, such as from jsonencode(), parsed; None when unset or blank. Raises
+# RuntimeError when it is not JSON, saying where without showing what is there
+def get_json_value(section, field):
+    try:
+        value = get_text_value(section, field)
+        return serialization.load_json_string(value) if value and value.strip() else None
+    except ValueError as e:
+        raise RuntimeError("Settings value is not JSON [file=%s][section=%s][field=%s]: %s" % (_state.settings_file, section, field, e)) from e
+
+# The fields the ini or an in-memory override sets in a section
+def list_fields(section):
+    _ensure_loaded()
+    fields = list(_state.parser[section]) if section in _state.parser else []
+    return fields + [field for name, field in _state.overlay if name == section and field not in fields]
 
 ###########################################################
 # Write API (in-memory overlay; persisted only via save())

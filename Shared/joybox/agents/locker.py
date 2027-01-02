@@ -16,6 +16,7 @@ from joybox import lockerindex
 from joybox import lockerinfo
 from joybox import lockerrename
 from joybox import lockersync
+from joybox import logger
 from joybox import strings
 from joybox import terminal
 from joybox.agents import calls
@@ -344,8 +345,12 @@ def preview_restore_files(context, items):
 # stored encrypted; whether it worked
 def restore_file(remote_backend, local_backend, path, flags):
     info = remote_backend.locker_info
+    stored_path = remote_backend.find_stored_rel_path(path)
+    if stored_path is None:
+        logger.log_error("'%s' is no longer stored in %s" % (path, info.get_locker_name()))
+        return False
     conversion = cryption.Conversion()
-    if info.is_encrypted() and remote_backend.file_exists(path):
+    if stored_path != path:
         conversion = cryption.Conversion(config.CryptionType.DECRYPT, info.get_passphrase())
     return local_backend.sync_from(remote_backend, path, path, conversion = conversion, flags = flags)
 

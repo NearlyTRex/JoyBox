@@ -53,7 +53,7 @@ def test_a_refused_login_is_the_last_thing_sent(server, caplog):
     assert synclisting.list_files_with_hashes(BOX) is None
 
     assert len(server["commands"]) == 1
-    assert "check the user and password in locker_hetzner_config" in caplog.text
+    assert "check the user and password in locker_hetzner_auth_config" in caplog.text
 
 
 def test_a_server_that_cannot_be_reached_is_not_asked_again(server, caplog):

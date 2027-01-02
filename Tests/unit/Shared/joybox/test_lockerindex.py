@@ -41,7 +41,7 @@ def local(isolated_settings, tmp_path):
 
 
 def test_the_local_locker_is_indexed_without_what_is_not_its_own(local):
-    for path in ("Docs/a.txt", ".recycle_bin/old.txt", "Public/b.txt", ".ssh/key", ".temp/c.txt"):
+    for path in ("Docs/a.txt", ".recycle_bin/old.txt", ".ssh/key", ".temp/c.txt"):
         write(local / path)
 
     assert sorted(lockerindex.build_index().files) == [".temp/c.txt", "Docs/a.txt"]
@@ -54,7 +54,7 @@ def test_a_missing_local_locker_has_no_index(local):
 def test_files_only_the_saved_record_has_are_marked(local):
     write(local / "Docs/a.txt")
     serialization.write_json_file(
-        lockersync.get_cache_file("Hetzner", ["x"]), {"Docs/a.txt": {"size": 4}, "Docs/b.txt": {"size": 9}, "Public/c.txt": {"size": 1}})
+        lockersync.get_cache_file("Hetzner", ["x"]), {"Docs/a.txt": {"size": 4}, "Docs/b.txt": {"size": 9}})
 
     index = lockerindex.build_index()
 

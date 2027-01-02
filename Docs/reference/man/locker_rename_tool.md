@@ -16,7 +16,7 @@ locker_rename_tool -s <src> -d <dest> [options]
 
 Moves `--src` to `--dest`, both relative to the locker root, in every configured locker
 (or the one `-l` names), so a rename never has to be synced as a delete and a fresh
-upload. Remote lockers move it with `rclone moveto`; on an encrypted locker a file is
+upload. Remote lockers move it with `rclone moveto`; a file stored encrypted is
 moved under its encrypted name, while folders keep their plain names.
 
 Each remote locker's hash sidecar has its entries for the path renamed with it. A

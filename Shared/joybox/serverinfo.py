@@ -1,8 +1,12 @@
 # A configured server entry.
 #
 # The connection details for one of the servers under [UserData.Servers],
-# read by index. Kept here rather than in the caller so bootstrap.py and the
-# tools that check a server agree on what an entry contains.
+# read by the name in its fields, server_<name>_host and so on. Kept here rather
+# than in the caller so bootstrap.py and the tools that check a server agree on
+# what an entry contains.
+
+# Imports
+import re
 
 # Local imports
 from joybox import settings
@@ -19,13 +23,27 @@ DEFAULT_PORT = 22
 # Tailnet name of a real host
 DEFAULT_TAILNET_HOSTNAME = "joybox"
 
+# The field that says where a server is, which every entry has; the name can't hold a _, or
+# server_box_storage_host would be the host of a server named box_storage
+HOST_FIELD = re.compile(r"^server_([a-z0-9]+)_host$")
+
+# The names of the entries the settings hold
+def list_server_names():
+    matches = [HOST_FIELD.match(field) for field in settings.list_fields(SECTION)]
+    return sorted(match.group(1) for match in matches if match)
+
+# What is wrong when a server has no entry, naming those there are
+def describe_missing_server(server_name):
+    names = list_server_names()
+    return "No host configured for server '%s' in [%s]; it has %s" % (server_name, SECTION, ", ".join(names) or "none")
+
 # Server info
 class ServerInfo:
 
     # Constructor
-    def __init__(self, server_index: int | str = 0):
-        self.server_index = server_index
-        prefix = "server_%s" % server_index
+    def __init__(self, server_name: str):
+        self.server_name = server_name.lower()
+        prefix = "server_%s" % self.server_name
         self.host = self.read("%s_host" % prefix)
         self.port = settings.get_integer_value(
             SECTION, "%s_port" % prefix, default_value = DEFAULT_PORT,
@@ -48,11 +66,6 @@ class ServerInfo:
         self.storage_host = self.read("%s_storage_host" % prefix)
         self.storage_password = self.read("%s_storage_pass" % prefix)
 
-        # The Storage Box sub-account mounted at /mnt/public, which sees only its own folder
-        self.files_user = self.read("%s_files_user" % prefix)
-        self.files_host = self.read("%s_files_host" % prefix)
-        self.files_password = self.read("%s_files_pass" % prefix)
-
         # The key that joins the server to the tailnet
         self.tailscale_auth_key = self.read("%s_tailscale_auth_key" % prefix)
 
@@ -61,9 +74,9 @@ class ServerInfo:
         return settings.get_value(
             SECTION, field, default_value = "", throw_exception = False) or None
 
-    # Which server_N entry under UserData.Servers this was read from
-    def get_index(self):
-        return self.server_index
+    # The name of the entry under UserData.Servers this was read from
+    def get_server_name(self):
+        return self.server_name
 
     # Hostname or address to connect to; None when the entry has none
     def get_host(self):
@@ -91,7 +104,7 @@ class ServerInfo:
 
     # What the key goes by in a message: the setting that holds it, or its file
     def get_key_name(self):
-        return "server_%s_key" % self.server_index if self.key else self.key_filepath
+        return "server_%s_key" % self.server_name if self.key else self.key_filepath
 
     # Local test guest this entry points at; None for a real server
     def get_vm_name(self):
@@ -109,18 +122,6 @@ class ServerInfo:
     def get_storage_password(self):
         return self.storage_password
 
-    # Storage Box sub-account mounted at /mnt/public; None when local storage stands in
-    def get_files_user(self):
-        return self.files_user
-
-    # Host of the sub-account mounted at /mnt/public; None when local storage stands in
-    def get_files_host(self):
-        return self.files_host
-
-    # Password of the sub-account mounted at /mnt/public; None when local storage stands in
-    def get_files_password(self):
-        return self.files_password
-
     # Auth key that joins the server to the tailnet; None when unset
     def get_tailscale_auth_key(self):
         return self.tailscale_auth_key
@@ -137,10 +138,6 @@ class ServerInfo:
     def has_storage_box(self):
         return bool(self.storage_user and self.storage_host)
 
-    # Check if this entry mounts a Storage Box sub-account for the file UI
-    def has_files_account(self):
-        return bool(self.files_user and self.files_host)
-
     # Storage fields that are set but could not be read, as when 1Password has no such entry;
     # taken as unset, they would put local storage where the Storage Box belongs
     def get_unread_storage_fields(self):
@@ -148,11 +145,8 @@ class ServerInfo:
             "storage_user": self.storage_user,
             "storage_host": self.storage_host,
             "storage_pass": self.storage_password,
-            "files_user": self.files_user,
-            "files_host": self.files_host,
-            "files_pass": self.files_password,
         }
-        names = {"server_%s_%s" % (self.server_index, field): value for field, value in fields.items()}
+        names = {"server_%s_%s" % (self.server_name, field): value for field, value in fields.items()}
         return [name for name, value in names.items()
             if not value and settings.get_raw_value(SECTION, name, default_value = "", throw_exception = False)]
 
@@ -171,14 +165,14 @@ class ServerInfo:
             key_str = self.key)
 
 # Build a connection to a server entry, or to this machine when none is named
-def get_connection(server_index = None, flags = None, options = None):
+def get_connection(server_name = None, flags = None, options = None):
     if flags is None:
         flags = runoptions.RunFlags()
     if options is None:
         options = runoptions.RunOptions()
-    if server_index is None:
+    if server_name is None:
         return ConnectionLocal(flags = flags, options = options)
-    server = ServerInfo(server_index)
+    server = ServerInfo(server_name)
     if not server.is_configured():
         return None
     return ConnectionSSH(login = server.get_ssh_login(), flags = flags, options = options)

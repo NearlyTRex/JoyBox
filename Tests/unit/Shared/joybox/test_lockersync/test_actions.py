@@ -2,8 +2,10 @@
 import pytest
 
 # Local imports
-from joybox import config, cryption, lockersync
+from joybox import config, cryption, lockerinfo, lockersync
 from lockersync_helpers import FakeLockerInfo, entry
+
+ENCRYPTED = lockerinfo.EncryptionRules("", {"encrypted": True})
 
 
 ###########################################################
@@ -222,7 +224,7 @@ def test_an_entry_under_a_files_encrypted_name_is_not_an_orphan():
     # A single upload records the stored name; recycling it would bin the only copy.
     secondary = {cryption.generate_encrypted_path(path): entry("eeee") for path in ("Docs/Kept.zip", "Docs/Gone.zip")}
 
-    actions = actions_for({"Docs/Kept.zip": entry()}, secondary, secondary_encrypted = True)
+    actions = actions_for({"Docs/Kept.zip": entry()}, secondary, secondary_encryption = ENCRYPTED)
 
     assert [action["path"] for action in actions if action["type"] == config.SyncActionType.RECYCLE] == [
         cryption.generate_encrypted_path("Docs/Gone.zip")]
@@ -262,13 +264,13 @@ def test_every_file_gets_its_own_action():
 
 
 def test_copying_to_an_encrypted_locker_encrypts():
-    actions = actions_for({"Game.zip": entry()}, {}, secondary_encrypted = True)
+    actions = actions_for({"Game.zip": entry()}, {}, secondary_encryption = ENCRYPTED)
 
     assert types_of(actions) == [config.SyncActionType.COPY_ENCRYPT]
 
 
 def test_copying_from_an_encrypted_locker_decrypts():
-    actions = actions_for({"Game.zip": entry()}, {}, primary_encrypted = True)
+    actions = actions_for({"Game.zip": entry()}, {}, primary_encryption = ENCRYPTED)
 
     assert types_of(actions) == [config.SyncActionType.COPY_DECRYPT]
 
@@ -276,9 +278,22 @@ def test_copying_from_an_encrypted_locker_decrypts():
 def test_two_encrypted_lockers_need_no_conversion():
     actions = actions_for(
         {"Game.zip": entry()}, {},
-        primary_encrypted = True, secondary_encrypted = True)
+        primary_encryption = ENCRYPTED, secondary_encryption = ENCRYPTED)
 
     assert types_of(actions) == [config.SyncActionType.COPY]
+
+
+def test_one_sync_encrypts_only_the_folders_a_locker_encrypts():
+    rules = lockerinfo.EncryptionRules("", {"encrypted": True, "unencrypted_dirs": ["Music"]})
+    hashes = {"Music/song.mp3": entry(), "Photos/a.jpg": entry()}
+
+    to_remote = actions_for(hashes, {}, secondary_encryption = rules)
+    from_remote = actions_for(hashes, {}, primary_encryption = rules)
+
+    assert {action["src"]: action["type"] for action in to_remote} == {
+        "Music/song.mp3": config.SyncActionType.COPY, "Photos/a.jpg": config.SyncActionType.COPY_ENCRYPT}
+    assert {action["src"]: action["type"] for action in from_remote} == {
+        "Music/song.mp3": config.SyncActionType.COPY, "Photos/a.jpg": config.SyncActionType.COPY_DECRYPT}
 
 
 def test_nothing_on_either_side_is_no_work():
@@ -314,7 +329,7 @@ def test_an_encrypted_primarys_protected_folders_stay_put(monkeypatch):
     # They are not locker files, so decrypting them onto a secondary would fail
     planned = []
     monkeypatch.setattr(lockersync, "approve_sync_actions", lambda actions, *args: planned.extend(actions) or [])
-    hashes = {"Public/note.txt": {"hash": "1"}, "Backups/db.age": {"hash": "2"},
+    hashes = {"Backups/db.age": {"hash": "2"},
               ".zfs/snapshot/daily/Books/a.pdf": {"hash": "3"}, "Books/a.pdf": {"hash": "3"}}
 
     lockersync.plan_secondary_sync(

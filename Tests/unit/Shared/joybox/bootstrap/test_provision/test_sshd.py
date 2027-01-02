@@ -56,7 +56,7 @@ def test_root_still_logging_in_afterwards_is_a_failure(entry):
 
 
 def test_a_test_guest_that_loses_its_login_is_reverted(entry, monkeypatch):
-    entry.set_value(SECTION, "server_1_vm", "joybox-test")
+    entry.set_value(SECTION, "server_vm_vm", "joybox-test")
     world = World({"deploy": True, "root": True})
     provisioner = build(world)
     reverted = []

@@ -14,6 +14,7 @@ from joybox import metadata
 from joybox import runoptions
 from joybox.collection import metadata as collection_metadata
 from joybox.collection import renaming
+from locker_helpers import set_locker
 
 ROMS = config.Supercategory.ROMS
 OTHER = config.Category.OTHER
@@ -72,7 +73,7 @@ def hash_entry(dir_path, filename):
 @pytest.fixture
 def tree(isolated_settings, tmp_path, monkeypatch):
     built = Tree(tmp_path)
-    isolated_settings.set_value("UserData.Share", "locker_local_mount_path", str(built.locker))
+    set_locker(isolated_settings, "local", mount = {"local_path": str(built.locker)})
     isolated_settings.set_value("UserData.Dirs", "game_metadata_dir", str(built.metadata))
     monkeypatch.setattr(locker, "get_configured_lockers", lambda: [config.LockerType.LOCAL])
     return built

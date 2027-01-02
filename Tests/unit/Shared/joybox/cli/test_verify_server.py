@@ -35,8 +35,8 @@ def tool(monkeypatch, isolated_settings):
     harness.checked = []
     harness.connected = []
 
-    def get_connection(server_index, flags):
-        harness.connected.append((server_index, flags))
+    def get_connection(server_name, flags):
+        harness.connected.append((server_name, flags))
         return harness.connection
 
     def verify(**kwargs):
@@ -54,14 +54,14 @@ def test_a_clean_server_exits_zero(tool, capsys):
     tool.results = [hardening.CheckResult("Firewall", hardening.PASS, "ufw active")]
 
     with pytest.raises(SystemExit) as raised:
-        tool.run("-s", "0", "-v")
+        tool.run("-s", "vm", "-v")
 
     assert raised.value.code == 0
     assert "All checks passed." in capsys.readouterr().out
     assert tool.connection.events == ["setup", "teardown"]
     assert [call["connection"] for call in tool.checked] == [tool.connection]
     [(server, flags)] = tool.connected
-    assert server == "0" and flags.verbose
+    assert server == "vm" and flags.verbose
 
 
 def test_the_exit_status_counts_the_failures(tool, capsys):
@@ -92,9 +92,9 @@ def test_the_connection_is_torn_down_when_a_check_raises(tool):
 def test_an_unconfigured_server_is_refused(tool):
     tool.connection = None
 
-    assert tool.exit_code("-s", "3") != 0
+    assert tool.exit_code("-s", "box") != 0
 
-    assert tool.errors == ["No host configured for server 3"]
+    assert tool.errors == [serverinfo.describe_missing_server("box")]
     assert tool.checked == []
 
 

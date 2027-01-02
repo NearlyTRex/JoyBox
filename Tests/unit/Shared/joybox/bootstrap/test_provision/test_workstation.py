@@ -35,7 +35,7 @@ def test_a_refused_port_is_closed(monkeypatch):
 
 def test_a_connection_never_exits_the_process(entry, monkeypatch):
     built = []
-    entry.set_value("UserData.Servers", "server_1_key", "the key itself")
+    entry.set_value("UserData.Servers", "server_vm_key", "the key itself")
     monkeypatch.setattr(provision, "ConnectionSSH", lambda **kwargs: built.append(kwargs) or kwargs)
     flags = provision.runoptions.RunFlags(exit_on_failure = True)
     provisioner = provision.Provisioner(server = server(), flags = flags)

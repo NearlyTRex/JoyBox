@@ -5,8 +5,10 @@ import stat
 
 # Local imports
 from joybox import default_settings
+from joybox import inifile
 from joybox import platform_info
 from joybox import runoptions
+from joybox import serialization
 
 
 ###########################################################
@@ -32,6 +34,11 @@ def load_defaults_for(monkeypatch, windows, linux):
     return module.ini_defaults
 
 
+def read_mount_config(defaults, locker):
+    value = inifile.evaluate_value(defaults["UserData.Share"]["locker_%s_mount_config" % locker])
+    return serialization.load_json_string(value)
+
+
 ###########################################################
 # Platform defaults
 ###########################################################
@@ -40,8 +47,8 @@ def test_windows_defaults_use_windows_paths_and_tools(monkeypatch):
     defaults = load_defaults_for(monkeypatch, windows = True, linux = False)
 
     assert defaults["UserData.Dirs"]["tools_dir"] == "%USERPROFILE%\\Tools"
-    assert defaults["UserData.Share"]["locker_hetzner_mount_path"] == "%USERPROFILE%\\LockerHetzner"
-    assert defaults["UserData.Share"]["locker_external_mount_path"] == "E:\\"
+    assert read_mount_config(defaults, "hetzner")["local_path"] == "%USERPROFILE%\\LockerHetzner"
+    assert read_mount_config(defaults, "external") == {"local_path": "E:\\"}
     assert defaults["Tools.Python"]["python_exe"] == "python.exe"
     assert defaults["Tools.System"] == {"editor": "notepad.exe"}
     assert "Tools.WinGet" in defaults and "Tools.Sandboxie" in defaults
@@ -62,7 +69,7 @@ def test_linux_defaults_use_unix_paths_and_tools(monkeypatch):
     defaults = load_defaults_for(monkeypatch, windows = False, linux = True)
 
     assert defaults["UserData.Dirs"]["tools_dir"] == "$HOME/Tools"
-    assert defaults["UserData.Share"]["locker_external_mount_path"] == "/media/$USER/Locker"
+    assert read_mount_config(defaults, "external") == {"local_path": "/media/$USER/Locker"}
     assert defaults["Tools.FuseISO"]["fuseiso_exe"] == "fuseiso"
     assert "Tools.Wine" in defaults and "Tools.Apt" in defaults
     assert "Tools.WinGet" not in defaults and "Tools.Sandboxie" not in defaults
@@ -126,7 +133,7 @@ def test_an_empty_default_is_written_as_a_comment(tmp_path):
 
     default_settings.create_default_config_file(path, sections = ["UserData.Servers"])
 
-    assert "; server_0_key_filepath = " in read(path)
+    assert "; server_hetzner_key_filepath = " in read(path)
 
 
 ###########################################################

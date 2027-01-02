@@ -68,27 +68,27 @@ It prints a link to approve the sign-in with. If you miss it, run `sudo tailscal
 
 ```ini
 [UserData.Servers]
-server_0_host = 203.0.113.10
-server_0_port = 22
-server_0_user = you
-server_0_key_filepath = /home/you/.ssh/id_ed25519
-server_0_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_0_tailscale_auth_key
-server_0_storage_user = op://Personal/JoyBox/UserData.Servers/server_0_storage_user
-server_0_storage_host = op://Personal/JoyBox/UserData.Servers/server_0_storage_host
-server_0_storage_pass = op://Personal/JoyBox/UserData.Servers/server_0_storage_pass
+server_hetzner_host = 203.0.113.10
+server_hetzner_port = 22
+server_hetzner_user = you
+server_hetzner_key_filepath = /home/you/.ssh/id_ed25519
+server_hetzner_tailscale_auth_key = op://Personal/JoyBox/UserData.Servers/server_hetzner_tailscale_auth_key
+server_hetzner_storage_user = op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user
+server_hetzner_storage_host = op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host
+server_hetzner_storage_pass = op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass
 ```
 
 Order the server with `~/.ssh/id_ed25519.pub` as its root key, or use a
 [key that stays in 1Password](../reference/configuration.md#a-key-that-stays-in-1password). If you have no
-Storage Box, make the `storage` and `files` fields empty. The fields are described in
+Storage Box, make the `storage` fields empty. The fields are described in
 [Configuration](../reference/configuration.md#provisioning); keep the passwords in 1Password with
 [Secrets](../reference/secrets.md).
 
 **2. Provision it**, from your computer:
 
 ```bash
-provision_server --server 0 -p     # look first
-provision_server --server 0
+provision_server --server hetzner -p     # look first
+provision_server --server hetzner
 ```
 
 That runs every step below, in order, and ends by verifying the result. It exits `0` when
@@ -102,16 +102,16 @@ Your services are backed up every night from then on; see
 **3. Take the first backup** without waiting for the night:
 
 ```bash
-python3 bootstrap.py -a backup -t remote_ubuntu -s 0
+python3 bootstrap.py -a backup -t remote_ubuntu -s hetzner
 ```
 
 ## What provisioning does
 
 | Stage | What happens |
 |-------|--------------|
-| `login` | Logs in as root with your key, creates your account with the same key, and sets its password from `server_0_pass` if there is one |
+| `login` | Logs in as root with your key, creates your account with the same key, and sets its password from `server_hetzner_pass` if there is one |
 | `day0` | Copies the one-time scripts from your checkout and runs them as root: sudoers, docker, the firewall, the Storage Box mount and Tailscale |
-| `deploy` | `bootstrap.py -a setup -t remote_ubuntu -s 0`, as your account. `--components` limits it, the same as for `bootstrap.py` |
+| `deploy` | `bootstrap.py -a setup -t remote_ubuntu -s hetzner`, as your account. `--components` limits it, the same as for `bootstrap.py` |
 | `sshd` | Proves your key login, turns off password and root SSH login, then proves your key login again |
 | `verify` | The [`verify_server`](../reference/man/verify_server.md) checks, as your account |
 
@@ -120,10 +120,10 @@ the `sshd` stage root can no longer log in, so later runs skip `day0`. When the 
 change, run them again through your account with `--rerun_setup`:
 
 ```bash
-provision_server --server 0 --rerun_setup
+provision_server --server hetzner --rerun_setup
 ```
 
-That needs your account's password on the server: `server_0_pass`, or it asks. An account that
+That needs your account's password on the server: `server_hetzner_pass`, or it asks. An account that
 never had one is given one with `passwd`, as root from the provider's console. If
 Docker's settings changed it restarts, and the services drop out for a moment.
 
@@ -158,25 +158,18 @@ cd /root/JoyBox/Bootstrap/scripts
 mounts at `/mnt/storage` on its own. Skip it if you have no Storage Box. It also takes
 `--password-file`, which is how `provision_server` runs it unattended.
 
-FileBrowser needs the same script again, for its own mount:
-
-```bash
-./init_storagebox.sh --user you --storage-user u123456-sub1 \
-    --storage-host u123456-sub1.your-storagebox.de --mount-path /mnt/public
-```
-
 **Deploy**, from your computer:
 
 ```bash
 cd ~/Repositories/JoyBox
-python3 bootstrap.py -a setup -t remote_ubuntu -s 0 -p -v   # look first
-python3 bootstrap.py -a setup -t remote_ubuntu -s 0
+python3 bootstrap.py -a setup -t remote_ubuntu -s hetzner -p -v   # look first
+python3 bootstrap.py -a setup -t remote_ubuntu -s hetzner
 ```
 
 Or only some services — see [Services](../remote-server/services.md) for the list:
 
 ```bash
-python3 bootstrap.py -a setup -t remote_ubuntu -s 0 --components cockpit filebrowser navidrome
+python3 bootstrap.py -a setup -t remote_ubuntu -s hetzner --components cockpit filebrowser navidrome
 ```
 
 **Lock SSH to keys only**, once the deploy has connected with your key. Keep an SSH session open
@@ -193,7 +186,7 @@ Why this is a separate step is in [Hardening](../remote-server/hardening.md#ssh-
 **Check it**, from your computer:
 
 ```bash
-verify_server --server 0
+verify_server --server hetzner
 ```
 
 It exits with the number of failed checks, so `0` is a pass.
@@ -213,7 +206,7 @@ They need root, so `provision_server` runs them rather than `bootstrap.py`.
 
 ## Afterwards
 
-- Update: `provision_server --server 0 --stages deploy verify`, or `bootstrap.py -a setup` as
+- Update: `provision_server --server hetzner --stages deploy verify`, or `bootstrap.py -a setup` as
   above. Anything already installed is skipped; add `-f` with `--components` to reinstall one
   service.
 - Everyday commands: [Bootstrap commands](../reference/bootstrap-commands.md).
@@ -239,7 +232,7 @@ The last two keep the data; add `-v` to delete it. Then, from your
 computer, rerun the setup scripts and deploy, which publishes every service on your tailnet:
 
 ```bash
-provision_server --server 0 --rerun_setup
+provision_server --server hetzner --rerun_setup
 ```
 
 `verify_server` fails while anything but SSH is still open. Delete the services' DNS records

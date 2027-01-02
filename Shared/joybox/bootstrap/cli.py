@@ -41,9 +41,8 @@ def _add_target_options(parser):
         default = settings.get_home_settings_file(),
         help = "Path to config file")
     parser.add_argument(
-        "-s", "--server_index",
-        type = int,
-        help = "Server index to use")
+        "-s", "--server",
+        help = "Name of the server entry under [UserData.Servers], such as hetzner")
     parser.add_argument(
         "-k", "--ssh_key_filepath",
         help = "SSH private key to authenticate with (overrides the server entry's key and password)")
@@ -88,7 +87,7 @@ def main(argv = None):
     parser = build_parser()
     args, _ = parser.parse_known_args(argv)
     is_info_only = args.list_components or args.list_images or args.update_images is not None
-    is_server_index = _check_arguments(parser, args, is_info_only)
+    _check_arguments(parser, args, is_info_only)
 
     # Setup logging
     logger.setup_logging()
@@ -117,16 +116,16 @@ def main(argv = None):
         return
 
     # Act on the environment's components
-    _run_environment_action(args, is_server_index)
+    _run_environment_action(args)
 
 # Create the environment runner, then list, pick or set its components and run the action;
 # a failed action quits with code 1
-def _run_environment_action(args, is_server_index):
+def _run_environment_action(args):
 
     # Create environment runner
     environment_runner = runner.create_environment(
         environment_type = args.type,
-        server_index = args.server_index if is_server_index else None,
+        server_name = args.server or None,
         flags = _build_run_flags(args),
         ssh_key_filepath = args.ssh_key_filepath)
     if not environment_runner:
@@ -150,7 +149,7 @@ def _run_environment_action(args, is_server_index):
         logger.log_error(f"{args.action.title()} did not complete cleanly")
         runtime.quit_program(1)
 
-# Quit on a missing action or remote server; returns whether a usable server index was given
+# Quit on a missing action or remote server
 def _check_arguments(parser, args, is_info_only):
 
     # Require action unless listing components or rebuilding the config
@@ -159,10 +158,8 @@ def _check_arguments(parser, args, is_info_only):
 
     # Check arguments
     is_remote_ubuntu = args.type == constants.EnvironmentType.REMOTE_UBUNTU
-    is_server_index = isinstance(args.server_index, int) and args.server_index >= 0
-    if is_remote_ubuntu and not is_server_index and not is_info_only:
+    if is_remote_ubuntu and not args.server and not is_info_only:
         logger.log_error_and_quit("No server specified for remote machine")
-    return is_server_index
 
 # Rebuild an existing config file, quitting when it is absent or cannot be rebuilt
 def _recreate_config(config_file):

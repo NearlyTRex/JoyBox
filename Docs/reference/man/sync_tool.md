@@ -18,7 +18,7 @@ Every action works between the local locker's directory and the remote named by 
 `-l` locker's settings (`locker_<name>_name`, `_type`, `_remote_path` in
 `[UserData.Share]`). Files are transferred as they are: this tool does not apply
 JoyBox encryption. `Upload`, `Pull`, `Push`, `Merge` and `DiffSync` are therefore refused
-on a locker marked `encrypted`; use `master_backup` or `locker_sync_tool` there.
+on a locker that stores files encrypted; use `master_backup` or `locker_sync_tool` there.
 
 Actions:
 
@@ -43,7 +43,7 @@ Actions:
   `no_checksum`, `no_modtime`, `no_seek` and `read_only`.
 
 The locker's configured `excluded_dirs` are left out of every transfer and diff unless
-`--excludes` replaces them. An encrypted locker's `Public`, `Backups` and `.zfs`
+`--excludes` replaces them. A remote locker's `Backups`, `.zfs` and `.ssh`
 (snapshots) folders are always left out. `Diff` and `DiffSync` also skip dot-directories and the
 recycle folder.
 

@@ -1,12 +1,11 @@
 # Finding, opening and tidying the files in the lockers
 
-description = "The person's own files: any paperwork such as taxes or insurance, records, photos, music or other things they have saved. Finds, counts, opens, copies, moves, renames and gets rid of them, shows what takes up space, and puts decrypted copies in the public folder."
+description = "The person's own files: any paperwork such as taxes or insurance, records, photos, music or other things they have saved. Finds, counts, opens, copies, moves, renames and gets rid of them and shows what takes up space."
 guidelines = [
     "Files are named by their number in the last list. For files the person describes, first use find_files, then the tool that opens, copies or changes them.",
     "How many and which years are answered with count_files. Where, find, show and do I have are answered with find_files.",
     "Search with the one to three most telling words, such as a name or a year, not the whole sentence.",
     "Delete, remove, trash and get rid of all mean recycle_files. Choose only the numbers that fit what the person asked for.",
-    "To decrypt or unencrypt a file, or put it in Public, first use find_files, then publish_files. Only Public holds unencrypted files.",
     "Never ask whether to go ahead with a change: the person always sees it and says yes or no before it happens.",
     "After a search or list that answers the question, use done. Change files only when the person asked for that.",
 ]
@@ -130,18 +129,6 @@ function = "recycle_files"
 
 [tools.recycle_files.params]
 items = "items"
-
-[tools.publish_files]
-description = "Put decrypted copies of files from the last list in Public, the folder for unencrypted files on the server"
-function = "publish_files"
-
-[tools.publish_files.params]
-items = "items"
-
-[tools.list_public]
-description = "List the unencrypted files in Public"
-function = "list_public"
-changes = false
 
 [tools.find_recycled]
 description = "Find files that were deleted, thrown out or removed by mistake, in the recycle bin, to put them back"

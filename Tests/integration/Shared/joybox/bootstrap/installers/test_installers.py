@@ -31,7 +31,7 @@ DOCKER_APPS = [
 ]
 
 REQUIRED_SETTINGS = [
-    ("UserData.FileBrowser", "filebrowser_user_root", "/mnt/public"),
+    ("UserData.FileBrowser", "filebrowser_locker_root", "/mnt/storage"),
     ("UserData.FileBrowser", "filebrowser_admin_pass", "a long adminpass"),
     ("UserData.FileBrowser", "filebrowser_totp_encryption_key", base64.b64encode(bytes(range(32))).decode()),
     ("UserData.Kanboard", "kanboard_admin_pass", "adminpass"),
@@ -146,7 +146,6 @@ APP_ANSWERS = {
 @pytest.fixture
 def server_folders(populated_settings, tmp_path):
     folders = {
-        ("UserData.FileBrowser", "filebrowser_user_root"): "public",
         ("UserData.FileBrowser", "filebrowser_locker_root"): "locker",
         ("UserData.Backup", "backup_root"): "locker/Backups",
         ("UserData.Audiobookshelf", "audiobookshelf_audio_dir"): "locker/Audiobooks",

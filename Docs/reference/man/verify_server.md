@@ -40,7 +40,7 @@ failed. The command exits with the number of failed checks, so it works as a gat
 
 | Option | Description |
 |--------|-------------|
-| `-s, --server <server>` | Index of the `server_<n>_*` entry to check over SSH, e.g. `0`; this machine when omitted. |
+| `-s, --server <server>` | Name of the server entry under `[UserData.Servers]` to check over SSH, such as `hetzner`; this machine when omitted. |
 
 ### Common options
 
@@ -53,10 +53,10 @@ failed. The command exits with the number of failed checks, so it works as a gat
 
 ## Examples
 
-### Check server entry 0
+### Check the server named hetzner
 
 ```bash
-verify_server --server 0
+verify_server --server hetzner
 ```
 
 ### Check this machine
@@ -68,7 +68,7 @@ verify_server
 ### Check a server and fail a script if anything is wrong
 
 ```bash
-verify_server -s 1 || echo "hardening incomplete"
+verify_server -s vm || echo "hardening incomplete"
 ```
 
 ## Notes

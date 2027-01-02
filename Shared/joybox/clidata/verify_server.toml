@@ -30,7 +30,7 @@ notes = [
     "Each check is a function in `Shared/joybox/hardening.py` and can be run on its own from Python.",
 ]
 examples = [
-    ["Check server entry 0", "verify_server --server 0"],
+    ["Check the server named hetzner", "verify_server --server hetzner"],
     ["Check this machine", "verify_server"],
-    ["Check a server and fail a script if anything is wrong", "verify_server -s 1 || echo \"hardening incomplete\""],
+    ["Check a server and fail a script if anything is wrong", "verify_server -s vm || echo \"hardening incomplete\""],
 ]

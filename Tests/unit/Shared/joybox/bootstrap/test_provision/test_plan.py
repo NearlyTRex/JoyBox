@@ -46,51 +46,30 @@ def test_a_complete_entry_is_missing_nothing(entry):
 
 
 def test_a_storage_box_needs_its_password(entry):
-    entry.set_value(SECTION, "server_1_storage_user", "u123")
-    entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
+    entry.set_value(SECTION, "server_vm_storage_user", "u123")
+    entry.set_value(SECTION, "server_vm_storage_host", "u123.your-storagebox.de")
 
-    assert "server_1_storage_pass" in provision.get_missing_settings(server(), ["day0"])
+    assert "server_vm_storage_pass" in provision.get_missing_settings(server(), ["day0"])
 
 
 def test_day0_needs_a_tailnet_key(entry):
-    entry.set_value(SECTION, "server_1_tailscale_auth_key", "")
+    entry.set_value(SECTION, "server_vm_tailscale_auth_key", "")
 
-    assert provision.get_missing_settings(server(), ["day0"]) == ["server_1_tailscale_auth_key"]
-    assert provision.get_missing_settings(server(), ["day0"], ["fitlog"]) == ["server_1_tailscale_auth_key"]
-
-
-def test_the_file_ui_needs_its_own_account_beside_a_storage_box(entry):
-    entry.set_value(SECTION, "server_1_storage_user", "u123")
-    entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
-    entry.set_value(SECTION, "server_1_storage_pass", "box-secret")
-
-    assert provision.get_missing_settings(server(), ["day0"]) == ["server_1_files_user", "server_1_files_host"]
-
-    assert provision.get_missing_settings(server(), ["day0"], ["fitlog"]) == []
-
-    entry.set_value(SECTION, "server_1_files_user", "u123-sub1")
-    assert provision.get_missing_settings(server(), ["day0"], ["filebrowser"]) == ["server_1_files_host"]
-
-
-def test_a_files_account_needs_its_password(entry):
-    entry.set_value(SECTION, "server_1_files_user", "u123-sub1")
-    entry.set_value(SECTION, "server_1_files_host", "u123-sub1.your-storagebox.de")
-
-    assert provision.get_missing_settings(server(), ["day0"]) == ["server_1_files_pass"]
+    assert provision.get_missing_settings(server(), ["day0"]) == ["server_vm_tailscale_auth_key"]
 
 
 def test_secrets_are_not_needed_for_stages_that_do_not_use_them(entry):
-    entry.set_value(SECTION, "server_1_tailscale_auth_key", "")
+    entry.set_value(SECTION, "server_vm_tailscale_auth_key", "")
 
     assert provision.get_missing_settings(server(), ["verify"]) == []
 
 
 def test_the_key_is_always_needed(entry):
-    entry.set_value(SECTION, "server_1_key_filepath", "")
+    entry.set_value(SECTION, "server_vm_key_filepath", "")
 
-    assert "server_1_key" in provision.get_missing_settings(server(), ["verify"])
+    assert "server_vm_key" in provision.get_missing_settings(server(), ["verify"])
 
-    entry.set_value(SECTION, "server_1_key", "the key itself")
+    entry.set_value(SECTION, "server_vm_key", "the key itself")
     assert provision.get_missing_settings(server(), ["verify"]) == []
 
 
@@ -131,24 +110,13 @@ def test_day0_runs_in_order_with_local_storage(entry):
 
 
 def test_day0_mounts_a_storage_box_when_there_is_one(entry):
-    entry.set_value(SECTION, "server_1_storage_user", "u123")
-    entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
+    entry.set_value(SECTION, "server_vm_storage_user", "u123")
+    entry.set_value(SECTION, "server_vm_storage_host", "u123.your-storagebox.de")
     storage = dict(provision.build_day0_commands(
         server(), "/d/scripts", {"tailscale": "/d/t", "storage": "/d/s"}))["storage"]
 
     assert storage[0] == "/d/scripts/init_storagebox.sh"
     assert storage[storage.index("--password-file") + 1] == "/d/s"
-
-
-def test_day0_mounts_the_files_account_in_its_own_place(entry):
-    entry.set_value(SECTION, "server_1_files_user", "u123-sub1")
-    entry.set_value(SECTION, "server_1_files_host", "u123-sub1.your-storagebox.de")
-    files = dict(provision.build_day0_commands(server(), "/d", {"files": "/d/f"}))["files"]
-
-    assert files[0] == "/d/init_storagebox.sh"
-    assert files[files.index("--storage-user") + 1] == "u123-sub1"
-    assert files[files.index("--mount-path") + 1] == "/mnt/public"
-    assert files[files.index("--password-file") + 1] == "/d/f"
 
 
 def test_a_real_host_and_a_guest_take_different_tailnet_names(entry):
@@ -158,14 +126,14 @@ def test_a_real_host_and_a_guest_take_different_tailnet_names(entry):
         return tailscale[tailscale.index("--hostname") + 1]
 
     assert hostname() == "joybox"
-    entry.set_value(SECTION, "server_1_vm", "joybox-test")
+    entry.set_value(SECTION, "server_vm_vm", "joybox-test")
     assert hostname() == "joybox-test"
 
 
 def test_no_secret_is_on_a_command_line(entry):
-    entry.set_value(SECTION, "server_1_storage_user", "u123")
-    entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
-    entry.set_value(SECTION, "server_1_storage_pass", "box-secret")
+    entry.set_value(SECTION, "server_vm_storage_user", "u123")
+    entry.set_value(SECTION, "server_vm_storage_host", "u123.your-storagebox.de")
+    entry.set_value(SECTION, "server_vm_storage_pass", "box-secret")
     commands = provision.build_day0_commands(server(), "/d", {"tailscale": "/d/t", "storage": "/d/s"})
 
     assert not any("secret" in flat(cmd) and "/d/" not in flat(cmd) for _, cmd in commands)
@@ -180,7 +148,7 @@ def test_describe_names_a_real_host(entry):
     lines = build(World({}), stages = ["login"]).describe()
 
     assert lines == [
-        "Provisioning server 1 (deploy@192.168.122.10)",
+        "Provisioning server vm (deploy@192.168.122.10)",
         "  stages: login",
         "  components: all",
         "  storage: local",
@@ -188,9 +156,9 @@ def test_describe_names_a_real_host(entry):
 
 
 def test_describe_names_a_guest_its_components_and_storage_box(entry):
-    entry.set_value(SECTION, "server_1_vm", "joybox-test")
-    entry.set_value(SECTION, "server_1_storage_user", "u123")
-    entry.set_value(SECTION, "server_1_storage_host", "u123.your-storagebox.de")
+    entry.set_value(SECTION, "server_vm_vm", "joybox-test")
+    entry.set_value(SECTION, "server_vm_storage_user", "u123")
+    entry.set_value(SECTION, "server_vm_storage_host", "u123.your-storagebox.de")
     provisioner = build(World({}))
     provisioner.components = ["cockpit", "fitlog"]
 
@@ -205,8 +173,8 @@ def test_a_storage_box_that_cannot_be_read_is_not_taken_for_none(entry, monkeypa
     # Going on would keep the server's files on its own disk without a word
     monkeypatch.setattr("joybox.secretstore.resolve_secret_reference", lambda reference, **kwargs: None)
     for field in ["storage_user", "storage_host", "storage_pass"]:
-        entry.set_value(SECTION, "server_1_" + field, "op://Personal/JoyBox/UserData.Servers/server_1_" + field)
+        entry.set_value(SECTION, "server_vm_" + field, "op://Personal/JoyBox/UserData.Servers/server_vm_" + field)
 
-    assert provision.get_missing_settings(server(), ["day0"], ["fitlog"]) == [
-        "server_1_storage_user", "server_1_storage_host", "server_1_storage_pass"]
+    assert provision.get_missing_settings(server(), ["day0"]) == [
+        "server_vm_storage_user", "server_vm_storage_host", "server_vm_storage_pass"]
     assert provision.get_missing_settings(server(), ["deploy"]) == []

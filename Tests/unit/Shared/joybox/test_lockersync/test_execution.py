@@ -51,7 +51,7 @@ def test_the_passphrase_reaches_the_transfer():
 
     lockersync.execute_sync_actions(
         [transfer_action(config.SyncActionType.COPY_ENCRYPT)],
-        FakeBackend(), secondary, passphrase = "example")
+        FakeBackend(), secondary, passphrases = {config.CryptionType.ENCRYPT: "example"})
 
     assert secondary.synced[0]["passphrase"] == "example"
 
@@ -205,8 +205,8 @@ def test_a_verbose_batched_recycle_names_the_file(messages):
 def test_run_flags_reach_the_batch(messages):
     secondary = FakeBackend()
     lockersync.execute_sync_actions_batched(
-        [transfer_action()], FakeBackend(), secondary,
-        passphrase = "example", show_progress = True, flags = runoptions.CallFlags(pretend_run = True, exit_on_failure = True))
+        [transfer_action(config.SyncActionType.COPY_DECRYPT)], FakeBackend(), secondary,
+        passphrases = {config.CryptionType.DECRYPT: "example"}, show_progress = True, flags = runoptions.CallFlags(pretend_run = True, exit_on_failure = True))
 
     assert secondary.batched[0]["passphrase"] == "example"
     passed = secondary.batched[0]["kwargs"]

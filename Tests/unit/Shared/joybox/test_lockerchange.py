@@ -10,7 +10,7 @@ from joybox import runoptions
 from joybox import sync
 from joybox import syncremotes
 from joybox import synctransfers
-from locker_helpers import SHARE, configure_lockers, stored, write
+from locker_helpers import configure_lockers, set_locker, stored, write
 
 LOCAL = config.LockerType.LOCAL
 EXTERNAL = config.LockerType.EXTERNAL
@@ -53,7 +53,7 @@ def test_files_and_folders_are_moved_into_a_new_folder(lockers):
 
 
 def test_an_encrypted_locker_has_both_copies_of_a_file_changed(lockers, isolated_settings):
-    isolated_settings.set_value(SHARE, "locker_external_encrypted", "True")
+    set_locker(isolated_settings, "external", encryption = {"encrypted": True})
     for path in ("Docs/notes.txt", encrypted("Docs/notes.txt")):
         write(lockers / "external" / path)
 
@@ -92,6 +92,22 @@ def test_a_pretend_change_changes_nothing(lockers, monkeypatch):
     assert stored(lockers / "local") == before
 
 
+# The external locker stores all but Music encrypted
+@pytest.fixture
+def mostly_encrypted(lockers, isolated_settings):
+    set_locker(isolated_settings, "external", encryption = {"encrypted": True, "unencrypted_dirs": ["Music"]})
+    write(lockers / "external" / encrypted("Docs/notes.txt"))
+    return lockers
+
+
+def test_nothing_moves_anywhere_when_one_locker_stores_the_places_differently(mostly_encrypted, caplog):
+    before = stored(mostly_encrypted)
+
+    assert lockerchange.change_locker_paths([move("Docs/notes.txt", "Music")], [LOCAL, EXTERNAL]) == [EXTERNAL]
+    assert stored(mostly_encrypted) == before
+    assert "stores 'Docs/notes.txt' and 'Music/notes.txt' differently" in caplog.text
+
+
 ###########################################################
 # Remote lockers
 ###########################################################
@@ -127,7 +143,7 @@ def test_everything_recycled_goes_in_one_transfer(remote):
 
 
 def test_moves_take_one_transfer_for_each_source_folder(remote, isolated_settings):
-    isolated_settings.set_value(SHARE, "locker_hetzner_encrypted", "False")
+    set_locker(isolated_settings, "hetzner", encryption = {"encrypted": False})
     changes = [move("Docs/Taxes", "Old", TAXES), move("Docs/notes.txt", "Old"), move("top.txt", "Old")]
 
     assert lockerchange.change_locker_paths(changes, [HETZNER]) == []

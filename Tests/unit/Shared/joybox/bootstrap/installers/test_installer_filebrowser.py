@@ -25,10 +25,10 @@ def admin(isolated_settings):
     return isolated_settings
 
 
-def test_the_env_carries_the_root_and_pinned_image(admin, docker_app):
+def test_the_env_carries_the_locker_and_pinned_image(admin, docker_app):
     env = docker_app(installers.FileBrowser).env()
 
-    assert "FILEBROWSER_ROOT=/mnt/public" in env
+    assert "FILEBROWSER_LOCKER_ROOT=/mnt/storage" in env
     assert "FILEBROWSER_PORT_HTTP=8082" in env
     assert "FILEBROWSER_ADMIN_USER='pam@home'" in env
     assert "FILEBROWSER_IMAGE=gtstef/filebrowser:" in env
@@ -39,10 +39,10 @@ def test_a_password_at_the_minimum_length_is_accepted(admin, docker_app):
 
 
 def test_a_missing_root_fails_before_the_admin_checks(admin, docker_app, caplog):
-    admin.set_value("UserData.FileBrowser", "filebrowser_user_root", "")
+    admin.set_value("UserData.FileBrowser", "filebrowser_locker_root", "")
 
     assert not docker_app(installers.FileBrowser).installer.check_required_settings()
-    assert "user_root" in caplog.text
+    assert "locker_root" in caplog.text
 
 
 def test_a_quote_in_the_password_is_refused(admin, docker_app):
@@ -92,33 +92,24 @@ def test_uninstall_stops_serving(app):
     assert app.connection.ran(TAILSCALE, "unserve https 8443")
 
 
-@pytest.mark.parametrize("root", ["/mnt/storage", "/mnt/storage/", "/mnt", "/", "/mnt/storage/Backups"])
-def test_a_root_holding_the_backups_is_refused(app, admin, docker_app, caplog, root):
-    admin.set_value("UserData.FileBrowser", "filebrowser_user_root", root)
-
-    assert not docker_app(installers.FileBrowser).installer.check_required_settings()
-    assert "backups" in caplog.text
-
-
-@pytest.mark.parametrize("root", ["/mnt/public", "/mnt/storage/Files", "/mnt/stor"])
-def test_a_root_beside_the_backups_is_accepted(admin, docker_app, root):
-    admin.set_value("UserData.FileBrowser", "filebrowser_user_root", root)
-
-    assert docker_app(installers.FileBrowser).installer.check_required_settings()
-
-
 ###########################################################
-# The locker, whose files can be deleted
+# The locker, which is worked in directly
 ###########################################################
 
-def test_locker_files_can_be_deleted_but_not_shared():
+@pytest.fixture
+def locker_source():
     compose = yaml.safe_load(installer_filebrowser.DOCKER_COMPOSE_TEMPLATE)
-    sources = yaml.safe_load(compose["configs"]["config"]["content"])["server"]["sources"]
-    locker = [source for source in sources if source["path"] == "/locker"][0]
-
     assert "${FILEBROWSER_LOCKER_ROOT}:/locker" in compose["services"]["filebrowser"]["volumes"]
-    assert "readOnly" not in locker["config"]
-    assert locker["config"]["private"] is True
+    [source] = yaml.safe_load(compose["configs"]["config"]["content"])["server"]["sources"]
+    assert source["path"] == "/locker"
+    return source["config"]
+
+
+def test_a_new_server_starts_with_every_right_in_the_locker_but_sharing(locker_source):
+    rights = ("view", "download", "modify", "delete", "create", "configured")
+
+    assert locker_source["defaultPermissions"] == dict.fromkeys(rights, True)
+    assert locker_source["private"] is True
 
 
 def test_the_backups_and_ssh_keys_are_covered_read_only():
@@ -127,11 +118,8 @@ def test_the_backups_and_ssh_keys_are_covered_read_only():
     assert compose["services"]["filebrowser"]["tmpfs"] == ["${FILEBROWSER_BACKUPS_MASK}:ro,size=4k", "/locker/.ssh:ro,size=4k"]
 
 
-def test_the_locker_is_listed_rather_than_indexed():
-    compose = yaml.safe_load(installer_filebrowser.DOCKER_COMPOSE_TEMPLATE)
-    sources = yaml.safe_load(compose["configs"]["config"]["content"])["server"]["sources"]
-
-    assert [source["config"].get("rules") for source in sources] == [None, [{"folderPath": "/", "viewable": True}]]
+def test_the_locker_is_listed_rather_than_indexed(locker_source):
+    assert locker_source["rules"] == [{"folderPath": "/", "viewable": True}]
 
 
 def test_the_covers_have_somewhere_to_sit(app):

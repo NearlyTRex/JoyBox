@@ -147,17 +147,17 @@ def test_a_remote_machine_needs_a_server(run_bootstrap, created):
 
 
 def test_a_remote_machine_is_reached_through_its_server(run_bootstrap, created, isolated_settings):
-    cli.main(["-t", "remote_ubuntu", "-s", "1", "-k", "/keys/id", "-a", "setup",
+    cli.main(["-t", "remote_ubuntu", "-s", "vm", "-k", "/keys/id", "-a", "setup",
               "-c", isolated_settings.get_settings_file()])
 
-    assert created[0]["server_index"] == 1
+    assert created[0]["server_name"] == "vm"
     assert created[0]["ssh_key_filepath"] == "/keys/id"
 
 
-def test_a_negative_server_index_is_no_server(run_bootstrap, created):
-    run_bootstrap("-s", "-1", "-a", "setup")
+def test_an_empty_server_name_is_no_server(run_bootstrap, created):
+    run_bootstrap("-s", "", "-a", "setup")
 
-    assert created[0]["server_index"] is None
+    assert created[0]["server_name"] is None
 
 
 def test_run_flags_reach_the_environment(run_bootstrap, created):

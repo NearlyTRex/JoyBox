@@ -4,6 +4,7 @@ import shlex
 # Local imports
 from joybox.bootstrap import constants
 from joybox import config
+from joybox import lockerinfo
 from joybox import runoptions
 from joybox import logger
 from joybox import secretstore
@@ -78,7 +79,7 @@ class NightlyJobs(installer_usertimer.UserTimer):
     # The service, which runs every job even when one fails
     def build_service(self, time):
         return SERVICE_TEMPLATE.format(
-            locker = settings.get_path_value("UserData.Share", "locker_local_mount_path"),
+            locker = lockerinfo.LockerInfo(config.LockerType.LOCAL).get_mount_path(),
             timeout = RUN_TIMEOUT,
             unattended = secretstore.UNATTENDED_VARIABLE,
             time = time,
