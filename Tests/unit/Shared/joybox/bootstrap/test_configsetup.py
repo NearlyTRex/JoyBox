@@ -138,8 +138,11 @@ def test_a_new_file_without_a_terminal_asks_nothing(answers, tmp_path):
 ###########################################################
 
 OLD_FILE = """[UserData.Share]
-locker_hetzner_name =
-locker_hetzner_auth_config = op://Personal/JoyBox/UserData.Share/locker_hetzner_auth_config
+primary_remote_locker =
+locker_hetzner = jsonencode({
+    "name": "Box",
+    "auth": {"pass": "op://Personal/Box/password"}
+    })
 
 [UserData.Autoinstall]
 autoinstall_ssh_host = testuser@192.168.1.15
@@ -161,7 +164,7 @@ def test_a_rebuild_keeps_every_value_the_old_file_set(old_file):
 
     rebuilt = parse(old_file)
     assert rebuilt["UserData.Autoinstall"]["autoinstall_ssh_host"] == "testuser@192.168.1.15"
-    assert rebuilt["UserData.Share"]["locker_hetzner_auth_config"] == "op://Personal/JoyBox/UserData.Share/locker_hetzner_auth_config"
+    assert '"pass": "op://Personal/Box/password"' in rebuilt["UserData.Share"]["locker_hetzner"]
     assert rebuilt["Custom.Section"]["kept"] == "yes"
 
 
@@ -169,7 +172,7 @@ def test_a_blank_value_stays_blank_rather_than_taking_the_default(old_file):
     # A default reference left blank on purpose, such as a remote not set up yet
     assert configsetup.recreate_config(old_file, interactive = False)
 
-    assert parse(old_file)["UserData.Share"]["locker_hetzner_name"] == ""
+    assert parse(old_file)["UserData.Share"]["primary_remote_locker"] == ""
 
 
 def test_a_rebuild_adds_the_sections_the_old_file_lacked(old_file):

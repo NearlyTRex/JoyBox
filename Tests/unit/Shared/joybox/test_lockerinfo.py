@@ -29,9 +29,7 @@ def build(locker_type = LOCAL):
 
 @pytest.fixture
 def remote_locker(isolated_settings):
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_type", "s3")
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_name", "hetzner")
-    set_locker(isolated_settings, "hetzner", mount = {"remote_path": "bucket/locker", "flags": ["--ro", "--fast"]})
+    set_locker(isolated_settings, "hetzner", type = "s3", name = "hetzner", mount = {"remote_path": "bucket/locker", "flags": ["--ro", "--fast"]})
     return lockerinfo.LockerInfo(HETZNER)
 
 
@@ -78,8 +76,9 @@ def test_a_remote_locker_reads_its_details_from_settings(remote_locker):
     assert remote_locker.is_local_only() is False
 
 
-def test_a_locker_without_a_mount_config_has_no_place(isolated_settings):
-    isolated_settings.set_value("UserData.Share", "locker_hetzner_mount_config", "")
+@pytest.mark.parametrize("value", ["", "{}"])
+def test_a_locker_described_as_nothing_has_no_place(isolated_settings, value):
+    isolated_settings.set_value("UserData.Share", "locker_hetzner", value)
     info = lockerinfo.LockerInfo(HETZNER)
 
     assert info.get_mount_path() is None
@@ -160,14 +159,17 @@ def test_a_move_keeps_files_stored_right_only_between_like_folders(src, dest, sa
 
 @pytest.mark.parametrize("config_name, values, message", [
     ("encryption", {"encryted": True}, "unknown key 'encryted'"),
-    ("encryption", {"encrypted": "yes"}, "'encrypted' that is not a bool"),
+    ("encryption", {"encrypted": "yes"}, "'encrypted' that is not true or false"),
     ("encryption", {"unencrypted_dirs": "Music"}, "not a list of text"),
     ("encryption", {"unencrypted_dirs": [1]}, "not a list of text"),
     ("encryption", ["Music"], "must be a JSON object"),
     ("encryption", {"unencrypted_dirs": [""]}, "not a folder in the locker"),
     ("encryption", {"unencrypted_dirs": ["../Music"]}, "not a folder in the locker"),
     ("encryption", {"encrypted_dirs": ["Music"], "unencrypted_dirs": ["Music/"]}, "both encrypted and unencrypted"),
-    ("mount", {"path": "/locker"}, "unknown key 'path'"),
+    ("mount", {"path": "/locker"}, "locker_local 'mount' has an unknown key 'path'"),
+    ("mounts", {}, "locker_local has an unknown key 'mounts'"),
+    ("name", 5, "'name' that is not text"),
+    ("auth", ["host"], "not a JSON object or a reference to one"),
 ])
 def test_settings_that_cannot_be_used_are_refused(local_locker, config_name, values, message):
     # Read as unset, they could store files unencrypted
@@ -177,8 +179,16 @@ def test_settings_that_cannot_be_used_are_refused(local_locker, config_name, val
         build()
 
 
+@pytest.mark.parametrize("encryption", [{}, {"unencrypted_dirs": ["Music"]}])
+def test_a_remote_locker_has_to_say_whether_it_is_encrypted(isolated_settings, encryption):
+    set_locker(isolated_settings, "hetzner", encryption = encryption)
+
+    with pytest.raises(RuntimeError, match = "locker_hetzner needs .*encrypted"):
+        build(HETZNER)
+
+
 def test_settings_that_are_not_json_are_refused(local_locker):
-    local_locker.set_value("UserData.Share", "locker_local_encryption_config", '{"encrypted": tru}')
+    local_locker.set_value("UserData.Share", "locker_local", '{"encryption": {"encrypted": tru}}')
 
     with pytest.raises(RuntimeError, match = "not JSON"):
         build()

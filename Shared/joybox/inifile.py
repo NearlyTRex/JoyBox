@@ -3,8 +3,8 @@
 # A value written as a call, such as jsonencode({...}), reads as what the function
 # makes of its argument, so an ini file can hold structured settings:
 #
-#     locker_hetzner_sync_config = jsonencode({
-#         "excluded_dirs": ["Temp/**"]
+#     locker_hetzner = jsonencode({
+#         "name": "Hetzner"
 #         })
 #
 # An ini value goes on for as long as its lines are indented, so the closing line
@@ -20,7 +20,7 @@ from joybox import serialization
 # A value that is one call: a function's name and its whole argument
 FUNCTION_CALL = re.compile(r"^([a-z]\w*)\((.*)\)$", re.DOTALL)
 
-# What the lines of a written call after its first start with
+# What the last line of a written call starts with
 CALL_INDENT = "    "
 
 # A call whose argument the function cannot use. The message holds no part of the value,
@@ -50,9 +50,22 @@ def evaluate_value(value, name = "value"):
     except ValueError as e:
         raise FunctionError("%s has a %s() that can't be read: %s" % (name, call.group(1), e)) from e
 
-# A jsonencode() call holding data, over several lines that are all indented after the first
+# A jsonencode() call holding data, over several lines; the last is indented too, so the value
+# does not end before it
 def format_json_call(data):
-    return "jsonencode(%s)" % serialization.format_json_string(data, indent = 4).replace("\n", "\n" + CALL_INDENT)
+    text = serialization.format_json_string(data, indent = 4)
+    return "jsonencode(%s%s)" % (text[:-1] + CALL_INDENT if "\n" in text else text[:-1], text[-1])
+
+# A value the parser read raw, laid out to be written again; a call that can't be read stays as
+# it is, for its error to be seen when it is used
+def format_raw_value(value):
+    try:
+        evaluated = evaluate_value(value)
+    except FunctionError:
+        evaluated = value
+    if evaluated != value:
+        return format_json_call(serialization.load_json_string(evaluated))
+    return value.replace("\n", "\n" + CALL_INDENT)
 
 ###########################################################
 # Parser
@@ -70,6 +83,9 @@ class IniParser(configparser.ConfigParser):
     def __init__(self):
         super().__init__(interpolation = FunctionInterpolation())
 
-    # Every value as it was written, as {section: {option: value}}
+    # Every value as it can be written again, as {section: {option: value}}: a call as it was, not
+    # what it gives. The parser drops indentation, without which the file could not be read back
     def get_raw_values(self):
-        return {section: dict(self.items(section, raw = True)) for section in self.sections()}
+        return {
+            section: {option: format_raw_value(value) for option, value in self.items(section, raw = True)}
+            for section in self.sections()}

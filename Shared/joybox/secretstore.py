@@ -14,6 +14,7 @@
 
 # Imports
 import os
+import re
 import subprocess
 
 # Local imports
@@ -24,6 +25,9 @@ from joybox import secretcache
 # What a reference looks like. 1Password's own syntax, so the same string
 # works with the tool directly, and with op inject and op run.
 SECRET_REFERENCE_PREFIX = "op://"
+
+# A reference, which inside JSON ends with its string
+SECRET_REFERENCE = re.compile(re.escape(SECRET_REFERENCE_PREFIX) + r"[^\"\n]*")
 
 # The tool that resolves a reference
 SECRET_TOOL = "op"
@@ -67,9 +71,9 @@ class SecretError(RuntimeError):
 def is_secret_reference(value):
     return isinstance(value, str) and value.strip().startswith(SECRET_REFERENCE_PREFIX)
 
-# Whether a reference appears anywhere in a value, such as inside a JSON object
-def contains_secret_reference(value):
-    return isinstance(value, str) and SECRET_REFERENCE_PREFIX in value
+# A value with each reference in it blanked, which leaves the rest of a JSON object
+def blank_secret_references(value):
+    return SECRET_REFERENCE.sub("", value) if isinstance(value, str) else value
 
 # Find the tool that resolves references
 def get_secret_tool():

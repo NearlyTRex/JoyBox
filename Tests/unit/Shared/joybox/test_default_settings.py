@@ -28,15 +28,15 @@ def load_defaults_for(monkeypatch, windows, linux):
     # Fresh copy of the module, so the shared one keeps the host's defaults
     monkeypatch.setattr(platform_info, "is_windows_platform", lambda: windows)
     monkeypatch.setattr(platform_info, "is_linux_platform", lambda: linux)
-    spec = importlib.util.spec_from_file_location("default_settings_copy", default_settings.__file__)
+    spec = importlib.util.spec_from_file_location("joybox.default_settings_copy", default_settings.__file__)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.ini_defaults
 
 
 def read_mount_config(defaults, locker):
-    value = inifile.evaluate_value(defaults["UserData.Share"]["locker_%s_mount_config" % locker])
-    return serialization.load_json_string(value)
+    value = inifile.evaluate_value(defaults["UserData.Share"]["locker_%s" % locker])
+    return serialization.load_json_string(value)["mount"]
 
 
 ###########################################################

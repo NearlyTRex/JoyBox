@@ -44,10 +44,9 @@ class FakeRemote:
         self.moves = []
         self.sidecar_renames = []
         self.move_result = True
-        settings.set_value("UserData.Share", "locker_hetzner_type", "sftp")
-        settings.set_value("UserData.Share", "locker_hetzner_name", "hetzner")
-        set_locker(settings, "hetzner", mount = {"remote_path": "/Locker"})
-        set_locker(settings, "hetzner", encryption = {"encrypted": encrypted})
+        set_locker(
+            settings, "hetzner", type = "sftp", name = "hetzner",
+            mount = {"remote_path": "/Locker"}, encryption = {"encrypted": encrypted})
         monkeypatch.setattr(syncremotes, "is_remote_configured", lambda remote_name, remote_type: True)
         monkeypatch.setattr(sync, "does_path_exist", lambda remote: remote.path in self.files | self.dirs)
         monkeypatch.setattr(sync, "run_remote_query", self.query)

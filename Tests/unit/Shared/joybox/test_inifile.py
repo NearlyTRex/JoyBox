@@ -59,11 +59,15 @@ def test_bad_json_names_the_setting_and_place_but_not_what_is_there():
     assert "hunter2" not in str(raised.value)
 
 
-def test_raw_values_are_as_written():
-    values = parse(TEXT).get_raw_values()
+def test_raw_values_can_be_written_again():
+    values = parse(TEXT + "broken = jsonencode({\n  nope\n  })\n").get_raw_values()["Lockers"]
+    rewritten = parse("[Lockers]\n" + "".join("%s = %s\n" % item for item in values.items()))
 
-    assert values["Lockers"]["sync"].startswith("jsonencode({\n")
-    assert values["Lockers"]["after"] == "still read"
+    assert values["sync"].startswith("jsonencode({\n")
+    assert rewritten["Lockers"]["sync"] == parse(TEXT)["Lockers"]["sync"]
+    assert rewritten["Lockers"]["after"] == "still read"
+    with pytest.raises(inifile.FunctionError):
+        rewritten.get("Lockers", "broken")
 
 
 def test_a_written_call_reads_back_and_survives_another_writing():

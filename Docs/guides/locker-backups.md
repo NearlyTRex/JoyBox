@@ -76,7 +76,7 @@ To move or recycle several files at once, or to find them first, ask the
 
 ## Encrypting what is already stored
 
-Changing a locker's `encryption_config` covers new uploads. Files that were there before stay as
+Changing a locker's `encryption` setting covers new uploads. Files that were there before stay as
 they are, and a sync takes them for up to date, so list and convert them:
 
 ```bash
