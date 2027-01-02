@@ -182,7 +182,7 @@ def prepare_heroic_game(game_info, managed_game, locker_type = None, flags = run
 # Do what the client in Heroic's sandbox asks for: get a game ready for Heroic to run, which for one
 # from its own stores is only restoring its save, or back up its save; False when that fails or the
 # game is not known
-def launch_heroic_requested_game(request_stream, locker_type = None, flags = runoptions.CallFlags()):
+def handle_heroic_request(request_stream, locker_type = None, flags = runoptions.CallFlags()):
     managed_game, stage = library.accept_request(request_stream, storegames.find_requested_store_game)
     if not managed_game:
         return False

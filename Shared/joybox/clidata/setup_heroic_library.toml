@@ -32,7 +32,7 @@ are then listed again so they can be played later. Their saves and their files i
 are kept. Games added to Heroic by hand are left alone."""
 section = "Setup & Installation"
 see_also = [
-    "launch_heroic_game",
+    "handle_heroic_game",
     "launch_game_json",
     "download_game_metadata_assets",
     "setup_game_assets",

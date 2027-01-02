@@ -281,7 +281,7 @@ def test_anything_but_a_listed_game_is_refused(home, monkeypatch, request_line):
     monkeypatch.setattr(heroic.games, "install_heroic_game", lambda *args, **kwargs: pytest.fail("installed"))
     library.write_manifest([library.ManagedGame("joybox-a", "/games/A.json", "A")])
 
-    assert heroic.games.launch_heroic_requested_game(io.BytesIO(request_line)) is False
+    assert heroic.games.handle_heroic_request(io.BytesIO(request_line)) is False
 
 
 LAUNCH_ONE = {"disc": {"launch": [{"cwd": config.TOKEN_HDD_MAIN_ROOT + "/Game", "exe": "play.exe"}]}}
@@ -290,7 +290,7 @@ LAUNCH_ONE = {"disc": {"launch": [{"cwd": config.TOKEN_HDD_MAIN_ROOT + "/Game", 
 # Send what the client sends for the game at a stage
 def request(game_info, stage, **kwargs):
     game_id = library.find_managed_game(game_info).game_id
-    return heroic.games.launch_heroic_requested_game(
+    return heroic.games.handle_heroic_request(
         io.BytesIO(("%s %s\n" % (game_id, stage)).encode()), config.LockerType.LOCAL, **kwargs)
 
 

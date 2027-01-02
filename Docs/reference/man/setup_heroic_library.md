@@ -85,8 +85,8 @@ setup_heroic_library -p -v
 
 ## See also
 
-- [launch_heroic_game](launch_heroic_game.md) — Get the game Heroic asks for ready to play, as the
-  service behind its JoyBox games
+- [handle_heroic_game](handle_heroic_game.md) — Get a game ready for Heroic to play or back up its
+  save, as the service Heroic asks
 - [launch_game_json](launch_game_json.md) — Launch a game described by its JSON file, installing it
   and restoring its save first
 - [download_game_metadata_assets](download_game_metadata_assets.md) — Download one kind of artwork

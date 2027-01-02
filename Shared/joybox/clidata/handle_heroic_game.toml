@@ -1,6 +1,6 @@
-# Help text for the launch_heroic_game command, read by joybox/arguments
+# Help text for the handle_heroic_game command, read by joybox/arguments
 
-description = "Get the game Heroic asks for ready to play, as the service behind its JoyBox games."
+description = "Get a game ready for Heroic to play or back up its save, as the service Heroic asks."
 details = """
 Reads the id of a game and a stage from standard input. Before Heroic runs a game (`before`)
 it installs the game when needed and restores its save; afterwards (`after`) it backs the save
@@ -23,5 +23,5 @@ notes = [
     "What it logs is in Heroic's log of the game, under the game's settings.",
 ]
 examples = [
-    ["Dry run: type a game's id and a stage, then press Enter", "launch_heroic_game -p -v"],
+    ["Dry run: type a game's id and a stage, then press Enter", "handle_heroic_game -p -v"],
 ]

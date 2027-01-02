@@ -146,7 +146,7 @@ from joybox.collection.heroic.games import (
     list_heroic_games,
     find_heroic_uninstalled_games,
     setup_heroic_library,
-    launch_heroic_requested_game,
+    handle_heroic_request,
     build_heroic_settings,
     prepare_heroic_game)
 from joybox.collection.savepaths import (
@@ -406,7 +406,7 @@ __all__ = [
     "list_heroic_games",
     "find_heroic_uninstalled_games",
     "setup_heroic_library",
-    "launch_heroic_requested_game",
+    "handle_heroic_request",
     "find_install_dir_under",
     "collect_prefix_saves",
     "restore_missing_saves",

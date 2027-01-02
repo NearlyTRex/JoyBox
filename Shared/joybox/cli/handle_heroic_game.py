@@ -13,7 +13,7 @@ from joybox.collection.heroic import games
 
 # Build the argument parser
 def build_parser():
-    parser = arguments.ArgumentParser(command = "launch_heroic_game")
+    parser = arguments.ArgumentParser(command = "handle_heroic_game")
     parser.add_enum_argument(
         args = ("-l", "--locker_type"),
         arg_type = config.LockerType,
@@ -22,20 +22,21 @@ def build_parser():
     parser.add_common_arguments()
     return parser
 
-# Launch the game whose id is on the first line of standard input, until it ends or the input is closed
+# Get the game whose id is on the first line of standard input ready, or back up its save, unless the
+# input is closed first
 def main():
 
     # Parse arguments, check requirements and set up logging
     parser = build_parser()
     args = setup.start_command(parser)
 
-    # Launch the game, reading unbuffered: Python cannot exit while a buffered read waits for more
-    success = games.launch_heroic_requested_game(
+    # Handle the request, reading unbuffered: Python cannot exit while a buffered read waits for more
+    success = games.handle_heroic_request(
         io.FileIO(sys.stdin.fileno(), closefd = False),
         locker_type = args.locker_type,
         flags = runoptions.CallFlags.of(args))
     if not success:
-        logger.log_error("The game was not launched", quit_program = True)
+        logger.log_error("Heroic's request for the game failed", quit_program = True)
 
 # Run through the shared error handling
 def run():
