@@ -501,6 +501,13 @@ if platform_info.is_linux_platform():
     ini_defaults["Tools.Cdrdao"]["toc2cue_exe"] = "toc2cue"
     ini_defaults["Tools.Cdrdao"]["toc2cue_install_dir"] = "/usr/bin"
 
+# Tools.Poppler
+if platform_info.is_linux_platform():
+    ini_defaults["Tools.Poppler"] = {}
+    ini_defaults["Tools.Poppler"]["pdfinfo_exe"] = "pdfinfo"
+    ini_defaults["Tools.Poppler"]["pdftoppm_exe"] = "pdftoppm"
+    ini_defaults["Tools.Poppler"]["poppler_install_dir"] = "/usr/bin"
+
 # Tools.DDRescue
 if platform_info.is_linux_platform():
     ini_defaults["Tools.DDRescue"] = {}

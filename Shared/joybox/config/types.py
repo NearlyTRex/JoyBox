@@ -449,6 +449,17 @@ class CaptureType(EnumType):
     SCREENSHOT              = "Screenshot"
     VIDEO                   = "Video"
 
+# What to do with capture mode
+class CaptureModeAction(EnumType):
+    ON                      = "On"
+    OFF                     = "Off"
+    STATUS                  = "Status"
+
+# What capture mode records of a game
+class CaptureSource(EnumType):
+    SCREEN                  = "Screen"
+    WINDOW                  = "Window"
+
 # Disc types
 class DiscType(EnumType):
     NORMAL                  = "Normal"

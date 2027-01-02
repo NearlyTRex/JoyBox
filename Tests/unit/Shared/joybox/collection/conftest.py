@@ -1,6 +1,7 @@
 # Imports
 import os
 import pathlib
+import types
 import zipfile
 
 # Third-party imports
@@ -10,13 +11,40 @@ import pytest
 from file_helpers import write_files
 from heroic_helpers import add_games, write_proton_setup
 from joybox import archive
+from joybox import capture
 from joybox import config
 from joybox import environment
 from joybox import gameinfo
 from joybox import gui
+from joybox.collection import capturing
 from joybox.collection import heroic
 from joybox.heroic import app
+from joybox.heroic import library
 from joybox.heroic import proton
+
+
+# Stands in for the recorder of the screen: what it was told, and whether it is recording
+@pytest.fixture(autouse = True)
+def recorder(monkeypatch, tmp_path):
+    state = types.SimpleNamespace(events = [], started = [], starts = True, stops = True, running = False)
+
+    def start_recording(output_file, recording, flags):
+        state.events.append("start")
+        state.started.append((output_file, recording))
+        state.running = state.starts
+        return state.starts
+
+    def stop_recording(flags):
+        state.events.append("stop")
+        state.running = False
+        return state.stops
+
+    monkeypatch.setattr(capture, "start_recording", start_recording)
+    monkeypatch.setattr(capture, "stop_recording", stop_recording)
+    monkeypatch.setattr(capture, "is_recording", lambda: state.running)
+    monkeypatch.setattr(capturing, "environment", types.SimpleNamespace(
+        get_cache_root_dir = lambda: str(tmp_path / "RecordingCache")))
+    return state
 
 
 # Zip files made and read without 7-Zip, whose own round trips are integration tests. The same files
@@ -117,3 +145,14 @@ def add_heroic_game(home, fake_proton, popups):
         assert heroic.games.setup_heroic_library(no_preview = True)
         return game_info
     return add
+
+
+LAUNCH_ONE = {"disc": {"launch": [{"cwd": config.TOKEN_HDD_MAIN_ROOT + "/Game", "exe": "play.exe"}]}}
+
+
+# A disc game in Heroic whose installer makes C:\\Game with its program in it
+@pytest.fixture
+def disc_game(add_heroic_game, fake_proton, monkeypatch):
+    monkeypatch.setattr(library, "exit_when_closed", lambda request_stream: None)
+    fake_proton.on_run = lambda drive_dir, args: write_files(drive_dir / "Game", "play.exe") or 0
+    return add_heroic_game(LAUNCH_ONE)

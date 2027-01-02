@@ -9,6 +9,7 @@ import re
 from joybox import config
 from joybox import archive
 from joybox import fileops
+from joybox import image
 from joybox import logger
 from joybox import paths
 from joybox import runoptions
@@ -107,22 +108,6 @@ def find_page_files(page_dir):
                 page_files.append(paths.join_paths(root, name))
     return sorted(page_files, key = lambda page: natural_sort_key(paths.get_relative_path(page, page_dir)))
 
-# Whether the image has transparency, which img2pdf refuses
-def _has_alpha(img):
-    return img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info
-
-# The image as RGB or grayscale without transparency, laid on white
-def _flatten_image(img):
-    pil_image = _get_pil_image()
-    if _has_alpha(img):
-        rgba_image = img.convert("RGBA")
-        flat_image = pil_image.new("RGB", rgba_image.size, "white")
-        flat_image.paste(rgba_image, mask = rgba_image.getchannel("A"))
-        return flat_image
-    if img.mode not in ("RGB", "L"):
-        return img.convert("RGB")
-    return img
-
 # Encoded bytes of an image in the given Pillow format
 def _save_image_bytes(img, image_format, **options):
     buffer = io.BytesIO()
@@ -131,15 +116,15 @@ def _save_image_bytes(img, image_format, **options):
 
 # A page kept losslessly: JPEG and opaque PNG bytes as they are, anything else as PNG
 def _encode_page_lossless(page_file, img):
-    if img.format == "JPEG" or (img.format == "PNG" and not _has_alpha(img)):
+    if img.format == "JPEG" or (img.format == "PNG" and not image.has_alpha(img)):
         return serialization.read_binary_file(page_file)
-    return _save_image_bytes(_flatten_image(img), "PNG")
+    return _save_image_bytes(image.flatten_image(img), "PNG")
 
 # A page shrunk to fit the maximum size, made grayscale when asked, and saved as JPEG;
 # an untouched JPEG keeps its own bytes when re-encoding would not make it smaller
 def _encode_page_reencoded(page_file, img, settings):
     pil_image = _get_pil_image()
-    page_image = _flatten_image(img)
+    page_image = image.flatten_image(img)
     if settings.grayscale:
         page_image = page_image.convert("L")
     if settings.max_width or settings.max_height:

@@ -205,6 +205,36 @@ def download_metadata_asset(
             flags = flags)
         return success and _list_assets_in_metadata(game_info, flags = flags)
 
+# Make a part of a video file the game's video: cut between two seconds to the asset limits, backed
+# up to the locker and listed in the game's metadata entry; False on any failed step
+def set_game_video(
+    game_info,
+    video_file,
+    start_seconds = 0,
+    end_seconds = None,
+    locker_type = None,
+    flags = runoptions.CallFlags()):
+    with fileops.temporary_directory(flags = flags.having(pretend_run = False)) as tmp_dir:
+        if not tmp_dir:
+            return False
+        cut_file = paths.join_paths(tmp_dir, "video" + config.AssetType.VIDEO.cval())
+        success = asset.cut_video(
+            video_file = video_file,
+            output_file = cut_file,
+            start_seconds = start_seconds,
+            end_seconds = end_seconds,
+            flags = flags)
+        if not success:
+            gamecollection.log_game_error(game_info, "Cutting %s failed" % video_file)
+            return False
+        success = _clean_and_backup_asset(
+            game_info = game_info,
+            asset_type = config.AssetType.VIDEO,
+            asset_file = cut_file,
+            locker_type = locker_type,
+            flags = flags)
+        return success and _list_assets_in_metadata(game_info, flags = flags)
+
 # Download every minimum asset type for one game, going on past a failure unless exiting on failure;
 # False when any failed
 def download_game_assets(

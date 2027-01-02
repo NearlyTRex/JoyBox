@@ -22,6 +22,7 @@ available in the terminal as `<command> -h`.
 |---------|-------------|
 | [audio_conversion_tool](audio_conversion_tool.md) | Convert Audible AAX and AA audiobooks to M4A. |
 | [audio_metadata_tool](audio_metadata_tool.md) | Extract, clear or apply the tags of albums in the local locker's music tree. |
+| [create_slideshow_video](create_slideshow_video.md) | Turn a PDF or images into an MP4 video of them moving slowly. |
 | [download_audio_files](download_audio_files.md) | Download new videos from a genre's configured channels as MP3 and back them up to a locker. |
 | [download_youtube_videos](download_youtube_videos.md) | Download a video, playlist or channel with yt-dlp as MP4 or MP3. |
 | [generate_playlist](generate_playlist.md) | Write `.m3u` playlists for the media files in a directory tree. |
@@ -91,6 +92,7 @@ available in the terminal as `<command> -h`.
 | [publish_game_metadata_files](publish_game_metadata_files.md) | Render the Pegasus metadata as one browsable HTML table per category. |
 | [rename_game](rename_game.md) | Rename a game everywhere it is named: its locker files, saves and assets, hash entries, JSON file and metadata entry. |
 | [scan_game_files](scan_game_files.md) | Run the whole collection pipeline: store purchases, JSON files, metadata, optional assets, and HTML publishing. |
+| [set_game_video](set_game_video.md) | Make a video file or a recording the video of a game. |
 | [sort_game_metadata](sort_game_metadata.md) | Rewrite every Pegasus metadata file found under the metadata repository in sorted order. |
 | [verify_game_files](verify_game_files.md) | Check that game JSON, metadata and hash files agree with the files in the local locker. |
 
@@ -98,6 +100,7 @@ available in the terminal as `<command> -h`.
 
 | Command | Description |
 |---------|-------------|
+| [capture_mode](capture_mode.md) | Record games while they are played, until turned off. |
 | [handle_heroic_game](handle_heroic_game.md) | Get a game ready for Heroic to play or back up its save, as the service Heroic asks. |
 | [install_game_json](install_game_json.md) | Install a game described by its JSON file into the local game cache. |
 | [launch_game_json](launch_game_json.md) | Launch a game described by its JSON file, installing it and restoring its save first. |

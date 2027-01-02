@@ -1,0 +1,36 @@
+# Help text for the capture_mode command, read by joybox/arguments
+
+description = "Record games while they are played, until turned off."
+details = """
+While capture mode is on, every game that JoyBox runs in an emulator or that Heroic runs
+is recorded from when it starts until it ends, or until `-m` minutes have passed. In
+Heroic that is JoyBox's own games and those of Epic, GOG and Amazon. It stays on
+until turned off, also after a restart.
+
+With `-s Screen` the recording is of the screen area set in `[UserData.Capture]` in
+JoyBox.ini, so play on that screen. With `-s Window` it is of the window the game opens,
+on any screen and even when another covers it, fitted into the size of that area. It
+follows the game to a new window or size. If no window shows up within a minute, the
+screen area is recorded until one does. Both have the sound of the desktop. Installing a game and
+restoring its save come before the recording. Each one is a new file in the game's own
+folder, which `set_game_video` can make the game's video from."""
+section = "Game Launching"
+see_also = [
+    "set_game_video",
+    "launch_game_json",
+    "create_slideshow_video",
+]
+notes = [
+    "Steam games are not recorded, as Steam does not tell JoyBox when they end.",
+    "With `-s Screen`, anything else on that part of the screen, such as a notification, is recorded too.",
+    "With `-s Window`, a launcher that stays open is recorded until it closes or the game fills the screen.",
+    "With `-s Window`, another program opened while the game has no window may be recorded in its place.",
+    "Recordings are kept until you delete them.",
+]
+examples = [
+    ["Record games from now on", "capture_mode -a On"],
+    ["Record only the window of each game", "capture_mode -a On -s Window"],
+    ["Record at most 10 minutes of each", "capture_mode -a On -m 10"],
+    ["Stop recording games", "capture_mode -a Off"],
+    ["Show whether it is on, and where recordings are", "capture_mode"],
+]

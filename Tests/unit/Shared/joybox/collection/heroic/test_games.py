@@ -1,5 +1,4 @@
 # Imports
-import io
 import os
 import pathlib
 import shutil
@@ -9,7 +8,7 @@ import pytest
 
 # Local imports
 from file_helpers import write_files
-from heroic_helpers import add_games, read_json, write_json
+from heroic_helpers import add_games, read_json, send_request, write_json
 from joybox import config
 from joybox import environment
 from joybox import gameinfo
@@ -158,7 +157,38 @@ def test_a_game_no_longer_in_the_collection_is_dropped(home):
     set_up()
 
     entry, = list_entries()
-    assert sorted(os.listdir(library.get_library_dir())) == sorted([entry["app_name"], "notes", "stores"])
+    assert sorted(os.listdir(library.get_library_dir())) == ["notes", "puppet_combo", "stores"]
+    assert os.listdir(os.path.join(library.get_library_dir(), "puppet_combo")) == [entry["app_name"]]
+
+
+def test_a_game_from_before_platform_folders_moves_into_its_own(home):
+    add_games(PUPPET_COMBO, "Murder House (USA)")
+    set_up()
+    manifest = read_json(library.get_manifest_file())
+    game_id, = manifest
+    del manifest[game_id]["platform_folder"]
+    write_json(pathlib.Path(library.get_manifest_file()), manifest)
+    old_dir = pathlib.Path(library.read_manifest()[game_id].get_dir())
+    write_files(old_dir, game_id + ".py")
+
+    set_up()
+
+    managed_game = library.read_manifest()[game_id]
+    assert old_dir == pathlib.Path(library.get_library_dir()) / game_id
+    assert not old_dir.exists()
+    assert os.path.isfile(managed_game.get_client_file())
+    assert list_entries()[0]["install"]["executable"] == managed_game.get_client_file()
+
+
+def test_the_folder_of_a_platform_without_games_left_is_removed(home):
+    add_games(PUPPET_COMBO, "Murder House (USA)")
+    set_up()
+    os.remove(environment.get_game_metadata_file(config.Category.COMPUTER, PUPPET_COMBO))
+    add_games(config.Subcategory.COMPUTER_DISC, "Bad Milk (USA)")
+
+    set_up()
+
+    assert sorted(os.listdir(library.get_library_dir())) == ["disc", "stores"]
 
 
 def test_an_unreadable_heroic_file_stops_it_rather_than_being_replaced(home):
@@ -275,35 +305,8 @@ def test_a_declined_or_failed_removal_changes_nothing(home, monkeypatch, confirm
 # Launching
 ###########################################################
 
-@pytest.mark.parametrize("request_line", [b"joybox-b before\n", b"/etc/passwd\n", b"\xff\n", b""])
-def test_anything_but_a_listed_game_is_refused(home, monkeypatch, request_line):
-    monkeypatch.setattr(library, "exit_when_closed", lambda request_stream: None)
-    monkeypatch.setattr(heroic.games, "install_heroic_game", lambda *args, **kwargs: pytest.fail("installed"))
-    library.write_manifest([library.ManagedGame("joybox-a", "/games/A.json", "A")])
-
-    assert heroic.games.handle_heroic_request(io.BytesIO(request_line)) is False
-
-
-LAUNCH_ONE = {"disc": {"launch": [{"cwd": config.TOKEN_HDD_MAIN_ROOT + "/Game", "exe": "play.exe"}]}}
-
-
-# Send what the client sends for the game at a stage
-def request(game_info, stage, **kwargs):
-    game_id = library.find_managed_game(game_info).game_id
-    return heroic.games.handle_heroic_request(
-        io.BytesIO(("%s %s\n" % (game_id, stage)).encode()), config.LockerType.LOCAL, **kwargs)
-
-
-# A disc game in Heroic whose installer makes C:\\Game with its program in it
-@pytest.fixture
-def disc_game(add_heroic_game, fake_proton, monkeypatch):
-    monkeypatch.setattr(library, "exit_when_closed", lambda request_stream: None)
-    fake_proton.on_run = lambda drive_dir, args: write_files(drive_dir / "Game", "play.exe") or 0
-    return add_heroic_game(LAUNCH_ONE)
-
-
 def test_a_game_is_installed_before_heroic_runs_its_program(disc_game):
-    assert request(disc_game, "before") is True
+    assert send_request(disc_game, "before") is True
 
     entry, = list_entries()
     managed_game = library.find_managed_game(disc_game)
@@ -314,7 +317,7 @@ def test_a_game_is_installed_before_heroic_runs_its_program(disc_game):
 
 
 def test_setting_up_again_keeps_an_installed_games_program(disc_game):
-    request(disc_game, "before")
+    send_request(disc_game, "before")
     before = list_entries()
 
     set_up()
@@ -323,35 +326,31 @@ def test_setting_up_again_keeps_an_installed_games_program(disc_game):
 
 
 def test_a_save_made_in_heroic_comes_back_after_a_reinstall(disc_game, fake_proton):
-    request(disc_game, "before")
+    send_request(disc_game, "before")
     managed_game = library.find_managed_game(disc_game)
     save_file = pathlib.Path(managed_game.get_prefix_dir()) / "pfx/drive_c/users/steamuser/Documents/save.txt"
     write_files(save_file.parent, save_file.name)
 
-    assert request(disc_game, "after") is True
+    assert send_request(disc_game, "after") is True
     assert heroic.games.uninstall_game(disc_game) is True
     assert not save_file.exists()
     assert list_entries()[0]["install"]["platform"] == "linux"
-    assert request(disc_game, "before") is True
+    assert send_request(disc_game, "before") is True
 
     assert save_file.read_text() == "save.txt"
 
 
 def test_a_pretend_request_leaves_heroic_running_the_client(disc_game):
-    assert request(disc_game, "before", flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert send_request(disc_game, "before", flags = runoptions.CallFlags(pretend_run = True)) is True
 
     assert list_entries()[0]["install"]["platform"] == "linux"
-
-
-def test_a_game_that_is_not_ready_is_not_run(disc_game):
-    assert request(disc_game, "play") is False
 
 
 def test_a_program_that_is_not_there_says_so(disc_game, fake_proton, popups):
     fake_proton.on_run = lambda drive_dir, args: write_files(drive_dir / "Game", "other.exe") or 0
 
     with pytest.raises(SystemExit):
-        request(disc_game, "before")
+        send_request(disc_game, "before")
 
     assert popups == ["Program not found"]
     assert list_entries()[0]["install"]["platform"] == "linux"
@@ -363,7 +362,7 @@ def test_a_program_that_is_not_there_says_so(disc_game, fake_proton, popups):
 def test_a_step_that_fails_stops_the_game_getting_ready(disc_game, monkeypatch, module, function, result):
     monkeypatch.setattr(module, function, lambda *args, **kwargs: result)
 
-    assert request(disc_game, "before") is False
+    assert send_request(disc_game, "before") is False
     assert list_entries()[0]["install"]["platform"] == "linux"
 
 

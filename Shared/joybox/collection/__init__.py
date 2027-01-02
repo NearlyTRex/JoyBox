@@ -6,7 +6,8 @@ from joybox.collection.asset import (
     download_all_metadata_assets,
     download_metadata_asset_for_games,
     find_reachable_asset_url,
-    download_game_assets)
+    download_game_assets,
+    set_game_video)
 from joybox.collection.backup import (
     should_backup_store_game_files,
     backup_store_game_files,
@@ -14,6 +15,17 @@ from joybox.collection.backup import (
     backup_game_files,
     backup_all_game_files,
     backup_game_infos)
+from joybox.collection.capturing import (
+    get_recordings_root_dir,
+    get_capture_mode_file,
+    get_capture_mode,
+    set_capture_mode,
+    get_recordings_dir,
+    find_newest_recording,
+    create_capture_file,
+    start_game_recording,
+    stop_game_recording,
+    record_game)
 from joybox.collection.hashing import (
     build_hash_files,
     clean_missing_hash_entries,
@@ -146,9 +158,10 @@ from joybox.collection.heroic.games import (
     list_heroic_games,
     find_heroic_uninstalled_games,
     setup_heroic_library,
-    handle_heroic_request,
     build_heroic_settings,
     prepare_heroic_game)
+from joybox.collection.heroic.serving import (
+    handle_heroic_request)
 from joybox.collection.savepaths import (
     is_computer_game,
     get_save_root_dir,
@@ -220,6 +233,7 @@ from joybox.collection.scanning import (
 # Submodule handles
 asset = _sys.modules["joybox.collection.asset"]
 backup = _sys.modules["joybox.collection.backup"]
+capturing = _sys.modules["joybox.collection.capturing"]
 hashing = _sys.modules["joybox.collection.hashing"]
 installing = _sys.modules["joybox.collection.installing"]
 jsondata = _sys.modules["joybox.collection.jsondata"]
@@ -243,6 +257,16 @@ __all__ = [
     "should_backup_game_files",
     "backup_game_files",
     "backup_all_game_files",
+    "get_recordings_root_dir",
+    "get_capture_mode_file",
+    "get_capture_mode",
+    "set_capture_mode",
+    "get_recordings_dir",
+    "find_newest_recording",
+    "create_capture_file",
+    "start_game_recording",
+    "stop_game_recording",
+    "record_game",
     "build_hash_files",
     "clean_missing_hash_entries",
     "build_all_hash_files",
@@ -341,6 +365,7 @@ __all__ = [
     "download_metadata_asset_for_games",
     "find_reachable_asset_url",
     "download_game_assets",
+    "set_game_video",
     "backup_game_infos",
     "HashSource",
     "get_hash_game_root",

@@ -1,0 +1,24 @@
+# Help text for the set_game_video command, read by joybox/arguments
+
+description = "Make a video file or a recording the video of a game."
+details = """
+Takes the video given with `-i`, or else the game's newest recording from
+`capture_mode`. The part between `-t` and `-e` seconds is used, or its first two minutes
+when it is longer, with a fade out when more follows. It is shrunk to 720p when it is
+larger, put in the locker in place of the game's current video and listed in its metadata.
+The file it was made from is kept."""
+section = "Game Collection"
+see_also = [
+    "capture_mode",
+    "create_slideshow_video",
+    "download_game_metadata_assets",
+]
+notes = [
+    "`find_missing_game_assets` lists the games without a video.",
+]
+examples = [
+    ["Use the newest recording, skipping its first 90 seconds", "set_game_video -c Computer -s Disc -n \"Game Name (USA)\" -t 90"],
+    ["Use the minute from 5:00 to 6:00", "set_game_video -c Computer -s Disc -n \"Game Name (USA)\" -t 300 -e 360"],
+    ["Use a slideshow of its manual", "set_game_video -c Computer -s Disc -n \"Game Name (USA)\" -i \"/path/to/manual.mp4\""],
+    ["Dry run", "set_game_video -c Computer -s Disc -n \"Game Name (USA)\" -p -v"],
+]

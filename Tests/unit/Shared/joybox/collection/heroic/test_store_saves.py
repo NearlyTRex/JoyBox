@@ -59,7 +59,7 @@ class StoreGame:
 
     # Ask for what Heroic's script does at a stage
     def request(self, stage):
-        return heroic.games.handle_heroic_request(
+        return heroic.serving.handle_heroic_request(
             io.BytesIO(("a1_%s %s\n" % (self.runner, stage)).encode()), config.LockerType.LOCAL)
 
     # Play from Heroic, writing these files

@@ -8,7 +8,7 @@ import os
 import socket
 import sys
 
-# The socket JoyBox listens on, in the folder holding the games' folders
+# The socket JoyBox listens on, in the folder holding the platforms' folders
 SOCKET_NAME = "launch.sock"
 
 # The name of the copy for the games of Heroic's stores, and what Heroic calls those stores
@@ -39,6 +39,18 @@ def print_log(connection, output):
             output.write(data.decode(errors = "replace"))
             output.flush()
 
+# The socket in the nearest folder above the client that has one, as the clients of games are in their
+# platform's folder; where it would be for the stores' client when there is none
+def find_socket_file(client_file):
+    library_dir = os.path.dirname(os.path.dirname(client_file))
+    folder = library_dir
+    while folder != os.path.dirname(folder):
+        socket_file = os.path.join(folder, SOCKET_NAME)
+        if os.path.exists(socket_file):
+            return socket_file
+        folder = os.path.dirname(folder)
+    return os.path.join(library_dir, SOCKET_NAME)
+
 # Send the id of the game this copy is run for and the stage, and print what JoyBox logs until it is
 # done, which closes the connection. Heroic stops the game by stopping this, closing it from here
 def main(client_file = __file__, output = sys.stdout):
@@ -46,7 +58,7 @@ def main(client_file = __file__, output = sys.stdout):
     game_id = get_game_id(client_file)
     if not game_id:
         return
-    socket_file = os.path.join(os.path.dirname(os.path.dirname(client_file)), SOCKET_NAME)
+    socket_file = find_socket_file(client_file)
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         try:
             connection.connect(socket_file)

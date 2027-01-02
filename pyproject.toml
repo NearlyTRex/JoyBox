@@ -27,6 +27,7 @@ build_game_json_files = "joybox.cli.build_game_json_files:run"
 build_game_metadata_files = "joybox.cli.build_game_metadata_files:run"
 build_game_store_purchases = "joybox.cli.build_game_store_purchases:run"
 build_man_pages = "joybox.cli.build_man_pages:run"
+capture_mode = "joybox.cli.capture_mode:run"
 chdconvert = "joybox.cli.chdconvert:run"
 chdextract = "joybox.cli.chdextract:run"
 chdverify = "joybox.cli.chdverify:run"
@@ -41,6 +42,7 @@ comic_conversion_tool = "joybox.cli.comic_conversion_tool:run"
 compress_files = "joybox.cli.compress_files:run"
 compress_folders = "joybox.cli.compress_folders:run"
 coverage_tool = "joybox.cli.coverage_tool:run"
+create_slideshow_video = "joybox.cli.create_slideshow_video:run"
 crypt_tool = "joybox.cli.crypt_tool:run"
 dat_renamer = "joybox.cli.dat_renamer:run"
 decompiler_tool = "joybox.cli.decompiler_tool:run"
@@ -88,6 +90,7 @@ run_presets = "joybox.cli.run_presets:run"
 sanitize_filenames = "joybox.cli.sanitize_filenames:run"
 save_game_tool = "joybox.cli.save_game_tool:run"
 scan_game_files = "joybox.cli.scan_game_files:run"
+set_game_video = "joybox.cli.set_game_video:run"
 setup_game_assets = "joybox.cli.setup_game_assets:run"
 setup_game_emulators = "joybox.cli.setup_game_emulators:run"
 setup_heroic_library = "joybox.cli.setup_heroic_library:run"
@@ -113,7 +116,7 @@ dev = [
     "coverage",
     "pytest",
     "pytest-xdist",
-    "pytest-testrex[shell,lua,design,types,deps]>=0.1.16",
+    "pytest-testrex[shell,lua,design,types,deps]>=0.1.21",
     "pylint",
 ]
 

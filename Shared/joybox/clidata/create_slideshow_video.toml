@@ -1,0 +1,32 @@
+# Help text for the create_slideshow_video command, read by joybox/arguments
+
+description = "Turn a PDF or images into an MP4 video of them moving slowly."
+details = """
+The pages of a PDF fill the width of the video and scroll from top to bottom, holding
+still for a second at each end. Images fill the whole video and drift across it, each in
+another direction than the one before; tall ones move up or down and wide ones
+sideways. Each picture fades into the next, and the video fades out at the end. It is
+720p and has no sound.
+
+A folder is shown in the natural order of its names, so `page2` comes before `page10`,
+and may hold both PDFs and images (`.jpg`, `.png`, `.gif`, `.webp`, `.bmp`, `.tif`).
+Folders inside it are not looked into.
+
+The video is at most `-m` seconds long. When there are more pictures than fit, they are
+picked evenly from the first one on, so a long manual is sampled all the way through."""
+section = "Audio & Video"
+see_also = [
+    "set_game_video",
+    "capture_mode",
+    "comic_conversion_tool",
+]
+notes = [
+    "PDFs need `poppler-utils`.",
+    "A `-m` of many minutes takes a lot of memory, as FFMpeg keeps every picture open.",
+]
+examples = [
+    ["Show a manual", "create_slideshow_video -i \"/path/to/manual.pdf\""],
+    ["Show a folder of scans and photos", "create_slideshow_video -i \"/path/to/scans\" -o \"/path/to/video.mp4\""],
+    ["Scroll faster, to fit more pages", "create_slideshow_video -i \"/path/to/manual.pdf\" -s 200"],
+    ["See how many pages fit without making the video", "create_slideshow_video -i \"/path/to/manual.pdf\" -p"],
+]

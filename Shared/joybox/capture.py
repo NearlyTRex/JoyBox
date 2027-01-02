@@ -4,6 +4,7 @@ import importlib
 import os
 import os.path
 import threading
+import time
 
 # Local imports
 from joybox import command
@@ -20,6 +21,12 @@ from joybox import sandboxpaths
 from joybox import background
 from joybox import process
 from joybox import platform_info
+
+# The systemd user unit recording a game, which outlives the command that starts it
+RECORDING_UNIT = "joybox-recording"
+
+# Seconds after which a recording that could not start has ended
+RECORDING_START_SECONDS = 1
 
 # The part of the screen to capture: its top left corner, and its width and height; the whole
 # screen when empty
@@ -143,15 +150,19 @@ def get_linux_audio_device(flags = runoptions.CallFlags()):
         audio_device = audio_source.split()[0]
     return audio_device
 
-# FFMpeg inputs for the X11 screen at the origin, plus the desktop audio when there is a monitor source
-def _get_linux_capture_sources(capture_origin, flags):
+# FFMpeg inputs for the X11 screen at the region's origin, or a whole window when its id is given, plus
+# the desktop audio when there is a monitor source
+def _get_linux_capture_sources(region, window_id, flags):
 
     # Video
     sources = [
         "-f", "x11grab",
         "-draw_mouse", "0",
-        "-i", ":0.0+%s,%s" % (capture_origin[0], capture_origin[1]),
     ]
+    if window_id:
+        sources += ["-window_id", str(int(window_id, 16)), "-i", ":0.0"]
+    else:
+        sources += ["-video_size", "%sx%s" % region.resolution, "-i", ":0.0+%s,%s" % region.origin]
 
     # Audio
     audio_device = get_linux_audio_device(flags)
@@ -163,40 +174,54 @@ def _get_linux_capture_sources(capture_origin, flags):
         ]
     return sources
 
-# FFMpeg input for the Windows desktop at the origin
-def _get_windows_capture_sources(capture_origin):
+# FFMpeg input for the Windows desktop at the region's origin
+def _get_windows_capture_sources(region):
     return [
         "-f", "gdigrab",
+        "-video_size", "%sx%s" % region.resolution,
         "-draw_mouse", "0",
-        "-offset_x", str(capture_origin[0]),
-        "-offset_y", str(capture_origin[1]),
+        "-offset_x", str(region.origin[0]),
+        "-offset_y", str(region.origin[1]),
         "-i", "desktop",
     ]
 
-# The FFMpeg screen recording command, or None after logging that the platform has no video source
-def _build_capture_command(ffmpeg_tool, output_file, recording, flags):
+# FFMpeg options encoding H.264 on the NVIDIA card, or on the processor when FFMpeg cannot use the
+# card, as when its driver is older than FFMpeg needs
+def _get_encoder_options(ffmpeg_tool, flags):
+    code = command.run_returncode_command(
+        cmd = [
+            ffmpeg_tool, "-v", "quiet", "-f", "lavfi", "-i", "nullsrc=s=320x240",
+            "-frames:v", "1", "-c:v", "h264_nvenc", "-f", "null", "-"],
+        flags = flags)
+    if code == 0:
+        return ["-c:v", "h264_nvenc", "-cq:v", "20"]
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+
+# The FFMpeg recording command, or None after logging that the platform has no video source. It records
+# the screen region, or on Linux the window whose id is given, fitted into the region's resolution
+def build_capture_command(ffmpeg_tool, output_file, recording, window_id = "", flags = runoptions.CallFlags()):
 
     # Get capture command
     capture_cmd = [ffmpeg_tool]
     capture_cmd += [
         "-y",
-        "-video_size", "%sx%s" % recording.region.resolution,
         "-framerate", str(recording.framerate),
     ]
 
     # Add video/audio sources
     if platform_info.is_linux_platform():
-        capture_cmd += _get_linux_capture_sources(recording.region.origin, flags)
+        capture_cmd += _get_linux_capture_sources(recording.region, window_id, flags)
     elif platform_info.is_windows_platform():
-        capture_cmd += _get_windows_capture_sources(recording.region.origin)
+        capture_cmd += _get_windows_capture_sources(recording.region)
     else:
         logger.log_error("Video capture is not supported on this platform")
         return None
 
     # Add remaining options
-    capture_cmd += [
-        "-c:v", "h264_nvenc",
-        "-cq:v", "20",
+    size = "%s:%s" % recording.region.resolution
+    capture_cmd += ["-vf", "scale=%s:force_original_aspect_ratio=decrease,pad=%s:-1:-1,setsar=1" % (size, size)]
+    capture_cmd += _get_encoder_options(ffmpeg_tool, flags) + [
+        "-c:a", "aac",
         "-t", str(recording.duration),
         output_file
     ]
@@ -213,7 +238,7 @@ def _get_capture_options(ffmpeg_tool, output_file):
         prefix_name = sandboxpaths.get_program_prefix_name("FFMpeg"))
     return capture_options
 
-# Record the screen region, plus desktop audio on Linux, to an NVENC H.264 file with FFMpeg for the duration in seconds
+# Record the screen region, plus desktop audio on Linux, to an H.264 file with FFMpeg for the duration in seconds
 def capture_video(
     output_file,
     recording,
@@ -228,7 +253,7 @@ def capture_video(
         return False
 
     # Get capture command
-    capture_cmd = _build_capture_command(ffmpeg_tool, output_file, recording, flags)
+    capture_cmd = build_capture_command(ffmpeg_tool, output_file, recording, flags = flags)
     if not capture_cmd:
         return False
 
@@ -282,6 +307,49 @@ def capture_video_while_running(
 
     # Check result
     return _check_capture_result(run_success, output_file, flags)
+
+# Whether a recording started with start_recording is running
+def is_recording():
+    return command.run_returncode_command(
+        cmd = ["systemctl", "--user", "is-active", "--quiet", RECORDING_UNIT]) == 0
+
+# The FFMpeg to record in the background with; None without one, or on a platform other than Linux
+def find_recording_tool():
+    if not platform_info.is_linux_platform():
+        logger.log_error("Recording in the background needs Linux")
+        return None
+    return programs.find_tool_program("FFMpeg")
+
+# Run a command that records as the recording unit, whose main process alone is told to stop; False
+# when it did not start
+def start_recording_unit(cmd, flags = runoptions.CallFlags()):
+    code = command.run_returncode_command(
+        cmd = [
+            "systemd-run", "--user", "--quiet", "--collect", "--property=KillMode=mixed",
+            "--unit=%s" % RECORDING_UNIT] + cmd,
+        flags = flags)
+    if code != 0:
+        return False
+    if flags.pretend_run:
+        return True
+    time.sleep(RECORDING_START_SECONDS)
+    if not is_recording():
+        logger.log_error("The recording ended at once; see journalctl --user -u %s" % RECORDING_UNIT)
+        return False
+    return True
+
+# Start recording the screen region and desktop audio on its own, until stop_recording or the
+# duration ends it; False when it did not start
+def start_recording(output_file, recording, flags = runoptions.CallFlags()):
+    ffmpeg_tool = find_recording_tool()
+    if not ffmpeg_tool:
+        return False
+    return start_recording_unit(build_capture_command(ffmpeg_tool, output_file, recording, flags = flags), flags = flags)
+
+# End the recording, waiting for its file to be complete; False on failure
+def stop_recording(flags = runoptions.CallFlags()):
+    return command.run_returncode_command(
+        cmd = ["systemctl", "--user", "stop", RECORDING_UNIT], flags = flags) == 0
 
 # The [UserData.Capture] settings: timing, region, framerate and whether to overwrite existing captures
 def get_capture_settings():

@@ -122,6 +122,7 @@ aptget[constants.EnvironmentType.LOCAL_UBUNTU] += [
     {"id": "imagemagick-6.q16", "name": "ImageMagick Q16", "description": "Image manipulation (16-bit)", "category": "Graphics"},
     {"id": "imagemagick", "name": "ImageMagick", "description": "Image manipulation tools", "category": "Graphics"},
     {"id": "img2pdf", "name": "img2pdf", "description": "Image to PDF converter", "category": "Graphics"},
+    {"id": "poppler-utils", "name": "Poppler Utils", "description": "PDF rendering and information tools", "category": "Graphics"},
     {"id": "jpegoptim", "name": "jpegoptim", "description": "JPEG optimizer", "category": "Graphics"},
 
     # Libs - Development libraries (simplified descriptions)
@@ -308,6 +309,7 @@ aptget[constants.EnvironmentType.LOCAL_UBUNTU] += [
     # X11
     {"id": "libinput-tools", "name": "libinput tools", "description": "libinput CLI", "category": "X11"},
     {"id": "wmctrl", "name": "wmctrl", "description": "Window manager control", "category": "X11"},
+    {"id": "x11-utils", "name": "X11 utilities", "description": "Window information (xprop, xwininfo)", "category": "X11"},
 ]
 
 ###########################################################

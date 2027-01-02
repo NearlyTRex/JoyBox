@@ -25,7 +25,7 @@ def standard_input(monkeypatch, tmp_path):
 def test_the_game_is_read_from_standard_input(monkeypatch, standard_input, isolated_settings):
     tool = CommandHarness(monkeypatch, handle_heroic_game)
     requests = []
-    monkeypatch.setattr(heroic.games, "handle_heroic_request",
+    monkeypatch.setattr(heroic.serving, "handle_heroic_request",
         lambda stream, locker_type, flags: requests.append((stream.readline(), locker_type)) or True)
 
     tool.run()
@@ -35,7 +35,7 @@ def test_the_game_is_read_from_standard_input(monkeypatch, standard_input, isola
 
 def test_a_refused_game_exits_with_an_error(monkeypatch, standard_input, isolated_settings):
     tool = CommandHarness(monkeypatch, handle_heroic_game)
-    monkeypatch.setattr(heroic.games, "handle_heroic_request", lambda stream, locker_type, flags: False)
+    monkeypatch.setattr(heroic.serving, "handle_heroic_request", lambda stream, locker_type, flags: False)
 
     assert tool.exit_code() != 0
 

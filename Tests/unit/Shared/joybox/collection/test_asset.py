@@ -70,6 +70,7 @@ def assets(monkeypatch, tmp_path):
         "convert_ok": True,
         "clean_ok": True,
         "trim_ok": True,
+        "cut_ok": True,
         "backup_ok": True,
         "steps": [],
         "made_dirs": [],
@@ -116,6 +117,7 @@ def assets(monkeypatch, tmp_path):
     monkeypatch.setattr(
         asset.asset, "trim_video",
         lambda video_file, flags: state["steps"].append(("trim", video_file)) or state["trim_ok"])
+    monkeypatch.setattr(asset.asset, "cut_video", step("cut", "cut_ok"))
     monkeypatch.setattr(
         asset.locker, "convert_to_relative_path", lambda path: path.replace("/locker/", ""))
 
@@ -259,6 +261,26 @@ def test_a_downloaded_asset_is_listed_in_the_games_metadata(assets):
     assert assets["synced"] == [(
         game_info.get_supercategory(), game_info.get_category(),
         game_info.get_subcategory(), game_info.get_name())]
+
+
+def test_a_video_file_becomes_the_games_video(assets):
+    assert asset.set_game_video(FakeGameInfo(), "/rec/a.mp4", 90, 150, config.LockerType.LOCAL) is True
+
+    (_, cut), (_, cleaned) = assets["steps"]
+    assert (cut["video_file"], cut["start_seconds"], cut["end_seconds"]) == ("/rec/a.mp4", 90, 150)
+    assert cut["output_file"] == cleaned["asset_file"] == assets["backups"][0]["src"] == assets["tmp_dir"] + "/video.mp4"
+    assert assets["backups"][0]["dest_rel_path"] == "Assets/Video/Half-Life 2.mp4"
+    assert assets["backups"][0]["locker_type"] == config.LockerType.LOCAL
+    assert len(assets["synced"]) == 1
+
+
+@pytest.mark.parametrize("failure, backups", [("tmp_ok", 0), ("cut_ok", 0), ("backup_ok", 1)])
+def test_a_video_that_could_not_be_made_or_stored_is_not_listed(assets, failure, backups):
+    assets[failure] = False
+
+    assert asset.set_game_video(FakeGameInfo(), "/rec/a.mp4") is False
+    assert len(assets["backups"]) == backups
+    assert assets["synced"] == []
 
 
 def test_an_asset_that_cannot_be_listed_fails(assets):
