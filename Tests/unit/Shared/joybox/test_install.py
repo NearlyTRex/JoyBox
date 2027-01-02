@@ -62,7 +62,9 @@ def test_a_prefix_of_only_ignored_paths_packs_nothing(tmp_path):
 # Unpacking
 ###########################################################
 
-def test_unpacking_a_missing_image_reports_failure(tmp_path):
+def test_an_image_that_does_not_extract_reports_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(archive, "extract_archive", lambda *args, **kwargs: False)
+
     assert install.unpack_install_image(
         str(tmp_path / "absent.7z"), str(tmp_path / "out")) is False
 

@@ -1,5 +1,7 @@
 # Imports
+import os
 import pathlib
+import zipfile
 
 # Third-party imports
 import pytest
@@ -7,6 +9,7 @@ import pytest
 # Local imports
 from file_helpers import write_files
 from heroic_helpers import add_games, write_proton_setup
+from joybox import archive
 from joybox import config
 from joybox import environment
 from joybox import gameinfo
@@ -16,9 +19,45 @@ from joybox.heroic import app
 from joybox.heroic import proton
 
 
+# Zip files made and read without 7-Zip, whose own round trips are integration tests. The same files
+# always make the same archive, as 7-Zip's do with the flags it is given
+class ZipArchiver:
+
+    def create(self, archive_file, source_dir, excludes, flags):
+        source = pathlib.Path(source_dir)
+        names = [path.relative_to(source) for path in sorted(source.rglob("*")) if path.is_file()]
+        with zipfile.ZipFile(archive_file, "w") as handle:
+            for name in names:
+                if name.parts[0] not in excludes:
+                    handle.writestr(zipfile.ZipInfo(name.as_posix()), (source / name).read_bytes())
+        return bool(names)
+
+    def test(self, archive_file, flags):
+        with zipfile.ZipFile(archive_file) as handle:
+            return handle.testzip() is None
+
+    def extract(self, archive_file, extract_dir, flags):
+        with zipfile.ZipFile(archive_file) as handle:
+            handle.extractall(extract_dir)
+        return bool(os.listdir(extract_dir))
+
+    def list(self, archive_file, flags):
+        with zipfile.ZipFile(archive_file) as handle:
+            return handle.namelist()
+
+
+@pytest.fixture
+def zip_archiver(monkeypatch):
+    archiver = ZipArchiver()
+    monkeypatch.setattr(archive, "create_archive_from_folder", archiver.create)
+    monkeypatch.setattr(archive, "test_archive", archiver.test)
+    monkeypatch.setattr(archive, "extract_archive", archiver.extract)
+    monkeypatch.setattr(archive, "list_archive", archiver.list)
+
+
 # A home folder with Heroic, closed, and an empty collection
 @pytest.fixture
-def home(tmp_path, heroic_dir, monkeypatch, isolated_settings):
+def home(tmp_path, heroic_dir, monkeypatch, isolated_settings, zip_archiver):
     for field, folder in (("cache_dir", "Cache"), ("game_metadata_dir", "Metadata")):
         isolated_settings.set_value("UserData.Dirs", field, str(tmp_path / folder))
     isolated_settings.set_value("UserData.Share", "locker_local_mount_path", str(tmp_path / "Locker"))
