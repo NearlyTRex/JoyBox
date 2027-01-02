@@ -117,11 +117,12 @@ class ConnectionSSH(sftpfiles.SftpFilesMixin):
             return stdout.channel.recv_exit_status()
         return self._run_prepared_command(cmd, sudo, run, pretend_result = 0, error_result = 1)
 
-    # Run over exec_command, streaming the channel output to the log; returns the exit status, 1 on error
+    # Run over exec_command, streaming its stdout and stderr to the log; returns the exit status, 1 on error
     def run_blocking(self, cmd, sudo = False):
         def run(ssh_client, cmd):
             stdout, _ = self._start_command(ssh_client, cmd)
             channel = stdout.channel
+            channel.set_combine_stderr(True)
             self.stream_command_output(iter(lambda: channel.recv(4096), b""))
             return channel.recv_exit_status()
         return self._run_prepared_command(cmd, sudo, run, pretend_result = 0, error_result = 1)
