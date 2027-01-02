@@ -21,9 +21,8 @@ The remote's options go in the locker's `auth`, with its secrets kept in 1Passwo
 [references](../reference/secrets.md):
 
 - **Hetzner / any SFTP** — `{"host": "u123456.your-storagebox.de", "user": "u123456", "pass": "..."}`.
-  Any of these can be a reference instead, and so can the whole of `auth`, to a field that holds
-  the object. A new `JoyBox.ini` points all three at the
-  `server_hetzner_storage_*` fields the server uses, so the login is
+  The whole of `auth` can be a reference to a field that holds the object, as in a new
+  `JoyBox.ini`, and so can any value in it, which lets the login be
   [kept in one place](../reference/secrets.md#keeping-a-login-in-one-place).
   Give the password as it is, writing any `"` or `\` in it as `\"` or `\\`; JoyBox obscures it for
   rclone. To store the output of `rclone obscure` instead, add `"obscured": true`. JoyBox refuses
@@ -63,11 +62,7 @@ locker_local = jsonencode({
 locker_hetzner = jsonencode({
     "type": "sftp",
     "name": "Hetzner",
-    "auth": {
-        "host": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host",
-        "user": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user",
-        "pass": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass"
-    },
+    "auth": "op://Personal/JoyBox/UserData.Share/locker_hetzner_config",
     "mount": {
         "local_path": "$HOME/LockerHetzner",
         "remote_path": "/",

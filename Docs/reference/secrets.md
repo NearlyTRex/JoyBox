@@ -154,21 +154,23 @@ For an authenticator secret such as `fitlog_totp_secret`, keep the secret as tex
 one-time password field gives a setup link instead.
 JoyBox does not write to a field that holds a reference, so it never replaces one with a copy.
 
-The values in a locker's `auth` can be references too, which is how the Hetzner locker
-shares the server's Storage Box login:
+A locker's `auth` is a reference to a field that holds its whole login as JSON:
 
 ```ini
 [UserData.Share]
 locker_hetzner = jsonencode({
     "type": "sftp",
     "name": "Hetzner",
-    "auth": {
-        "host": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_host",
-        "user": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_user",
-        "pass": "op://Personal/JoyBox/UserData.Servers/server_hetzner_storage_pass"
-    },
+    "auth": "op://Personal/JoyBox/UserData.Share/locker_hetzner_config",
     "encryption": {"encrypted": true}
     })
+```
+
+The values in that JSON can be references in turn, so the field can point at the Storage Box's own
+1Password item and no password is written twice:
+
+```json
+{"host": "op://Personal/Storage Box/host", "user": "op://Personal/Storage Box/username", "pass": "op://Personal/Storage Box/password"}
 ```
 
 ## How long an approval lasts

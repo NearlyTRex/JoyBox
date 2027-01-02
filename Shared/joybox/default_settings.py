@@ -53,15 +53,12 @@ for locker_name, windows_path, linux_path in [
         "mount": {"local_path": windows_path if platform_info.is_windows_platform() else linux_path},
         "sync": {"excluded_dirs": []},
         "encryption": {"encrypted": False, "passphrase": "locker"}})
-# The login is the Storage Box one the server uses too, so it is kept once. The music apps on
-# the server play from Music, which they can't do encrypted
+# The login is a 1Password field holding a JSON object, {"host": ..., "user": ..., "pass": ...}.
+# The music apps on the server play from Music, which they can't do encrypted
 ini_defaults["UserData.Share"]["locker_hetzner"] = inifile.format_json_call({
     "type": "sftp",
     "name": "Hetzner",
-    "auth": {
-        "host": get_secret_reference("UserData.Servers", "server_hetzner_storage_host"),
-        "user": get_secret_reference("UserData.Servers", "server_hetzner_storage_user"),
-        "pass": get_secret_reference("UserData.Servers", "server_hetzner_storage_pass")},
+    "auth": get_secret_reference("UserData.Share", "locker_hetzner_config"),
     "mount": {
         "local_path": "%USERPROFILE%\\LockerHetzner" if platform_info.is_windows_platform() else "$HOME/LockerHetzner",
         "remote_path": "/",
@@ -423,7 +420,7 @@ ini_defaults["Tools.Ollama"]["ollama_tunnel_port"] = "11444"
 
 # Tools.Sunshine
 ini_defaults["Tools.Sunshine"] = {}
-ini_defaults["Tools.Sunshine"]["sunshine_streaming_host"] = "False"
+ini_defaults["Tools.Sunshine"]["sunshine_streaming_host"] = "True"
 ini_defaults["Tools.Sunshine"]["sunshine_allowed_subnet"] = "192.168.1.0/24"
 
 # Tools.Moonlight
