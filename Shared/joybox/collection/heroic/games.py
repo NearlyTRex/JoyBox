@@ -20,6 +20,7 @@ from joybox import serialization
 from joybox import stores
 from joybox.heroic import app
 from joybox.heroic import library
+from joybox.heroic import storegames
 from .emulators import choose_emulated_program
 from .emulators import find_game_emulator
 from .emulators import get_emulator_args
@@ -28,7 +29,8 @@ from .install import find_program_file
 from .install import install_heroic_game
 from ..installing import is_game_installed
 from ..installing import uninstall_game
-from ..saves import export_heroic_game_save
+from ..saves import export_game_save
+from ..saves import import_game_save
 from ..saves import restore_heroic_game_save
 
 # Computer platforms whose games their own store installs: Heroic's own ones, and Steam. Listed here
@@ -111,7 +113,8 @@ def find_heroic_uninstalled_games():
     return [game_info for game_info in dropped_games if is_game_installed(game_info)]
 
 # Put JoyBox's games in Heroic's library with their covers, sort them and its stores' games into a
-# category for each platform, and remove the installs of those uninstalled there; False on failure
+# category for each platform, have the saves of its stores' games backed up, and remove the installs
+# of those uninstalled there; False on failure
 def setup_heroic_library(no_preview = False, flags = runoptions.CallFlags()):
 
     # Check Heroic
@@ -135,6 +138,7 @@ def setup_heroic_library(no_preview = False, flags = runoptions.CallFlags()):
         for subcategory, platform_games in games_by_platform.items() if platform_games]
     details += ["Put %d games in the %s category" % (len(members), subcategory.val())
         for subcategory, members in library.list_store_members().items()]
+    details.append("Back up the saves of games from Heroic's own stores when they are played")
     details = ["Remove the install of %s" % game_info.get_name() for game_info in uninstalled_games] + details
     if not prompts.confirm_preview(no_preview, "Set up Heroic's library", details):
         return False
@@ -144,7 +148,7 @@ def setup_heroic_library(no_preview = False, flags = runoptions.CallFlags()):
         if not uninstall_game(game_info, flags = flags):
             logger.log_error("Unable to remove the install of %s" % game_info.get_name())
             return False
-    return library.write_library(games, flags = flags)
+    return library.write_library(games, flags = flags) and storegames.write_store_scripts(flags = flags)
 
 ###########################################################
 # Launching
@@ -175,16 +179,19 @@ def prepare_heroic_game(game_info, managed_game, locker_type = None, flags = run
             message_text = "%s has no program %s" % (game_info.get_name(), program.get_exe() or "to run"))
     return library.set_game_program(managed_game, program_file, flags = flags)
 
-# Do what the client in Heroic's sandbox asks for: get a game ready for Heroic to run or back up its
-# save; False when that fails or Heroic was not given that game
+# Do what the client in Heroic's sandbox asks for: get a game ready for Heroic to run, which for one
+# from its own stores is only restoring its save, or back up its save; False when that fails or the
+# game is not known
 def launch_heroic_requested_game(request_stream, locker_type = None, flags = runoptions.CallFlags()):
-    managed_game, stage = library.accept_request(request_stream)
+    managed_game, stage = library.accept_request(request_stream, storegames.find_requested_store_game)
     if not managed_game:
         return False
     game_info = gameinfo.GameInfo(json_file = managed_game.json_file, flags = flags.having(pretend_run = False))
+    if stage == "before" and isinstance(managed_game, storegames.StoreGame):
+        return import_game_save(game_info, flags = flags)
     if stage == "before":
         return prepare_heroic_game(game_info, managed_game, locker_type = locker_type, flags = flags)
     if stage == "after":
-        return export_heroic_game_save(game_info, managed_game, locker_type = locker_type, flags = flags)
+        return export_game_save(game_info, locker_type = locker_type, flags = flags)
     logger.log_error("%s could not be made ready to play" % game_info.get_name())
     return False

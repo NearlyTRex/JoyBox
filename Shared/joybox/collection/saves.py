@@ -15,6 +15,7 @@ from joybox import strings
 from joybox import runtime
 from joybox.heroic import app
 from joybox.heroic import library
+from joybox.heroic import storegames
 from .savepaths import GAME_CHANGES_FOLDER
 from .savepaths import TOKEN_GAME_CHANGES
 from .savepaths import collect_install_saves
@@ -22,6 +23,7 @@ from .heroic.changes import add_changed_save_paths
 from .heroic.changes import collect_changed_files
 from .heroic.changes import find_changed_files
 from .heroic.changes import find_unchanged_files
+from .heroic.changes import refresh_install_record
 from .heroic.emulators import find_scummvm_save_dir
 from .savepaths import collect_prefix_saves
 from .savepaths import copy_store_save_files
@@ -304,7 +306,13 @@ def import_store_game_save_paths(
         flags = flags)
     return success
 
-# Copy the files under the game's store save paths into a temp dir and pack them as a save; True when none hold files
+# The game as Heroic installed it from its store; None for one from another store or not installed
+def _find_store_game(game_info):
+    _, identifier = stores.get_store_for_game(game_info)
+    return storegames.find_installed_store_game(game_info.get_subcategory(), identifier)
+
+# Copy the files under the game's store save paths into a temp dir, with what a game in Heroic changed
+# in its folder, and pack them as a save; True when there are none
 def export_store_game_save(
     game_info,
     locker_type = None,
@@ -313,12 +321,20 @@ def export_store_game_save(
         if not tmp_dir:
             return False
 
+        # Find what the game changed in its folder
+        store_game = _find_store_game(game_info)
+        changed_files = find_changed_files(game_info, store_game) if store_game else []
+        if changed_files:
+            add_changed_save_paths(game_info, store_game, changed_files, flags = flags)
+
         # Copy store files
         store_path_entries = get_store_path_entries(
             game_info = game_info)
         success, copied = copy_store_save_files(game_info, store_path_entries, tmp_dir, flags)
-        if not success or not copied:
+        if not success or not copied and not changed_files:
             return success
+        if changed_files and not collect_changed_files(game_info, store_game, changed_files, tmp_dir, flags = flags):
+            return False
 
         # Pack copied files, which a pretend run never wrote
         return pack_save_dir(
@@ -330,11 +346,17 @@ def export_store_game_save(
 
 ############################################################
 
-# Put files missing from an installed store game's save folders back from its newest archive; True
-# when there is no archive, or the store gives nowhere to restore to
+# Put files missing from an installed store game's save folders back from its newest archive, after
+# recording a game in Heroic as it is without them; True when there is no archive, or the store gives
+# nowhere to restore to
 def restore_store_game_save(
     game_info,
     flags = runoptions.CallFlags()):
+
+    # Record the install
+    store_game = _find_store_game(game_info)
+    if store_game and not refresh_install_record(store_game, flags = flags):
+        return False
 
     # Check for an archive and somewhere to put it
     store_obj, store_identifier = stores.get_store_for_game(game_info)
@@ -344,7 +366,11 @@ def restore_store_game_save(
         store_identifier, cloud_saves = game_info.get_store_cloud_saves())
     if not restore_dirs:
         return True
-    return restore_missing_saves(game_info, store_obj.get_type(), restore_dirs, flags = flags)
+    if not store_game:
+        return restore_missing_saves(game_info, store_obj.get_type(), restore_dirs, flags = flags)
+    return restore_missing_saves(
+        game_info, store_obj.get_type(), {**restore_dirs, TOKEN_GAME_CHANGES: store_game.get_install_dir()},
+        flags = flags, replaceable = find_unchanged_files(store_game))
 
 # Copy what the folders given by root token are missing from the game's newest save archive, over
 # the replaceable files too; True when there is no archive

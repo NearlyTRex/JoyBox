@@ -112,6 +112,7 @@ from joybox.collection.purchase import (
     download_latest_store_build)
 from joybox.collection.heroic.changes import (
     has_install_record,
+    refresh_install_record,
     record_install,
     remove_install_record,
     get_install_record_file,
@@ -423,6 +424,7 @@ __all__ = [
     "remove_setup_files",
     "require_source_files",
     "has_install_record",
+    "refresh_install_record",
     "record_install",
     "remove_install_record",
     "get_install_record_file",

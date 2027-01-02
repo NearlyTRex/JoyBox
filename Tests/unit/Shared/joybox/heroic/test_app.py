@@ -35,6 +35,18 @@ def test_each_runners_records_name_the_install_folder(heroic_dir, runner, name, 
     assert app.get_installed_game_dir(runner, "other") == ""
 
 
+@pytest.mark.parametrize("record, expected", [
+    ({"version": "1.0", "buildId": "7", "installedDLCs": ["a"]}, "1.0 7 ['a']"),
+    ({"version": "1.0", "installedDLCs": []}, "1.0"),
+])
+def test_the_installed_version_changes_with_the_build_and_dlc(heroic_dir, record, expected):
+    assert app.get_installed_game_version("gog", "game") == ""
+
+    write_json(heroic_dir / "gog_store/installed.json", {"installed": [{"appName": "game", **record}]})
+
+    assert app.get_installed_game_version("gog", "game") == expected
+
+
 def test_the_games_own_prefix_beats_the_default_and_the_shared_one(tmp_path, heroic_dir):
     assert app.get_wine_prefix_dir("game") == str(tmp_path / "Games/Heroic/Prefixes/shared")
 

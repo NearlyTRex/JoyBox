@@ -59,17 +59,26 @@ def _read_config_file(*parts):
         return None
     return serialization.read_json_file(config_file)
 
-# Folder a runner's records say the game is installed in; empty when they don't list it
-def get_installed_game_dir(runner, appname):
+# What a runner recorded about an installed game; empty when it doesn't list it
+def _find_install_record(runner, appname):
     records = _read_config_file(*INSTALL_RECORDS[runner])
     if not records:
-        return ""
+        return {}
     if runner == RUNNER_LEGENDARY:
-        return records.get(appname, {}).get("install_path") or ""
-    id_key, path_key = "id", "path"
+        return records.get(appname, {})
+    id_key = "id"
     if runner == RUNNER_GOG:
-        records, id_key, path_key = records.get("installed", []), "appName", "install_path"
-    return next((record.get(path_key) or "" for record in records if record.get(id_key) == appname), "")
+        records, id_key = records.get("installed", []), "appName"
+    return next((record for record in records if record.get(id_key) == appname), {})
+
+# Folder a runner's records say the game is installed in; empty when they don't list it
+def get_installed_game_dir(runner, appname):
+    return _find_install_record(runner, appname).get("path" if runner == RUNNER_NILE else "install_path") or ""
+
+# The version, build and DLC a runner recorded for an installed game, as text that changes with them
+def get_installed_game_version(runner, appname):
+    record = _find_install_record(runner, appname)
+    return " ".join(str(record[key]) for key in ("version", "buildId", "installedDLCs") if record.get(key))
 
 # App names of the games owned in a runner's store, without DLC, as Heroic last listed them; empty
 # when it is not signed in there

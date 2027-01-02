@@ -64,6 +64,14 @@ class ManagedGame:
     def get_client_file(self):
         return paths.join_paths(get_library_dir(), self.game_id, self.game_id + ".py")
 
+    # What tells an updated install from the one before it: nothing, as JoyBox only installs these whole
+    def get_version(self):
+        return ""
+
+    # The folder the game's own save paths are in, which an install doesn't tell
+    def get_save_root(self):
+        return None
+
 # A game as Heroic's library lists it, with the settings it needs there
 @dataclasses.dataclass(frozen = True)
 class LibraryGame:
@@ -322,12 +330,12 @@ def exit_when_closed(request_stream):
     signal.raise_signal(signal.SIGTERM)
 
 # The game whose id the client sent and the stage it is at, from then on ending this process once the
-# client is gone; Nones when Heroic was not given a game by that id
-def accept_request(request_stream):
+# client is gone; Nones when neither JoyBox's games nor find_other_game have one by that id
+def accept_request(request_stream, find_other_game):
     game_id, _, stage = request_stream.readline(MAX_REQUEST_SIZE).decode(errors = "replace").strip().partition(" ")
-    managed_game = read_manifest().get(game_id)
+    managed_game = read_manifest().get(game_id) or find_other_game(game_id)
     if not managed_game:
-        logger.log_error("No game %s; run setup_heroic_library" % game_id)
+        logger.log_error("No game %s in the collection; run setup_heroic_library if it is new" % game_id)
         return None, None
     threading.Thread(target = exit_when_closed, args = (request_stream,), daemon = True).start()
     return managed_game, stage

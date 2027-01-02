@@ -119,6 +119,10 @@ are backed up, but for programs, logs and anything over 64 MB. Their paths are a
 the game's JSON, once each, so one you remove there stays out. Putting saves back replaces a file
 only while it is still as it was installed.
 
+Games from Heroic's own stores, Epic, GOG and Amazon, get the same when played from Heroic: their
+save paths and changed files are backed up, and restored unless Heroic's cloud sync is on for the
+game. What a store's update changes is not taken for a save.
+
 [`launch_game_json`](../reference/man/launch_game_json.md) starts these games through Heroic too.
 
 Installing shows a window with the step it is at, its progress, and any serial the installer asks

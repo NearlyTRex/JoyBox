@@ -1,7 +1,7 @@
 #!/usr/bin/python3
-# Asks JoyBox to get a game ready, run it or back up its saves, from inside Heroic's sandbox. A copy
-# named after the game's id is in the game's folder in Heroic's library, so this uses nothing but
-# the standard library.
+# Asks JoyBox to get a game ready or back up its saves, from inside Heroic's sandbox. A copy named
+# after the game's id is in the game's folder in Heroic's library, and one is for all the games of
+# Heroic's stores, so this uses nothing but the standard library.
 
 # Imports
 import os
@@ -11,9 +11,22 @@ import sys
 # The socket JoyBox listens on, in the folder holding the games' folders
 SOCKET_NAME = "launch.sock"
 
+# The name of the copy for the games of Heroic's stores, and what Heroic calls those stores
+STORES_CLIENT_NAME = "stores"
+STORE_RUNNERS = ("legendary", "gog", "nile")
+
 # When Heroic runs this: "before" or "after" the game as its script, else "play" as the game itself
 def get_stage():
     return os.environ.get("HEROIC_GAME_SCRIPT_STAGE", "play")
+
+# The id of the game a copy is run for: its own name, or what Heroic says it is running; empty for a
+# game that is from none of the stores
+def get_game_id(client_file):
+    name = os.path.splitext(os.path.basename(client_file))[0]
+    if name != STORES_CLIENT_NAME:
+        return name
+    runner = os.environ.get("HEROIC_GAME_RUNNER")
+    return "%s_%s" % (os.environ.get("HEROIC_GAME_APP_NAME"), runner) if runner in STORE_RUNNERS else ""
 
 # Whether Heroic reads what this prints, as a script's output it does not read would block it
 def is_output_read():
@@ -26,11 +39,13 @@ def print_log(connection, output):
             output.write(data.decode(errors = "replace"))
             output.flush()
 
-# Send the id of the game this copy is for and the stage, and print what JoyBox logs until it is
+# Send the id of the game this copy is run for and the stage, and print what JoyBox logs until it is
 # done, which closes the connection. Heroic stops the game by stopping this, closing it from here
 def main(client_file = __file__, output = sys.stdout):
     client_file = os.path.abspath(client_file)
-    game_id = os.path.splitext(os.path.basename(client_file))[0]
+    game_id = get_game_id(client_file)
+    if not game_id:
+        return
     socket_file = os.path.join(os.path.dirname(os.path.dirname(client_file)), SOCKET_NAME)
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         try:

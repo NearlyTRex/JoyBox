@@ -81,6 +81,30 @@ def test_as_a_script_it_sends_its_stage_and_prints_only_what_heroic_reads(librar
 
 
 @pytest.mark.allow_network
+def test_one_copy_asks_for_whichever_store_game_is_running(library_dir, monkeypatch):
+    monkeypatch.setenv("HEROIC_GAME_SCRIPT_STAGE", "after")
+    monkeypatch.setenv("HEROIC_GAME_APP_NAME", "1207659101")
+    monkeypatch.setenv("HEROIC_GAME_RUNNER", "gog")
+    requests, thread = serve(b"")
+    shorten_socket_path(monkeypatch)
+
+    client.main(str(library_dir / "stores" / "stores.py"), io.StringIO())
+
+    thread.join()
+    assert requests == [b"1207659101_gog after\n"]
+
+
+def test_a_game_from_no_store_asks_for_nothing(library_dir, monkeypatch):
+    monkeypatch.setenv("HEROIC_GAME_APP_NAME", "mine")
+    monkeypatch.setenv("HEROIC_GAME_RUNNER", "sideload")
+    output = io.StringIO()
+
+    client.main(str(library_dir / "stores" / "stores.py"), output)
+
+    assert output.getvalue() == ""
+
+
+@pytest.mark.allow_network
 def test_without_the_service_it_says_so(capsys):
     runpy.run_path(client.__file__, run_name = "__main__")
 

@@ -31,6 +31,9 @@ class FakeGameInfo:
         self.general_save_dir = os.path.join(save_dir, "General")
         self.local_cache_dir = None
 
+    def is_valid(self):
+        return True
+
     def get_main_store_key(self):
         return "steam"
 

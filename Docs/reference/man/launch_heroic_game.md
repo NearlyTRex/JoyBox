@@ -16,8 +16,8 @@ launch_heroic_game [options]
 
 Reads the id of a game and a stage from standard input. Before Heroic runs a game (`before`)
 it installs the game when needed and restores its save; afterwards (`after`) it backs the save
-up. The ids are those `setup_heroic_library` gave the games it put in Heroic; any other is
-refused.
+up. The ids are those `setup_heroic_library` gave the games it put in Heroic, or a store's own id and
+Heroic's name for the store, such as `1207659101_gog`; any other is refused.
 
 Installing shows a window with the step it is at, and everything it logs under Show details. A
 game with several programs asks which one to play each time.

@@ -51,7 +51,7 @@ def has_install_record(managed_game):
     return paths.is_path_file(get_install_record_file(managed_game))
 
 # The game's files as installed, by path in its folder, and those whose save paths were already given
-# to its JSON; both empty without a record
+# to its JSON, which are known to be saves; both empty without a record
 def _read_install_record(managed_game):
     if not has_install_record(managed_game):
         return {}, []
@@ -61,7 +61,13 @@ def _read_install_record(managed_game):
 # Write a game's record; False on failure
 def _write_install_record(managed_game, files, offered, flags):
     return serialization.write_json_file(
-        get_install_record_file(managed_game), {"files": files, "offered": offered}, flags = flags)
+        get_install_record_file(managed_game),
+        {"files": files, "offered": offered, "version": managed_game.get_version()},
+        flags = flags)
+
+# Whether the record is of the install that is there: reinstalling writes every file again
+def _is_same_install(recorded_files, files):
+    return any(files.get(path) == stamp for path, stamp in recorded_files.items())
 
 # The size and time of each of the game's own files, by path in its folder
 def _list_game_files(managed_game):
@@ -74,6 +80,20 @@ def _list_game_files(managed_game):
 # Record the game's files as installed; False on failure
 def record_install(managed_game, flags = runoptions.CallFlags()):
     return _write_install_record(managed_game, _list_game_files(managed_game), [], flags)
+
+# Record a game's files when it has no record, was reinstalled or was updated since. Files known to be
+# saves are left out after an update, so they still count as changed; False on failure
+def refresh_install_record(managed_game, flags = runoptions.CallFlags()):
+    if not has_install_record(managed_game):
+        return record_install(managed_game, flags = flags)
+    files = _list_game_files(managed_game)
+    recorded_files, offered_files = _read_install_record(managed_game)
+    if _is_same_install(recorded_files, files):
+        record = serialization.read_json_file(get_install_record_file(managed_game))
+        if record.get("version", "") == managed_game.get_version():
+            return True
+        files = {path: stamp for path, stamp in files.items() if path not in offered_files}
+    return _write_install_record(managed_game, files, offered_files, flags)
 
 # Remove the record of a game's files; False on failure
 def remove_install_record(managed_game, flags = runoptions.CallFlags()):
@@ -91,13 +111,14 @@ def find_unchanged_files(managed_game):
         for path, stamp in _list_game_files(managed_game).items() if recorded_files.get(path) == stamp}
 
 # Files added or changed since the install that may be saves, by path in the game's folder; none
-# without a record. ScummVM's are left out, as its saves have a folder of their own
+# without a record of this install. ScummVM's are left out, as its saves have a folder of their own
 def find_changed_files(game_info, managed_game):
     recorded_files, _ = _read_install_record(managed_game)
-    if not recorded_files or find_scummvm_save_dir(game_info, managed_game):
+    files = _list_game_files(managed_game)
+    if not _is_same_install(recorded_files, files) or find_scummvm_save_dir(game_info, managed_game):
         return []
     changed_files = []
-    for path, stamp in _list_game_files(managed_game).items():
+    for path, stamp in files.items():
         if recorded_files.get(path) == stamp or paths.get_filename_extension(path).lower() in IGNORED_EXTENSIONS:
             continue
         if stamp[0] > MAX_SAVE_SIZE:
@@ -106,13 +127,17 @@ def find_changed_files(game_info, managed_game):
         changed_files.append(path)
     return sorted(changed_files)
 
+# The folder the game's save paths are in: known for a store's game, else found by searching
+def _find_save_root(game_info, managed_game):
+    return managed_game.get_save_root() or find_install_dir_under(game_info, managed_game.get_install_dir())
+
 # Copy changed files that the game's save paths did not already put in a save archive's folder into
 # their own part of it; False on failure
 def collect_changed_files(game_info, managed_game, changed_files, archive_dir, flags = runoptions.CallFlags()):
     install_dir = managed_game.get_install_dir()
     general_dir = paths.join_paths(archive_dir, config.SaveType.GENERAL)
     saved_dir = paths.join_paths(general_dir, config.COMPUTER_FOLDER_GAMEDATA)
-    game_dir = find_install_dir_under(game_info, install_dir) if paths.does_directory_contain_files(saved_dir) else None
+    game_dir = _find_save_root(game_info, managed_game) if paths.does_directory_contain_files(saved_dir) else None
     for path in changed_files:
         file = paths.join_paths(install_dir, path)
         if game_dir and paths.is_path_file(paths.join_paths(saved_dir, os.path.relpath(file, game_dir))):
@@ -156,7 +181,7 @@ def _list_files_under(files, folder):
 def add_changed_save_paths(game_info, managed_game, changed_files, flags = runoptions.CallFlags()):
     recorded_files, offered_files = _read_install_record(managed_game)
     new_files = [path for path in changed_files if path not in offered_files]
-    game_dir = find_install_dir_under(game_info, managed_game.get_install_dir()) if new_files else None
+    game_dir = _find_save_root(game_info, managed_game) if new_files else None
     if not game_dir:
         return
     folder = os.path.relpath(game_dir, managed_game.get_install_dir())

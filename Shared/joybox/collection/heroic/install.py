@@ -15,8 +15,8 @@ from joybox import symlinks
 from joybox.heroic import app
 from joybox.heroic import library
 from joybox.heroic import proton
-from .changes import has_install_record
 from .changes import record_install
+from .changes import refresh_install_record
 from .changes import remove_install_record
 from .setup import install_downloaded_game
 from .setup import list_program_folders
@@ -100,8 +100,9 @@ def _install_behind_window(game_info, managed_game, locker_type, flags):
 # were not
 def install_heroic_game(game_info, managed_game, locker_type = None, flags = runoptions.CallFlags()):
     if is_heroic_game_installed(managed_game):
-        return proton.create_prefix(managed_game.game_id, flags = flags) and (
-            has_install_record(managed_game) or record_install(managed_game, flags = flags))
+        return (
+            proton.create_prefix(managed_game.game_id, flags = flags)
+            and refresh_install_record(managed_game, flags = flags))
     if locker_type == config.LockerType.ALL:
         logger.log_error("Installing reads from one locker; choose one instead of %s" % locker_type)
         return False

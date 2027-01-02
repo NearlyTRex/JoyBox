@@ -28,6 +28,7 @@ from joybox.heroic import library
 ###########################################################
 
 PUPPET_COMBO = config.Subcategory.COMPUTER_PUPPET_COMBO
+BACKUP_DETAIL = "Back up the saves of games from Heroic's own stores when they are played"
 
 
 def list_entries():
@@ -144,7 +145,7 @@ def test_the_preview_counts_each_stores_games(home, heroic_dir, monkeypatch):
     assert heroic.games.setup_heroic_library() is False
     assert previews == [[
         "Add or update 1 Puppet Combo games", "Put 1 games in the Epic Games category",
-        "Put 2 games in the GOG category"]]
+        "Put 2 games in the GOG category", BACKUP_DETAIL]]
 
 
 def test_a_game_no_longer_in_the_collection_is_dropped(home):
@@ -157,7 +158,7 @@ def test_a_game_no_longer_in_the_collection_is_dropped(home):
     set_up()
 
     entry, = list_entries()
-    assert sorted(os.listdir(library.get_library_dir())) == sorted([entry["app_name"], "notes"])
+    assert sorted(os.listdir(library.get_library_dir())) == sorted([entry["app_name"], "notes", "stores"])
 
 
 def test_an_unreadable_heroic_file_stops_it_rather_than_being_replaced(home):
@@ -241,7 +242,7 @@ def test_a_game_uninstalled_in_heroic_loses_its_files_and_is_listed_again(home, 
 
     set_up()
 
-    assert previews[-1] == ["Remove the install of Murder House (USA)", "Add or update 3 Puppet Combo games"]
+    assert previews[-1] == ["Remove the install of Murder House (USA)", "Add or update 3 Puppet Combo games", BACKUP_DETAIL]
     assert (os.path.exists(removed), os.path.exists(kept)) == (False, True)
     assert len(list_entries()) == 3
 
