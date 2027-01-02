@@ -1,4 +1,5 @@
 # Imports
+import io
 import json
 import os
 import pathlib
@@ -7,6 +8,8 @@ import pathlib
 from joybox import config
 from joybox import environment
 from joybox import gamenaming
+from joybox.collection import heroic
+from joybox.heroic import library
 
 ###########################################################
 # Heroic's records
@@ -61,3 +64,10 @@ def add_games(subcategory, *names, playable = "Yes", files = ("Game.zip",), cove
         if output_file.tell() == 0:
             output_file.write("collection: %s\nlaunch: x\n\n\n" % platform)
         output_file.write("\n\n".join(entries) + "\n\n")
+
+
+# Send what the client sends for the game at a stage
+def send_request(game_info, stage, **kwargs):
+    game_id = library.find_managed_game(game_info).game_id
+    return heroic.serving.handle_heroic_request(
+        io.BytesIO(("%s %s\n" % (game_id, stage)).encode()), config.LockerType.LOCAL, **kwargs)

@@ -139,7 +139,45 @@ Heroic lists all of these as installed, because it cannot install games from out
 stores. Uninstalling one in Heroic drops it from the list. The next `setup_heroic_library` removes
 what is left of it, keeping its saves, and lists it again.
 
+`~/Games/Heroic/JoyBox` has a folder for each platform, holding what Heroic needs to start and show
+each of its games. The games themselves are not in there.
+
 Reference: [`setup_heroic_library`](../reference/man/setup_heroic_library.md).
+
+## Making videos for games without one
+
+Some games have no video to download. There are two ways to make one.
+
+Record the game while playing it:
+
+```bash
+# every game JoyBox or Heroic runs is now recorded: only its own window, or with -s Screen the
+# screen area set in [UserData.Capture]
+capture_mode -a On -s Window
+# play the game, then exit it
+capture_mode -a Off
+
+# use the newest recording, without its first 90 seconds of logos and menus
+set_game_video -c Computer -s Disc -n "Game Name (USA)" -t 90
+
+# or only the minute from 5:00 to 6:00
+set_game_video -c Computer -s Disc -n "Game Name (USA)" -t 300 -e 360
+```
+
+Steam games are not recorded, as Steam does not tell JoyBox when they end.
+
+Or show its manual, or a folder of scans and artwork. Pages scroll down and images drift:
+
+```bash
+create_slideshow_video -i ~/Downloads/manual.pdf
+set_game_video -c Computer -s Disc -n "Game Name (USA)" -i ~/Downloads/manual.mp4
+```
+
+Either way the video is at most two minutes and 720p, like the downloaded ones.
+
+References: [`capture_mode`](../reference/man/capture_mode.md) ·
+[`create_slideshow_video`](../reference/man/create_slideshow_video.md) ·
+[`set_game_video`](../reference/man/set_game_video.md).
 
 ## Renaming a game
 
@@ -176,6 +214,9 @@ References: [`sort_game_metadata`](../reference/man/sort_game_metadata.md) ·
 | [`build_game_metadata_files`](../reference/man/build_game_metadata_files.md) | Build metadata entries from JSON |
 | [`build_game_hash_files`](../reference/man/build_game_hash_files.md) | Record file hashes for game files |
 | [`download_game_metadata_assets`](../reference/man/download_game_metadata_assets.md) | Download artwork / video assets |
+| [`create_slideshow_video`](../reference/man/create_slideshow_video.md) | Make a video from a PDF or images |
+| [`capture_mode`](../reference/man/capture_mode.md) | Record games while they are played |
+| [`set_game_video`](../reference/man/set_game_video.md) | Make a video or recording a game's video |
 | [`scan_game_files`](../reference/man/scan_game_files.md) | Run the whole pipeline end to end |
 | [`setup_heroic_library`](../reference/man/setup_heroic_library.md) | Put JoyBox's computer games in Heroic |
 | [`rename_game`](../reference/man/rename_game.md) | Rename a game in the lockers and every record |

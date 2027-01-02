@@ -329,3 +329,64 @@ def test_a_failed_trim_keeps_the_original(ffmpeg):
 
     assert asset.trim_video("/tmp/v.mp4") is False
     assert ffmpeg["moved"] == []
+
+
+###########################################################
+# Cutting
+###########################################################
+
+def test_a_long_video_is_cut_from_a_second_on(ffmpeg):
+    assert asset.cut_video("/rec/a.mp4", "/tmp/out.mp4", start_seconds = 30) is True
+
+    cmd = ffmpeg["ran"][0]
+    assert cmd[cmd.index("-ss") + 1] == "30"
+    assert cmd[cmd.index("-t") + 1] == "120"
+    assert cmd[cmd.index("-vf") + 1] == "scale=-2:'min(ih,720)',fade=t=out:st=118:d=2"
+    assert cmd[cmd.index("-af") + 1] == "afade=t=out:st=118:d=2"
+    assert cmd[-1] == "/tmp/out.mp4"
+
+
+def test_a_video_that_fits_is_only_made_small_enough(ffmpeg):
+    assert asset.cut_video("/rec/a.mp4", "/tmp/out.mp4", start_seconds = 65) is True
+
+    cmd = ffmpeg["ran"][0]
+    assert "-t" not in cmd and "-af" not in cmd
+    assert cmd[cmd.index("-vf") + 1] == "scale=-2:'min(ih,720)'"
+
+
+@pytest.mark.parametrize("end_seconds, length, fade", [
+    (90, "60", "fade=t=out:st=58:d=2"),
+    (31, "1", "fade=t=out:st=0:d=1"),
+    (170, "120", "fade=t=out:st=118:d=2"),
+])
+def test_a_part_in_the_middle_is_cut_out(ffmpeg, end_seconds, length, fade):
+    assert asset.cut_video("/rec/a.mp4", "/tmp/out.mp4", start_seconds = 30, end_seconds = end_seconds) is True
+
+    cmd = ffmpeg["ran"][0]
+    assert cmd[cmd.index("-t") + 1] == length
+    assert cmd[cmd.index("-vf") + 1] == "scale=-2:'min(ih,720)'," + fade
+
+
+def test_an_end_past_the_video_uses_what_is_left(ffmpeg):
+    assert asset.cut_video("/rec/a.mp4", "/tmp/out.mp4", start_seconds = 100, end_seconds = 500) is True
+
+    assert "-t" not in ffmpeg["ran"][0]
+
+
+@pytest.mark.parametrize("end_seconds", [30, 10])
+def test_an_end_not_after_the_start_is_refused(ffmpeg, end_seconds):
+    assert asset.cut_video("/rec/a.mp4", "/tmp/out.mp4", start_seconds = 30, end_seconds = end_seconds) is False
+    assert ffmpeg["ran"] == []
+
+
+@pytest.mark.parametrize("start_seconds", [185, -1])
+def test_a_start_outside_the_video_is_refused(ffmpeg, start_seconds):
+    assert asset.cut_video("/rec/a.mp4", "/tmp/out.mp4", start_seconds = start_seconds) is False
+    assert ffmpeg["ran"] == []
+
+
+@pytest.mark.parametrize("problem", [{"tool": None}, {"code": 1}])
+def test_a_video_that_cannot_be_cut_fails(ffmpeg, problem):
+    ffmpeg.update(problem)
+
+    assert asset.cut_video("/rec/a.mp4", "/tmp/out.mp4") is False

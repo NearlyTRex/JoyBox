@@ -11,6 +11,7 @@ from joybox import fileops
 from joybox import programs
 from joybox import network
 from joybox import image
+from joybox import logger
 from joybox import google
 from joybox import runoptions
 
@@ -126,6 +127,41 @@ def trim_video(video_file, flags = runoptions.CallFlags()):
     if code != 0:
         return False
     return fileops.move_file_or_directory(src = trimmed_file, dest = video_file, flags = flags)
+
+# Make a video asset from the part of any video between two seconds, or up to its end: no longer or
+# taller than the asset limits, fading out when more follows. False without such a part, or on failure
+def cut_video(
+    video_file,
+    output_file,
+    start_seconds = 0,
+    end_seconds = None,
+    flags = runoptions.CallFlags()):
+    ffmpeg_tool = programs.find_tool_program("FFMpeg")
+    if not ffmpeg_tool:
+        return False
+    video_seconds = get_video_seconds(video_file, flags = flags.having(pretend_run = False))
+    if not 0 <= start_seconds < video_seconds:
+        logger.log_error("%s has nothing at %d seconds" % (video_file, start_seconds))
+        return False
+    if end_seconds is not None and end_seconds <= start_seconds:
+        logger.log_error("The end, %d seconds, has to be after the start, %d seconds" % (end_seconds, start_seconds))
+        return False
+    seconds_left = video_seconds - start_seconds
+    seconds_kept = min(
+        seconds_left if end_seconds is None else end_seconds - start_seconds,
+        config.ASSET_VIDEO_MAX_SECONDS)
+    filters = "scale=-2:'min(ih,%d)'" % config.ASSET_VIDEO_MAX_HEIGHT
+    cmd = [ffmpeg_tool, "-y", "-v", "error", "-ss", str(start_seconds), "-i", video_file]
+    if seconds_kept < seconds_left:
+        fade_seconds = min(seconds_kept, config.ASSET_VIDEO_FADE_SECONDS)
+        fade = "fade=t=out:st=%d:d=%d" % (seconds_kept - fade_seconds, fade_seconds)
+        filters += "," + fade
+        cmd += ["-t", str(seconds_kept), "-af", "a" + fade]
+    code = command.run_returncode_command(
+        cmd = cmd + ["-vf", filters, "-pix_fmt", "yuv420p", output_file],
+        options = commandbase.create_command_options(blocking_processes = [ffmpeg_tool]),
+        flags = flags)
+    return code == 0
 
 # Turn an image asset into a JPEG at the destination, then move the source there unless it already exists
 def convert_asset(

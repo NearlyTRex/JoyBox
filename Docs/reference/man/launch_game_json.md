@@ -26,6 +26,9 @@ and linked into the emulator's save folder, the emulator's config file has its p
 placeholders filled in, and the emulator is run; afterwards the config is restored and
 the save exported.
 
+`-t` captures an emulated game to its folder in `Recordings` in the cache. `capture_mode`
+records every game instead, also the ones Heroic runs.
+
 Errors are shown as a popup and end the run.
 
 ## Options
@@ -100,4 +103,5 @@ launch_game_json -c Nintendo -s "Nintendo 64" -n "Game Name (USA)" -p -v
 - [install_game_json](install_game_json.md) — Install a game described by its JSON file into the
   local game cache
 - [launch_pegasus](launch_pegasus.md) — Start the Pegasus game frontend installed by setup_tools
+- [capture_mode](capture_mode.md) — Record games while they are played, until turned off
 - [save_game_tool](save_game_tool.md) — Archive, restore and back up game saves

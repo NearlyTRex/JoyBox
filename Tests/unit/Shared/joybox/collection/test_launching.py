@@ -1,4 +1,5 @@
 # Imports
+import os
 import types
 
 # Third-party imports
@@ -7,6 +8,7 @@ import pytest
 # Local imports
 from joybox import config
 from joybox import runoptions
+from joybox.collection import capturing
 from joybox.collection import launching
 
 
@@ -38,6 +40,9 @@ class FakeGameInfo:
 
     def get_category(self):
         return config.Category.NINTENDO
+
+    def get_subcategory(self):
+        return config.Subcategory.NINTENDO_SNES
 
     def get_name(self):
         return "Chrono Trigger (USA)"
@@ -228,6 +233,29 @@ def test_a_local_game_is_installed_restored_launched_and_saved(steps, store, lau
     assert steps.names() == ["install_local_game", "import_local_game_save", "export_local_game_save"]
     assert launcher.launches[0]["capture_type"] == config.CaptureType.VIDEO
     assert launcher.launches[0]["fullscreen"] is True
+
+
+def test_a_capture_goes_to_a_file_in_the_games_recordings(steps, store, launcher):
+    launching.launch_local_game(FakeGameInfo(), capture_type = config.CaptureType.SCREENSHOT)
+
+    capture_file = launcher.launches[0]["capture_file"]
+    assert os.path.dirname(capture_file) == capturing.get_recordings_dir(FakeGameInfo())
+    assert capture_file.endswith(".png")
+
+
+def test_a_capture_without_a_folder_does_not_launch(steps, store, launcher, monkeypatch):
+    monkeypatch.setattr(capturing, "create_capture_file", lambda *args, **kwargs: None)
+
+    assert launching.launch_local_game(FakeGameInfo(), capture_type = config.CaptureType.VIDEO) is False
+    assert launcher.launches == []
+
+
+def test_capture_mode_records_an_emulated_game(steps, store, launcher, recorder):
+    capturing.set_capture_mode(5)
+
+    assert launching.launch_local_game(FakeGameInfo()) is True
+    assert recorder.events == ["start", "stop"]
+    assert "capture_type" not in launcher.launches[0]
 
 
 def test_a_local_save_is_exported_to_the_launch_locker(steps, store, launcher):

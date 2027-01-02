@@ -39,14 +39,19 @@ STORE_MEMBER_ENDINGS = tuple("_%s" % runner for runner in STORE_RUNNERS.values()
 # Longest request to read: a game's id and a stage
 MAX_REQUEST_SIZE = 256
 
-# A game JoyBox gave Heroic: its JSON file, the name of its folder and prefix in Heroic's, and
-# whether it is installed there
+# A game JoyBox gave Heroic: its JSON file, the name of its folder and prefix in Heroic's, whether it
+# is installed there, and its platform's folder in the library, none for one written before those
 @dataclasses.dataclass(frozen = True)
 class ManagedGame:
     game_id: str
     json_file: str
     folder: str
     installed: bool = False
+    platform_folder: str = ""
+
+    # The game's folder in Heroic's library
+    def get_dir(self):
+        return paths.join_paths(get_library_dir(), self.platform_folder, self.game_id)
 
     # Where Heroic has the game's files
     def get_install_dir(self):
@@ -58,11 +63,11 @@ class ManagedGame:
 
     # Where the game's installer files are while it is being installed
     def get_setup_dir(self):
-        return paths.join_paths(get_library_dir(), self.game_id, "setup")
+        return paths.join_paths(self.get_dir(), "setup")
 
     # The client Heroic runs for the game
     def get_client_file(self):
-        return paths.join_paths(get_library_dir(), self.game_id, self.game_id + ".py")
+        return paths.join_paths(self.get_dir(), self.game_id + ".py")
 
     # What tells an updated install from the one before it: nothing, as JoyBox only installs these whole
     def get_version(self):
@@ -84,7 +89,7 @@ class LibraryGame:
 
     # The game's folder in Heroic's library
     def get_dir(self):
-        return paths.join_paths(get_library_dir(), self.game_id)
+        return paths.join_paths(get_library_dir(), get_platform_folder(self.subcategory), self.game_id)
 
     # The client Heroic runs for the game
     def get_client_file(self):
@@ -102,6 +107,10 @@ class LibraryGame:
 def get_library_dir():
     return paths.expand_path(LIBRARY_DIR)
 
+# The name of the folder holding a platform's games, without spaces as the ids in it are
+def get_platform_folder(subcategory):
+    return gamenaming.derive_slug_name_from_game_name(subcategory.val())
+
 # The file naming the JSON file of each game last put in Heroic, by id. It is out of the sandbox's
 # reach, so nothing in there can have JoyBox launch some other file
 def get_manifest_file():
@@ -110,7 +119,7 @@ def get_manifest_file():
 # The games last put in Heroic, by id
 def read_manifest():
     return {
-        game_id: ManagedGame(game_id, entry["json_file"], entry["folder"], entry["installed"])
+        game_id: ManagedGame(game_id, entry["json_file"], entry["folder"], entry["installed"], entry.get("platform_folder", ""))
         for game_id, entry in read_existing_json(get_manifest_file()).items() if isinstance(entry, dict)}
 
 # Write the games put in Heroic; False on failure
@@ -174,7 +183,8 @@ def assign_folders(games):
             game_id = game.game_id,
             json_file = game.json_file,
             folder = known.folder if known else _choose_folder(game, taken),
-            installed = bool(known and known.installed)))
+            installed = bool(known and known.installed),
+            platform_folder = get_platform_folder(game.subcategory)))
         taken.add(managed_games[-1].folder.lower())
     return managed_games
 
@@ -277,6 +287,22 @@ def write_game_dir(game, flags = runoptions.CallFlags()):
             return False
     return fileops.mark_as_executable(game.get_client_file(), flags = flags)
 
+# Remove the folders of games no longer listed, and ones outside their platform's folder, then the
+# platforms' folders left empty
+def remove_unlisted_dirs(games, flags = runoptions.CallFlags()):
+    library_dir = get_library_dir()
+    listed_dirs = {game.get_dir() for game in games}
+    for name in paths.get_directory_contents(library_dir):
+        top_dir = paths.join_paths(library_dir, name)
+        game_dirs = [top_dir] if name.startswith(GAME_ID_PREFIX) else [
+            paths.join_paths(top_dir, game_id) for game_id in paths.get_directory_contents(top_dir)
+            if game_id.startswith(GAME_ID_PREFIX)]
+        unlisted_dirs = [game_dir for game_dir in game_dirs if game_dir not in listed_dirs]
+        for game_dir in unlisted_dirs:
+            fileops.remove_directory(game_dir, flags = flags)
+        if unlisted_dirs and paths.is_path_directory(top_dir) and not paths.get_directory_contents(top_dir):
+            fileops.remove_directory(top_dir, flags = flags)
+
 # Write the games' folders and settings, then Heroic's library and categories and the manifest;
 # False on failure
 def write_library(games, flags = runoptions.CallFlags()):
@@ -287,12 +313,7 @@ def write_library(games, flags = runoptions.CallFlags()):
             return False
         if not write_game_settings(game, managed_game, flags = flags):
             return False
-
-    # Remove the folders of games no longer listed
-    game_ids = {game.game_id for game in games}
-    for name in paths.get_directory_contents(get_library_dir()):
-        if name.startswith(GAME_ID_PREFIX) and name not in game_ids:
-            fileops.remove_directory(paths.join_paths(get_library_dir(), name), flags = flags)
+    remove_unlisted_dirs(games, flags = flags)
 
     # Write the library, keeping the games added by hand
     library = read_existing_json(get_sideload_file())

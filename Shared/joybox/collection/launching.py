@@ -17,6 +17,7 @@ from joybox import metadata
 from joybox import gameinfo
 from joybox import gamenaming
 from joybox import symlinks
+from joybox.collection import capturing
 from joybox.collection import installing
 from joybox.heroic import app
 from joybox.heroic import library
@@ -146,6 +147,28 @@ def apply_launcher_setup(
             flags = flags)
     return True
 
+# Run the game in the emulator, capturing what the type asks for, or a video when capture mode is on;
+# False when that fails
+def _run_captured_launch(
+    game_info,
+    game_launcher,
+    capture_type = None,
+    fullscreen = False,
+    flags = runoptions.CallFlags()):
+    if not capture_type:
+        with capturing.record_game(game_info, flags = flags):
+            return game_launcher.launch(
+                game_info = game_info,
+                fullscreen = fullscreen,
+                flags = flags)
+    capture_file = capturing.create_capture_file(game_info, capture_type, flags = flags)
+    return bool(capture_file) and game_launcher.launch(
+        game_info = game_info,
+        capture_type = capture_type,
+        capture_file = capture_file,
+        fullscreen = fullscreen,
+        flags = flags)
+
 # Launch the game in the emulator, revert the launcher even when the launch failed, then export the save
 def _run_launcher(
     game_info,
@@ -156,8 +179,9 @@ def _run_launcher(
     flags = runoptions.CallFlags()):
 
     # Launch game, then revert the launcher even when the launch failed
-    launched = game_launcher.launch(
+    launched = _run_captured_launch(
         game_info = game_info,
+        game_launcher = game_launcher,
         capture_type = capture_type,
         fullscreen = fullscreen,
         flags = flags)

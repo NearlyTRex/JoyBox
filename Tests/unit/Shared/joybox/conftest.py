@@ -20,6 +20,14 @@ from joybox import commandkinds
 from fakes import flat_options
 
 
+# The errors logged, in order
+@pytest.fixture
+def errors(monkeypatch):
+    messages = []
+    monkeypatch.setattr(logger, "log_error", lambda message, **kwargs: messages.append(message))
+    return messages
+
+
 @pytest.fixture
 def reachable(monkeypatch):
     # Declares which urls answer, so the probing order is observable.

@@ -16,6 +16,10 @@ from joybox import runtime
 def _get_pil_image():
     return importlib.import_module("PIL.Image")
 
+# Get PIL.ImageOps, imported on first use
+def _get_pil_image_ops():
+    return importlib.import_module("PIL.ImageOps")
+
 # Image file type read by Pillow for an existing file, or guessed from a jpg/png extension otherwise; None when unknown
 def get_image_format(image_file):
     if paths.is_path_file(image_file):
@@ -122,6 +126,45 @@ def convert_image_to_png(
         image_dest = image_dest,
         image_format = config.ImageFileType.PNG,
         flags = flags)
+
+# Whether the image has transparency
+def has_alpha(img):
+    return img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info
+
+# The image as RGB or grayscale without transparency, laid on white
+def flatten_image(img):
+    pil_image = _get_pil_image()
+    if has_alpha(img):
+        rgba_image = img.convert("RGBA")
+        flat_image = pil_image.new("RGB", rgba_image.size, "white")
+        flat_image.paste(rgba_image, mask = rgba_image.getchannel("A"))
+        return flat_image
+    if img.mode not in ("RGB", "L"):
+        return img.convert("RGB")
+    return img
+
+# Width and height of an image as it is shown, turned the way its EXIF data says; None when it cannot be read
+def get_image_size(image_file):
+    try:
+        with _get_pil_image().open(image_file) as img:
+            return _get_pil_image_ops().exif_transpose(img).size
+    except (OSError, ValueError):
+        return None
+
+# Write the first frame of an image in RGB at the given width and height, turned the way its EXIF
+# data says and laid on white where transparent; True on a pretend run, False on failure
+def scale_image(image_src, image_dest, size, flags = runoptions.CallFlags()):
+    if flags.pretend_run:
+        return True
+    pil_image = _get_pil_image()
+    try:
+        with pil_image.open(image_src) as img:
+            flat_image = flatten_image(_get_pil_image_ops().exif_transpose(img)).convert("RGB")
+            flat_image.resize(size, pil_image.Resampling.LANCZOS).save(image_dest)
+    except (OSError, ValueError) as e:
+        logger.log_error("Unable to scale %s: %s" % (image_src, e))
+        return False
+    return True
 
 # Convert image data to format and return base64 string
 def convert_image_data_to_format(

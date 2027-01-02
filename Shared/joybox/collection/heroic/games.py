@@ -29,8 +29,6 @@ from .install import find_program_file
 from .install import install_heroic_game
 from ..installing import is_game_installed
 from ..installing import uninstall_game
-from ..saves import export_game_save
-from ..saves import import_game_save
 from ..saves import restore_heroic_game_save
 
 # Computer platforms whose games their own store installs: Heroic's own ones, and Steam. Listed here
@@ -178,20 +176,3 @@ def prepare_heroic_game(game_info, managed_game, locker_type = None, flags = run
             title_text = "Program not found",
             message_text = "%s has no program %s" % (game_info.get_name(), program.get_exe() or "to run"))
     return library.set_game_program(managed_game, program_file, flags = flags)
-
-# Do what the client in Heroic's sandbox asks for: get a game ready for Heroic to run, which for one
-# from its own stores is only restoring its save, or back up its save; False when that fails or the
-# game is not known
-def handle_heroic_request(request_stream, locker_type = None, flags = runoptions.CallFlags()):
-    managed_game, stage = library.accept_request(request_stream, storegames.find_requested_store_game)
-    if not managed_game:
-        return False
-    game_info = gameinfo.GameInfo(json_file = managed_game.json_file, flags = flags.having(pretend_run = False))
-    if stage == "before" and isinstance(managed_game, storegames.StoreGame):
-        return import_game_save(game_info, flags = flags)
-    if stage == "before":
-        return prepare_heroic_game(game_info, managed_game, locker_type = locker_type, flags = flags)
-    if stage == "after":
-        return export_game_save(game_info, locker_type = locker_type, flags = flags)
-    logger.log_error("%s could not be made ready to play" % game_info.get_name())
-    return False

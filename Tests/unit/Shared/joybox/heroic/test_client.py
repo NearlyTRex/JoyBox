@@ -81,6 +81,19 @@ def test_as_a_script_it_sends_its_stage_and_prints_only_what_heroic_reads(librar
 
 
 @pytest.mark.allow_network
+def test_a_client_in_its_platforms_folder_finds_the_socket_above_it(library_dir, monkeypatch):
+    client_file = library_dir / "disc" / "joybox-b-2" / "joybox-b-2.py"
+    client_file.parent.mkdir(parents = True)
+    requests, thread = serve(b"")
+    shorten_socket_path(monkeypatch)
+
+    client.main(str(client_file), io.StringIO())
+
+    thread.join()
+    assert requests == [b"joybox-b-2 play\n"]
+
+
+@pytest.mark.allow_network
 def test_one_copy_asks_for_whichever_store_game_is_running(library_dir, monkeypatch):
     monkeypatch.setenv("HEROIC_GAME_SCRIPT_STAGE", "after")
     monkeypatch.setenv("HEROIC_GAME_APP_NAME", "1207659101")

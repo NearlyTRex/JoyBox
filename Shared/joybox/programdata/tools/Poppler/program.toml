@@ -1,0 +1,8 @@
+# Poppler: where its programs live and how they run, the files its setup writes
+# and the system files it checks. Read by joybox/programcatalog.py.
+
+[config.PdfInfo]
+program = "{path_setting:Tools.Poppler.poppler_install_dir}/{setting:Tools.Poppler.pdfinfo_exe}"
+
+[config.PdfToPpm]
+program = "{path_setting:Tools.Poppler.poppler_install_dir}/{setting:Tools.Poppler.pdftoppm_exe}"

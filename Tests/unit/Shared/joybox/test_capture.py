@@ -255,7 +255,7 @@ def record_video(output, **kwargs):
 
 
 def ffmpeg_call(state):
-    calls = [call for call in state["runs"].calls if call["cmd"][0] == FFMPEG]
+    calls = [call for call in state["runs"].calls if call["cmd"][0] == FFMPEG and "lavfi" not in call["cmd"]]
     assert len(calls) == 1, state["runs"].calls
     return calls[0]
 
@@ -272,8 +272,8 @@ def test_a_linux_video_grabs_the_x_display_at_the_origin(ffmpeg, tmp_path):
     record_video(tmp_path / "run.mp4")
 
     cmd = ffmpeg_call(ffmpeg)["cmd"]
-    assert cmd[:6] == [FFMPEG, "-y", "-video_size", "640x480", "-framerate", "30"]
-    assert ["-f", "x11grab", "-draw_mouse", "0", "-i", ":0.0+10,20"] == cmd[6:12]
+    assert cmd[:4] == [FFMPEG, "-y", "-framerate", "30"]
+    assert cmd[4:12] == ["-f", "x11grab", "-draw_mouse", "0", "-video_size", "640x480", "-i", ":0.0+10,20"]
 
 
 def test_a_linux_video_records_the_output_monitor(ffmpeg, tmp_path):
@@ -301,8 +301,9 @@ def test_a_windows_video_grabs_the_desktop_at_the_origin(ffmpeg, tmp_path):
     record_video(tmp_path / "run.mp4")
 
     cmd = ffmpeg_call(ffmpeg)["cmd"]
-    assert ["-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "10", "-offset_y", "20", "-i", "desktop"] == cmd[6:16]
-    assert len(ffmpeg["runs"].calls) == 1
+    assert cmd[4:16] == [
+        "-f", "gdigrab", "-video_size", "640x480", "-draw_mouse", "0", "-offset_x", "10", "-offset_y", "20", "-i", "desktop"]
+    assert not any(call["cmd"][0] == "pactl" for call in ffmpeg["runs"].calls)
 
 
 def test_an_unsupported_platform_records_nothing(ffmpeg, logged, tmp_path):
@@ -319,7 +320,7 @@ def test_a_video_ends_with_its_length_and_output_file(ffmpeg, tmp_path):
     record_video(output)
 
     cmd = ffmpeg_call(ffmpeg)["cmd"]
-    assert cmd[-7:] == ["-c:v", "h264_nvenc", "-cq:v", "20", "-t", "60", str(output)]
+    assert cmd[-9:] == ["-c:v", "h264_nvenc", "-cq:v", "20", "-c:a", "aac", "-t", "60", str(output)]
 
 
 def test_a_video_waits_for_ffmpeg_and_collects_its_output(ffmpeg, tmp_path):
@@ -644,3 +645,99 @@ def test_a_capture_passes_the_run_flags_through(capturing, tmp_path, capture_typ
     call = (capturing["screenshot"] + capturing["video"])[0]
     assert (call["flags"].verbose, call["flags"].pretend_run, call["flags"].exit_on_failure) == (True, True, True)
     assert capturing["runs"].calls[0]["kwargs"]["flags"].pretend_run is True
+
+
+###########################################################
+# Encoders
+###########################################################
+
+def test_a_card_ffmpeg_can_use_encodes_the_video(ffmpeg, tmp_path):
+    record_video(tmp_path / "run.mp4")
+
+    assert "h264_nvenc" in ffmpeg_call(ffmpeg)["cmd"]
+
+
+def test_without_such_a_card_the_processor_encodes_the_video(ffmpeg, tmp_path):
+    ffmpeg["runs"].returncode = 218
+
+    record_video(tmp_path / "run.mp4")
+
+    cmd = ffmpeg_call(ffmpeg)["cmd"]
+    assert "libx264" in cmd and "h264_nvenc" not in cmd
+
+
+def test_a_window_is_recorded_whole_and_fitted_into_the_region(ffmpeg):
+    recording = capture.RecordingOptions(capture.CaptureRegion((10, 20), (640, 480)), framerate = 30, duration = 60)
+
+    cmd = capture.build_capture_command(FFMPEG, "/rec/a.mkv", recording, window_id = "0x10")
+
+    assert cmd[cmd.index("-window_id") + 1] == "16"
+    assert cmd[cmd.index("-i") + 1] == ":0.0"
+    assert "-video_size" not in cmd
+    assert "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:-1:-1" in cmd[cmd.index("-vf") + 1]
+
+
+###########################################################
+# Recording in the background
+###########################################################
+
+@pytest.fixture
+def unit(ffmpeg, monkeypatch):
+    state = {"active": True, "starts": True, "slept": [], "ran": []}
+
+    def run_returncode_command(cmd, options = None, flags = None):
+        state["ran"].append(cmd)
+        if "is-active" in cmd:
+            return 0 if state["active"] else 3
+        return 0 if state["starts"] else 1
+
+    monkeypatch.setattr(capture.command, "run_returncode_command", run_returncode_command)
+    monkeypatch.setattr(capture.time, "sleep", state["slept"].append)
+    return state
+
+
+def start(**kwargs):
+    return capture.start_recording(
+        "/rec/a.mp4", capture.RecordingOptions(capture.CaptureRegion((0, 0), (640, 480)), framerate = 30, duration = 60), **kwargs)
+
+
+def test_a_recording_runs_as_its_own_unit(unit):
+    assert start() is True
+
+    cmd = next(cmd for cmd in unit["ran"] if cmd[0] == "systemd-run")
+    assert "--unit=" + capture.RECORDING_UNIT in cmd
+    assert cmd[cmd.index(FFMPEG):][-3:] == ["-t", "60", "/rec/a.mp4"]
+    assert len(unit["slept"]) == 1
+
+
+def test_a_recording_that_ends_at_once_did_not_start(unit, logged):
+    unit["active"] = False
+
+    assert start() is False
+    assert capture.RECORDING_UNIT in logged["errors"][0]
+
+
+def test_a_unit_that_cannot_be_started_is_no_recording(unit):
+    unit["starts"] = False
+
+    assert start() is False
+    assert unit["slept"] == []
+
+
+def test_a_pretend_recording_is_not_waited_for(unit):
+    assert start(flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert unit["slept"] == []
+
+
+@pytest.mark.parametrize("problem", [{"installed": False}, {"platform": "windows"}])
+def test_recording_needs_ffmpeg_and_linux(ffmpeg, unit, logged, problem):
+    ffmpeg.update(problem)
+
+    assert start() is False
+    assert unit["ran"] == []
+
+
+def test_a_recording_is_stopped_by_its_unit(unit):
+    assert capture.is_recording() is True
+    assert capture.stop_recording() is True
+    assert unit["ran"][-1] == ["systemctl", "--user", "stop", capture.RECORDING_UNIT]

@@ -14,11 +14,15 @@ and linked into the emulator's save folder, the emulator's config file has its p
 placeholders filled in, and the emulator is run; afterwards the config is restored and
 the save exported.
 
+`-t` captures an emulated game to its folder in `Recordings` in the cache. `capture_mode`
+records every game instead, also the ones Heroic runs.
+
 Errors are shown as a popup and end the run."""
 section = "Game Launching"
 see_also = [
     "install_game_json",
     "launch_pegasus",
+    "capture_mode",
     "save_game_tool",
 ]
 notes = [

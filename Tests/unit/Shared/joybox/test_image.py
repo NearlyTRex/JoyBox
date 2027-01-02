@@ -325,3 +325,42 @@ def test_a_half_created_pair_of_temporary_files_is_cleaned_up(monkeypatch, tmp_p
 
     assert image.convert_image_data_to_format(b"data", config.ImageFileType.PNG) is None
     assert not created.exists()
+
+
+###########################################################
+# Sizes
+###########################################################
+
+# An image lying on its side, with EXIF data that says to turn it
+def make_turned_image(path):
+    exif = PIL.Exif()
+    exif[0x0112] = 6
+    return make_image(path, size = (20, 10), exif = exif)
+
+
+def test_an_images_size_is_as_it_is_shown(tmp_path):
+    assert image.get_image_size(make_image(tmp_path / "a.png", size = (20, 10))) == (20, 10)
+    assert image.get_image_size(make_turned_image(tmp_path / "b.jpg")) == (10, 20)
+
+
+def test_a_file_that_is_no_image_has_no_size(tmp_path):
+    (tmp_path / "a.png").write_text("text")
+
+    assert image.get_image_size(str(tmp_path / "a.png")) is None
+
+
+def test_a_scaled_image_is_flat_and_the_size_asked_for(tmp_path):
+    PIL.new("RGBA", (8, 8), (0, 0, 0, 0)).save(str(tmp_path / "clear.png"))
+
+    assert image.scale_image(str(tmp_path / "clear.png"), str(tmp_path / "out.png"), (30, 20)) is True
+    with PIL.open(str(tmp_path / "out.png")) as scaled:
+        assert (scaled.mode, scaled.size, scaled.getpixel((5, 5))) == ("RGB", (30, 20), (255, 255, 255))
+
+
+def test_a_pretend_or_failed_scaling_writes_nothing(tmp_path):
+    source = make_image(tmp_path / "a.png")
+    target = tmp_path / "out.png"
+
+    assert image.scale_image(source, str(target), (4, 4), flags = runoptions.CallFlags(pretend_run = True)) is True
+    assert image.scale_image(str(tmp_path / "missing.png"), str(target), (4, 4)) is False
+    assert not target.exists()

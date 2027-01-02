@@ -38,6 +38,7 @@ from .nile import Nile
 from .nircmd import NirCmd
 from .pegasus import Pegasus
 from .perl import Perl
+from .poppler import Poppler
 from .projectctr import ProjectCTR
 from .ps3dec import PS3Dec
 from .psngetpkginfo import PSNGetPkgInfo
@@ -111,6 +112,7 @@ TOOL_CLASSES = (
     Nile,
     Pegasus,
     Perl,
+    Poppler,
     ProjectCTR,
     PS3Dec,
     PSNGetPkgInfo,
